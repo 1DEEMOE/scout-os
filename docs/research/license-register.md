@@ -36,7 +36,8 @@ All direct dependencies as pinned in package.json, with licenses from `npm view 
 | typescript-eslint | 8.72.1 | MIT | Lint |
 | vitest | 5.1.0 | MIT | Unit and integration tests |
 | zod | 4.6.7 | MIT | Validation and tool schemas |
-| PostgreSQL | 16 | PostgreSQL License | Database |
+| PostgreSQL | 16 | PostgreSQL License | Database. Local image: `postgres:16` (`docker-compose.yml`) |
+| Redis | 7.2.4 | BSD-3-Clause | Local-only Redis (`redis:7.2.4-alpine`). The app does not link it. Floating `redis:7` is not used: 7.4+ is RSALv2/SSPL. |
 
 ## Transitive licenses that need a note
 
