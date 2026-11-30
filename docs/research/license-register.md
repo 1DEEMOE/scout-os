@@ -9,7 +9,7 @@ All direct dependencies as pinned in package.json, with licenses from `npm view 
 | @googleapis/gmail | 22.0.2 | Apache-2.0 | Gmail adapter |
 | @hubspot/api-client | 14.1.3 | ISC | HubSpot adapter |
 | @opentelemetry/api | 1.9.1 | Apache-2.0 | Tracing (pinned 1.9.1 by workspace override) |
-| @opentelemetry/sdk-node | 0.208.0 | Apache-2.0 | Optional OTel SDK (no-op without a collector endpoint) |
+| @opentelemetry/sdk-node | 0.220.0 | Apache-2.0 | Optional OTel SDK (no-op without a collector endpoint). Smallest 0.2xx release that clears the high advisories flagged by `pnpm audit`: GHSA-q7rr-3cgh-j5r3 (`sdk-node` and `exporter-prometheus` ≥ 0.217.0) and GHSA-45rx-2jwx-cxfr (`propagator-jaeger` ≥ 2.9.0, first brought in together by sdk-node 0.220.0). Peer range stays `@opentelemetry/api` ≥1.3 <1.10, so the 1.9.1 override stays. |
 | @playwright/test | 1.64.1 | Apache-2.0 | Browser tests |
 | @tailwindcss/postcss | 4.3.4 | MIT | Tailwind build |
 | @trpc/client | 11.24.0 | MIT | Browser API client |
