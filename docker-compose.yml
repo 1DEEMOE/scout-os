@@ -1,0 +1,48 @@
+# Local development only. Not used in CI or production.
+#
+# Postgres 16 and Redis listen on the host loopback (127.0.0.1) only.
+# The Postgres superuser password is read from POSTGRES_PASSWORD in an
+# untracked .env file next to this file. Copy .env.example to .env first.
+# See docs/LOCAL_DEV.md.
+
+name: scout-os
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in an untracked .env file}
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - scout_os_postgres:/var/lib/postgresql/data
+      # First boot only: roles and wos_dev / wos_test / wos_e2e.
+      - ./scripts/setup-local-db.sql:/docker-entrypoint-initdb.d/01-setup-local-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    # 7.2.4 is the last Redis 7 release under BSD-3-Clause. Floating redis:7
+    # currently tracks 7.4+, which is RSALv2/SSPL and is not acceptable here.
+    image: redis:7.2.4-alpine
+    # The published port is loopback-only. Inside the container, connections
+    # arrive from the Docker bridge, so Redis protected-mode would refuse
+    # them. There is no password; do not publish this port except on 127.0.0.1.
+    command: ["redis-server", "--bind", "0.0.0.0", "--protected-mode", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  scout_os_postgres:

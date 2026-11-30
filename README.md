@@ -10,22 +10,23 @@ Multi-tenant SaaS where small businesses hire AI employees (Scout, Inbox, Pipeli
 
 Needs Node 22+, pnpm 10, and PostgreSQL 16.
 
-One command does everything — env file with generated secrets, database roles, migrations, and a verification pass:
+Docker: `docs/LOCAL_DEV.md`. `docker compose up -d` starts Postgres 16 and Redis on `127.0.0.1` only. The Postgres superuser password comes from `POSTGRES_PASSWORD` in an untracked `.env` (copy `.env.example`). The first boot runs `scripts/setup-local-db.sql`.
+
+`pnpm setup` then writes the env file (generated secrets), applies migrations, and verifies the app role. Point it at the Compose superuser, and add `--demo` for synthetic demo accounts:
 
 ```bash
-pnpm setup        # add --demo for synthetic demo accounts
+pnpm setup --db-url "postgres://postgres:<POSTGRES_PASSWORD>@127.0.0.1:5432/postgres"
 ```
 
-It assumes a local superuser `postgres:postgres@localhost:5432`; point elsewhere with `--db-url postgres://user:pw@host:5432/postgres`. Re-running is safe. No local Postgres yet? Docker: `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16`, then `pnpm setup`.
+Without `--db-url` it assumes `postgres:postgres@localhost:5432`. Re-running is safe. Without Docker, create roles once as a Postgres superuser: `psql -U postgres -f scripts/setup-local-db.sql` (local passwords only).
 
-Then start the app: `pnpm --filter @wos/web dev` → http://localhost:3000, and the worker in a second terminal: `pnpm --filter @wos/web worker`.
+Then start the app: `pnpm --filter @wos/web dev` → http://localhost:3000, and the worker in a second terminal (export the same variables): `pnpm --filter @wos/web worker`.
 
 <details><summary>Manual steps (what <code>pnpm setup</code> does for you)</summary>
 
-1. Create roles and databases once, as a Postgres superuser: `psql -U postgres -f scripts/setup-local-db.sql` (local passwords only).
-2. `cp .env.example apps/web/.env.local`, then set `BETTER_AUTH_SECRET` and `WOS_SECRETS_KEY`. For a demo without any external accounts, also set `WOS_MOCK_MODE=1`.
-3. `pnpm install`
-4. `DATABASE_URL_OWNER=postgres://wos_owner:owner_dev_pw@localhost:5432/wos_dev pnpm db:migrate`
+1. `cp .env.example apps/web/.env.local`, then set `BETTER_AUTH_SECRET`, `WOS_SECRETS_KEY`, and `DATABASE_URL_ADMIN` (include `POSTGRES_PASSWORD` when Postgres is the Compose container). For a demo without any external accounts, also set `WOS_MOCK_MODE=1`. Next.js reads `apps/web/.env.local`. The migrator and the worker do not; export the same variables in those shells.
+2. `pnpm install`
+3. `DATABASE_URL_OWNER=postgres://wos_owner:owner_dev_pw@127.0.0.1:5432/wos_dev pnpm db:migrate`
 
 </details>
 
