@@ -207,5 +207,53 @@ export {
   managedNumberProvisionerForTests,
 } from "./speed/managed-service";
 export type { ManagedNumberStatus } from "./speed/managed-service";
+export { batch3Enabled, batch3Flags, requireBatch3, BATCH3_FLAG_ENV, type Batch3Flag, type Batch3FlagState } from "./batch3/flags";
+export { draftWithModel } from "./batch3/draft";
+export {
+  getReceptionistCustomer,
+  listOpenReceptionSlots,
+  listReceptionTurns,
+  liveReceptionistDecision,
+  publishReceptionistSlots,
+  receptionistSandboxPort,
+  receptionistTurn,
+  resetSandboxSends,
+  sandboxSendCount,
+} from "./batch3/receptionist/service";
+export { emptyFlow, greeting, slotLabel, stepFlow, summaryOf, wantsHuman } from "./batch3/receptionist/flow";
+export type { FlowState, ReceptionChannel, ReceptionPhase } from "./batch3/receptionist/flow";
+export type { ReceptionTurnResult } from "./batch3/receptionist/service";
+export {
+  QUICK_REPLIES,
+  DESK_CHANNELS,
+  DESK_STATUSES,
+  applyQuickReply,
+  approveDeskReply,
+  assignDeskThread,
+  draftDeskReply,
+  getDeskThread,
+  ingestDeskMessage,
+  listDeskThreads,
+  setDeskStatus,
+} from "./batch3/inbox/service";
+export type { DeskChannel, DeskMessage, DeskStatus, DeskThread, DeskThreadView } from "./batch3/inbox/service";
+export { completionBlocker, createCrewJob, getCrewJob, isSameLocalDay, listCrewToday, navigationLink, syncCrewOps, DEFAULT_CHECKLIST, CREW_STATUSES } from "./batch3/crew/service";
+export type { CrewJob, CrewJobView, CrewOp, CrewStatus } from "./batch3/crew/service";
+export {
+  MOCK_REVIEWS,
+  addCalendarBlock,
+  columnFor,
+  draftReviewReply,
+  importShopCsv,
+  listMockReviews,
+  listScaffoldStatus,
+  openWindows,
+  planShopCsv,
+  previewQuickBooks,
+  publishReviewReply,
+  scaffoldStatus,
+  syncCalendar,
+} from "./batch3/integrations/service";
+export type { BusyBlock, PlannedImport, ScaffoldProvider, ScaffoldStatus } from "./batch3/integrations/service";
 export { SmsRegistrationBlocked, attestSmsRegistration, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./speed/sms-registration";
 export type { RegistrationStatus, SendCheck } from "./speed/sms-registration";

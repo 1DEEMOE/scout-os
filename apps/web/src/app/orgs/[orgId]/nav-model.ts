@@ -16,6 +16,8 @@ export interface ShellData {
   /** True when the org's industry has an elite pack, unlocking the jobs workspace + dispatch board. */
   hasEliteJobs: boolean;
   waiting: number;
+  /** Batch 3. Absent or false keeps the links out of the shell. */
+  batch3?: { receptionist: boolean; inbox: boolean; crew: boolean; integrations: boolean };
   teammates: { id: string; name: string; active: boolean }[];
   routines: { id: string; name: string; kind: string }[];
   threads: { id: string; title: string }[];
@@ -72,6 +74,7 @@ export function primaryItems(d: ShellData): NavItem[] {
 /** Everything else, in collapsible groups behind "More". */
 export function moreGroups(d: ShellData): NavGroup[] {
   const scout = d.hasScout && !d.isViewer;
+  const flags = d.batch3 ?? { receptionist: false, inbox: false, crew: false, integrations: false };
   const routines: NavItem[] = [
     ...d.routines.map((r) => ({ href: r.kind === "morning_briefing" ? "/routines/briefing" : `/routines/${r.id}`, label: r.name, keywords: "routine" })),
     { href: "/routines", label: d.routines.length ? "All routines" : "Set up a routine", exact: true, keywords: "schedule automation briefing" },
@@ -87,6 +90,21 @@ export function moreGroups(d: ShellData): NavGroup[] {
               { href: "/jobs", label: "Jobs", keywords: "estimates quotes work orders pipeline" },
               { href: "/jobs/new", label: "New job", keywords: "intake estimate quote customer" },
               { href: "/dispatch", label: "Dispatch", keywords: "crew schedule assign day board" },
+            ],
+          },
+        ]
+      : []),
+    ...(flags.receptionist || flags.inbox || flags.crew || flags.integrations
+      ? [
+          {
+            id: "front-office",
+            title: "Front office",
+            icon: "work" as IconName,
+            items: [
+              ...(flags.receptionist ? [{ href: "/receptionist", label: "Receptionist", keywords: "calls texts intake sandbox" }] : []),
+              ...(flags.inbox ? [{ href: "/desk", label: "Desk inbox", keywords: "sms email threads replies" }] : []),
+              ...(flags.crew ? [{ href: "/crew", label: "Crew", keywords: "technician mobile jobs today" }] : []),
+              ...(flags.integrations ? [{ href: "/settings/integrations", label: "App connections", keywords: "accounting calendar reviews import spreadsheet" }] : []),
             ],
           },
         ]

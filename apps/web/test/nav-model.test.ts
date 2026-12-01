@@ -59,6 +59,12 @@ describe("navigation model", () => {
     expect(filterCommands(all, "qqqq")).toEqual([]);
     expect(filterCommands(all, "  ")).toHaveLength(all.length);
   });
+  it("keeps batch 3 out of the shell until a flag is on", () => {
+    const off = moreGroups(d()).flatMap((g) => g.items.map((i) => i.label));
+    for (const label of ["Receptionist", "Desk inbox", "Crew", "App connections"]) expect(off).not.toContain(label);
+    const on = moreGroups(d({ batch3: { receptionist: true, inbox: true, crew: true, integrations: true } })).flatMap((g) => g.items.map((i) => i.label));
+    for (const label of ["Receptionist", "Desk inbox", "Crew", "App connections"]) expect(on).toContain(label);
+  });
   it("active state: Today covers chat threads; anchors match their page", () => {
     const base = "/orgs/o1";
     const [today] = primaryItems(d());

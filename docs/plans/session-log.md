@@ -2,6 +2,10 @@
 
 Public product name as of 2026-11-30: **Nodwright**. Entries below keep the name in use on the day they were written.
 
+## Batch 3 — front office (2026-12-01)
+
+Branch `cursor/batch3-front-office-0f8a`. Four flags default off: receptionist, unified desk, crew PWA, integration scaffold. Persistence is `memory_records` until proposed SQL `0050`–`0053` is reviewed. No live Twilio, Anthropic, Intuit, or Google calls. See `docs/design/batch3-front-office.md`.
+
 ## Session 0 — Setup (2026-11-03)
 - Repo scaffold created from AD22 OMEGA v2.
 - CLAUDE.md and .cursor/rules/workforce-os.mdc hold identical rules (Part A) plus an REA usage boundary.
