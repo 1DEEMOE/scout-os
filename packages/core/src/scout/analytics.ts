@@ -83,8 +83,8 @@ export async function scoutAnalytics(input: { actorUserId: string; orgId: string
     ];
     const money: AnalyticsMetric[] = [
       { key: "revenue", label: "Paid invoices from handed-off people", value: revenue, unit: "cents", basis: "observed", note: "All time. Attribution unverified: they may have hired you anyway." },
-      { key: "ai_cost", label: "Scout AI cost", value: aiCostMicros, unit: "micros", basis: "observed", note: "From metered usage at the prices configured on this server. Scans use no model, so this is usually zero." },
-      { key: "data_cost", label: "Data and list cost", value: dataCostWindow, unit: "cents", basis: "customer-reported", note: dataCostMonthly === null ? "Not entered. Add it in Scout setup." : `Your monthly figure, scaled to ${days} days.` },
+      { key: "ai_cost", label: "Lead Finder AI cost", value: aiCostMicros, unit: "micros", basis: "observed", note: "From metered usage at the prices configured on this server. Scans use no model, so this is usually zero." },
+      { key: "data_cost", label: "Data and list cost", value: dataCostWindow, unit: "cents", basis: "customer-reported", note: dataCostMonthly === null ? "Not entered. Add it in Lead Finder setup." : `Your monthly figure, scaled to ${days} days.` },
       {
         key: "cost_per_opportunity", label: "Cost per handed-off opportunity", unit: "cents", basis: "estimated",
         value: opps && dataCostWindow !== null ? Math.round((dataCostWindow + aiCostMicros / 10_000) / opps) : null,

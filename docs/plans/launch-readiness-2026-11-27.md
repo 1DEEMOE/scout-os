@@ -11,7 +11,7 @@ Written by Claude acting as PM. Nothing here is independently verified; "locally
 
 ## Gates only the owner can clear (in order)
 1. **Read the SQL**: 0013–0019 (applied, unreviewed), 0020–0023 edits, 0028, 0029 (`sql-for-review/`). `pnpm check:sql-review` proves the folder matches the real files.
-2. **Render ownership**: `scout-os-db` lives in a different Render workspace from FLOW. Decide the home workspace before deploy.
+2. **Render ownership**: the existing database resource `scout-os-db` lives in a different Render workspace from FLOW. The blueprint now says `nodwright-db` / `nodwright-web` / `nodwright-worker`. Rename the existing resources before the first live deploy, or Render will create a second set. Decide the home workspace before deploy.
 3. **Backup, then staging deploy** per `docs/plans/staging-runbook.md`; set staging secrets yourself (Anthropic, Stripe, Google, SMTP). SMS stays in mock mode.
 4. **Live verification**: nothing has run against live Stripe/Google/email. One pilot customer is the real test.
 5. **Legal**: TCPA / CAN-SPAM / Google restricted scopes, trademark clearance on the product name, privacy policy and terms (counsel).
@@ -31,4 +31,4 @@ CI on the draft PR; fix anything it finds; then the three erasure findings.
 - Staging runbook updated (gates, 25 migrations, retention): `docs/plans/staging-runbook.md`
 - Pilot plan: `docs/plans/pilot-plan.md`
 - Legal drafts for counsel (not publishable): `docs/commercial/legal/`
-- Preliminary trademark look: `docs/commercial/legal/trademark-preliminary-search.md`. Finding: "Ascend Software" collides with existing Ascend Software, LLC marks (accounts-payable SaaS; business-automation software). "Scout" is internal only. Naming is the owner's call.
+- Preliminary trademark look: `docs/commercial/legal/trademark-preliminary-search.md`. Finding: "Ascend Software" collides with existing Ascend Software, LLC marks (accounts-payable SaaS; business-automation software). The public name is now **Nodwright** (wordmark `nodwright`). Clearance for Nodwright is still pending.

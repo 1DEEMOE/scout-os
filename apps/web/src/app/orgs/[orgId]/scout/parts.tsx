@@ -16,7 +16,7 @@ const SYSTEM_ACTORS: Record<string, string> = {
 
 /** A person's name for user ids; a plain label for system and agent actors. */
 export function actorName(names: Map<string, string>, type: string, id: string): string {
-  if (type === "agent") return "Scout agent";
+  if (type === "agent") return "Lead Finder";
   if (type === "system") return SYSTEM_ACTORS[id] ?? "System";
   return names.get(id) ?? SYSTEM_ACTORS[id] ?? "Former member";
 }
@@ -37,14 +37,14 @@ export function StageBadge({ stage }: { stage: string }) {
 /** Demo rows are labelled everywhere they appear (directive §13). */
 export function DemoBadge() {
   return (
-    <span title="Sample data for trying Scout. Not a real finding.">
+    <span title="Sample data for trying Lead Finder. Not a real finding.">
       <Badge tone="warn">DEMO</Badge>
     </span>
   );
 }
 
 const BASIS: Record<string, { label: string; tone: "muted" | "accent" | "warn"; title: string }> = {
-  observed: { label: "Observed", tone: "accent", title: "Counted from records in Ascend Software." },
+  observed: { label: "Observed", tone: "accent", title: "Counted from records in Nodwright." },
   "customer-reported": { label: "Customer-reported", tone: "warn", title: "A number you typed in. Not checked." },
   estimated: { label: "Estimated", tone: "muted", title: "Calculated from numbers you typed in. Not a measurement." },
 };
@@ -112,13 +112,13 @@ export function ScoreTable({ score, breakdown }: { score: number; breakdown: Rec
 
 export function UpgradeNotice({ orgId, planLabel }: { orgId: string; planLabel: string }) {
   return (
-    <Card title="Scout lead intelligence">
+    <Card title="Lead Finder">
       <div className="flex flex-col gap-3 text-sm">
         <p>
-          Scout matches your own customer and prospect records against public NOAA storm reports in the area you serve, scores each match with
+          Lead Finder matches your own customer and prospect records against public NOAA storm reports in the area you serve, scores each match with
           rules you can read, and explains why. It never contacts anyone on its own.
         </p>
-        <p className="text-muted">It isn&apos;t included in the {planLabel} plan. It&apos;s part of Scout Pro and Enterprise.</p>
+        <p className="text-muted">It isn&apos;t included in the {planLabel} plan. It&apos;s part of Pro and Enterprise.</p>
         <a href={`/orgs/${orgId}/billing`} className="self-start underline">See plans in Billing</a>
       </div>
     </Card>
@@ -134,7 +134,7 @@ export function ScoutTabs({ orgId, active, role }: { orgId: string; active: "fee
     ["setup", "Setup", "/setup"],
   ];
   return (
-    <nav aria-label="Scout" className="mb-4 flex flex-wrap gap-2 text-sm">
+    <nav aria-label="Lead Finder" className="mb-4 flex flex-wrap gap-2 text-sm">
       {items.map(([k, label, href]) => (
         <a key={k} href={`/orgs/${orgId}/scout${href}`} aria-current={active === k ? "page" : undefined}
           className={`rounded-md border px-3 py-1 ${active === k ? "border-accent font-medium text-accent" : "border-line text-muted hover:text-ink"}`}>

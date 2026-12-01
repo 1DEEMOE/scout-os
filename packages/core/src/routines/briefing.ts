@@ -66,7 +66,7 @@ const SOURCE_LABELS: Record<string, string> = {
   opportunities_scored: "Scored leads",
   conversations_unanswered: "Unanswered leads",
   crm_records_stalled: "Stalled deals",
-  opportunities_stalled: "Stalled Scout jobs",
+  opportunities_stalled: "Stalled Lead Finder jobs",
   opportunities_follow_up: "Follow-ups due",
   conversations_drafts: "Draft replies",
   invoices_overdue: "Overdue invoices",
@@ -166,11 +166,11 @@ export async function buildMorningBriefing(
   // 1. Storm signals + scored prospects (Scout). Plan and profile gate the section, loudly.
   const ent = await entitlementsIn(tx, tenantId);
   if (!ent.plan.features.includes("scout")) {
-    sections.push({ key: "storm_signals", title: "Storm signals and top prospects", status: "unavailable", reason: `Scout isn't included in the ${ent.plan.label} plan.`, count: 0, items: [], sources: [] });
+    sections.push({ key: "storm_signals", title: "Storm signals and top prospects", status: "unavailable", reason: `Lead Finder isn't included in the ${ent.plan.label} plan.`, count: 0, items: [], sources: [] });
   } else {
     const profile = await read("business_profiles");
     if (profile[0]?.status !== "reviewed") {
-      sections.push({ key: "storm_signals", title: "Storm signals and top prospects", status: "unavailable", reason: "Scout's business profile hasn't been reviewed yet, so prospects aren't scored.", count: 0, items: [], sources: ["business_profiles"] });
+      sections.push({ key: "storm_signals", title: "Storm signals and top prospects", status: "unavailable", reason: "Lead Finder's business profile hasn't been reviewed yet, so prospects aren't scored.", count: 0, items: [], sources: ["business_profiles"] });
     } else {
       const sig = await read("signal_observations");
       const opps = await read("opportunities_scored");
@@ -196,7 +196,7 @@ export async function buildMorningBriefing(
     key: "stalled_deals", title: `Deals with no movement for ${STALE_DAYS}+ days`, status: "ok", count: deals.length + stalledOpps.length,
     items: cap([
       ...deals.map((d) => ({ label: String(d.name), detail: `stage ${d.stage} · last synced ${day(d.synced_at)}`, href: `${b}/sales` })),
-      ...stalledOpps.map((o) => ({ label: `${o.name ?? "Scout opportunity"} · score ${o.score}`, detail: `${o.stage} since ${day(o.updated_at)}`, href: `${b}/scout/opportunities/${o.id}` })),
+      ...stalledOpps.map((o) => ({ label: `${o.name ?? "Lead Finder opportunity"} · score ${o.score}`, detail: `${o.stage} since ${day(o.updated_at)}`, href: `${b}/scout/opportunities/${o.id}` })),
     ]),
     sources: ["crm_records_stalled", "opportunities_stalled"],
   });

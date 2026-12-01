@@ -166,7 +166,7 @@ if (DEMO) {
 }
 
 console.log(`
-Setup complete. Start Ascend Software locally:
+Setup complete. Start Nodwright locally:
 
   pnpm --filter @wos/web dev        → http://localhost:3000
   pnpm --filter @wos/web worker     → routines, storm sync, recovery (2nd terminal)

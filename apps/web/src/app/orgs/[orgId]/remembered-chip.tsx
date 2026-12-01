@@ -1,7 +1,7 @@
 "use client";
 import { ActionButton } from "../../actions";
 
-/** In-chat chip for a fact Scout just stored. Undo calls the real forget action. */
+/** In-chat chip for a fact Nodwright just stored. Undo calls the real forget action. */
 export function RememberedChip({ orgId, memoryId, text }: { orgId: string; memoryId: string; text: string }) {
   return (
     <p className="flex flex-wrap items-center gap-2">

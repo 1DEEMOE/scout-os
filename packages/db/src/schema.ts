@@ -414,7 +414,7 @@ export const chatDelegations = pgTable("chat_delegations", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
-// ---------- Ascend Software: entitlements ----------
+// ---------- Nodwright: entitlements ----------
 
 export const usageCounters = pgTable(
   "usage_counters",
@@ -428,7 +428,7 @@ export const usageCounters = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.metric, t.period] })],
 );
 
-// ---------- Ascend Software: lead intelligence (migration 0011) ----------
+// ---------- Nodwright: lead intelligence (migration 0011) ----------
 
 export const OPPORTUNITY_STAGES = ["prospect", "engaged", "qualified", "opportunity", "disqualified"] as const;
 export type OpportunityStage = (typeof OPPORTUNITY_STAGES)[number];

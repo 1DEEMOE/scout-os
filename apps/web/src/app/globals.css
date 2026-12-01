@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/schibsted-grotesk";
 
 /* Desktop icon rail: set on <html data-rail="1"> before first paint (NAV_BOOT), so it never flashes. */
 @custom-variant rail {
@@ -11,38 +10,40 @@
 }
 
 /*
- * Scout OS design tokens. Signature palette: Nova.
- * Cool paper, an ink navigation bar, and a violet accent.
- * The violet-to-coral gradient is only for primary fills (.accent-fill).
- * Body text, badges, meters, and charts stay solid. Body ink on paper is >= 7:1.
+ * Nodwright design tokens. Signature palette: The Signal.
+ * Paper #F7F6F2, emerald black #0B1F17, white, and signal lime #B6F03C.
+ * Lime is the dot and a dark-surface accent only. It is never text on paper,
+ * white, or the soft tint (that pair is about 1.4:1). Light-mode accent text
+ * is a deep green. Body ink on paper is >= 7:1.
  * Checked by apps/web/test/contrast.test.ts.
  * Theme: data-theme="light" | "dark" on <html>, or follow the system when unset.
  * Reading size: data-text="large" | "larger" (default is 18px).
  * Industry: data-accent shifts only the accent. Status still has words.
+ * --color-signal is not a Tailwind text color on purpose.
  */
 @theme {
-  --color-paper: #f7f6f8;
+  --color-paper: #f7f6f2;
   --color-surface: #ffffff;
-  --color-soft: #ece7f1;
-  --color-ink: #16141c;
-  --color-muted: #4a4458;
-  --color-line: #ddd6e6;
-  --color-accent: #6d28d9;
-  --color-accent-soft: #f3e9ff;
+  --color-soft: #e6eee6;
+  --color-ink: #0b1f17;
+  --color-muted: #3c5146;
+  --color-line: #d5e0d6;
+  --color-accent: #0f5132;
+  --color-accent-soft: #e4f2d8;
   --color-on-accent: #ffffff;
-  --color-accent-from: #6d28d9;
-  --color-accent-to: #e11d48;
-  --color-danger: #b42318;
+  --color-accent-from: #0f5132;
+  --color-accent-to: #146b42;
+  --color-danger: #9f1239;
   --color-warn: #8a4b00;
   --color-caution: #9a3412;
-  --color-chrome: #14121a;
-  --color-chrome-ink: #f7f4fb;
-  --color-chrome-muted: #d4cce0;
-  --color-chrome-accent: #e879f9;
-  --color-chrome-soft: #2a2434;
-  --color-chrome-line: #3a3348;
+  --color-chrome: #0b1f17;
+  --color-chrome-ink: #ffffff;
+  --color-chrome-muted: #d5e2d8;
+  --color-chrome-accent: #b6f03c;
+  --color-chrome-soft: #163328;
+  --color-chrome-line: #2a4a3c;
 
-  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* Type scale. Body is the root (18px+). Small never drops under 16px. */
   --text-xs: 1rem;
@@ -63,59 +64,64 @@
   --radius-card: 1.5rem;
   --radius-control: 0.875rem;
 
-  --shadow-raised: 0 1px 2px rgb(22 20 28 / 0.06), 0 12px 28px -14px rgb(22 20 28 / 0.16);
+  --shadow-raised: 0 1px 2px rgb(11 31 23 / 0.06), 0 12px 28px -14px rgb(11 31 23 / 0.16);
 
   --ease-calm: cubic-bezier(0.2, 0.7, 0.2, 1);
   --motion-rise: 220ms;
 }
 
+:root {
+  /* Signal lime. Fills and the logo dot only — never a text color on a light surface. */
+  --color-signal: #b6f03c;
+}
+
 :root[data-theme="dark"] {
-  --color-paper: #100e14;
-  --color-surface: #1a1622;
-  --color-soft: #2a2436;
-  --color-ink: #f6f3fb;
-  --color-muted: #d0c6de;
-  --color-line: #3a3348;
-  --color-accent: #c4b5fd;
-  --color-accent-soft: #342848;
-  --color-on-accent: #1a0a14;
-  --color-accent-from: #c4b5fd;
-  --color-accent-to: #fda4af;
+  --color-paper: #0b1f17;
+  --color-surface: #12281f;
+  --color-soft: #1a3328;
+  --color-ink: #f7f6f2;
+  --color-muted: #d5e2d8;
+  --color-line: #2a4a3c;
+  --color-accent: #b6f03c;
+  --color-accent-soft: #243816;
+  --color-on-accent: #0b1f17;
+  --color-accent-from: #b6f03c;
+  --color-accent-to: #c6f56a;
   --color-danger: #ffb4a8;
   --color-warn: #f0c36a;
   --color-caution: #f5b48a;
-  --color-chrome: #100e14;
-  --color-chrome-ink: #f6f3fb;
-  --color-chrome-muted: #d0c6de;
-  --color-chrome-accent: #e879f9;
-  --color-chrome-soft: #2a2436;
-  --color-chrome-line: #3a3348;
+  --color-chrome: #0b1f17;
+  --color-chrome-ink: #ffffff;
+  --color-chrome-muted: #d5e2d8;
+  --color-chrome-accent: #b6f03c;
+  --color-chrome-soft: #163328;
+  --color-chrome-line: #2a4a3c;
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-paper: #100e14;
-    --color-surface: #1a1622;
-    --color-soft: #2a2436;
-    --color-ink: #f6f3fb;
-    --color-muted: #d0c6de;
-    --color-line: #3a3348;
-    --color-accent: #c4b5fd;
-    --color-accent-soft: #342848;
-    --color-on-accent: #1a0a14;
-    --color-accent-from: #c4b5fd;
-    --color-accent-to: #fda4af;
+    --color-paper: #0b1f17;
+    --color-surface: #12281f;
+    --color-soft: #1a3328;
+    --color-ink: #f7f6f2;
+    --color-muted: #d5e2d8;
+    --color-line: #2a4a3c;
+    --color-accent: #b6f03c;
+    --color-accent-soft: #243816;
+    --color-on-accent: #0b1f17;
+    --color-accent-from: #b6f03c;
+    --color-accent-to: #c6f56a;
     --color-danger: #ffb4a8;
     --color-warn: #f0c36a;
     --color-caution: #f5b48a;
-    --color-chrome: #100e14;
-    --color-chrome-ink: #f6f3fb;
-    --color-chrome-muted: #d0c6de;
-    --color-chrome-accent: #e879f9;
-    --color-chrome-soft: #2a2436;
-    --color-chrome-line: #3a3348;
+    --color-chrome: #0b1f17;
+    --color-chrome-ink: #ffffff;
+    --color-chrome-muted: #d5e2d8;
+    --color-chrome-accent: #b6f03c;
+    --color-chrome-soft: #163328;
+    --color-chrome-line: #2a4a3c;
     --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
     color-scheme: dark;
   }
@@ -258,6 +264,15 @@ p {
 }
 :root[data-rail="1"] {
   --sidebar-w: 5.25rem;
+}
+
+.mark-on-light { display: block; }
+.mark-on-dark { display: none; }
+:root[data-theme="dark"] .mark-on-light { display: none; }
+:root[data-theme="dark"] .mark-on-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mark-on-light { display: none; }
+  :root:not([data-theme="light"]) .mark-on-dark { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {

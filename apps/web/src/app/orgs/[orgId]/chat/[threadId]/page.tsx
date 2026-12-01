@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 /** Hand-offs that may still change without anyone acting. Waiting on a person isn't "running". */
 const RUNNING = ["REQUESTED", "CLASSIFIED", "PLANNED", "POLICY_CHECKED", "ASSIGNED", "EXECUTING", "VERIFYING", "RETRY_SCHEDULED"];
 
-const TEAMMATE: Record<string, string> = { inbox: "Inbox", sales: "Pipeline", finance: "Billing", scout: "Scout", scheduling: "Scheduling", reporting: "Analyst", orchestrator: "Coordinator" };
+const TEAMMATE: Record<string, string> = { inbox: "Inbox", sales: "Pipeline", finance: "Billing", scout: "Lead Finder", scheduling: "Scheduling", reporting: "Analyst", orchestrator: "Coordinator" };
 
 function parseRemembered(content: string): { memoryId: string; text: string } | null {
   const match = /^\[\[kimi:remembered:([0-9a-f-]{36})\]\]Remembered: ([\s\S]+)$/.exec(content);
@@ -98,7 +98,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ orgId: 
 
       {org.role !== "viewer" ? (
         <div className="sticky bottom-24 z-10 mt-12 bg-gradient-to-t from-paper from-70% to-transparent pt-6 lg:bottom-6">
-          <Composer orgId={orgId} threadId={threadId} disabledReason={pause.paused ? "Agents are paused, so Scout won't hand anything off until an owner resumes them." : undefined} />
+          <Composer orgId={orgId} threadId={threadId} disabledReason={pause.paused ? "Agents are paused, so Nodwright won't hand anything off until an owner resumes them." : undefined} />
         </div>
       ) : (
         <p className="mt-12 text-muted">You have view-only access to this conversation.</p>

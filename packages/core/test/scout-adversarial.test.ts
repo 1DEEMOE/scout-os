@@ -106,7 +106,7 @@ describe("consent gate", () => {
     expect(await withTenant(A, (tx) => checkEmailAllowed(tx, ["ok@example.test", "ana@example.test"]))).toMatchObject({ allowed: false });
   });
 
-  it("a Scout prospect without permission is blocked whatever the casing", async () => {
+  it("a Lead Finder prospect without permission is blocked whatever the casing", async () => {
     await readyOrg(A, "alice", "name,email,county,state,lat,lon\nAna,Ana@Example.test,Dallas,TX,32.95,-96.75\n");
     expect(await withTenant(A, (tx) => checkEmailAllowed(tx, ["ANA@example.TEST"]))).toMatchObject({ allowed: false, reason: "no_permission" });
   });
@@ -148,7 +148,7 @@ describe("quota races", () => {
   it("concurrent imports can't exceed the monthly row allowance together", async () => {
     process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
       { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
-      { id: "scout_pro", label: "Scout Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 5 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 5 } },
     ]);
     resetPlanCatalogCache();
     try {
@@ -227,7 +227,7 @@ describe("phase 9 checklist extras", () => {
 });
 
 describe("phase 9 kill switch + tier rules", () => {
-  it("while agents are paused, a queued Scout scan does not advance", async () => {
+  it("while agents are paused, a queued Lead Finder scan does not advance", async () => {
     const { requestScan, setAgentsPaused, runTask } = await import("../src/index");
     await saveBusinessProfile({ actorUserId: "alice", orgId: A, profile: { vertical: "roofing", services: [], serviceArea: { states: ["TX"], counties: [], center: null } } });
     await reviewBusinessProfile({ actorUserId: "alice", orgId: A });

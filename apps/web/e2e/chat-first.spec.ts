@@ -33,7 +33,7 @@ async function expectAccessible(page: Page, where: string) {
 
 const base = () => `/orgs/${seed.orgId}`;
 
-test.describe("chat-first Ascend Software", () => {
+test.describe("chat-first Nodwright", () => {
   test("Today is a conversation: briefing as a message, approvals inline, a composer that starts a thread", async ({ page }) => {
     test.setTimeout(120_000);
     const errors: string[] = [];
@@ -43,7 +43,7 @@ test.describe("chat-first Ascend Software", () => {
     await page.goto(base());
 
     await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-    const transcript = page.getByRole("list", { name: "Today with Scout" });
+    const transcript = page.getByRole("list", { name: "Today with Nodwright" });
     await expect(transcript).toBeVisible();
     // The briefing is a Scout message (set up, or the offer to set it up).
     await expect(transcript.locator("#briefing")).toContainText(/briefing/i);
@@ -63,8 +63,8 @@ test.describe("chat-first Ascend Software", () => {
 
     // Suggestion chips fill the composer; Enter sends and opens the new thread.
     await page.getByRole("button", { name: "What needs my attention today?" }).click();
-    await expect(page.getByLabel("Ask Scout to do something")).toHaveValue("What needs my attention today?");
-    await page.getByLabel("Ask Scout to do something").press("Enter");
+    await expect(page.getByLabel("Ask Nodwright to do something")).toHaveValue("What needs my attention today?");
+    await page.getByLabel("Ask Nodwright to do something").press("Enter");
     await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: "What needs my attention today?" })).toBeVisible();
     const convo = page.getByRole("list", { name: "Conversation" });
@@ -80,7 +80,7 @@ test.describe("chat-first Ascend Software", () => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await signIn(page);
     await page.goto(`/orgs/${seed.scoutOrgId}`);
-    const transcript = page.getByRole("list", { name: "Today with Scout" });
+    const transcript = page.getByRole("list", { name: "Today with Nodwright" });
     const first = transcript.locator(":scope > li").first();
     await expect(first).toHaveAttribute("id", "briefing");
     await expect(first).toContainText("Here's your briefing.");
@@ -104,7 +104,7 @@ test.describe("chat-first Ascend Software", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
     await page.goto(base());
-    const transcript = page.getByRole("list", { name: "Today with Scout" });
+    const transcript = page.getByRole("list", { name: "Today with Nodwright" });
     // Briefing first; at most two approval cards before "Show N more".
     await expect(transcript.locator(":scope > li").first()).toHaveAttribute("id", "briefing");
     const shown = transcript.getByRole("article", { name: /^Approval:/ });
@@ -167,7 +167,7 @@ test.describe("chat-first Ascend Software", () => {
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bg).toBe("rgb(16, 14, 20)");
+    expect(bg).toBe("rgb(11, 31, 23)");
     await page.reload();
     // Applied before first paint by the inline boot script, so no light flash.
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -187,7 +187,7 @@ test.describe("chat-first Ascend Software", () => {
     const page = await ctx.newPage();
     await page.goto("/sign-in");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bg).toBe("rgb(16, 14, 20)");
+    expect(bg).toBe("rgb(11, 31, 23)");
     await expectAccessible(page, "sign-in (system dark)");
     await ctx.close();
   });
@@ -217,7 +217,7 @@ test.describe("chat-first Ascend Software", () => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await signIn(page);
     await page.goto(base());
-    const box = page.getByLabel("Ask Scout to do something");
+    const box = page.getByLabel("Ask Nodwright to do something");
     for (let i = 0; i < 60; i++) {
       await page.keyboard.press("Tab");
       if (await box.evaluate((el) => el === document.activeElement)) break;

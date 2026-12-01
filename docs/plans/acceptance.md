@@ -320,7 +320,7 @@ Not live-verified: retrieving SPC files from the internet (network blocked here)
 Commands: `pnpm lint` clean; `pnpm typecheck` clean; `pnpm test` 25 files / 320 tests passed.
 
 `packages/core/test/scout-flow.test.ts` (14 tests, real engine path with FakeMail/FakeCrm MOCK providers):
-- Reviewing the profile creates the Scout agent; a scan is a task with a direct plan (no model), run by the task engine, audited as the Scout agent.
+- Reviewing the profile creates the Lead Finder; a scan is a task with a direct plan (no model), run by the task engine, audited as the Lead Finder.
 - Scan refused until the profile is reviewed.
 - **Downgrade after queueing:** the queued scan fails at execution with the plan message, writes no opportunities, and the refusal is audited as the agent.
 - Lifecycle: stages can't be skipped (qualify from prospect, hand off from engaged → CONFLICT); engagement needs evidence; qualification needs every checklist answer; disqualify needs a reason and is final; history records from/to/actor/evidence.

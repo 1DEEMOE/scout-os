@@ -1,5 +1,7 @@
 # Trademark: preliminary look at public records (not a clearance opinion)
 
+**Update 2026-11-30.** The public product name is now **Nodwright** (lowercase wordmark `nodwright`). "Ascend Software" was dropped because of the collision below. "Scout OS" was dropped because of trademark flags, and the lead-finding employee is labeled Lead Finder rather than Scout. Clearance for Nodwright is still pending. This note is not that clearance.
+
 By Claude on 2026-11-27, from web searches of public trademark listings (mostly Justia mirrors of USPTO data, which can lag). **This is not a search of the USPTO database and not legal advice.** A real clearance needs an attorney using USPTO TESS/TSDR plus common-law and state searches.
 
 ## Name in use

@@ -45,7 +45,7 @@ export function approvalCard(input: {
   const excluded = input.tier >= 2 || badges.includes("money") || badges.includes("can't be undone");
   const background = isBackgroundActor(input.requestedBy);
   return {
-    line: input.summary.trim() || "Scout wants to take an action",
+    line: input.summary.trim() || "Nodwright wants to take an action",
     facts: [
       { label: "What", value: input.toolName },
       { label: "Who", value: input.who || "your business" },

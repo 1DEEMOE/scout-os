@@ -1,5 +1,7 @@
 # Session Log
 
+Public product name as of 2026-11-30: **Nodwright**. Entries below keep the name in use on the day they were written.
+
 ## Session 0 — Setup (2026-11-03)
 - Repo scaffold created from AD22 OMEGA v2.
 - CLAUDE.md and .cursor/rules/workforce-os.mdc hold identical rules (Part A) plus an REA usage boundary.

@@ -1,5 +1,7 @@
 # Scout OS — hardening pass, 2026-11-05 (branch `enhance/9-10`)
 
+Historical. The public name is now Nodwright. This note keeps the name used when it was written.
+
 **SELF-ASSESSMENT.** Not an independent review. Base: `main` @ `77b391f` (main-next @ fbfe780). Method: fresh clone, full verified-command baseline, then a read of every unauthenticated surface, the deploy config, the email path and the front desk.
 
 ## Baseline as pushed

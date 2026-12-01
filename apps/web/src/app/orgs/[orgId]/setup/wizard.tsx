@@ -139,7 +139,7 @@ export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; ini
           </div>
           <div className="flex flex-col gap-2 rounded-md border border-line p-4">
             <div className="font-medium">Other / custom</div>
-            <p className="text-sm text-muted">Describe the business. Scout starts from the closest pack.</p>
+            <p className="text-sm text-muted">Describe the business. Nodwright starts from the closest pack.</p>
             <input className={inputCls} value={customTrade} onChange={(e) => setCustomTrade(e.target.value)} maxLength={200} placeholder="Mobile dog wash" />
             <button
               type="button"

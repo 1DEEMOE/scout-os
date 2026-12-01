@@ -106,7 +106,7 @@ export function ProfileForm({ orgId, profile, suggestedServices, canEdit }: { or
         <p className="mt-2 text-xs text-muted">The two dollar figures are yours. Analytics labels anything calculated from them as Customer-reported or Estimated.</p>
       </details>
       <ErrorText message={error} />
-      {saved && !error && <p role="status" className="text-sm text-accent">Saved as a draft. Review it below before Scout uses it.</p>}
+      {saved && !error && <p role="status" className="text-sm text-accent">Saved as a draft. Review it below before Lead Finder uses it.</p>}
       {canEdit && <button disabled={busy} className={`${buttonCls} self-start`}>{busy ? "Saving…" : "Save profile"}</button>}
     </form>
   );
@@ -198,7 +198,7 @@ export function ProspectImportForm({ orgId }: { orgId: string }) {
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input name="attest" type="checkbox" required className="mt-1" />
-        <span>I confirm we have the right to use this list for this purpose. Having someone&apos;s contact details doesn&apos;t mean they agreed to be contacted; Scout won&apos;t email anyone without a recorded permission.</span>
+        <span>I confirm we have the right to use this list for this purpose. Having someone&apos;s contact details doesn&apos;t mean they agreed to be contacted; Lead Finder won&apos;t email anyone without a recorded permission.</span>
       </label>
       <ErrorText message={fileError ?? error} />
       {result && (

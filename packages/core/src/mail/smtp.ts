@@ -6,7 +6,8 @@ import type { MailSender, OutboundMail } from "./sender";
  * Real platform email over SMTP (password resets, invitations, verification).
  * Provider-neutral: Postmark, SES, Resend, Mailgun and Google Workspace all
  * accept SMTP. Configure with SMTP_URL (smtps://user:pass@host:465 or
- * smtp://user:pass@host:587) and MAIL_FROM ("Ascend Software <no-reply@yourdomain>").
+ * smtp://user:pass@host:587) and MAIL_FROM ("Nodwright <hello@nodwright.com>").
+ * nodwright.com is not purchased yet; that address is a placeholder.
  *
  * UNVERIFIED against a live provider in this repository: covered by tests
  * through nodemailer's stream transport, not by a real send.
@@ -30,7 +31,7 @@ export class SmtpMailSender implements MailSender {
   }
 
   async send(mail: OutboundMail): Promise<{ id: string }> {
-    const info = (await this.transport.sendMail({ from: this.from, to: mail.to, subject: mail.subject, text: mail.text })) as { messageId?: string };
+    const info = (await this.transport.sendMail({ from: this.from, to: mail.to, subject: mail.subject, text: mail.text, ...(mail.html ? { html: mail.html } : {}) })) as { messageId?: string };
     // Subject only: recipients are personal data and bodies hold one-time links.
     logger.info({ mail: { subject: mail.subject, provider: "smtp" } }, "platform email sent");
     return { id: info.messageId ?? "smtp" };

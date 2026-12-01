@@ -38,7 +38,7 @@ export async function loadScoutDemo(input: { actorUserId: string; orgId: string 
   } });
   await reviewBusinessProfile(input);
   await uploadStormReports({ ...input, csv: spc, reportDay: day, demo: true });
-  await importProspects({ ...input, csv: prospects, label: "Sample homeowners", usageRights: "Invented sample records for trying Scout. Not real people.", attest: true, demo: true });
+  await importProspects({ ...input, csv: prospects, label: "Sample homeowners", usageRights: "Invented sample records for trying Lead Finder. Not real people.", attest: true, demo: true });
   await recordPermission({ ...input, email: "james.okafor@example.test", basis: "existing_customer", evidence: "DEMO: gutter repair customer in 2024" });
   const scan = await withTenant(input.orgId, (tx) => runScoutScan(tx, input.orgId, { type: "system", id: "demo" }));
   const james = (await listOpportunities(input)).find((o) => o.prospect.name === "James Okafor");

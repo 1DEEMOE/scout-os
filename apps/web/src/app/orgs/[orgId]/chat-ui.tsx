@@ -5,13 +5,12 @@ import { MockBadge, NeedOkBadge, TIER_RAIL, When } from "../../ui";
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Scout's small mark beside its messages (original geometry; no third-party assets). */
+/** Signal mark beside Nodwright's messages. The SVG is the approved kit asset. */
 function ScoutGlyph() {
   return (
-    <span aria-hidden className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
-      <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor">
-        <path d="M10 2.5 12.2 10 10 17.5 7.8 10Z" />
-      </svg>
+    <span aria-hidden className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center">
+      <img src="/brand/mark-dark.svg" alt="" className="mark-on-light h-7 w-auto" />
+      <img src="/brand/mark.svg" alt="" className="mark-on-dark h-7 w-auto" />
     </span>
   );
 }
@@ -26,7 +25,7 @@ export function ScoutMessage({ title, children, at, mock, id }: { title?: React.
       <ScoutGlyph />
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-muted">
-          <span className="font-medium text-ink">Scout</span>
+          <span className="font-medium text-ink">Nodwright</span>
           {mock && <MockBadge />}
           {at && <When date={at} />}
         </div>

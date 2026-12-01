@@ -1,4 +1,7 @@
-# Scout OS on Render.
+# Nodwright on Render.
+# Renaming these services or the database in this file does not rename resources
+# that already exist. Do that in the Render dashboard before the first live
+# deploy, or Render will create new services and a new database.
 # Does not run database migrations. Apply packages/db/migrations (0001–0023)
 # with DATABASE_URL_OWNER after a backup (docs/plans/staging-runbook.md).
 # 0024–0027 are unreviewed proposals in packages/db/proposed/ and are never
@@ -16,15 +19,15 @@ previews:
   generation: "off"
 
 databases:
-  - name: scout-os-db
+  - name: nodwright-db
     plan: 0.1c-256mb
     postgresMajorVersion: "17"
     region: oregon
-    databaseName: scout_os
+    databaseName: nodwright
     diskSizeGB: 1
 
 envVarGroups:
-  - name: scout-os-shared
+  - name: nodwright-shared
     envVars:
       - key: NODE_VERSION
         value: "22"
@@ -53,7 +56,7 @@ envVarGroups:
 
 services:
   - type: web
-    name: scout-os-web
+    name: nodwright-web
     runtime: node
     plan: 0.5c-512mb
     region: oregon
@@ -62,7 +65,7 @@ services:
     buildCommand: corepack enable && corepack prepare pnpm@10.28.0 --activate && pnpm install --frozen-lockfile && pnpm --filter @wos/web build
     startCommand: pnpm --filter @wos/web start
     envVars:
-      - fromGroup: scout-os-shared
+      - fromGroup: nodwright-shared
       # app_user connection string (NOT the database's default connectionString).
       - key: DATABASE_URL
         sync: false
@@ -70,7 +73,7 @@ services:
       # policy (migration 0019), so the web process holds no cross-tenant credential.
       - key: BETTER_AUTH_URL
         fromService:
-          name: scout-os-web
+          name: nodwright-web
           type: web
           envVarKey: RENDER_EXTERNAL_URL
       - key: ANTHROPIC_API_KEY
@@ -92,7 +95,7 @@ services:
         sync: false
 
   - type: worker
-    name: scout-os-worker
+    name: nodwright-worker
     runtime: node
     plan: 0.5c-512mb
     region: oregon
@@ -100,7 +103,7 @@ services:
     buildCommand: corepack enable && corepack prepare pnpm@10.28.0 --activate && pnpm install --frozen-lockfile
     startCommand: pnpm --filter @wos/web worker
     envVars:
-      - fromGroup: scout-os-shared
+      - fromGroup: nodwright-shared
       # app_user connection string, as for the web service.
       - key: DATABASE_URL
         sync: false

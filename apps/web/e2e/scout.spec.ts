@@ -33,7 +33,7 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
 
   // Feed
   await page.goto(`${base}/scout`);
-  await expect(page.getByRole("heading", { level: 1, name: "Scout" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Maria Alvarez" })).toBeVisible();
   await expect(page.locator("table").getByText("DEMO").first()).toBeVisible();
   await expect(page.locator("table").getByText("Prospect · not contacted").first()).toBeVisible();
@@ -72,7 +72,7 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
   await shot("signals");
 
   await page.goto(`${base}/scout/setup`);
-  await expect(page.getByRole("heading", { level: 1, name: "Scout setup" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder setup" })).toBeVisible();
   await expect(page.getByText("reviewed", { exact: true })).toBeVisible();
   await expect(page.getByText(/Sample homeowners \(DEMO\)/)).toBeVisible();
   await shot("setup");
@@ -91,8 +91,8 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
 
   // Billing shows Scout allowances on this plan
   await page.goto(`${base}/billing`);
-  await expect(page.getByText("Plan: Scout Pro")).toBeVisible();
-  await expect(page.getByText("New Scout opportunities this month")).toBeVisible();
+  await expect(page.getByText("Plan: Pro")).toBeVisible();
+  await expect(page.getByText("New Lead Finder opportunities this month")).toBeVisible();
 
   // The other org (Starter) gets an upgrade notice, not data
   await page.goto(`/orgs/${seed.orgId}/scout`);
@@ -107,7 +107,7 @@ test("a phone-width feed has no horizontal page scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "sam@e2e.test");
   await page.goto(`/orgs/${seed.scoutOrgId}/scout`);
-  await expect(page.getByRole("heading", { level: 1, name: "Scout" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
   await expect(page.getByRole("list").getByText("DEMO").first()).toBeVisible(); // phone layout shows cards, not the table
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

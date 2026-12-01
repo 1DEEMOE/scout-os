@@ -46,7 +46,7 @@ await runTask(orgId, email.taskId);
 await runTask(orgId, del.taskId);
 await runTask(orgId, own.taskId);
 
-// A second org on Scout Pro with labelled DEMO data for the Scout pages.
+// A second org on Pro with labelled DEMO data for the Scout pages.
 const scout = await createOrg({ actorUserId: userId, name: "E2E Roofing (synthetic)" });
 await inviteMember({ actorUserId: userId, orgId: scout.orgId, email: "sam@e2e.test", role: "member" });
 await inviteMember({ actorUserId: userId, orgId: scout.orgId, email: "viewer@e2e.test", role: "viewer" });

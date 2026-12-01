@@ -64,7 +64,7 @@ export function primaryItems(d: ShellData): NavItem[] {
     { href: "/tasks", label: "Work", icon: "work", keywords: "jobs tasks" },
     { href: "/sales", label: "Customers", icon: "customers", keywords: "deals contacts crm" },
     scout
-      ? { href: "/scout", label: "Scout", icon: "scout", keywords: "leads opportunities prospects" }
+      ? { href: "/scout", label: "Lead Finder", icon: "scout", keywords: "leads opportunities prospects" }
       : { href: "/inbox", label: "Leads", icon: "leads", keywords: "inbox email" },
   ];
 }
@@ -128,13 +128,13 @@ export function moreGroups(d: ShellData): NavGroup[] {
         { href: "/settings/front-desk", label: "Front desk", keywords: "booking link appointments" },
         ...(scout
           ? [
-              { href: "/scout/setup", label: "Scout setup", keywords: "service area trade" },
+              { href: "/scout/setup", label: "Lead Finder setup", keywords: "service area trade" },
               { href: "/scout/contacts", label: "Contact rules", keywords: "do not contact compliance" },
             ]
           : []),
         { href: "/billing", label: "Plan & billing", keywords: "usage subscription payment" },
         { href: "/first-run", label: "First 10 minutes", keywords: "onboarding tour demo" },
-        { href: "/memory", label: "What Scout knows", keywords: "memory facts forget" },
+        { href: "/memory", label: "What Nodwright knows", keywords: "memory facts forget" },
         ...(d.isViewer ? [] : [{ href: "/opportunities", label: "Opportunities", keywords: "reviews schedule weather drafts" }]),
         ...(d.isManager ? [
           { href: "/activity", label: "Activity", keywords: "feed lineage what scout did" },
@@ -169,7 +169,7 @@ export function commands(d: ShellData): Command[] {
   pages.push({ id: "go:/help", label: "Help & install", group: "Go to", href: "/help", keywords: "home screen desktop shortcut app support" });
   if (d.isPlatformAdmin) pages.push({ id: "go:/admin/clients", label: "Client workspaces (admin)", group: "Go to", href: "/admin/clients", keywords: "new client invite create workspace" });
   const actions: Command[] = [
-    ...(d.isViewer ? [] : [{ id: "act:new-chat", label: "New chat with Scout", group: "Actions" as const, action: "new-chat" as const, keywords: "ask message compose" }]),
+    ...(d.isViewer ? [] : [{ id: "act:new-chat", label: "New chat with Nodwright", group: "Actions" as const, action: "new-chat" as const, keywords: "ask message compose" }]),
     { id: "act:rail", label: "Collapse or expand the sidebar", group: "Actions", action: "toggle-rail", keywords: "rail icons narrow wide" },
     { id: "act:light", label: "Use light theme", group: "Actions", action: "theme-light", keywords: "appearance" },
     { id: "act:dark", label: "Use dark theme", group: "Actions", action: "theme-dark", keywords: "appearance night" },

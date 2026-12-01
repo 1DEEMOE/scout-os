@@ -17,6 +17,8 @@ export interface OutboundMail {
   to: string;
   subject: string;
   text: string;
+  /** Optional HTML alternative. Text is always sent as well. */
+  html?: string;
 }
 
 export interface MailSender {

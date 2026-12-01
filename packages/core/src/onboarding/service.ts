@@ -249,11 +249,11 @@ export async function saveBasics(
     });
   });
 
-  // Roofing: save + auto-review profile so Scout isn't blocked. Review is still
+  // Roofing: save + auto-review profile so Lead Finder isn't blocked. Review is still
   // an explicit manager action (this caller is a manager). Never loosens tiers.
   const stateAfter = await getOnboardingState(input);
   if (stateAfter.industry === "roofing") {
-    if (!county || !state) throw new AppError("VALIDATION", "Roofing setup needs a service-area ZIP or county + state so Scout knows where to watch.");
+    if (!county || !state) throw new AppError("VALIDATION", "Roofing setup needs a service-area ZIP or county + state so Lead Finder knows where to watch.");
     const preset = getPreset("roofing");
     await saveBusinessProfile({
       actorUserId: input.actorUserId,
@@ -313,7 +313,7 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
     ...input,
     csv: prospectsCsv,
     label: "DEMO sample homeowners",
-    usageRights: "Invented sample records for trying Scout. Not real people. Domains are example.test.",
+    usageRights: "Invented sample records for trying Lead Finder. Not real people. Domains are example.test.",
     attest: true,
     demo: true,
   });
@@ -413,7 +413,7 @@ export async function importLeadCsv(
   // General SMB: store as prospects only if scout feature exists; otherwise refuse with guidance.
   throw new AppError(
     "CONFLICT",
-    "CSV lead import into Scout prospects needs the Scout feature (roofing preset). Connect HubSpot later for a general CRM import.",
+    "CSV lead import into Lead Finder prospects needs the Lead Finder feature (roofing preset). Connect HubSpot later for a general CRM import.",
   );
 }
 

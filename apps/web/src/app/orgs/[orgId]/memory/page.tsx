@@ -10,7 +10,7 @@ export default async function MemoryPage({ params }: { params: Promise<{ orgId: 
   const facts = await memoryPanel({ actorUserId: userId, orgId });
   return (
     <div className="flex flex-col gap-8">
-      <PageTitle sub="Facts a person saved. Scout cannot change these on its own. Say “forget …” in chat to remove one.">What Scout knows</PageTitle>
+      <PageTitle sub="Facts a person saved. Nodwright cannot change these on its own. Say “forget …” in chat to remove one.">What Nodwright knows</PageTitle>
       {facts.length === 0 ? <Empty>Nothing saved yet. A correction during setup shows up here with who wrote it.</Empty> : (
         <ul className="flex flex-col gap-4">
           {facts.map((fact) => (

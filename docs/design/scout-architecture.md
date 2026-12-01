@@ -1,7 +1,7 @@
-# ADR-004: Ascend Software — Lead Intelligence, Entitlements and Rebrand (Phase 1 plan)
+# ADR-004: Nodwright — Lead Intelligence, Entitlements and Rebrand (Phase 1 plan)
 
 Status: PROPOSED and being implemented in Session 6. Owner approval is required for anything marked **DECISION**.
-Inputs: Ascend Software Master Engineering Directive v1.0; Phase 0 discovery (`docs/research/scout-phase0-discovery.md`).
+Inputs: Nodwright Master Engineering Directive v1.0; Phase 0 discovery (`docs/research/scout-phase0-discovery.md`).
 
 ## 1. Principles carried over
 
@@ -9,13 +9,14 @@ Everything Scout does goes through the existing engine: tasks, policy tiers, app
 
 ## 2. Rebrand (Phase 2)
 
-- Customer-facing name **Ascend Software**, tagline "Your AI workforce. Finding opportunities. Running operations." from one `brand.ts` module.
+- Customer-facing name **Nodwright** (lowercase wordmark `nodwright`), tagline "AI does the work. You give the nod." from `apps/web/src/brand.ts` and `packages/core/src/brand.ts`. The previous public names "Ascend Software" and "Scout OS" were dropped (trademark collision and flags). Clearance for Nodwright is still pending.
 - Internal identifiers (`@wos/*` packages, `WOS_*` env vars, `wos_*` roles and databases, `wos_idempotency_key` HubSpot property, `<wos-…>` Message-IDs) are **kept**. Renaming them would break running installs, stored data and provider-side references. Documented as compatibility identifiers.
+- The lead-finding employee's display name is **Lead Finder**. Its kind stays `scout`. The plan id stays `scout_pro` (so existing `organizations.plan` rows and `STRIPE_PRICE_PLAN_MAP` values keep resolving) and its label is **Pro**. This change does not rename Stripe Price or Product objects. If a Product is titled "Scout Pro" in the Dashboard, that title is outside the repo and has to be edited there; the price-id mapping still resolves.
 - Agent display names follow the directive roster. Kinds are unchanged except the new `scout`:
 
 | Directive role | Kind | Display name |
 |---|---|---|
-| SCOUT | `scout` (new) | Scout |
+| Lead Finder | `scout` (new) | Lead Finder |
 | INBOX | `inbox` | Inbox |
 | PIPELINE | `sales` | Pipeline |
 | FOLLOW-UP | (inbox drafts + consent gate) | Follow-up (logical; no separate agent) |
@@ -41,7 +42,7 @@ All tables are tenant tables: forced RLS, composite FKs, minimal grants, isolati
 | Table | Purpose | Key rules |
 |---|---|---|
 | `usage_counters` | Quotas | Unique (tenant, metric, period) |
-| `business_profiles` | One per org: website, industry (vertical id), service area, services, ideal customer, pricing notes, lead criteria, budget | `status` draft → reviewed. Scout won't scan until a person marks it reviewed. Suggestions are stored with `source: "suggested"` and are inert until confirmed. |
+| `business_profiles` | One per org: website, industry (vertical id), service area, services, ideal customer, pricing notes, lead criteria, budget | `status` draft → reviewed. Lead Finder won't scan until a person marks it reviewed. Suggestions are stored with `source: "suggested"` and are inert until confirmed. |
 | `intelligence_sources` | Where data came from | `kind`: `noaa_spc_storm_reports`, `crm_contacts`, `customer_import`. License and usage-rights text; imports need an attestation (who, when, what rights). |
 | `signal_observations` | Observable events (hail, wind, tornado reports) | Source, event time, collection time, place, coordinates, magnitude, confidence basis, limitations, unique `external_ref` per source (dedupe) |
 | `prospects` | Person or organization possibly relevant | Provenance (source + row), unique `dedupe_key`, optional link to an existing contact, `retention_until`. Only allow-listed columns are imported; nothing that infers protected characteristics. |
@@ -58,7 +59,7 @@ All tables are tenant tables: forced RLS, composite FKs, minimal grants, isolati
 | Stage | Entered when | Who |
 |---|---|---|
 | Signal | An observation is stored | Import / adapter |
-| Prospect | Scout matches a prospect to signals in the reviewed service area | Scout task |
+| Prospect | Lead Finder matches a prospect to signals in the reviewed service area | Scout task |
 | Engaged | Evidence of interaction: an inbound email from the prospect's address (detected) or a person records the interaction with a note | System or person (attributed) |
 | Qualified | Engaged **and** the vertical's qualification checklist is answered by a person | Person |
 | Opportunity | Qualified **and** handed off to Pipeline, with a CRM deal created through approvals | Person + Pipeline agent |
@@ -87,9 +88,9 @@ Each opportunity stores the six answers: why identified, why relevant, evidence 
 
 ## 7. Orchestration (Phase 6)
 
-1. **Scout scan** = a task for the `scout` agent with a direct plan `scout.scan` (tier 1: internal writes). It runs in the worker, so it gets audit, retries, idempotency, the kill switch and the entitlement check at execution time.
+1. **Lead Finder scan** = a task for the `scout` agent with a direct plan `scout.scan` (tier 1: internal writes). It runs in the worker, so it gets audit, retries, idempotency, the kill switch and the entitlement check at execution time.
 2. **Hand off to Pipeline** (qualified only) = a task for the `sales` agent: `crm.upsert_contact`, `crm.create_deal`, `crm.add_note`. The prospect record travels as external data, so G7 forces approval for the CRM writes. Agents don't inherit Scout's permissions: Pipeline uses its own grant. *Implementation change:* there is no `scout.mark_handed_off` tool (it would have needed a new permission on every existing Pipeline agent). Instead `syncHandoffs` moves the opportunity to `opportunity` only when the handoff task reaches COMPLETED, and clears the link if it FAILED (including a rejected approval). Evidence names the task id.
-3. **Follow-up** = an inbox draft on the prospect's own email thread. `inbox.send_draft` refuses do-not-contact recipients, and Scout prospects without an active recorded permission for email, **at send time** (after approval), and records the block in `outreach_events`; `requestSendDraft` checks early too so nobody approves something that can't go out. An inbound email from a prospect moves them to Engaged and records an `inbound_inquiry` permission (unless suppressed). Adding to do-not-contact revokes any permission and works on every plan.
+3. **Follow-up** = an inbox draft on the prospect's own email thread. `inbox.send_draft` refuses do-not-contact recipients, and Lead Finder prospects without an active recorded permission for email, **at send time** (after approval), and records the block in `outreach_events`; `requestSendDraft` checks early too so nobody approves something that can't go out. An inbound email from a prospect moves them to Engaged and records an `inbound_inquiry` permission (unless suppressed). Adding to do-not-contact revokes any permission and works on every plan.
 4. **No cold outreach tool exists, by design** (directive §10: public contact info is not permission). SMS, calls and AI calling are not built.
 5. Dead letters: tasks that exhaust retries become ESCALATED, visible on Overview, with Retry for managers (Session 5). Approval expiry, cancellation (reject), event correlation (task id, chain id, opportunity id in audit metadata) all reuse the engine.
 

@@ -240,7 +240,7 @@ test.describe("sidebar v2", () => {
     const box = dialog.getByRole("combobox", { name: "Search pages and actions" });
     await expect(box).toBeFocused();
     // Every sidebar destination is in the palette, plus actions.
-    for (const name of ["Today", "Approvals", "Work", "Customers", "Leads", "Conversations", "Invoices", "Settings", "Team", "Integrations", "Front desk", "Plan & billing", "Audit log", "Guided setup", "Help & install", "New chat with Scout", "Sign out"]) {
+    for (const name of ["Today", "Approvals", "Work", "Customers", "Leads", "Conversations", "Invoices", "Settings", "Team", "Integrations", "Front desk", "Plan & billing", "Audit log", "Guided setup", "Help & install", "New chat with Nodwright", "Sign out"]) {
       await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(1);
     }
     await page.screenshot({ path: path.join(shots, "palette-open.png") });
@@ -285,10 +285,10 @@ test.describe("sidebar v2", () => {
     const nav = page.getByRole("navigation", { name: "Organization" });
     await nav.getByRole("button", { name: "More" }).click();
     for (const g of ["Library", "Workspace"]) await nav.getByRole("button", { name: g }).click();
-    await expect(nav.getByRole("link", { name: /^(Scout|Analytics|Audit log)$/ })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /^(Lead Finder|Analytics|Audit log)$/ })).toHaveCount(0);
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Command palette" });
-    for (const name of ["Scout", "Analytics", "Audit log", "New chat with Scout"]) await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(0);
+    for (const name of ["Lead Finder", "Analytics", "Audit log", "New chat with Nodwright"]) await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(0);
     await ctx.close();
   });
 

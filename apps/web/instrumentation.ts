@@ -4,6 +4,6 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { initOtel } = await import("@wos/core");
-    await initOtel("scout-os-web");
+    await initOtel("nodwright-web");
   }
 }

@@ -41,7 +41,7 @@ export default async function TaskPage({ params }: { params: Promise<{ orgId: st
         <Card>
           <div className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">Watch this job</h2>
-            <p className="text-base text-muted">{watch.paused ? "Paused. Scout will not take the next step until you hand it back." : "Scout stops at an approval card. Taking over the draft does not send it."}</p>
+            <p className="text-base text-muted">{watch.paused ? "Paused. Nodwright will not take the next step until you hand it back." : "Nodwright stops at an approval card. Taking over the draft does not send it."}</p>
             {watch.draft && <p className="rounded-2xl border border-line px-4 py-3 text-base">{watch.draft}</p>}
             {isManager && (
               <ActionForm path="kimi.takeOver" fixed={{ orgId, taskId }} submitLabel={watch.paused ? "Update the draft" : "Take over this draft"} quiet>

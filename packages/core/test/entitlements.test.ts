@@ -118,7 +118,7 @@ describe("quotas", () => {
     await operatorSetPlan(orgId, "scout_pro", "test");
     process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
       { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
-      { id: "scout_pro", label: "Scout Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 500, "scout.opportunities": 7, "scout.prospect_rows": 0 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 500, "scout.opportunities": 7, "scout.prospect_rows": 0 } },
     ]);
     resetPlanCatalogCache();
     const results = await Promise.allSettled(Array.from({ length: 20 }, () => withTenant(orgId, (tx) => consumeQuota(tx, orgId, "scout.opportunities", 1))));

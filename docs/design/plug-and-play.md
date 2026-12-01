@@ -9,7 +9,7 @@ Status: built on `ui/chat-first`, awaiting OMEGA verification. Owner request 202
 3. **At most three short steps**, each skippable, with defaults pre-filled and a visible "about N minutes left":
    1. *Your business:* name and trade (from the operator), ZIP (from the link), and time zone (from the device). `quickstartBusiness` saves them and, for roofing with a known ZIP, saves and reviews the Scout service area.
    2. *Connect your email:* "Connect Gmail" uses the existing Google OAuth integration when `GOOGLE_CLIENT_ID` is set. Otherwise the step says plainly that it isn't switched on. "Skip for now" records the step.
-   3. *What should Scout watch?* Briefing time (6, 7 or 8 am) and "Show me 3 sample opportunities" (roofing). `finishQuickstart` loads the DEMO sample (every row `demo=true` and labelled "(DEMO)"), creates the morning briefing routine at the chosen hour, runs the first briefing inline and marks setup complete.
+   3. *What should Nodwright watch?* Briefing time (6, 7 or 8 am) and "Show me 3 sample opportunities" (roofing). `finishQuickstart` loads the DEMO sample (every row `demo=true` and labelled "(DEMO)"), creates the morning briefing routine at the chosen hour, runs the first briefing inline and marks setup complete.
 4. **First win:** Today opens with the generated briefing first, then "You're set up. Here are 3 sample opportunities to try first" (DEMO, with a "Remove sample data" button).
 
 `e2e/plug-and-play.spec.ts` times the whole thing (operator form → link → client on a phone → briefing) and counts the client's clicks, including taps into fields. Last local run: **9 s total (6 s for the client), 6 client clicks.** The assertions are under 10 minutes and at most 15 clicks.

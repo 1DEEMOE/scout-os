@@ -13,7 +13,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
   const { stage } = await searchParams;
   const { userId, isManager, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="Possible jobs from your own records and public storm reports. Every score is explained. Scout never contacts anyone.">Scout</PageTitle>;
+  const title = <PageTitle sub="Possible jobs from your own records and public storm reports. Every score is explained. Lead Finder never contacts anyone.">Lead Finder</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
 
   const filter = STAGES.includes(stage as (typeof STAGES)[number]) ? stage : undefined;
@@ -33,7 +33,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
       <ScoutTabs orgId={orgId} active="feed" role={org.role} />
       {!ready && (
         <div role="status" className="mb-4 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm">
-          {profile ? "Your business profile is a draft." : "Set up your business profile first."} Scout won&apos;t scan until a manager reviews it.{" "}
+          {profile ? "Your business profile is a draft." : "Set up your business profile first."} Lead Finder won&apos;t scan until a manager reviews it.{" "}
           <a className="underline" href={`/orgs/${orgId}/scout/setup`}>Go to setup</a>
         </div>
       )}

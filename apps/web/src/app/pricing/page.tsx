@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { logger, planCatalog, pricingCards, type PricingCard } from "@wos/core";
+import { BRAND } from "@/brand";
+import { BrandMark } from "../brand-mark";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Pricing" };
@@ -17,7 +19,7 @@ function planFacts(c: PricingCard): string[] {
     c.plan.limits.tasks === null ? "Unlimited tasks per month" : `${c.plan.limits.tasks.toLocaleString("en-US")} tasks per month`,
     c.plan.limits.routines === null ? "Unlimited active routines" : `${c.plan.limits.routines} active routine${c.plan.limits.routines === 1 ? "" : "s"}`,
   ];
-  if (c.plan.features.includes("scout")) facts.push("Scout lead intelligence with storm signals");
+  if (c.plan.features.includes("scout")) facts.push("Lead Finder with storm signals");
   if (c.plan.trialDays > 0) facts.push(`${c.plan.trialDays}-day free trial`);
   return facts;
 }
@@ -51,7 +53,8 @@ export default function PricingPage() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-16">
       <header className="flex max-w-2xl flex-col gap-4">
-        <p className="text-muted">Ascend Software</p>
+        <BrandMark surface="light" />
+        <p className="text-muted">{BRAND.tagline}</p>
         <h1 className="text-display font-semibold">Plans</h1>
         <p className="text-lg leading-relaxed text-muted">
           Every plan includes the approval gates, the audit log, and per-business data isolation. Reading and drafting run on their own; sending and paying always wait for a person.

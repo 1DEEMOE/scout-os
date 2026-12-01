@@ -58,7 +58,7 @@ export default async function FirstRunPage({ params }: { params: Promise<{ orgId
       <Card>
         <div className="flex flex-col gap-3">
           <MockBadge />
-          <h2 className="text-xl font-semibold">Text Scout — demo</h2>
+          <h2 className="text-xl font-semibold">Text Nodwright — demo</h2>
           <p className="text-lg text-muted">This panel does not use your phone. SMS stays MOCK.</p>
           <p className="rounded-2xl bg-canvas px-5 py-4 text-lg">{script.textDemo.reply}</p>
         </div>

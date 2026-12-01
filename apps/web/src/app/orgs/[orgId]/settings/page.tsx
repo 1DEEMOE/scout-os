@@ -31,7 +31,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
           <ThemeToggle />
         </div>
       </Card>
-      <Card title="How Scout reaches you">
+      <Card title="How Nodwright reaches you">
         <div className="flex flex-col gap-2 text-base">
           <a className="text-accent underline" href={`/orgs/${orgId}/settings/notifications`}>Notification settings</a>
           <a className="text-accent underline" href={`/orgs/${orgId}/settings/money`}>Money digest and weekly cap</a>

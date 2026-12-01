@@ -51,7 +51,7 @@ function Update({ summary, children }: { summary: React.ReactNode; children: Rea
 }
 
 /**
- * Today: a conversation with Scout, in priority order. The morning briefing
+ * Today: a conversation with Nodwright, in priority order. The morning briefing
  * leads; then what needs a decision; then safety warnings; everything else is
  * one calm "Also today" message with collapsed rows.
  */
@@ -104,7 +104,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
       <header className="mb-10">
         <p className="text-muted">{today}</p>
         <h1 className="mt-1 text-display font-semibold">Today</h1>
-        <p className="mt-2 text-lg text-muted">Here&apos;s what Scout has for {org.name}.</p>
+        <p className="mt-2 text-lg text-muted">Here&apos;s what Nodwright has for {org.name}.</p>
       </header>
 
       {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
@@ -114,10 +114,10 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
           <Composer orgId={orgId} suggestions={SUGGESTIONS} />
         </div>
       ) : (
-        <p className="mb-12 text-muted">You have view-only access, so you can read but not ask Scout to act.</p>
+        <p className="mb-12 text-muted">You have view-only access, so you can read but not ask Nodwright to act.</p>
       )}
 
-      <Transcript label="Today with Scout">
+      <Transcript label="Today with Nodwright">
         {briefing ? (
           <ScoutMessage id="briefing" at={briefing.generatedAt} title={sections.length ? "Good morning. Here's your briefing." : "Good morning. Your briefing is in, and everything's clear."}>
             {sections.length > 0 && (
@@ -183,7 +183,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
                     </li>
                   ))}
                 </ul>
-                <p className="mt-4 text-small text-muted">These are invented DEMO records so you can see how Scout works.</p>
+                <p className="mt-4 text-small text-muted">These are invented DEMO records so you can see how Nodwright works.</p>
                 <div className="mt-3">
                   <ActionButton path="onboarding.clearDemo" input={{ orgId }} label="Remove sample data" confirm="Remove every DEMO sample record?" />
                 </div>

@@ -33,7 +33,7 @@ export default async function OrgLayout({ children, params }: { children: React.
       {pause.paused && (
         <div role="alert" className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-danger/40 bg-danger/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <span>
-            <strong>Agents are paused.</strong> No agent takes any action and Scout hands nothing off. Paused by {pause.pausedByName}.
+            <strong>Agents are paused.</strong> No agent takes any action and Nodwright hands nothing off. Paused by {pause.pausedByName}.
           </span>
           <a className="font-medium underline" href={`/orgs/${orgId}/settings#agents`}>Open Settings</a>
         </div>

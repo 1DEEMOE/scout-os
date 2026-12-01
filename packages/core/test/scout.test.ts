@@ -222,7 +222,7 @@ describe("prospect import", () => {
   it("counts rows against the plan and refuses the whole file when it doesn't fit", async () => {
     process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
       { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
-      { id: "scout_pro", label: "Scout Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 2 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 2 } },
     ]);
     const { resetPlanCatalogCache } = await import("../src/index");
     resetPlanCatalogCache();
@@ -238,7 +238,7 @@ describe("prospect import", () => {
   it("does not count DEMO prospect rows against the import quota", async () => {
     process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
       { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
-      { id: "scout_pro", label: "Scout Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 2 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 2 } },
     ]);
     const { resetPlanCatalogCache } = await import("../src/index");
     resetPlanCatalogCache();
@@ -246,7 +246,7 @@ describe("prospect import", () => {
       // Three DEMO rows would exceed the limit of 2 if they counted.
       const demo = await importProspects({
         actorUserId: "owner", orgId, csv: PROSPECTS, label: "Sample homeowners",
-        usageRights: "Invented sample records for trying Scout. Not real people.",
+        usageRights: "Invented sample records for trying Lead Finder. Not real people.",
         attest: true, demo: true,
       });
       expect(demo.added).toBe(3);
@@ -279,7 +279,7 @@ Eve Real,eve@example.test,12 Cedar,Garland,Dallas,TX,75040,32.91,-96.64
       actorUserId: "owner",
       orgId,
       csv,
-      label: "Full Scout Pro month",
+      label: "Full Pro month",
       usageRights: "Our own customer list from past jobs, uploaded for a capacity check.",
       attest: true,
     });
@@ -325,7 +325,7 @@ describe("scan", () => {
   it("stops creating new opportunities at the monthly allowance", async () => {
     process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
       { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
-      { id: "scout_pro", label: "Scout Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 1, "scout.prospect_rows": 100 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 1, "scout.prospect_rows": 100 } },
     ]);
     const { resetPlanCatalogCache } = await import("../src/index");
     resetPlanCatalogCache();

@@ -14,8 +14,10 @@ command or a click; nothing is assumed. Cost: Render's smallest plans
 ## 1. Create the services
 
 1. Push this branch to GitHub and connect the repo to Render (Blueprint
-   reads `render.yaml`). It creates `scout-os-db`, `scout-os-web`,
-   `scout-os-worker`, and the shared env group.
+   reads `render.yaml`). It creates `nodwright-db`, `nodwright-web`,
+   `nodwright-worker`, and the shared env group. If resources named
+   `scout-os-*` already exist, rename them in the Render dashboard before
+   the first live deploy. Applying this blueprint does not rename them.
 2. **Before the first deploy**, connect to the new database as Render's
    default user and run `scripts/render-db-roles.sql` (creates the
    least-privilege `wos_owner` / `app_user` roles; the app must never connect

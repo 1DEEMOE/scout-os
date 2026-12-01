@@ -22,7 +22,7 @@ export default async function LibraryPage({ params, searchParams }: { params: Pr
   }
   return (
     <div className="flex flex-col gap-8">
-      <PageTitle sub="Notes you asked Scout to keep. Each link expires after a week.">Library</PageTitle>
+      <PageTitle sub="Notes you asked Nodwright to keep. Each link expires after a week.">Library</PageTitle>
       {opened && <p role="status" className="text-base text-accent">Opened “{shown(opened.title)}”. The link is still good.</p>}
       {expired && <p role="alert" className="text-base text-danger">That link has expired.</p>}
       <Card title="Saved notes">

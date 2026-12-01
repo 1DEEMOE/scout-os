@@ -79,7 +79,7 @@ export async function getBusinessProfile(input: User) {
   });
 }
 
-/** Saving always puts the profile back to draft: a person must review it again before Scout scans. */
+/** Saving always puts the profile back to draft: a person must review it again before Lead Finder scans. */
 export async function saveBusinessProfile(input: User & { profile: unknown }) {
   return inOrg(input.orgId, async (tx) => {
     await scoutAccess(tx, input, MANAGERS, "scout.profile.save");
@@ -107,7 +107,7 @@ export async function saveBusinessProfile(input: User & { profile: unknown }) {
   });
 }
 
-/** Marks the profile reviewed and makes sure the org has its Scout agent. */
+/** Marks the profile reviewed and makes sure the org has its Lead Finder. */
 export async function reviewBusinessProfile(input: User) {
   const row = await inOrg(input.orgId, async (tx) => {
     await scoutAccess(tx, input, MANAGERS, "scout.profile.review");
@@ -120,16 +120,16 @@ export async function reviewBusinessProfile(input: User) {
   return row.row;
 }
 
-/** Queues a scan as an ordinary task for the Scout agent (worker, audit, retries, kill switch). */
+/** Queues a scan as an ordinary task for the Lead Finder (worker, audit, retries, kill switch). */
 export async function requestScan(input: User) {
   return inOrg(input.orgId, async (tx) => {
     await scoutAccess(tx, input, STAFF, "scout.scan.request");
     const [profile] = await tx.select({ status: businessProfiles.status }).from(businessProfiles);
-    if (profile?.status !== "reviewed") throw new AppError("CONFLICT", "A manager needs to review the business profile before Scout can scan.");
+    if (profile?.status !== "reviewed") throw new AppError("CONFLICT", "A manager needs to review the business profile before Lead Finder can scan.");
     const [agent] = await tx.select({ id: agents.id, status: agents.status }).from(agents).where(eq(agents.kind, "scout"));
-    if (!agent) throw new AppError("CONFLICT", "Scout isn't set up yet. A manager can review the business profile to set it up.");
+    if (!agent) throw new AppError("CONFLICT", "Lead Finder isn't set up yet. A manager can review the business profile to set it up.");
     return insertTask(tx, {
-      orgId: input.orgId, actorUserId: input.actorUserId, title: "Scout scan", intent: "Scan prospects against recent storm reports.",
+      orgId: input.orgId, actorUserId: input.actorUserId, title: "Lead Finder scan", intent: "Scan prospects against recent storm reports.",
       input: { agentKind: "scout" }, plan: { direct: [{ tool: "scout.scan", args: {} }] },
     });
   });
@@ -243,7 +243,7 @@ export async function importProspects(input: User & { csv: string; label: string
       const rows = await tx.insert(prospects).values(chunk).onConflictDoNothing().returning({ id: prospects.id });
       inserted.push(...rows);
     }
-    // DEMO rows are for trying Scout and must not burn the plan's import quota.
+    // DEMO rows are for trying Lead Finder and must not burn the plan's import quota.
     if (inserted.length && !input.demo) await consumeQuota(tx, input.orgId, "scout.prospect_rows", inserted.length);
     await tx.update(intelligenceSources).set({ rowCount: inserted.length }).where(eq(intelligenceSources.id, src!.id));
     const result = { added: inserted.length, duplicates: values.length - inserted.length, rejected, droppedColumns: dropped };
@@ -271,7 +271,7 @@ export interface ScanResult {
  */
 export async function runScoutScan(tx: Tx, tenantId: string, actor: { type: "agent" | "user" | "system"; id: string }, now = new Date()): Promise<ScanResult> {
   const [profile] = await tx.select().from(businessProfiles);
-  if (!profile || profile.status !== "reviewed") throw new AppError("CONFLICT", "A person needs to review the business profile before Scout can scan.");
+  if (!profile || profile.status !== "reviewed") throw new AppError("CONFLICT", "A person needs to review the business profile before Lead Finder can scan.");
   const v = vertical(profile.vertical);
   const cfg = settingsOf(profile.settings);
   const area = profile.serviceArea;

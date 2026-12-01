@@ -12,7 +12,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ orgId
   const groups = await activityFeed({ actorUserId: userId, orgId });
   return (
     <div className="flex flex-col gap-8">
-      <PageTitle sub="What Scout did, step by step. Customer text and secrets are left out.">Activity</PageTitle>
+      <PageTitle sub="What Nodwright did, step by step. Customer text and secrets are left out.">Activity</PageTitle>
       {groups.length === 0 ? <Empty>Nothing has happened in this workspace yet.</Empty> : (
         <ul className="flex flex-col gap-6">
           {groups.slice(0, 30).map((group) => (

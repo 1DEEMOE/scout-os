@@ -104,7 +104,7 @@ test("invite to first briefing: pack already chosen, under 10 minutes and at mos
   await click(page.getByRole("button", { name: "Skip for now" }));
 
   // Step 3 of 3: what to watch, smart defaults already chosen.
-  await expect(page.getByRole("heading", { name: "What should Scout watch?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What should Nodwright watch?" })).toBeVisible();
   await expect(page.getByText("about a minute left")).toBeVisible();
   await expect(page.getByRole("radio", { name: "7:00 am" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /3 sample opportunities/ })).toBeChecked();
@@ -116,7 +116,7 @@ test("invite to first briefing: pack already chosen, under 10 minutes and at mos
 
   // First win: the briefing leads Today, then three sample opportunities.
   await expect(page).toHaveURL(/\/orgs\/[^/]+\?welcome=1/, { timeout: 60_000 });
-  const transcript = page.getByRole("list", { name: "Today with Scout" });
+  const transcript = page.getByRole("list", { name: "Today with Nodwright" });
   const first = transcript.locator(":scope > li").first();
   await expect(first).toHaveAttribute("id", "briefing");
   await expect(first).toContainText("Here's your briefing.");
@@ -166,7 +166,7 @@ test("nothing to install: a web app manifest and icons for the home screen; help
   const m = await request.get("/manifest.webmanifest");
   expect(m.status()).toBe(200);
   const manifest = (await m.json()) as { name: string; display: string; start_url: string; icons: { src: string; sizes: string; purpose?: string }[] };
-  expect(manifest.name).toBe("Ascend Software");
+  expect(manifest.name).toBe("Nodwright");
   expect(manifest.display).toBe("standalone");
   expect(manifest.start_url).toBe("/orgs");
   for (const size of ["192x192", "512x512"]) expect(manifest.icons.some((i) => i.sizes === size)).toBe(true);
