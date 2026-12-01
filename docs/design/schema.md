@@ -120,6 +120,10 @@ All forced RLS with the standard tenant policy, composite FKs, seeded in the iso
 
 No schema change was needed for plug and play itself: provisioning reuses `organizations` (name, industry, timezone, plan) and `organization_invitations` (role `owner`), and Google sign-in reuses `auth_accounts`.
 
+### Proposed migrations 0050–0053 — receptionist, desk, crew, connections (NOT APPLIED)
+
+`packages/db/proposed/0050_ai_receptionist.sql` through `0053_integration_scaffold.sql`, each with a rollback beside it. Forced RLS, tenant policy, and least-privilege grants. Turns, desk messages, crew sync keys, the sync log, and CSV import rows are insert-only. Desk delivery is checked to `not_sent`. Integration state is checked to `needs_credentials`. The running app does not read these tables. It stores the same records in `memory_records` until a file is moved into `migrations/`. See `docs/design/batch3-front-office.md`. Adopting a file also means adding it to `packages/core/src/privacy/registry.ts` (the registry only lists tables that exist).
+
 ### Proposed migration 0030 — unmeasured AI-visibility scores (NOT APPLIED)
 
 `packages/db/proposed/0030_ai_answer_checks_unmeasured.sql`. Makes `ai_answer_checks.score` nullable and adds `status`. The running app does not depend on it: a check that could not be measured is not inserted. `webhook_events` rows with provider `wos_sms` are SMS send claims (hashed ids). That uses the existing primary key; no new table.
