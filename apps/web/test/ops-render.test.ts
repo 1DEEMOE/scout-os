@@ -44,6 +44,7 @@ describe("ops render", () => {
 
   it("exposes the shell landmarks, search, and the shop nav", () => {
     const html = renderToStaticMarkup(createElement(OpsChrome, { data: shell, path: "/ops-preview", banners: null, children: createElement("p", null, "Body") }));
+    expect(html).toContain("sticky top-0 h-screen");
     expect(html).toContain("Skip to content");
     expect(html).toContain('aria-label="Workspace"');
     expect(html).toContain('aria-label="Search"');

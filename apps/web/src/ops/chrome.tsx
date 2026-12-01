@@ -206,11 +206,15 @@ export function OpsChrome({ data, path, banners, children }: { data: OpsShellDat
   const approvals = data.live ? `/orgs/${data.orgId}/approvals` : "#approvals";
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[var(--sidebar-w)_1fr] lg:transition-[grid-template-columns] lg:duration-200">
-      <a href="#main" className="sr-only z-50 rounded-full bg-accent px-5 py-3 font-medium text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
-      <aside className="sticky top-0 hidden h-screen overflow-y-auto border-r border-chrome-line bg-chrome text-chrome-ink lg:block rail:overflow-visible">
-        <Sidebar data={data} path={path} />
-      </aside>
+    <>
+    <a href="#main" className="sr-only z-50 rounded-full bg-accent px-5 py-3 font-medium text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
+    <div className="min-h-screen lg:grid lg:grid-cols-[var(--sidebar-w)_minmax(0,1fr)] lg:transition-[grid-template-columns] lg:duration-200">
+      {/* The column stretches with the page so the dark ground never stops. The nav inside is the viewport pane. */}
+      <div className="hidden border-r border-chrome-line bg-chrome text-chrome-ink lg:block">
+        <aside className="sticky top-0 h-screen overflow-y-auto rail:overflow-visible">
+          <Sidebar data={data} path={path} />
+        </aside>
+      </div>
       <div className="min-w-0">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-paper/95 px-4 py-3 backdrop-blur-sm sm:px-6">
           <div className="min-w-0 flex-1">
@@ -265,5 +269,6 @@ export function OpsChrome({ data, path, banners, children }: { data: OpsShellDat
         </ul>
       </nav>
     </div>
+    </>
   );
 }
