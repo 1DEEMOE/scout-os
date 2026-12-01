@@ -125,7 +125,8 @@ export function moreGroups(d: ShellData): NavGroup[] {
         { href: "/library", label: "Library", keywords: "artifacts notes documents" },
         { href: "/settings#team", label: "Team", keywords: "members invite people roles" },
         { href: "/settings#connections", label: "Integrations", keywords: "connect gmail google hubspot stripe apps" },
-        { href: "/settings/front-desk", label: "Front desk", keywords: "booking link appointments" },
+        { href: "/settings/front-desk", label: "Front desk", keywords: "booking link appointments agents" },
+        { href: "/reviews", label: "Reviews", keywords: "google review request reply" },
         ...(scout
           ? [
               { href: "/scout/setup", label: "Lead Finder setup", keywords: "service area trade" },
