@@ -71,3 +71,8 @@ export function platformEmailConfigured(): boolean {
 export function setMailSenderForTests(s: MailSender): void {
   sender = s;
 }
+
+/** For tests only. The next getMailSender() rebuilds from the environment. */
+export function resetMailSenderForTests(): void {
+  sender = undefined;
+}

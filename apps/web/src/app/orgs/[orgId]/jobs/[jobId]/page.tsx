@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { orgContext } from "@/server/org-context";
 import { AppError } from "@wos/core";
 import { Badge, Card, money, PageTitle, When } from "../../../../ui";
+import { ClaimPacketPanel } from "../../claim-packet-panel";
 import { JobActions } from "./job-actions";
 
 export const dynamic = "force-dynamic";
@@ -113,6 +114,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ orgI
           {job.sentAt && <p className="text-muted">Estimate sent <When date={job.sentAt} />.</p>}
         </div>
       </Card>
+
+      <ClaimPacketPanel orgId={orgId} jobId={job.id} userId={userId} />
 
       <JobActions
         orgId={orgId}

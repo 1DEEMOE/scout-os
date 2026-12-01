@@ -141,15 +141,20 @@ export async function listJobRecordsTx(tx: Tx, tenantId: string): Promise<JobRec
   return rows.map((r) => parseJob(r.content)).filter((j): j is JobRecord => j !== null);
 }
 
-/** Read inside an RLS-scoped tx — another org's jobs are invisible by construction. */
-async function readJobTx(tx: Tx, tenantId: string, jobId: string): Promise<JobRecord> {
+/** Read inside an RLS-scoped tx — another org's jobs are invisible by construction. Null when this id is a task, not a jobs-workspace row. */
+export async function readJobRecord(tx: Tx, tenantId: string, jobId: string): Promise<JobRecord | null> {
   const rows = await tx
     .select({ content: memoryRecords.content })
     .from(memoryRecords)
     .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, REF_PREFIX + jobId)))
     .orderBy(desc(memoryRecords.createdAt))
     .limit(1);
-  const job = rows[0] ? parseJob(rows[0].content) : null;
+  return rows[0] ? parseJob(rows[0].content) : null;
+}
+
+/** Read inside an RLS-scoped tx — another org's jobs are invisible by construction. */
+async function readJobTx(tx: Tx, tenantId: string, jobId: string): Promise<JobRecord> {
+  const job = await readJobRecord(tx, tenantId, jobId);
   if (!job) throw new AppError("NOT_FOUND", "Job not found");
   return job;
 }
@@ -465,6 +470,10 @@ export async function advanceJob(input: { actorUserId: string; orgId: string; jo
       action: "job.advance", target: `job:${job.id}`, tier: 1, outcome: "success",
       metadata: { to: input.to },
     });
+    if (job.status === "done") {
+      const { considerReviewForJob } = await import("../reviews/service");
+      await considerReviewForJob(tx, { orgId: input.orgId, jobId: job.id, actorUserId: input.actorUserId });
+    }
     return { status: job.status };
   });
 }
