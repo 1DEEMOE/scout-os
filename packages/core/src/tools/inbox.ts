@@ -307,6 +307,26 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
         recipients: outboundRecipients(resolved),
       }));
       if (!gate.allowed) throw new ToolError(gate.message, false, gate.reason === "suppressed" ? "SUPPRESSED" : "NO_PERMISSION");
+      const postal = await withTenant(ctx.tenantId, (tx) => readPostalAddress(tx));
+      let commercial: { text: string; listUnsubscribe: string };
+      try {
+        commercial = applyCommercialMail(resolved.body, { postalAddress: postal, tenantId: ctx.tenantId, email: resolved.to[0] ?? a.to[0]! });
+      } catch (err) {
+        if (flagOn(FLAGS.complianceReceipt)) {
+          await withTenant(ctx.tenantId, (tx) => authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+            channel: "email",
+            recipient: resolved.to[0] ?? a.to[0]!,
+            body: resolved.body,
+            templateId: "inbox.send_draft",
+            senderId: ctx.agentId,
+            timezone: "",
+            basis: lastInbound ? "inbound_email" : "stored",
+            recordedAt: lastInbound ? new Date().toISOString() : undefined,
+          }));
+        }
+        if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
+        throw err;
+      }
       if (flagOn(FLAGS.complianceReceipt)) {
         const recipients = outboundRecipients(resolved);
         const decision = await withTenant(ctx.tenantId, async (tx) => {
@@ -314,9 +334,10 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
             const one = await authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
               channel: "email",
               recipient,
+              body: commercial.text,
               templateId: "inbox.send_draft",
               senderId: ctx.agentId,
-              timezone: "America/New_York",
+              timezone: "",
               basis: lastInbound ? "inbound_email" : "stored",
               recordedAt: lastInbound ? new Date().toISOString() : undefined,
             });
@@ -325,14 +346,6 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
           return { allowed: true as const };
         });
         if (!decision.allowed) throw new ToolError("That email was blocked by the compliance check. It was not sent.", false, "COMPLIANCE");
-      }
-      const postal = await withTenant(ctx.tenantId, (tx) => readPostalAddress(tx));
-      let commercial: { text: string; listUnsubscribe: string };
-      try {
-        commercial = applyCommercialMail(resolved.body, { postalAddress: postal, tenantId: ctx.tenantId, email: resolved.to[0] ?? a.to[0]! });
-      } catch (err) {
-        if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
-        throw err;
       }
       await box.provider.updateDraft(pinnedId, {
         messageId: pinnedMessageId,

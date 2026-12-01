@@ -18,6 +18,24 @@ export default async function WeatherPage({ params }: { params: Promise<{ orgId:
         Weather drafts
       </PageTitle>
       {isManager && (
+        <Card title="Consent note for a past customer">
+          <ActionForm path="batch2.noteWeatherConsent" fixed={{ orgId }} submitLabel="Save consent note">
+            <label className="flex flex-col gap-1 text-sm">Job id
+              <input name="jobId" required className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">State
+              <input name="state" required maxLength={2} className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">County
+              <input name="county" required maxLength={60} className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">How they agreed
+              <input name="evidence" required minLength={8} maxLength={300} className={inputCls} />
+            </label>
+          </ActionForm>
+        </Card>
+      )}
+      {isManager && (
         <Card title="Service area">
           <ActionForm path="batch2.saveServiceArea" fixed={{ orgId }} submitLabel="Save service area">
             <label className="flex flex-col gap-1 text-sm">State

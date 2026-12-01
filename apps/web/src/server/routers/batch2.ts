@@ -6,6 +6,8 @@ import {
   clearPaymentAssessment,
   draftWeatherOutreach,
   exportReceipts,
+  noteWeatherConsent,
+  queueMonthlyReportEmail,
   foundingStatus,
   listReceipts,
   listWeatherDrafts,
@@ -86,6 +88,10 @@ export const batch2Router = router({
       }),
     ),
 
+  noteWeatherConsent: protectedProcedure
+    .input(z.object({ orgId, jobId: z.string().max(64).optional(), state: z.string().max(8).optional(), county: z.string().max(60).optional(), evidence: z.string().max(300).optional() }))
+    .mutation(({ ctx, input }) => noteWeatherConsent({ actorUserId: ctx.userId, orgId: input.orgId, jobId: input.jobId ?? "", county: input.county ?? "", state: input.state ?? "", evidence: input.evidence ?? "" })),
+
   draftWeather: protectedProcedure.input(z.object({ orgId })).mutation(({ ctx, input }) => draftWeatherOutreach({ actorUserId: ctx.userId, orgId: input.orgId })),
 
   listWeather: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listWeatherDrafts({ actorUserId: ctx.userId, orgId: input.orgId })),
@@ -105,6 +111,10 @@ export const batch2Router = router({
     .mutation(({ ctx, input }) =>
       prepareCall({ actorUserId: ctx.userId, orgId: input.orgId, to: input.phone ?? "", templateId: input.templateId ?? "call", timezone: input.timezone }),
     ),
+
+  queueReportEmail: protectedProcedure
+    .input(z.object({ orgId, period: z.string().max(7).optional() }))
+    .mutation(({ ctx, input }) => queueMonthlyReportEmail({ actorUserId: ctx.userId, orgId: input.orgId, period: input.period })),
 
   monthlyReport: protectedProcedure
     .input(z.object({ orgId, period: z.string().max(7).optional() }))

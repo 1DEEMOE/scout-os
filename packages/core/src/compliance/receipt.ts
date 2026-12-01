@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { memoryRecords, organizations, suppressionList, type Tx } from "@wos/db";
+import { memoryRecords, suppressionList, withTenantOutOfBand, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
 import { listOrgMemory, putOrgMemory } from "../batch2/memory";
 import { AppError } from "../errors";
 import { logger } from "../logger";
 import { FLAGS, flagOn } from "../flags";
 import { ANY_ROLE, inOrg, MANAGERS, requireRole } from "../org/access";
+import { getElitePack } from "../industries/elite";
+import { readPostalAddress } from "../mail/commercial";
 import { smsWindowOpen } from "../speed/hours";
 import { normalizePhone } from "../speed/sms";
 
@@ -23,7 +25,15 @@ import { normalizePhone } from "../speed/sms";
 
 export type OutboundChannel = "sms" | "email" | "call";
 export type QuietResult = "open" | "closed" | "not_applicable";
-export type BlockReason = "no_consent" | "quiet_hours" | "opted_out" | "compliance_context_required";
+export type BlockReason =
+  | "no_consent"
+  | "quiet_hours"
+  | "opted_out"
+  | "compliance_context_required"
+  | "sms_notice"
+  | "postal_address"
+  | "unsubscribe"
+  | "license";
 
 export interface ConsentFact {
   source: string;
@@ -44,6 +54,12 @@ export interface OutboundIntent {
   basis?: "inbound_customer" | "inbound_email" | "customer_on_job" | "stored";
   recordedAt?: string;
   now?: Date;
+  /** Body that will actually be sent. SMS must name STOP and HELP. Commercial email must contain an unsubscribe link. */
+  body?: string;
+  /** Recipient's zone. Blank or unknown fails closed for texts and calls. The shop's zone is not a substitute. */
+  packId?: string | null;
+  jurisdiction?: string | null;
+  businessFields?: Record<string, string>;
 }
 
 export interface Receipt {
@@ -74,7 +90,28 @@ const scope = (id: string) => `cmp:${id}`;
 
 function quietFor(channel: OutboundChannel, now: Date, timeZone: string): QuietResult {
   if (channel === "email") return "not_applicable";
-  return smsWindowOpen(now, timeZone) ? "open" : "closed";
+  if (!timeZone.trim() || !smsWindowOpen(now, timeZone)) return "closed";
+  return "open";
+}
+
+/** Adds the STOP and HELP lines the SMS gate requires. */
+export function withStopAndHelp(body: string): string {
+  let out = body.trim();
+  if (!/\bstop\b/i.test(out)) out = `${out} Reply STOP to opt out.`;
+  if (!/\bhelp\b/i.test(out)) out = `${out} Reply HELP for help.`;
+  return out.slice(0, 1500);
+}
+
+/** A pack field such as USDOT is required only when that pack says so for this jurisdiction. */
+export function packLicenseOk(packId: string | null | undefined, jurisdiction: string | null | undefined, fields: Record<string, string>): { ok: boolean; missing: string | null } {
+  if (!packId) return { ok: true, missing: null };
+  const pack = getElitePack(packId);
+  if (!pack) return { ok: true, missing: null };
+  for (const field of pack.compliance.requiredBusinessFields) {
+    if (field.jurisdiction !== "all" && field.jurisdiction !== jurisdiction) continue;
+    if (!fields[field.id]?.trim()) return { ok: false, missing: field.id };
+  }
+  return { ok: true, missing: null };
 }
 
 async function phoneOptedOut(tx: Tx, recipient: string): Promise<boolean> {
@@ -138,11 +175,19 @@ export async function authorizeOutbound(
   const optedOut = intent.channel === "email" ? await emailOptedOut(tx, intent.recipient) : await phoneOptedOut(tx, intent.recipient);
   const stored = intent.channel === "email" ? null : await storedPhoneConsent(tx, intent.recipient);
   const consent = stored ?? hintedConsent(intent);
-  const quiet = quietFor(intent.channel, now, intent.timezone || "America/New_York");
+  const quiet = quietFor(intent.channel, now, intent.timezone ?? "");
   let reason: BlockReason | null = null;
   if (optedOut) reason = "opted_out";
   else if (!consent) reason = "no_consent";
   else if (quiet === "closed") reason = "quiet_hours";
+  else if (intent.channel === "sms" && !(/\bstop\b/i.test(intent.body ?? "") && /\bhelp\b/i.test(intent.body ?? ""))) reason = "sms_notice";
+  else if (intent.channel === "email") {
+    const postal = await readPostalAddress(tx);
+    const license = packLicenseOk(intent.packId, intent.jurisdiction, intent.businessFields ?? {});
+    if (!postal?.trim()) reason = "postal_address";
+    else if (!/unsubscribe/i.test(intent.body ?? "")) reason = "unsubscribe";
+    else if (!license.ok) reason = "license";
+  }
   const receipt: Receipt = {
     v: 1,
     id: randomUUID(),
@@ -159,17 +204,22 @@ export async function authorizeOutbound(
     at: now.toISOString(),
     to: intent.recipient.slice(0, 200),
   };
-  await putOrgMemory(tx, tenantId, actorId, scope(receipt.id), receipt, "user");
-  await recordAudit(tx, {
-    tenantId,
-    actorType: "system",
-    actorId: "compliance",
-    action: reason ? "compliance.outbound.blocked" : "compliance.outbound.allowed",
-    target: `receipt:${receipt.id}`,
-    tier: reason ? 2 : 0,
-    outcome: reason ? "denied" : "success",
-    metadata: { channel: intent.channel, reason, quiet, templateId: receipt.templateId, optedOut },
-  });
+  const write = async (store: Tx) => {
+    await putOrgMemory(store, tenantId, actorId, scope(receipt.id), receipt, "user");
+    await recordAudit(store, {
+      tenantId,
+      actorType: "system",
+      actorId: "compliance",
+      action: reason ? "compliance.outbound.blocked" : "compliance.outbound.allowed",
+      target: `receipt:${receipt.id}`,
+      tier: reason ? 2 : 0,
+      outcome: reason ? "denied" : "success",
+      metadata: { channel: intent.channel, reason, quiet, templateId: receipt.templateId, optedOut },
+    });
+  };
+  // A blocked receipt is written in its own transaction so a later rollback of the send still keeps it.
+  if (reason) await withTenantOutOfBand(tenantId, write);
+  else await write(tx);
   logger.info({ tenantId, channel: intent.channel, outcome: receipt.outcome, reason }, "compliance receipt stored");
   return { enforced: true, allowed: !reason, reason, receipt };
 }
@@ -179,13 +229,12 @@ export async function prepareCall(input: { actorUserId: string; orgId: string; t
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "compliance.call.prepare");
     if (!flagOn(FLAGS.complianceReceipt)) throw new AppError("NOT_FOUND", "Compliance receipts are not enabled.");
-    const [org] = await tx.select({ timezone: organizations.timezone }).from(organizations).where(eq(organizations.id, input.orgId));
     const decision = await authorizeOutbound(tx, input.orgId, input.actorUserId, {
       channel: "call",
       recipient: input.to,
       templateId: input.templateId || "call",
       senderId: input.actorUserId,
-      timezone: input.timezone || org?.timezone || "America/New_York",
+      timezone: input.timezone ?? "",
       basis: "stored",
       now: input.now,
     });
@@ -254,7 +303,7 @@ function escapeHtml(value: string): string {
 export async function guardSms(
   tx: Tx,
   tenantId: string,
-  msg: { to: string },
+  msg: { to: string; body?: string },
   compliance: { templateId: string; senderId: string; timezone: string; basis?: OutboundIntent["basis"]; recordedAt?: string; now?: Date } | undefined,
 ): Promise<void> {
   if (!flagOn(FLAGS.complianceReceipt)) return;
@@ -262,6 +311,7 @@ export async function guardSms(
   const decision = await authorizeOutbound(tx, tenantId, compliance.senderId, {
     channel: "sms",
     recipient: msg.to,
+    body: msg.body,
     templateId: compliance.templateId,
     senderId: compliance.senderId,
     timezone: compliance.timezone,

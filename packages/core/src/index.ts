@@ -244,11 +244,14 @@ export {
   paymentFraudByInvoice,
   paymentFraudForJob,
   scorePaymentEvidence,
+  domainRelation,
+  vendorAmountOutlier,
 } from "./documents/payment-fraud";
 export type { PaymentEvidence, PaymentEvidenceKind, PaymentFraudFlag, PaymentFraudView, PaymentScore } from "./documents/payment-fraud";
-export { ComplianceBlocked, authorizeOutbound, exportReceipts, guardSms, listReceipts, prepareCall, receiptsToCsv } from "./compliance/receipt";
+export { ComplianceBlocked, authorizeOutbound, exportReceipts, guardSms, listReceipts, packLicenseOk, prepareCall, receiptsToCsv, withStopAndHelp } from "./compliance/receipt";
 export type { OutboundChannel, OutboundIntent, Receipt } from "./compliance/receipt";
-export { approveWeatherDraft, draftWeatherOutreach, listWeatherDrafts, outreachKind, saveServiceArea } from "./outreach/weather-drafts";
+export { approveWeatherDraft, draftWeatherOutreach, listWeatherDrafts, noteWeatherConsent, outreachKind, saveServiceArea } from "./outreach/weather-drafts";
 export type { OutreachKind, WeatherDraft } from "./outreach/weather-drafts";
-export { buildMonthlyReport, currentReportPeriod, monthlyReport, reportToHtml, reportToPdf } from "./reports/monthly";
+export { buildMonthlyReport, currentReportPeriod, monthlyReport, queueMonthlyReportEmail, releaseMonthlyReport, reportToHtml, reportToPdf, REPORT_EMAIL_TOOL } from "./reports/monthly";
+export { registerReportTools, reportTools } from "./tools/report";
 export type { MonthlyReport } from "./reports/monthly";

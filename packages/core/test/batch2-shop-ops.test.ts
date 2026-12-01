@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { closePool, invoices, memoryRecords, withTenant } from "@wos/db";
+import { closePool, incomingDocuments, invoices, memoryRecords, paymentDestinations, paymentDetailChanges, withTenant } from "@wos/db";
 import {
   COMMERCIAL_PLANS,
   ComplianceBlocked,
@@ -8,24 +8,30 @@ import {
   FOUNDING_OFFER,
   OPERATOR_SWITCHED_FEATURES,
   PRICE_COMPARISONS,
+  analyzeIncomingDocument,
   approveWeatherDraft,
   assessPayment,
   claimFoundingOffer,
   clearPaymentAssessment,
   createOrg,
+  domainRelation,
   draftWeatherOutreach,
   flagOn,
   getMailSender,
   listReceipts,
   markJobPaid,
   monthlyReport,
+  noteWeatherConsent,
   operatorSetPlan,
+  packLicenseOk,
   outreachKind,
   prepareCall,
   recordSmsConsent,
   recordVoiceMinutes,
   reportToHtml,
   reportToPdf,
+  queueMonthlyReportEmail,
+  releaseMonthlyReport,
   requestPlanUpgrade,
   resetNwsCache,
   saveServiceArea,
@@ -34,6 +40,7 @@ import {
   setNwsFetchForTests,
   smsSegmentCount,
   usageCapSummary,
+  vendorAmountOutlier,
   consumeCapped,
 } from "../src/index";
 import { resetDb, seedUser } from "../../db/test/helpers";
@@ -141,6 +148,9 @@ describe("batch 2 plans and scores", () => {
       revenueCents: 5000,
       attributedRevenueCents: 5000,
       reviews: 1,
+      reviewsRequested: 0,
+      reviewsReceived: 0,
+      missedCallsRecovered: 0,
       responseTimeSeconds: 40,
       hoursSavedMinutes: 6,
       hoursSavedNote: "Estimate: 6 minutes per succeeded morning briefing. Not a timesheet.",
@@ -155,9 +165,17 @@ describe("batch 2 plans and scores", () => {
 
   it("classifies hail, freeze, and wind and ignores unrelated alerts", () => {
     expect(outreachKind("Severe Thunderstorm Warning", "Hail 1 inch")).toBe("hail");
+    expect(outreachKind("Heat Advisory", "Excessive heat")).toBe("heat");
     expect(outreachKind("Freeze Warning", "Hard freeze tonight")).toBe("freeze");
     expect(outreachKind("High Wind Warning", "Wind 60 mph")).toBe("wind");
     expect(outreachKind("Flood Warning", "River flood")).toBeNull();
+    expect(domainRelation("paypa1.com", "paypal.com")).toBe("lookalike");
+    expect(domainRelation("example.com", "other.test")).toBe("different");
+    expect(vendorAmountOutlier(1000, [100, 110, 90])).toBe(true);
+    expect(packLicenseOk("moving", "interstate", {})).toEqual({ ok: false, missing: "usdot_number" });
+    expect(packLicenseOk("moving", "interstate", { usdot_number: "1234567", mc_number: "654321", business_address: "1 Main St" }).ok).toBe(true);
+    expect(packLicenseOk("moving", "intrastate", {}).missing).toBe("business_address");
+    expect(packLicenseOk("moving", "intrastate", { business_address: "1 Main St" }).ok).toBe(true);
   });
 });
 
@@ -231,7 +249,13 @@ describe("batch 2 shop operations", () => {
       );
     });
     await saveServiceArea({ actorUserId: "owner", orgId, states: ["TX"], counties: [{ state: "TX", county: "Dallas" }] });
+    await withTenant(orgId, (tx) => tx.insert(memoryRecords).values({
+      tenantId: orgId, layer: "org", scopeRef: "speed:pack", content: JSON.stringify({ id: "auto_glass" }), trust: "user", createdByUser: "owner",
+    }));
     await job(orgId, "job-hail", "done");
+    const none = await draftWeatherOutreach({ actorUserId: "owner", orgId });
+    expect(none.drafts).toHaveLength(0);
+    await noteWeatherConsent({ actorUserId: "owner", orgId, jobId: "job-hail", county: "Dallas", state: "TX", evidence: "Agreed on the paid invoice to hear about storms." });
     const drafted = await draftWeatherOutreach({ actorUserId: "owner", orgId });
     expect(drafted.sent).toBe(false);
     expect(drafted.drafts).toHaveLength(1);
@@ -270,6 +294,8 @@ describe("batch 2 shop operations", () => {
         }),
       ),
     ).rejects.toBeInstanceOf(ComplianceBlocked);
+    const kept = await listReceipts({ actorUserId: "owner", orgId });
+    expect(kept.some((r) => r.reason === "quiet_hours")).toBe(true);
     await withTenant(orgId, (tx) =>
       tx.insert(memoryRecords).values({
         tenantId: orgId,
@@ -342,17 +368,83 @@ describe("batch 2 shop operations", () => {
         amountDueCents: 5000,
         customerEmail: "ada@example.test",
       });
+      await tx.insert(memoryRecords).values({
+        tenantId: orgId, layer: "org", scopeRef: "review-request:job-report", trust: "user", createdByUser: "owner",
+        content: JSON.stringify({ v: 1, status: "sent", at: now.toISOString() }),
+      });
+      await tx.insert(memoryRecords).values({
+        tenantId: orgId, layer: "org", scopeRef: "review-inbound:one", trust: "user", createdByUser: "owner",
+        content: JSON.stringify({ v: 1, createdAt: now.toISOString() }),
+      });
+      await tx.insert(memoryRecords).values({
+        tenantId: orgId, layer: "org", scopeRef: "speed:lead:missed", trust: "user", createdByUser: "owner",
+        content: JSON.stringify({ source: "missed_call", outcome: "sent", arrivedAt: arrived, firstResponseAt: now.toISOString() }),
+      });
     });
     const report = await monthlyReport({ actorUserId: "owner", orgId });
-    expect(report.leads).toBe(1);
+    expect(report.leads).toBe(2);
     expect(report.bookedJobs).toBe(1);
     expect(report.revenueCents).toBe(5000);
     expect(report.attributedRevenueCents).toBe(5000);
     expect(report.reviews).toBe(1);
+    expect(report.reviewsRequested).toBe(1);
+    expect(report.reviewsReceived).toBe(1);
+    expect(report.missedCallsRecovered).toBe(1);
+    const mail = getMailSender() as { sent?: unknown[] };
+    const before = mail.sent?.length ?? 0;
+    const queued = await queueMonthlyReportEmail({ actorUserId: "owner", orgId });
+    expect(queued.sent).toBe(false);
+    expect(mail.sent?.length ?? 0).toBe(before);
+    const sent = await withTenant(orgId, (tx) => releaseMonthlyReport(tx, orgId, report.period));
+    expect(sent.sent).toBe(true);
+    expect((mail.sent?.length ?? 0) > before).toBe(true);
     expect(report.responseTimeSeconds).toBe(40);
     expect(report.hoursSavedNote).toMatch(/Estimate/);
     setFlags(false);
     await expect(monthlyReport({ actorUserId: "owner", orgId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("flags a lookalike vendor domain, an outlier against that vendor, and a recent bank change", async () => {
+    setFlags(true);
+    const dest = crypto.randomUUID();
+    await withTenant(orgId, async (tx) => {
+      await tx.insert(paymentDestinations).values({
+        id: dest, tenantId: orgId, kind: "vendor", label: "Acme Supply", accountLast4: "1234", ciphertext: "sealed", createdBy: "owner",
+      });
+      await tx.insert(paymentDetailChanges).values({
+        tenantId: orgId, kind: "vendor", destinationId: dest, label: "Acme Supply", proposedAccountLast4: "9999", proposedCiphertext: "sealed", source: "user", createdBy: "owner",
+      });
+      for (const cents of [1000, 1100, 900]) {
+        await tx.insert(incomingDocuments).values({
+          tenantId: orgId, kind: "invoice", vendorName: "Acme Supply", amountCents: cents, riskFlags: [], riskScore: 0, status: "cleared", createdBy: "owner",
+        });
+      }
+    });
+    const flagged = await analyzeIncomingDocument({
+      actorUserId: "owner",
+      orgId,
+      kind: "invoice",
+      vendorName: "Acme Supply",
+      vendorEmail: "ap@paypa1.com",
+      amountCents: 9000,
+      senderDomain: "paypa1.com",
+      expectedDomain: "paypal.com",
+      destinationId: dest,
+    });
+    expect(flagged.riskFlags).toEqual(expect.arrayContaining(["lookalike_domain", "vendor_amount_outlier", "bank_recently_changed"]));
+    expect(flagged.approvalRequestId).toBeTruthy();
+    setFlags(false);
+    const quiet = await analyzeIncomingDocument({
+      actorUserId: "owner",
+      orgId,
+      kind: "invoice",
+      vendorName: "Other Supply",
+      amountCents: 100,
+      senderDomain: "paypa1.com",
+      expectedDomain: "paypal.com",
+    });
+    expect(quiet.riskFlags).not.toContain("lookalike_domain");
+    expect(quiet.riskFlags).toContain("domain_mismatch");
   });
 
   it("warns at 80 percent, stops at 100 percent, and does not charge an upgrade or a founding seat", async () => {

@@ -19,7 +19,13 @@ Prices live in one file, `packages/core/src/billing/commercial-plans.ts`: Starte
 
 Quiet hours for texts and calls reuse the existing 08:00–21:00 local window. Email records the check as not applicable, matching `speed/hours.ts`. A call that passes the check is still not placed: there is no live dialer in this batch. The receipt says `no_voice_provider`.
 
-Weather drafts call the existing National Weather Service client. That client already sends `User-Agent` (`WOS_NWS_USER_AGENT`, or the built-in default). Approving a draft sets `approved_unsent`. The module does not import a mail or SMS sender.
+Weather drafts call the existing National Weather Service client. That client already sends `User-Agent` (`WOS_NWS_USER_AGENT`, or the built-in default). A draft is only for a past customer in the alert's county who has a written consent note, and only when the shop's industry pack cares about that alert (hail and wind for roofing and auto glass, heat and freeze for HVAC, freeze for plumbing, plus heat). Approving a draft sets `approved_unsent`. The module does not import a mail or SMS sender.
+
+When the compliance flag is on, outbound texts include STOP and HELP, commercial email must carry an unsubscribe link and the saved postal address, quiet hours use the recipient's timezone (an unknown zone blocks the send), and a pack license field such as a USDOT number is required when that pack says so. A blocked receipt is written in its own transaction so it remains if the send rolls back.
+
+Vendor bills, when the payment-fraud flag is on, also flag a lookalike sender domain, an amount far from that vendor's own history, and bank details changed in the last 90 days. Those join the existing approval and still do not pay.
+
+The monthly report counts review requests sent and incoming reviews from the review desk, and missed calls that got a text back. Emailing it to the owner happens only after `report.email_owner` is released.
 
 The public pricing page, when the flag is on, lists only behavior this repo ships. Comparison lines are dated 1 December 2026, name the page they came from, and include the words "as of". They do not say this product is the same as those products, or that it is always cheaper.
 
