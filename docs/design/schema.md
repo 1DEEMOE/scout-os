@@ -127,3 +127,7 @@ No schema change was needed for plug and play itself: provisioning reuses `organ
 ### Proposed migration 0030 — unmeasured AI-visibility scores (NOT APPLIED)
 
 `packages/db/proposed/0030_ai_answer_checks_unmeasured.sql`. Makes `ai_answer_checks.score` nullable and adds `status`. The running app does not depend on it: a check that could not be measured is not inserted. `webhook_events` rows with provider `wos_sms` are SMS send claims (hashed ids). That uses the existing primary key; no new table.
+
+### Proposed migrations 0040–0044 — batch 2 shop operations (NOT APPLIED)
+
+See `docs/design/batch2-shop-ops.md`. The running app does not read these tables. It uses `memory_records` for payment scores, weather drafts, compliance receipts, and usage buckets, and `webhook_events` (`provider = wos_founding`) for the 10 founding seats. 0043 also widens `usage_counters.metric` with `voice.minutes`, `sms.segments`, and `ai.actions`. The down file puts that check back to the 0013 list.

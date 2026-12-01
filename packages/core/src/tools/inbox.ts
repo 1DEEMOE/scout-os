@@ -11,6 +11,8 @@ import { objectResult, ToolError, type ToolContext, type ToolDefinition, type To
 import { messageIdFor, type MailAttachment, type MailDraft } from "../integrations/mail";
 import type { MailboxResolver } from "../inbox/mailbox";
 import { produceIntegration } from "../events/produce";
+import { authorizeOutbound } from "../compliance/receipt";
+import { FLAGS, flagOn } from "../flags";
 import { checkEmailAllowed, normalizeAddress, recordOutreach, type SendCheck } from "../scout/consent";
 import type { Tx } from "@wos/db";
 
@@ -310,8 +312,40 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
       try {
         commercial = applyCommercialMail(resolved.body, { postalAddress: postal, tenantId: ctx.tenantId, email: resolved.to[0] ?? a.to[0]! });
       } catch (err) {
+        if (flagOn(FLAGS.complianceReceipt)) {
+          await withTenant(ctx.tenantId, (tx) => authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+            channel: "email",
+            recipient: resolved.to[0] ?? a.to[0]!,
+            body: resolved.body,
+            templateId: "inbox.send_draft",
+            senderId: ctx.agentId,
+            timezone: "",
+            basis: lastInbound ? "inbound_email" : "stored",
+            recordedAt: lastInbound ? new Date().toISOString() : undefined,
+          }));
+        }
         if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
         throw err;
+      }
+      if (flagOn(FLAGS.complianceReceipt)) {
+        const recipients = outboundRecipients(resolved);
+        const decision = await withTenant(ctx.tenantId, async (tx) => {
+          for (const recipient of recipients) {
+            const one = await authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+              channel: "email",
+              recipient,
+              body: commercial.text,
+              templateId: "inbox.send_draft",
+              senderId: ctx.agentId,
+              timezone: "",
+              basis: lastInbound ? "inbound_email" : "stored",
+              recordedAt: lastInbound ? new Date().toISOString() : undefined,
+            });
+            if (!one.allowed) return one;
+          }
+          return { allowed: true as const };
+        });
+        if (!decision.allowed) throw new ToolError("That email was blocked by the compliance check. It was not sent.", false, "COMPLIANCE");
       }
       await box.provider.updateDraft(pinnedId, {
         messageId: pinnedMessageId,

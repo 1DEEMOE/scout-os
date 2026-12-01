@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { checkoutRenewalDisclosure, logger, planCatalog, pricingCards, type PricingCard } from "@wos/core";
+import { checkoutRenewalDisclosure, COMMERCIAL_PLANS, flagOn, FLAGS, formatMonthlyPrice, FOUNDING_OFFER, logger, OPERATOR_SWITCHED_FEATURES, planCatalog, PRICE_COMPARISONS, pricingCards, type PricingCard } from "@wos/core";
 import { BRAND } from "@/brand";
 import { BrandMark } from "../brand-mark";
 
@@ -41,6 +41,7 @@ function PriceLine({ c, degraded }: { c: PricingCard; degraded: boolean }) {
  * show an invented number.
  */
 export default function PricingPage() {
+  if (flagOn(FLAGS.publicPricing)) return <PublishedOffer />;
   let cards: PricingCard[];
   let degraded = false;
   try {
@@ -98,6 +99,69 @@ export default function PricingPage() {
         {checkoutRenewalDisclosure(0)} A trial is not a free plan: when it ends, the paid price applies unless you cancel first.
         Need something larger, or a custom contract? The Enterprise plan is arranged directly — contact the team that runs this site.
       </p>
+    </div>
+  );
+}
+
+/**
+ * Three published tiers plus the founding offer. Shown only when
+ * WOS_FLAG_PUBLIC_PRICING=1. Prices come from commercial-plans.ts.
+ * Comparisons are dated and say "as of". Feature lines are shipped behavior.
+ */
+function PublishedOffer() {
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-16">
+      <header className="flex max-w-2xl flex-col gap-4">
+        <BrandMark surface="light" />
+        <p className="text-muted">{BRAND.tagline}</p>
+        <h1 className="text-display font-semibold">Plans</h1>
+        <p className="text-lg leading-relaxed text-muted">
+          Three plans. A person still approves messages and payments. The prices below are the published monthly prices. Checkout is not turned on from this page.
+        </p>
+      </header>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        {COMMERCIAL_PLANS.map((plan) => (
+          <section key={plan.id} className={`${card} ${plan.id === "growth" ? "border-accent ring-1 ring-accent" : ""}`} aria-label={plan.label}>
+            <h2 className="text-xl font-semibold">{plan.label}</h2>
+            <p className="flex items-baseline gap-1">
+              <span className="text-3xl font-semibold">{formatMonthlyPrice(plan.monthlyCents)}</span>
+              <span className="text-muted">/month</span>
+            </p>
+            <ul className="flex flex-col gap-2 text-sm leading-relaxed">
+              {plan.includes.map((f) => (
+                <li key={f} className="flex gap-2"><span aria-hidden className="text-accent">✓</span>{f}</li>
+              ))}
+              <li>{plan.caps.voiceMinutes.toLocaleString("en-US")} voice minutes, {plan.caps.smsSegments.toLocaleString("en-US")} text segments, and {plan.caps.aiActions.toLocaleString("en-US")} AI actions a month. Stops at 100 percent.</li>
+            </ul>
+            <div className="mt-auto pt-2">
+              <a className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-line px-4 font-medium" href="/sign-up">
+                Create an account
+              </a>
+            </div>
+          </section>
+        ))}
+      </div>
+      <section className={card} aria-label="Founding offer">
+        <h2 className="text-xl font-semibold">Founding offer</h2>
+        <p>{FOUNDING_OFFER.label}. {FOUNDING_OFFER.seats} seats. No card is charged from this page.</p>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-xl font-semibold">What is included when an operator switches it on</h2>
+        <ul className="flex flex-col gap-2 text-sm leading-relaxed">
+          {OPERATOR_SWITCHED_FEATURES.map((f) => <li key={f}>{f}</li>)}
+        </ul>
+        <p className="text-sm text-muted">Those stay off until the operator sets the flag. They are not on for every new workspace.</p>
+      </section>
+      <section className="flex max-w-3xl flex-col gap-4 text-sm leading-relaxed text-muted">
+        <h2 className="text-xl font-semibold text-ink">Published prices elsewhere</h2>
+        <p>These are other companies&apos; published list prices, not a quote for the same work, and not a promise that this product is cheaper.</p>
+        {PRICE_COMPARISONS.map((c) => (
+          <p key={c.name}>
+            {c.text}{" "}
+            <a className="underline" href={c.source}>Source, as of {c.asOf}</a>.
+          </p>
+        ))}
+      </section>
     </div>
   );
 }

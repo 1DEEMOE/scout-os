@@ -1,8 +1,9 @@
-import { disclosuresFor, getElitePack, getJob, jobFormConfig, listMembers } from "@wos/core";
+import { disclosuresFor, flagOn, FLAGS, getElitePack, getJob, jobFormConfig, listMembers, paymentFraudForJob } from "@wos/core";
 import { notFound } from "next/navigation";
 import { orgContext } from "@/server/org-context";
 import { AppError } from "@wos/core";
-import { Badge, Card, money, PageTitle, When } from "../../../../ui";
+import { ActionButton, ActionForm } from "../../../../actions";
+import { Badge, Card, inputCls, money, PageTitle, When } from "../../../../ui";
 import { ClaimPacketPanel } from "../../claim-packet-panel";
 import { JobActions } from "./job-actions";
 
@@ -27,6 +28,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ orgI
   const pack = getElitePack(job.packId);
   const disclosures = pack ? disclosuresFor(pack, "estimate", job.jurisdiction) : [];
   const members = isManager ? await listMembers({ actorUserId: userId, orgId }) : [];
+  const fraud = flagOn(FLAGS.paymentFraud) ? await paymentFraudForJob({ actorUserId: userId, orgId, jobId }) : null;
   const crewMembers = members.filter((m) => job.crew.includes(m.userId));
   const labels = new Map(config.intake.map((f) => [f.id, f.label]));
 
@@ -116,6 +118,37 @@ export default async function JobDetailPage({ params }: { params: Promise<{ orgI
       </Card>
 
       <ClaimPacketPanel orgId={orgId} jobId={job.id} userId={userId} />
+      {flagOn(FLAGS.paymentFraud) && (
+        <Card title="Payment check">
+          {fraud ? (
+            <div className="flex flex-col gap-2 text-base">
+              <p>Score {fraud.riskScore} of 100. {fraud.blocksPaid ? "Held until a manager clears it." : fraud.paidAt ? `Recorded paid ${fraud.paidAt.slice(0, 10)}.` : "Clear to record as paid."}</p>
+              {fraud.reasons.length > 0 ? <ul className="list-disc pl-5 text-sm">{fraud.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : <p className="text-sm text-muted">No issues on the latest check.</p>}
+            </div>
+          ) : (
+            <p className="text-base text-muted">No payment document has been checked for this job yet.</p>
+          )}
+          {org.role !== "viewer" && (
+            <div className="mt-4 flex flex-col gap-4">
+              <ActionForm path="batch2.assessPayment" fixed={{ orgId, jobId }} submitLabel="Check a payment document" quiet>
+                <label className="flex flex-col gap-1 text-sm">Document
+                  <select name="evidenceKind" className={inputCls} defaultValue="check">
+                    <option value="check">Check</option>
+                    <option value="payment_screenshot">Payment screenshot</option>
+                    <option value="remittance">Remittance</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-sm">Payer name<input name="payerName" className={inputCls} maxLength={120} /></label>
+                <label className="flex flex-col gap-1 text-sm">Amount (cents)<input name="amountCents" type="number" min={0} required className={inputCls} /></label>
+                <label className="flex flex-col gap-1 text-sm">Payee on the check<input name="payee" className={inputCls} maxLength={120} /></label>
+                <label className="flex flex-col gap-1 text-sm">Check or confirmation number<input name="instrumentNumber" className={inputCls} maxLength={40} /></label>
+              </ActionForm>
+              {fraud?.blocksPaid && isManager && <ActionButton path="batch2.clearPayment" input={{ orgId, jobId }} label="Clear after review" confirm="Clearing does not mark the job paid." />}
+              <ActionButton path="batch2.markPaid" input={{ orgId, jobId }} label="Record job as paid" variant="primary" confirm="Record this job as paid in this workspace? Nothing is charged." />
+            </div>
+          )}
+        </Card>
+      )}
 
       <JobActions
         orgId={orgId}

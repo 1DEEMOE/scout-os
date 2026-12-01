@@ -618,10 +618,10 @@ export async function markEstimateSent(tx: Tx, tenantId: string, jobId: string):
 }
 
 /** Load a job + its live estimate for the send tool. Throws NOT_FOUND outside the tenant. */
-export async function jobForSend(tx: Tx, tenantId: string, jobId: string): Promise<{ job: JobRecord; pack: ElitePack; estimate: Estimate; business: string | null }> {
+export async function jobForSend(tx: Tx, tenantId: string, jobId: string): Promise<{ job: JobRecord; pack: ElitePack; estimate: Estimate; business: string | null; businessFields: Record<string, string> }> {
   const { pack } = await requireElitePack(tx);
   const cfg = await readConfigTx(tx, tenantId);
   const job = await readJobTx(tx, tenantId, jobId);
   const estimate = buildEstimate(pack, job.answers, estimateConfigFor(job, cfg));
-  return { job, pack, estimate, business: cfg.businessFields["business_address"] ?? null };
+  return { job, pack, estimate, business: cfg.businessFields["business_address"] ?? null, businessFields: cfg.businessFields };
 }

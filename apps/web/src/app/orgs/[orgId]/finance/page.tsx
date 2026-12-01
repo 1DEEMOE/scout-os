@@ -1,4 +1,4 @@
-import { listInvoices, partitionInvoices } from "@wos/core";
+import { flagOn, FLAGS, listInvoices, partitionInvoices, paymentFraudByInvoice } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
 import { Badge, Card, Empty, money, PageTitle, When } from "../../../ui";
@@ -9,6 +9,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
   const { orgId } = await params;
   const { userId, org } = await orgContext(orgId);
   const invoices = await listInvoices({ actorUserId: userId, orgId });
+  const fraud = flagOn(FLAGS.paymentFraud) ? await paymentFraudByInvoice({ actorUserId: userId, orgId }) : {};
   const today = new Date().toISOString().slice(0, 10);
   const { overdue, other } = partitionInvoices(invoices, today);
   const staff = org.role !== "viewer";
@@ -40,6 +41,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
                     <div>
                       <div className="text-lg font-medium">{i.number ?? i.externalId}</div>
                       <div className="text-base text-muted">{i.customerName || i.customerEmail}</div>
+                      {fraud[i.id] && <p className="text-sm text-warn">Payment check {fraud[i.id]!.riskScore}/100{fraud[i.id]!.reasons.length ? `: ${fraud[i.id]!.reasons.join("; ")}` : ""}</p>}
                     </div>
                     <div className="text-lg font-semibold tabular-nums">{money(i.amountDueCents, i.currency)}</div>
                   </div>
@@ -66,7 +68,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
                   {overdue.map((i) => (
                     <tr key={i.id} className="border-b border-line">
                       <td className="py-4 pr-4">{i.number ?? i.externalId} {i.provider === "fake" && <Badge tone="warn">MOCK</Badge>}</td>
-                      <td className="py-4 pr-4">{i.customerName || i.customerEmail}</td>
+                      <td className="py-4 pr-4">{i.customerName || i.customerEmail}{fraud[i.id] && <div className="text-sm text-warn">Payment check {fraud[i.id]!.riskScore}/100{fraud[i.id]!.reasons.length ? `: ${fraud[i.id]!.reasons.join("; ")}` : ""}</div>}</td>
                       <td className="py-4 pr-4">{i.dueDate ?? "—"}</td>
                       <td className="py-4 pr-4">
                         <Badge tone="danger">overdue</Badge>
@@ -90,6 +92,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
                   <div>
                     <div className="text-lg font-medium">{i.number ?? i.externalId}</div>
                     <div className="text-base text-muted">{i.customerName || i.customerEmail}</div>
+                    {fraud[i.id] && <p className="text-sm text-warn">Payment check {fraud[i.id]!.riskScore}/100{fraud[i.id]!.reasons.length ? `: ${fraud[i.id]!.reasons.join("; ")}` : ""}</p>}
                   </div>
                   <div className="text-lg font-semibold tabular-nums">{money(i.amountDueCents, i.currency)}</div>
                 </div>
@@ -116,7 +119,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
                 {other.map((i) => (
                   <tr key={i.id} className="border-b border-line">
                     <td className="py-4 pr-4">{i.number ?? i.externalId} {i.provider === "fake" && <Badge tone="warn">MOCK</Badge>}</td>
-                    <td className="py-4 pr-4">{i.customerName || i.customerEmail}</td>
+                    <td className="py-4 pr-4">{i.customerName || i.customerEmail}{fraud[i.id] && <div className="text-sm text-warn">Payment check {fraud[i.id]!.riskScore}/100{fraud[i.id]!.reasons.length ? `: ${fraud[i.id]!.reasons.join("; ")}` : ""}</div>}</td>
                     <td className="py-4 pr-4">{i.dueDate ?? "—"}</td>
                     <td className="py-4 pr-4">
                       <Badge tone={i.status === "paid" ? "accent" : "muted"}>{i.status}</Badge>

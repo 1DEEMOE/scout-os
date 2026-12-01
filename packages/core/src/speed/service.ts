@@ -11,7 +11,8 @@ import { readPackId } from "../industries/store";
 import { approvalExpiryMs } from "../kimi/cards";
 import { smsWindowOpen } from "./hours";
 import { isHelpKeyword, isStartKeyword, isStopKeyword, normalizePhone, smsPortForSend, withSmsCompliance } from "./sms";
-import { SmsRegistrationBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./sms-registration";
+import { ComplianceBlocked } from "../compliance/receipt";
+import { SmsRegistrationBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck, type SmsComplianceContext } from "./sms-registration";
 import { claimSmsSend, releaseSmsSend } from "./sms-claim";
 import { intakeOnlyDisclaimer, intakeOnlyViolation } from "../industries/intake-only";
 
@@ -136,6 +137,23 @@ export async function approveAllTemplates(input: Actor): Promise<{ approved: num
     logger.info({ orgId: input.orgId, actor: input.actorUserId, approved }, "reply templates approved");
     return { approved };
   });
+}
+
+function smsCompliance(lead: LeadRecord, templateId: string, now: Date, inbound?: boolean): SmsComplianceContext {
+  return {
+    templateId,
+    senderId: lead.smsFrom ?? "workspace-line",
+    timezone: lead.timezone || "America/New_York",
+    basis: inbound ? "inbound_customer" : "stored",
+    recordedAt: inbound ? lead.arrivedAt : undefined,
+    now,
+  };
+}
+
+function sendBlockReason(err: unknown): string | null {
+  if (err instanceof SmsRegistrationBlocked || err instanceof ComplianceBlocked) return err.reason;
+  if (err instanceof AppError && err.code === "QUOTA_EXCEEDED") return "quota";
+  return null;
 }
 
 async function stopped(tx: Tx, phone: string): Promise<boolean> {
@@ -360,13 +378,14 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     }
     try {
       // Claim is already committed. This send is not inside that transaction.
-      sentMock = (await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey })).mock;
+      sentMock = (await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey }, smsCompliance(lead, match.id, now, input.inboundInitiated))).mock;
     } catch (e) {
       await releaseSmsSend(tenantId, idempotencyKey);
-      if (!(e instanceof SmsRegistrationBlocked)) throw e;
-      const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason: e.reason, templateId: match.id };
+      const blockReason = sendBlockReason(e);
+      if (!blockReason) throw e;
+      const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason, templateId: match.id };
       await put(tx, tenantId, createdBy, scopeLead(key), blocked);
-      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: e.reason, purpose, atSendBoundary: true } });
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: blockReason, purpose, atSendBoundary: true } });
       return blocked;
     }
   }
@@ -424,13 +443,14 @@ export async function fulfillSpeedApproval(tx: Tx, tenantId: string, leadId: str
       return;
     }
     try {
-      await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey });
+      await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey }, smsCompliance(lead, lead.templateId ?? "custom", now, false));
     } catch (e) {
       await releaseSmsSend(tenantId, idempotencyKey);
-      if (!(e instanceof SmsRegistrationBlocked)) throw e;
-      await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason: e.reason });
+      const blockReason = sendBlockReason(e);
+      if (!blockReason) throw e;
+      await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason });
       await taskUpdate("FAILED");
-      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: e.reason, atSendBoundary: true } });
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: blockReason, atSendBoundary: true } });
       return;
     }
   }
@@ -621,10 +641,17 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
     let outcome: "sent" | "blocked" = "sent";
     if (won) {
       try {
-        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey });
+        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey }, {
+          templateId: "sms_help",
+          senderId: normalizePhone(input.to) ?? "workspace-line",
+          timezone: input.timezone || "America/New_York",
+          basis: "inbound_customer",
+          recordedAt: now.toISOString(),
+          now,
+        });
       } catch (e) {
         await releaseSmsSend(tenantId, idempotencyKey);
-        if (!(e instanceof SmsRegistrationBlocked)) throw e;
+        if (!sendBlockReason(e)) throw e;
         outcome = "blocked";
       }
     }

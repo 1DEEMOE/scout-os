@@ -31,6 +31,17 @@ describe("navigation model", () => {
     expect(primaryItems(d({ hasScout: false }))[4]!.label).toBe("Leads");
     expect(primaryItems(d({ isViewer: true, role: "viewer" }))[4]!.label).toBe("Leads");
   });
+  it("shows batch 2 links only when that flag is on", () => {
+    const off = moreGroups(d()).flatMap((g) => g.items.map((i) => i.label));
+    expect(off).not.toContain("Monthly results");
+    expect(off).not.toContain("Weather drafts");
+    expect(off).not.toContain("Outbound receipts");
+    const on = moreGroups(d({ flags: { monthlyReport: true, weatherOutreach: true, complianceReceipt: true } })).flatMap((g) => g.items.map((i) => i.label));
+    expect(on).toEqual(expect.arrayContaining(["Monthly results", "Weather drafts", "Outbound receipts"]));
+    const viewer = moreGroups(d({ isViewer: true, role: "viewer", isManager: false, flags: { weatherOutreach: true, complianceReceipt: true } })).flatMap((g) => g.items.map((i) => i.label));
+    expect(viewer).not.toContain("Weather drafts");
+    expect(viewer).not.toContain("Outbound receipts");
+  });
   it("puts routines, library, billing, integrations, team and settings behind More", () => {
     const labels = moreGroups(d()).flatMap((g) => g.items.map((i) => i.label));
     for (const l of ["Morning briefing", "Invoices", "Plan & billing", "Integrations", "Team", "Settings", "Audit log"]) expect(labels).toContain(l);

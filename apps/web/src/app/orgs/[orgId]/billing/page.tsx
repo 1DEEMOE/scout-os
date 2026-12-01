@@ -1,4 +1,4 @@
-import { getSubscription, listAgents, planSummary, pricingCards, usageSummary, type Metric } from "@wos/core";
+import { COMMERCIAL_PLANS, foundingStatus, formatMonthlyPrice, getSubscription, listAgents, planSummary, pricingCards, usageCapSummary, usageSummary, type Metric } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton, ActionForm } from "../../../actions";
 import { Badge, Card, Empty, inputCls, PageTitle, When } from "../../../ui";
@@ -66,11 +66,13 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const { orgId } = await params;
   const q = await searchParams;
   const { userId, isOwner } = await orgContext(orgId);
-  const [usage, plan, sub, agents] = await Promise.all([
+  const [usage, plan, sub, agents, caps, founding] = await Promise.all([
     usageSummary({ actorUserId: userId, orgId }),
     planSummary({ actorUserId: userId, orgId }),
     getSubscription({ actorUserId: userId, orgId }),
     listAgents({ actorUserId: userId, orgId }),
+    usageCapSummary({ actorUserId: userId, orgId }),
+    foundingStatus({ actorUserId: userId, orgId }),
   ]);
   const pct = usage.budgetMicros ? Math.min(100, Math.round((usage.spentMicros / usage.budgetMicros) * 100)) : 100;
   const name = (id: string | null) => agents.find((a) => a.id === id)?.displayName ?? "Routing";
@@ -110,6 +112,35 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
           </div>
         )}
       </Card>
+      {caps.enforced && (
+        <Card title="Voice, text, and AI actions this month">
+          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+            <Allowance label="Voice minutes" used={caps.voice.used} limit={caps.voice.limit} />
+            <Allowance label="Text segments" used={caps.sms.used} limit={caps.sms.limit} />
+            <Allowance label="AI actions" used={caps.ai.used} limit={caps.ai.limit} />
+          </dl>
+          <p className="mt-3 text-sm text-muted">A warning shows at 80 percent. At 100 percent that action stops until the plan changes. Asking to move up does not charge a card.</p>
+          {(caps.voice.warning || caps.sms.warning || caps.ai.warning) && (
+            <p role="status" className="mt-2 text-sm text-warn">At least one cap is at 80 percent or more.</p>
+          )}
+          {isOwner && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {COMMERCIAL_PLANS.filter((p) => p.id !== caps.planId).map((p) => (
+                <ActionButton key={p.id} path="batch2.requestUpgrade" input={{ orgId, planId: p.id }} label={`Ask for ${p.label} (${formatMonthlyPrice(p.monthlyCents)}/mo)`} />
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+      {founding.enabled && (
+        <Card title="Founding offer">
+          <p className="text-sm">First 10 businesses: Growth at $149 a month for 12 months. {founding.remaining} seat{founding.remaining === 1 ? "" : "s"} left. No card is charged here.</p>
+          {founding.claimed && <p className="mt-2 text-sm text-accent">This workspace claimed a seat{founding.expiresAt ? ` through ${founding.expiresAt.slice(0, 10)}` : ""}.</p>}
+          {isOwner && !founding.claimed && founding.remaining > 0 && (
+            <div className="mt-3"><ActionButton path="batch2.claimFounding" input={{ orgId }} label="Claim a founding seat" variant="primary" confirm="Claim Growth at $149 for 12 months? This does not charge a card." /></div>
+          )}
+        </Card>
+      )}
       <Card title={<span className="flex flex-wrap items-center gap-2">Plan: {plan.plan.label} {plan.pastDue && <Badge tone="danger">payment failed</Badge>}</span>}>
         {plan.pastDue && (
           <p role="alert" className="mb-3 rounded-md border border-danger/50 bg-danger/10 px-3 py-2 text-sm">

@@ -4,6 +4,8 @@ import { organizations, withTenant } from "@wos/db";
 import { renderEstimateText } from "../industries/elite";
 import { getMailSender } from "../mail/sender";
 import { applyCommercialMail } from "../mail/commercial";
+import { authorizeOutbound } from "../compliance/receipt";
+import { FLAGS, flagOn } from "../flags";
 import { checkEmailAllowed } from "../scout/consent";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
@@ -41,7 +43,7 @@ export function jobsTools(): ToolDefinition[] {
     mock: true, // sending is MOCK whenever the platform sender is not configured; the UI badge comes from getMailSender().mock at render time
     async execute(ctx, a) {
       return withTenant(ctx.tenantId, async (tx) => {
-        const { job, pack, estimate, business } = await jobForSend(tx, ctx.tenantId, a.jobId);
+        const { job, pack, estimate, business, businessFields } = await jobForSend(tx, ctx.tenantId, a.jobId);
         if (!job.customerEmail) throw new ToolError("The job has no customer email.", false, "VALIDATION");
         if (estimate.blockedReasons.length) {
           throw new ToolError(`Estimate is blocked and cannot be sent: ${estimate.blockedReasons.join(" ")}`, false, "VALIDATION");
@@ -61,11 +63,42 @@ export function jobsTools(): ToolDefinition[] {
         try {
           commercial = applyCommercialMail(draft, { postalAddress: business, tenantId: ctx.tenantId, email: job.customerEmail });
         } catch (err) {
+          if (flagOn(FLAGS.complianceReceipt)) {
+            await authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+              channel: "email",
+              recipient: job.customerEmail,
+              body: draft,
+              templateId: "jobs.send_estimate",
+              senderId: ctx.agentId,
+              timezone: "",
+              basis: "customer_on_job",
+              recordedAt: job.createdAt,
+              packId: pack.id,
+              jurisdiction: job.jurisdiction,
+              businessFields,
+            });
+          }
           if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
           throw err;
         }
         const allowed = await checkEmailAllowed(tx, [job.customerEmail]);
         if (!allowed.allowed) throw new ToolError(allowed.message ?? "That address is not allowed.", false, "SUPPRESSED");
+        if (flagOn(FLAGS.complianceReceipt)) {
+          const decision = await authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+            channel: "email",
+            recipient: job.customerEmail,
+            body: commercial.text,
+            templateId: "jobs.send_estimate",
+            senderId: ctx.agentId,
+            timezone: "",
+            basis: "customer_on_job",
+            recordedAt: job.createdAt,
+            packId: pack.id,
+            jurisdiction: job.jurisdiction,
+            businessFields,
+          });
+          if (!decision.allowed) throw new ToolError("That estimate email was blocked by the compliance check. It was not sent.", false, "COMPLIANCE");
+        }
 
         const sender = getMailSender();
         await sender.send({

@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { approvalsForReview, getPack, getPauseState, hasElitePack, listAgents, listMyOrgs, listRoutines, listThreads, planSummary, readPackId } from "@wos/core";
+import { approvalsForReview, batch2Flags, getPack, getPauseState, hasElitePack, listAgents, listMyOrgs, listRoutines, listThreads, planSummary, readPackId } from "@wos/core";
 import { withTenant } from "@wos/db";
 import { getSessionUser } from "@/server/auth";
 import { isPlatformAdmin } from "@/server/platform-admin";
@@ -65,6 +65,7 @@ export default async function OrgLayout({ children, params }: { children: React.
         orgs: orgs.map((o) => ({ orgId: o.orgId, name: o.name, role: o.role })),
         user: { name: user?.name ?? "", email: user?.email ?? "" },
         isPlatformAdmin: isPlatformAdmin(user),
+        flags: batch2Flags(),
       }}
     >
       <PackAccent accent={accent} />

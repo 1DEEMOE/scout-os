@@ -1,9 +1,21 @@
 import { and, eq } from "drizzle-orm";
 import { memoryRecords, type Tx } from "@wos/db";
+import { consumeCapped, smsSegmentCount } from "../billing/usage-caps";
+import { guardSms, withStopAndHelp } from "../compliance/receipt";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
+import { FLAGS, flagOn } from "../flags";
 import { MANAGERS, inOrg, requireRole } from "../org/access";
 import { normalizePhone, smsPortForSend, twilioConfigFromEnv, type OutboundSms, type SmsSendResult } from "./sms";
+
+export interface SmsComplianceContext {
+  templateId: string;
+  senderId: string;
+  timezone: string;
+  basis?: "inbound_customer" | "stored";
+  recordedAt?: string;
+  now?: Date;
+}
 
 /**
  * Carrier-registration enforcement for outbound SMS (A2P 10DLC / toll-free verification).
@@ -74,10 +86,19 @@ export class SmsRegistrationBlocked extends Error {
  * send (so retries, approvals and scheduled sends cannot skip it) and throws if blocked.
  * A test fails if any other file calls smsPortForSend(...).send.
  */
-export async function sendSmsGuarded(tx: Tx, tenantId: string, smsFrom: string | undefined, msg: Omit<OutboundSms, "tenantId">): Promise<SmsSendResult> {
+export async function sendSmsGuarded(
+  tx: Tx,
+  tenantId: string,
+  smsFrom: string | undefined,
+  msg: Omit<OutboundSms, "tenantId">,
+  compliance?: SmsComplianceContext,
+): Promise<SmsSendResult> {
   const check = await smsRegistrationCheck(tx, tenantId, smsFrom);
   if (!check.ok) throw new SmsRegistrationBlocked(check.reason ?? "sms_registration_unverified");
-  return smsPortForSend(smsFrom).send({ ...msg, tenantId });
+  const body = flagOn(FLAGS.complianceReceipt) ? withStopAndHelp(msg.body) : msg.body;
+  await guardSms(tx, tenantId, { to: msg.to, body }, compliance);
+  if (flagOn(FLAGS.usageCaps)) await consumeCapped(tx, tenantId, "sms", smsSegmentCount(body), compliance?.senderId ?? "sms");
+  return smsPortForSend(smsFrom).send({ ...msg, body, tenantId });
 }
 
 /**
