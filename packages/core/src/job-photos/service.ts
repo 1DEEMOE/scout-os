@@ -14,6 +14,11 @@ import { ANY_ROLE, STAFF, inOrg, requireRole } from "../org/access";
 
 const STORAGE_ROOT = process.env.WOS_JOB_PHOTO_DIR || path.join(process.cwd(), ".job-photos");
 
+/** Absolute path for a stored photo. The ref is the relative key written at upload. */
+export function photoAbsolutePath(storageRef: string): string {
+  return path.join(/*turbopackIgnore: true*/ STORAGE_ROOT, storageRef);
+}
+
 export function sha256Buffer(buf: Buffer): string {
   return createHash("sha256").update(buf).digest("hex");
 }

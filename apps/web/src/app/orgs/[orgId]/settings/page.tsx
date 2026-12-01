@@ -1,4 +1,4 @@
-import { getPauseState, handoffReliability, listIntegrations, listInvitations, listMailboxes, listMembers } from "@wos/core";
+import { getPauseState, handoffReliability, listFeatureFlags, listIntegrations, listInvitations, listMailboxes, listMembers } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { TextSizeToggle, ThemeToggle } from "../../../theme";
 import { ActionButton, ActionForm } from "../../../actions";
@@ -11,13 +11,14 @@ export default async function SettingsPage({ params, searchParams }: { params: P
   const { orgId } = await params;
   const q = await searchParams;
   const { userId, isManager, isOwner } = await orgContext(orgId);
-  const [members, integrations, mailboxes, pause, invitations, handoffs] = await Promise.all([
+  const [members, integrations, mailboxes, pause, invitations, handoffs, flags] = await Promise.all([
     listMembers({ actorUserId: userId, orgId }),
     listIntegrations({ actorUserId: userId, orgId }),
     listMailboxes({ actorUserId: userId, orgId }),
     getPauseState({ actorUserId: userId, orgId }),
     isManager ? listInvitations({ actorUserId: userId, orgId }) : Promise.resolve([]),
     handoffReliability({ actorUserId: userId, orgId }),
+    listFeatureFlags({ actorUserId: userId, orgId }),
   ]);
   const has = (p: string) => integrations.some((i) => i.provider === p && i.status === "active");
 
@@ -30,6 +31,26 @@ export default async function SettingsPage({ params, searchParams }: { params: P
           <TextSizeToggle />
           <ThemeToggle />
         </div>
+      </Card>
+      <Card title="Workspace features">
+        <p className="mb-4 text-base text-muted">These start off. Turning one on does not contact a customer by itself.</p>
+        <ul className="flex flex-col gap-4">
+          {([
+            ["proof_of_work", "Proof-of-work claim packets", "A zip of job photos with SHA-256 hashes, time, GPS, and auto glass or roofing fields."],
+            ["agent_booking", "Bookable by AI agents", "A public service list, live availability, and booking requests on your front-desk link. Requests wait for a person unless you turn on auto-confirm."],
+            ["review_requests", "Review requests and replies", "Ask every customer after a job is finished and paid. Reply drafts wait for you. Nothing is posted to Google."],
+          ] as const).map(([flag, label, detail]) => (
+            <li key={flag} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-medium">{label} <Badge tone={flags[flag] ? "accent" : "muted"}>{flags[flag] ? "On" : "Off"}</Badge></p>
+                <p className="text-sm text-muted">{detail}</p>
+              </div>
+              {isManager ? (
+                <ActionButton path="features.set" input={{ orgId, flag, enabled: !flags[flag] }} label={flags[flag] ? "Turn off" : "Turn on"} variant={flags[flag] ? "quiet" : "primary"} />
+              ) : null}
+            </li>
+          ))}
+        </ul>
       </Card>
       <Card title="How Nodwright reaches you">
         <div className="flex flex-col gap-2 text-base">
