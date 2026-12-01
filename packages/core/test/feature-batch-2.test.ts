@@ -151,7 +151,7 @@ describe("monthly report and pricing slots", () => {
     expect(prepared.approvalId).toBeTruthy();
     expect(mail.sent).toHaveLength(0);
     const pdf = reportPdf("Batch Two", {
-      period: "2026-12", leads: 0, missedCallsRecovered: 0, reviewsRequested: "not_tracked", reviewsReceived: "not_tracked",
+      period: "2026-12", leads: 0, missedCallsRecovered: 0, reviewsRequested: 0, reviewsReceived: 0,
       bookingsConfirmed: 0, invoicesMarkedPaidCents: 0,
     });
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");

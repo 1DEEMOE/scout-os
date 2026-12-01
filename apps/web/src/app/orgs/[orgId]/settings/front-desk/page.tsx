@@ -1,4 +1,4 @@
-import { getLeadFormSettings, listFrontDeskChannels, listFrontDeskSlots, listPendingFrontDeskBookings, managedNumberStatus } from "@wos/core";
+import { getAgentBookingSettings, getLeadFormSettings, listFeatureFlags, listFrontDeskChannels, listFrontDeskSlots, listPendingFrontDeskBookings, managedNumberStatus } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
 import { Badge, Card, Empty, PageTitle, When } from "../../../../ui";
@@ -22,6 +22,8 @@ export default async function FrontDeskPage({ params }: { params: Promise<{ orgI
   const slots = ch ? await listFrontDeskSlots({ actorUserId: userId, orgId, channelId: ch.id }) : [];
   const pending = ch ? await listPendingFrontDeskBookings({ actorUserId: userId, orgId }) : [];
   const numberStatus = isManager ? await managedNumberStatus({ actorUserId: userId, orgId }) : null;
+  const flags = await listFeatureFlags({ actorUserId: userId, orgId });
+  const agentSettings = await getAgentBookingSettings({ actorUserId: userId, orgId });
   const leadForm = ch ? await getLeadFormSettings({ actorUserId: userId, orgId }) : null;
 
   return (
@@ -74,6 +76,32 @@ export default async function FrontDeskPage({ params }: { params: Promise<{ orgI
                   </li>
                 ))}
               </ul>
+            )}
+          </Card>
+
+          <Card title="Bookable by AI agents">
+            {flags.agent_booking ? (
+              <div className="flex flex-col gap-3 text-base">
+                <p>
+                  The token in the booking link you saved also serves <code className="break-all text-sm">/api/agent-book/&lt;token&gt;/llms.txt</code>, <code className="text-sm">openapi.json</code>, and <code className="text-sm">mcp.json</code>. Those describe the services, open times, and how to request a booking.
+                </p>
+                <p className="text-muted">
+                  {agentSettings.autoConfirm
+                    ? "Automatic confirmation is on. A valid agent request is recorded as confirmed. Nodwright still does not text or email the customer from that request."
+                    : "Requests stay in Needs your OK until a person confirms them."}
+                </p>
+                {isManager && (
+                  <ActionButton
+                    path="agentBook.setAutoConfirm"
+                    input={{ orgId, autoConfirm: !agentSettings.autoConfirm }}
+                    label={agentSettings.autoConfirm ? "Require a person to confirm" : "Confirm agent bookings automatically"}
+                    variant={agentSettings.autoConfirm ? "quiet" : "primary"}
+                    confirm={agentSettings.autoConfirm ? undefined : "Agent requests will be confirmed without waiting in Needs your OK. Customers are not messaged."}
+                  />
+                )}
+              </div>
+            ) : (
+              <p className="text-base text-muted">This is off. Turn on Bookable by AI agents in Settings. The page people use to book keeps working either way.</p>
             )}
           </Card>
 

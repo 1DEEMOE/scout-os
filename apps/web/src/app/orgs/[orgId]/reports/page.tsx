@@ -12,10 +12,10 @@ export default async function ReportsPage({ params }: { params: Promise<{ orgId:
   const period = new Date().toISOString().slice(0, 7);
   const report = flags.monthly_report && isManager ? await readMonthlyReport({ actorUserId: userId, orgId, period }) : null;
   const usage = flags.usage_caps && isManager ? await readUsage({ actorUserId: userId, orgId }) : null;
-  const figures = (report as { figures?: { leads: number; missedCallsRecovered: number; bookingsConfirmed: number; invoicesMarkedPaidCents: number; reviewsRequested: string } } | null)?.figures;
+  const figures = (report as { figures?: { leads: number; missedCallsRecovered: number; bookingsConfirmed: number; invoicesMarkedPaidCents: number; reviewsRequested: number } } | null)?.figures;
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle sub="A monthly file for this workspace. Emailing it waits for your OK. Review counts say “not tracked” until that feature is installed.">
+      <PageTitle sub="A monthly file for this workspace. Emailing it waits for your OK. Review counts come from review requests that were sent and reviews pasted in.">
         Monthly report
       </PageTitle>
       <Card title={`Results · ${period}`}>
@@ -27,7 +27,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ orgId:
               <ul className="text-base">
                 <li>Leads: {figures.leads}</li>
                 <li>Missed calls with a text back: {figures.missedCallsRecovered}</li>
-                <li>Review requests: {figures.reviewsRequested === "not_tracked" ? "Not tracked" : figures.reviewsRequested}</li>
+                <li>Review requests: {figures.reviewsRequested}</li>
                 <li>Bookings confirmed: {figures.bookingsConfirmed}</li>
                 <li>Invoices marked paid (cents): {figures.invoicesMarkedPaidCents}</li>
               </ul>

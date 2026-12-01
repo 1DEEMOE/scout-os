@@ -38,9 +38,19 @@ Demo seed (synthetic accounts only): from `apps/web`, `npx tsx e2e/demo-seed.ts`
 
 Tests use the `TEST_DATABASE_URL` / `TEST_DATABASE_URL_OWNER` / `TEST_DATABASE_URL_ADMIN` triple (a separate database). `TEST_DATABASE_URL_ADMIN` is required by the front-desk and routine-reconciler tests — without it those tests fail with connection errors; see `.env.example` for what the admin role is for. E2E uses `E2E_DATABASE_URL` and `E2E_OWNER_DATABASE_URL`. On machines with ≤4 GB RAM, build with `npx next build --webpack` (the default Turbopack build can be OOM-killed there; both produce a working app).
 
+## Feature batch 1
+
+Three workspace flags, each **off** until an owner turns it on in Settings. Nothing here is a new paid vendor. SQL for the long-term tables is proposed only (`packages/db/proposed/0031_feature_batch_1.sql`) and is not applied. What Darian configures, and the legal review to do before turning reviews on, is in `docs/plans/feature-batch-1.md`.
+
+| Flag | What it does |
+|---|---|
+| `proof_of_work` | Zip claim packet: photo SHA-256 chain, time, GPS, uploader, auto glass (VIN, part, ADAS note) and roofing fields. A verify call re-hashes the packet. |
+| `agent_booking` | Public `/api/agent-book/<token>/` service list, availability, booking request, OpenAPI, `llms.txt`, and a tool manifest. Bookings stay pending unless that workspace turns on auto-confirm. |
+| `review_requests` | After a job is finished and paid, ask every customer (no sentiment filter), by SMS and email under the existing consent, STOP, quiet-hours, and unsubscribe rules. Reply drafts wait for a person. Google is not called. |
+
 ## Feature batch 2
 
-Five workspace flags, each **off** until an owner turns it on. Proposed SQL is `packages/db/proposed/0032_feature_batch_2.sql` and is not applied. What to configure is in `docs/plans/feature-batch-2.md`.
+Five more workspace flags, each **off** until an owner turns it on. Proposed SQL is `packages/db/proposed/0032_feature_batch_2.sql` and is not applied. What to configure is in `docs/plans/feature-batch-2.md`.
 
 The public pricing page adds a comparison table. The competitor names are filled in. Prices, dates, and sources stay empty until `PRICING_COMPARE_JSON` has figures you have checked.
 

@@ -16,7 +16,8 @@ export function reportPdf(orgName: string, data: MonthlyFigures): Buffer {
     `${orgName} · ${data.period}`,
     `Leads ${data.leads}`,
     `Missed calls texted back ${data.missedCallsRecovered}`,
-    "Reviews: not tracked in this install",
+    `Reviews requested ${data.reviewsRequested}`,
+    `Reviews received ${data.reviewsReceived}`,
     `Bookings confirmed ${data.bookingsConfirmed}`,
     `Invoices marked paid (cents) ${data.invoicesMarkedPaidCents}`,
     "Draft until a person approves emailing it.",
@@ -25,17 +26,16 @@ export function reportPdf(orgName: string, data: MonthlyFigures): Buffer {
 
 /**
  * Monthly results. Counts only rows this install stores.
- * Review requests are not tracked on this branch, so the report says so
- * instead of printing a zero that looks like a result.
- * Preparing the report files an approval. Email runs only from releaseMonthlyReport.
+ * Review requests and pasted incoming reviews come from the review feature's
+ * memory rows. Preparing the report files an approval. Email runs only from releaseMonthlyReport.
  */
 
 export interface MonthlyFigures {
   period: string;
   leads: number;
   missedCallsRecovered: number;
-  reviewsRequested: "not_tracked";
-  reviewsReceived: "not_tracked";
+  reviewsRequested: number;
+  reviewsReceived: number;
   bookingsConfirmed: number;
   invoicesMarkedPaidCents: number;
 }
@@ -68,12 +68,30 @@ async function figures(tx: Tx, period: string): Promise<MonthlyFigures> {
       /* skip */
     }
   }
+  const reviewRows = await tx
+    .select({ scopeRef: memoryRecords.scopeRef, content: memoryRecords.content })
+    .from(memoryRecords)
+    .where(and(eq(memoryRecords.layer, "org"), sql`${memoryRecords.scopeRef} LIKE 'review-%'`))
+    .limit(500);
+  let reviewsRequested = 0;
+  let reviewsReceived = 0;
+  for (const row of reviewRows) {
+    try {
+      const parsed = JSON.parse(row.content) as { at?: string; createdAt?: string; status?: string };
+      const when = parsed.createdAt ?? parsed.at;
+      if (when && when < start.toISOString()) continue;
+      if (row.scopeRef.startsWith("review-request:") && (parsed.status === "sent" || parsed.status === "partial" || parsed.status === "clicked")) reviewsRequested++;
+      if (row.scopeRef.startsWith("review-inbound:")) reviewsReceived++;
+    } catch {
+      /* skip */
+    }
+  }
   return {
     period,
     leads: leadCount,
     missedCallsRecovered: recovered,
-    reviewsRequested: "not_tracked",
-    reviewsReceived: "not_tracked",
+    reviewsRequested,
+    reviewsReceived,
     bookingsConfirmed: bookings?.n ?? 0,
     invoicesMarkedPaidCents: paid?.cents ?? 0,
   };
@@ -87,8 +105,8 @@ function reportHtml(orgName: string, figures: MonthlyFigures): string {
 <table>
 ${row("Leads", String(figures.leads))}
 ${row("Missed calls with a text back", String(figures.missedCallsRecovered))}
-${row("Review requests", "Not tracked in this install")}
-${row("Reviews received", "Not tracked in this install")}
+${row("Review requests", String(figures.reviewsRequested))}
+${row("Reviews received", String(figures.reviewsReceived))}
 ${row("Bookings confirmed", String(figures.bookingsConfirmed))}
 ${row("Invoices marked paid (cents)", String(figures.invoicesMarkedPaidCents))}
 </table>

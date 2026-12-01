@@ -78,7 +78,7 @@ export {
   syncSpcDay,
   syncStormReportsAllTenants,
 } from "./scout/storm-sync";
-export { getMailSender, setMailSenderForTests, platformEmailConfigured, ConsoleMailSender, type MailSender, type OutboundMail } from "./mail/sender";
+export { getMailSender, resetMailSenderForTests, setMailSenderForTests, platformEmailConfigured, ConsoleMailSender, type MailSender, type OutboundMail } from "./mail/sender";
 export {
   applyCommercialMail,
   commercialFooter,
@@ -209,6 +209,13 @@ export {
 export type { ManagedNumberStatus } from "./speed/managed-service";
 export { SmsRegistrationBlocked, attestSmsRegistration, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./speed/sms-registration";
 export type { RegistrationStatus, SendCheck } from "./speed/sms-registration";
+export { FEATURE_FLAGS, FEATURE_FLAG_LABEL, isFeatureFlag, isFlagOn, listFeatureFlags, requireFlag, setFeatureFlag, type FeatureFlag } from "./features/flags";
+export { CLAIM_TRADES, exportClaimArchive, getClaimSubject, normalizeClaimSubject, recheckStoredClaim, saveClaimSubject, verifyUploadedClaimPacket, vinOk, type ClaimSubject, type ClaimTrade } from "./job-photos/claim";
+export { sha256Bytes, simplePdf, unzipStore, verifyClaimArchive, verifyClaimFiles, zipStore, type PacketCheck } from "./job-photos/packet";
+export { agentBookingAvailability, agentBookingDocuments, agentBookingProfile, getAgentBookingSettings, requestAgentBooking, setAgentBookingAutoConfirm } from "./agent-booking/service";
+export { agentBookingLlmsTxt, agentBookingMcpManifest, agentBookingOpenApi } from "./agent-booking/discovery";
+export { configureReviewLink, decideReviewReply, listReviewDesk, recordCompletedPaidWork, recordInboundReview, recordJobPaid, recordReviewClick, reviewClickToken, sendDueReviewRequests } from "./reviews/service";
+export { stubReviewReply } from "./reviews/provider";
 export { BATCH2_FLAGS, isBatch2Flag, isBatch2On, listBatch2Flags, setBatch2Flag, type Batch2Flag } from "./batch2/flags";
 export { domainRelation, foldDomain, levenshtein, vendorAmountOutlier } from "./batch2/fraud";
 export { PLACEHOLDER_CAPS, consumeCap, grantUsageTopup, meterVoiceMinutes, readUsage, usageSnapshot, type CapMetric } from "./batch2/caps";

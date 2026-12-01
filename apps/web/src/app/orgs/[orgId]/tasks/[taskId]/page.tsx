@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AppError, chipsForTask, finishedWithoutActions, getEngine, getTask, taskLabel, TERMINAL, verifyJobPhotoChain, watchTask, type Plan } from "@wos/core";
+import { ClaimPacketPanel } from "../../claim-packet-panel";
 import { ActionButton, ActionForm } from "../../../../actions";
 import { orgContext } from "@/server/org-context";
 import { Badge, Card, Empty, inputCls, MockBadge, PageTitle, StateBadge, TaskStatus, TierBadge, When } from "../../../../ui";
@@ -175,6 +176,7 @@ export default async function TaskPage({ params }: { params: Promise<{ orgId: st
           />
         </div>
       </Card>
+      <ClaimPacketPanel orgId={orgId} jobId={taskId} userId={userId} />
     </div>
   );
 }

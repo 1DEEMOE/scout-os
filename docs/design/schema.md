@@ -120,9 +120,13 @@ All forced RLS with the standard tenant policy, composite FKs, seeded in the iso
 
 No schema change was needed for plug and play itself: provisioning reuses `organizations` (name, industry, timezone, plan) and `organization_invitations` (role `owner`), and Google sign-in reuses `auth_accounts`.
 
+### Proposed migration 0031 — feature batch 1 (NOT APPLIED)
+
+`packages/db/proposed/0031_feature_batch_1.sql` (rollback alongside). Six tenant tables, all with forced RLS: `workspace_feature_flags` (no row means off), `claim_subjects`, `claim_packet_exports` (append-only seal, not the photo bytes), `agent_booking_settings` (`auto_confirm` default false), `review_requests`, `review_replies`. The running app does not read them. See `docs/design/feature-batch-1.md` and `docs/plans/feature-batch-1.md`. They are not seeded in `isolation.test.ts` because that test runs against the applied schema; `proposed-0031-isolation.test.ts` applies the file in a transaction and rolls it back.
+
 ### Proposed migration 0032 — feature batch 2 (NOT APPLIED)
 
-`packages/db/proposed/0032_feature_batch_2.sql`. Flags, fraud findings, weather drafts, immutable compliance receipts, monthly reports, and usage top-ups. Forced RLS. The app does not read these tables yet. Numbered 0032 so it does not collide with 0031 on the claim-packet branch. See `docs/design/feature-batch-2.md`.
+`packages/db/proposed/0032_feature_batch_2.sql`. Flags, fraud findings, weather drafts, immutable compliance receipts, monthly reports, and usage top-ups. Forced RLS. The app does not read these tables yet. See `docs/design/feature-batch-2.md`.
 
 ### Proposed migration 0030 — unmeasured AI-visibility scores (NOT APPLIED)
 

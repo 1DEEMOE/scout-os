@@ -10,7 +10,7 @@ Written before the code. This branch is off `main`, not stacked on the claim-pac
 
 **Compliance receipts.** SMS already has consent, STOP, quiet hours, and registration. Commercial email already requires a postal address and an unsubscribe link. This batch runs those checks in one place when the flag is on, and writes a receipt that is insert-only. A failed check throws before the provider is called. Help replies to an inbound HELP are still allowed. The flag defaults off so today's sends keep their current gates.
 
-**Monthly report.** Counts come from rows this install actually has: speed-to-lead, missed-call leads, front-desk bookings, paid invoices. Review totals are labeled "not tracked" on this branch because that feature is not here. The report is a file plus an approval. Email goes out only when that approval runs.
+**Monthly report.** Counts come from rows this install stores: speed-to-lead, missed-call leads, front-desk bookings, paid invoices, sent review requests, and pasted incoming reviews. The report is a file plus an approval. Email goes out only when that approval runs.
 
 **Usage caps.** Voice minutes and SMS are not in the applied `usage_counters` metric check, so the meter lives in memory until proposed SQL is reviewed. Caps are placeholders per Starter, Growth, and Pro. Crossing a cap throws. A top-up is an owner action, never an automatic overage charge.
 

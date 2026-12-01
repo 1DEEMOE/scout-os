@@ -112,8 +112,15 @@ const input = () => ({
   briefingHour: 7,
   samples: false,
   words: "probe trade",
-  batch2Flag: "payment_fraud",
+  // feature batch 1 — extra keys are stripped by procedures that don't use them
+  flag: "proof_of_work",
   enabled: false,
+  autoConfirm: false,
+  reviewUrl: "https://reviews.example/place",
+  rating: 5,
+  reviewId: NIL,
+  // feature batch 2
+  batch2Flag: "payment_fraud",
   weatherConsent: "email",
   usageMetric: "sms",
   topupUnits: 1,

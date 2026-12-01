@@ -1,4 +1,4 @@
-import { getPauseState, handoffReliability, listBatch2Flags, listIntegrations, listInvitations, listMailboxes, listMembers } from "@wos/core";
+import { getPauseState, handoffReliability, listBatch2Flags, listFeatureFlags, listIntegrations, listInvitations, listMailboxes, listMembers } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { TextSizeToggle, ThemeToggle } from "../../../theme";
 import { ActionButton, ActionForm } from "../../../actions";
@@ -11,13 +11,14 @@ export default async function SettingsPage({ params, searchParams }: { params: P
   const { orgId } = await params;
   const q = await searchParams;
   const { userId, isManager, isOwner } = await orgContext(orgId);
-  const [members, integrations, mailboxes, pause, invitations, handoffs, flags] = await Promise.all([
+  const [members, integrations, mailboxes, pause, invitations, handoffs, flags, batch2] = await Promise.all([
     listMembers({ actorUserId: userId, orgId }),
     listIntegrations({ actorUserId: userId, orgId }),
     listMailboxes({ actorUserId: userId, orgId }),
     getPauseState({ actorUserId: userId, orgId }),
     isManager ? listInvitations({ actorUserId: userId, orgId }) : Promise.resolve([]),
     handoffReliability({ actorUserId: userId, orgId }),
+    listFeatureFlags({ actorUserId: userId, orgId }),
     listBatch2Flags({ actorUserId: userId, orgId }),
   ]);
   const has = (p: string) => integrations.some((i) => i.provider === p && i.status === "active");
@@ -33,14 +34,12 @@ export default async function SettingsPage({ params, searchParams }: { params: P
         </div>
       </Card>
       <Card title="Workspace features">
-        <p className="mb-4 text-base text-muted">These start off. Turning one on does not send a message or take a payment.</p>
+        <p className="mb-4 text-base text-muted">These start off. Turning one on does not send a message or take a payment by itself.</p>
         <ul className="flex flex-col gap-4">
           {([
-            ["payment_fraud", "Payment fraud checks", "Extra warnings before a vendor payment: lookalike domains, a vendor's own bill history, and a bank detail that changed recently."],
-            ["weather_outreach", "Weather outreach drafts", "Hail, heat, and freeze alerts become drafts for past customers who consented. Nothing is sent."],
-            ["compliance_receipts", "Compliance receipts", "Every text and commercial email records the checks that ran. A failed check blocks the send."],
-            ["monthly_report", "Monthly results report", "A branded monthly file. Emailing it to you waits for approval."],
-            ["usage_caps", "Text and voice caps", "Hard monthly caps with an owner top-up. No automatic overage charge."],
+            ["proof_of_work", "Proof-of-work claim packets", "A zip of job photos with SHA-256 hashes, time, GPS, and auto glass or roofing fields."],
+            ["agent_booking", "Bookable by AI agents", "A public service list, live availability, and booking requests on your front-desk link. Requests wait for a person unless you turn on auto-confirm."],
+            ["review_requests", "Review requests and replies", "Ask every customer after a job is finished and paid. Reply drafts wait for you. Nothing is posted to Google."],
           ] as const).map(([flag, label, detail]) => (
             <li key={flag} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -48,7 +47,24 @@ export default async function SettingsPage({ params, searchParams }: { params: P
                 <p className="text-sm text-muted">{detail}</p>
               </div>
               {isManager ? (
-                <ActionButton path="batch2.setFlag" input={{ orgId, batch2Flag: flag, enabled: !flags[flag] }} label={flags[flag] ? "Turn off" : "Turn on"} variant={flags[flag] ? "quiet" : "primary"} />
+                <ActionButton path="features.set" input={{ orgId, flag, enabled: !flags[flag] }} label={flags[flag] ? "Turn off" : "Turn on"} variant={flags[flag] ? "quiet" : "primary"} />
+              ) : null}
+            </li>
+          ))}
+          {([
+            ["payment_fraud", "Payment fraud checks", "Extra warnings before a vendor payment: lookalike domains, a vendor's own bill history, and a bank detail that changed recently."],
+            ["weather_outreach", "Weather outreach drafts", "Hail, heat, and freeze alerts become drafts for past customers who consented. Nothing is sent."],
+            ["compliance_receipts", "Compliance receipts", "Every text and commercial email records the checks that ran. A failed check blocks the send."],
+            ["monthly_report", "Monthly results report", "A branded monthly file. Emailing it to you waits for approval."],
+            ["usage_caps", "Text and voice caps", "Hard monthly caps with an owner top-up. No automatic overage charge."],
+          ] as const).map(([flag, label, detail]) => (
+            <li key={flag} className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-medium">{label} <Badge tone={batch2[flag] ? "accent" : "muted"}>{batch2[flag] ? "On" : "Off"}</Badge></p>
+                <p className="text-sm text-muted">{detail}</p>
+              </div>
+              {isManager ? (
+                <ActionButton path="batch2.setFlag" input={{ orgId, batch2Flag: flag, enabled: !batch2[flag] }} label={batch2[flag] ? "Turn off" : "Turn on"} variant={batch2[flag] ? "quiet" : "primary"} />
               ) : null}
             </li>
           ))}
