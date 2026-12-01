@@ -19,6 +19,8 @@ export interface OutboundMail {
   text: string;
   /** Optional HTML alternative. Text is always sent as well. */
   html?: string;
+  /** Extra headers, such as List-Unsubscribe. Values must not contain newlines. */
+  headers?: Record<string, string>;
 }
 
 export interface MailSender {

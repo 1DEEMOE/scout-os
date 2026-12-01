@@ -1,6 +1,9 @@
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
+
+const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+const pnpmShell = process.platform === "win32";
 
 // Browser tests against a production build plus a real worker process.
 // Uses an installed Chrome (CHROME_PATH) because browser downloads may be blocked.
@@ -23,9 +26,10 @@ Object.assign(process.env, env);
 
 // Migrate before the web servers start (they need the job queue schema).
 if (!process.env.E2E_SKIP_MIGRATE) {
-  execSync("pnpm --filter @wos/db migrate", {
+  execFileSync(pnpmCommand, ["--filter", "@wos/db", "migrate"], {
     cwd: path.resolve(import.meta.dirname, "../.."),
     stdio: "ignore",
+    shell: pnpmShell,
     env: { ...process.env, DATABASE_URL_OWNER: process.env.E2E_OWNER_DATABASE_URL ?? "postgres://wos_owner:owner_dev_pw@localhost:5432/wos_e2e" },
   });
   process.env.E2E_SKIP_MIGRATE = "1"; // the config is loaded again in worker processes

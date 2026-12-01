@@ -59,6 +59,22 @@ export function priceIdForPlan(planId: string, rawMap = process.env.STRIPE_PRICE
  * non-catalog plans, and plans with no mapped Stripe price are refused
  * before any network call.
  */
+/**
+ * Factual renewal text shown before Stripe Checkout and on the pricing page.
+ * It describes what this product does. It is not a contract and does not
+ * invent a price — Stripe shows the amount and the cadence on its page.
+ */
+export function checkoutRenewalDisclosure(trialDays: number): string {
+  const trial = trialDays > 0
+    ? `A ${trialDays}-day trial, when this checkout includes one, ends automatically. The subscription then renews at the price and cadence Stripe shows, unless you cancel before the trial ends. `
+    : "";
+  return (
+    `${trial}This subscription renews automatically at the price and cadence Stripe shows until you cancel. ` +
+    `Cancel anytime from Billing in this product, which opens Stripe's customer portal. ` +
+    `Starting a second checkout does not replace an active subscription.`
+  );
+}
+
 export function checkoutPriceForPlan(planId?: string): { priceId: string; trialDays: number } {
   if (!planId) {
     const priceId = process.env.STRIPE_PRICE_ID;

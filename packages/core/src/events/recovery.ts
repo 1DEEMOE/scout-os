@@ -73,8 +73,18 @@ export async function replayDeadLetter(input: { actorUserId: string; orgId: stri
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "ops.replay");
     let found: { id: string; type: string; eventKey: string; integration: string };
     if (durable) {
-      const [row] = await tx.select().from(deadLetters).where(eq(deadLetters.id, input.deadLetterId));
-      if (!row) throw new AppError("NOT_FOUND", "That dead letter is not in this workspace");
+      // Conditional claim: only one replay proceeds. A second caller sees the
+      // row already claimed and does not run the provider effect.
+      const [row] = await tx
+        .update(deadLetters)
+        .set({ replayedAt: new Date() })
+        .where(and(eq(deadLetters.id, input.deadLetterId), isNull(deadLetters.replayedAt)))
+        .returning();
+      if (!row) {
+        const [exists] = await tx.select({ id: deadLetters.id }).from(deadLetters).where(eq(deadLetters.id, input.deadLetterId));
+        if (!exists) throw new AppError("NOT_FOUND", "That dead letter is not in this workspace");
+        return { kind: "duplicate" as const };
+      }
       found = { id: row.id, type: row.type, eventKey: row.eventKey, integration: row.integration };
     } else {
       const [row] = await tx.select().from(auditEvents).where(eq(auditEvents.id, input.deadLetterId));
@@ -95,8 +105,9 @@ export async function replayDeadLetter(input: { actorUserId: string; orgId: stri
       integration: found.integration || undefined,
       payload: {},
     };
-    return { busEvent, handler, deadLetterId: found.id };
+    return { kind: "claimed" as const, busEvent, handler, deadLetterId: found.id };
   });
+  if (event.kind === "duplicate") return { status: "duplicate" as const };
   const result = await runEvent(event.busEvent, event.handler, { journal: activeJournal() });
   const ok = result.status === "done" || result.status === "duplicate";
   await inOrg(input.orgId, async (tx) => {
@@ -111,10 +122,6 @@ export async function replayDeadLetter(input: { actorUserId: string; orgId: stri
       metadata: { type: event.busEvent.type, status: result.status },
     });
     if (ok) {
-      if (durable) await tx
-        .update(deadLetters)
-        .set({ replayedAt: new Date() })
-        .where(and(eq(deadLetters.id, event.deadLetterId), isNull(deadLetters.replayedAt)));
       await recordAudit(tx, {
         tenantId: input.orgId,
         actorType: "user",
@@ -125,6 +132,9 @@ export async function replayDeadLetter(input: { actorUserId: string; orgId: stri
         outcome: "success",
         metadata: { deadLetterId: event.deadLetterId, eventKey: event.busEvent.idempotencyKey },
       });
+    } else if (durable) {
+      // The claim did not finish. Release it so a person can try again.
+      await tx.update(deadLetters).set({ replayedAt: null }).where(eq(deadLetters.id, event.deadLetterId));
     }
   });
   return result;

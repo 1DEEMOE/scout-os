@@ -32,6 +32,8 @@ export interface OutboundDraft {
   attachments?: MailAttachment[];
   /** Deterministic RFC 822 Message-ID; how a retried call finds the earlier one. */
   messageId: string;
+  /** HTTPS unsubscribe URL. When set, List-Unsubscribe headers are added. */
+  listUnsubscribe?: string;
 }
 
 /** The provider draft a send approval is bound to. */
@@ -81,6 +83,7 @@ export function buildRfc822(d: OutboundDraft & { from?: string }): string {
     ...(d.replyTo?.length ? [`Reply-To: ${d.replyTo.map(header).join(", ")}`] : []),
     `Subject: ${header(d.subject)}`,
     `Message-ID: ${header(d.messageId)}`,
+    ...(d.listUnsubscribe ? [`List-Unsubscribe: <${header(d.listUnsubscribe)}>`, "List-Unsubscribe-Post: List-Unsubscribe=One-Click"] : []),
     ...(d.inReplyTo ? [`In-Reply-To: ${header(d.inReplyTo)}`, `References: ${header(d.inReplyTo)}`] : []),
     "MIME-Version: 1.0",
     'Content-Type: text/plain; charset="UTF-8"',

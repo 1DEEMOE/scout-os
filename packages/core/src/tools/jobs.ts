@@ -3,7 +3,10 @@ import { z } from "zod";
 import { organizations, withTenant } from "@wos/db";
 import { renderEstimateText } from "../industries/elite";
 import { getMailSender } from "../mail/sender";
+import { applyCommercialMail } from "../mail/commercial";
+import { checkEmailAllowed } from "../scout/consent";
 import { recordAudit } from "../audit";
+import { AppError } from "../errors";
 import { ToolError, type ToolDefinition, type ToolRegistry } from "../engine/tools";
 import { jobForSend, markEstimateSent } from "../jobs/service";
 
@@ -38,31 +41,40 @@ export function jobsTools(): ToolDefinition[] {
     mock: true, // sending is MOCK whenever the platform sender is not configured; the UI badge comes from getMailSender().mock at render time
     async execute(ctx, a) {
       return withTenant(ctx.tenantId, async (tx) => {
-        const { job, pack, estimate } = await jobForSend(tx, ctx.tenantId, a.jobId);
+        const { job, pack, estimate, business } = await jobForSend(tx, ctx.tenantId, a.jobId);
         if (!job.customerEmail) throw new ToolError("The job has no customer email.", false, "VALIDATION");
         if (estimate.blockedReasons.length) {
           throw new ToolError(`Estimate is blocked and cannot be sent: ${estimate.blockedReasons.join(" ")}`, false, "VALIDATION");
         }
-        if (job.status !== "approval_pending" && job.status !== "estimate_sent") {
+        if (job.status === "estimate_sent") return { sent: true, mock: getMailSender().mock, jobId: job.id };
+        if (job.status !== "approval_pending") {
           throw new ToolError(`Job is "${job.status}", not waiting on an estimate approval.`, false, "CONFLICT");
         }
 
         const [org] = await tx.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, ctx.tenantId));
-        const text = renderEstimateText(pack, estimate, {
+        const draft = renderEstimateText(pack, estimate, {
           business: org?.name ?? "Your service provider",
           customer: job.customerName,
           jurisdiction: job.jurisdiction,
         });
+        let commercial: { text: string; headers: Record<string, string> };
+        try {
+          commercial = applyCommercialMail(draft, { postalAddress: business, tenantId: ctx.tenantId, email: job.customerEmail });
+        } catch (err) {
+          if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
+          throw err;
+        }
+        const allowed = await checkEmailAllowed(tx, [job.customerEmail]);
+        if (!allowed.allowed) throw new ToolError(allowed.message ?? "That address is not allowed.", false, "SUPPRESSED");
 
         const sender = getMailSender();
-        const { already } = await markEstimateSent(tx, ctx.tenantId, job.id);
-        if (already) return { sent: true, mock: sender.mock, jobId: job.id }; // crash-retry: the mail already went out
-
         await sender.send({
           to: job.customerEmail,
           subject: `${estimate.kind === "binding" ? "Binding estimate" : "Estimate"} from ${org?.name ?? "your service provider"}`,
-          text,
+          text: commercial.text,
+          headers: commercial.headers,
         });
+        await markEstimateSent(tx, ctx.tenantId, job.id);
         await recordAudit(tx, {
           tenantId: ctx.tenantId, actorType: "agent", actorId: ctx.agentId,
           action: "job.estimate_sent", target: `job:${job.id}`, tier: 2, outcome: "success",

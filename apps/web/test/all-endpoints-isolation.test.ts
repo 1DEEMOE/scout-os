@@ -36,6 +36,7 @@ const input = () => ({
   intent: "probe",
   content: "probe",
   email: "victim@example.test",
+  address: "1 Probe Street, Austin, TX 78701",
   role: "owner",
   accessToken: "pat-probe-000000000",
   label: "probe",

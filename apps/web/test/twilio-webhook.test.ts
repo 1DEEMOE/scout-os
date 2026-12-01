@@ -14,6 +14,7 @@ import {
 import { resetDb, seedUser } from "../../../packages/db/test/helpers";
 import { POST as voicePost } from "../src/app/api/front-desk/[token]/voice/route";
 import { POST as recordingPost } from "../src/app/api/front-desk/[token]/voice/recording/route";
+import { POST as statusPost } from "../src/app/api/front-desk/[token]/voice/status/route";
 import { POST as smsPost } from "../src/app/api/front-desk/[token]/sms/route";
 
 const AUTH_TOKEN = "test_auth_token_123";
@@ -82,7 +83,7 @@ describe("twilio voice webhook", () => {
     const twiml = await res.text();
     expect(twiml).toContain("This call may be recorded");
     expect(twiml).toContain("Northside Nails");
-    expect(twiml).toContain(`<Record maxLength="120" playBeep="true" action="${BASE}/api/front-desk/${token}/voice/recording" method="POST" />`);
+    expect(twiml).toContain(`<Record maxLength="120" playBeep="true" action="${BASE}/api/front-desk/${token}/voice/recording" method="POST" statusCallback="${BASE}/api/front-desk/${token}/voice/status" statusCallbackMethod="POST" />`);
   });
 
   it("rejects a bad signature with 403 and answers nothing", async () => {
@@ -120,6 +121,41 @@ describe("twilio recording callback", () => {
     const retry = await recordingPost(signedReq(path, params), ctx(token));
     expect(retry.status).toBe(200);
     expect(sentTexts).toHaveLength(1);
+  });
+});
+
+describe("twilio call status callback", () => {
+  const path = () => `/api/front-desk/${token}/voice/status`;
+
+  it("rejects a bad signature", async () => {
+    const params = { CallSid: "CA400", From: "+13125550100", To: "+15559876543", CallStatus: "completed" };
+    const res = await statusPost(signedReq(path(), params, { badSig: true }), ctx(token));
+    expect(res.status).toBe(403);
+    expect(sentTexts).toHaveLength(0);
+  });
+
+  it("files a greeting hang-up once, and a later recording does not text again", async () => {
+    const statusParams = { CallSid: "CA401", From: "+13125550100", To: "+15559876543", CallStatus: "completed" };
+    const first = await statusPost(signedReq(path(), statusParams), ctx(token));
+    expect(first.status).toBe(200);
+    expect(sentTexts).toHaveLength(1);
+    const again = await statusPost(signedReq(path(), statusParams), ctx(token));
+    expect(again.status).toBe(200);
+    const recording = await recordingPost(
+      signedReq(`/api/front-desk/${token}/voice/recording`, { CallSid: "CA401", From: "+13125550100", To: "+15559876543", RecordingUrl: "https://api.twilio.com/rec/RE401", RecordingDuration: "4" }),
+      ctx(token),
+    );
+    expect(recording.status).toBe(200);
+    expect(sentTexts).toHaveLength(1);
+    const lead = await withTenant(orgId, (t) => findLeadByExternalKey(t, "twilio:call:CA401"));
+    expect(lead?.outcome).toBe("sent");
+    expect(lead?.recordingUrl).toBe("https://api.twilio.com/rec/RE401");
+  });
+
+  it("ignores a non-terminal status", async () => {
+    const res = await statusPost(signedReq(path(), { CallSid: "CA402", From: "+13125550100", To: "+15559876543", CallStatus: "ringing" }), ctx(token));
+    expect(res.status).toBe(200);
+    expect(sentTexts).toHaveLength(0);
   });
 });
 

@@ -17,6 +17,7 @@ import {
   mockTools,
   ModelRouter,
   periodOf,
+  recordModelUsage,
   runTask,
   setMonthlyBudget,
   stopBoss,
@@ -69,6 +70,15 @@ async function run() {
 }
 
 describe("metering", () => {
+  it("records web-search requests as their own usage row", async () => {
+    await recordModelUsage(
+      { purpose: "classify", tenantId: orgId, system: "", messages: [] },
+      { text: "[]", toolCalls: [], usage: { inputTokens: 8, outputTokens: 2, webSearchRequests: 3 }, provider: "anthropic", model: "fake-1" },
+    );
+    const summary = await usageSummary({ actorUserId: "owner", orgId });
+    expect(summary.byKind.find((k) => k.kind === "tool_call" && k.quantity === 3)).toMatchObject({ kind: "tool_call", quantity: 3 });
+  });
+
   it("records every model call's tokens and cost, and every tool call", async () => {
     expect((await run()).state).toBe("COMPLETED");
     const s = await usageSummary({ actorUserId: "member", orgId });

@@ -76,6 +76,9 @@ services:
           name: nodwright-web
           type: web
           envVarKey: RENDER_EXTERNAL_URL
+      # Public origin for unsubscribe links and same-origin checks when a custom domain is used.
+      - key: APP_ORIGIN
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: GOOGLE_CLIENT_ID

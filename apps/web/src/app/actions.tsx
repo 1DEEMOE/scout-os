@@ -8,7 +8,7 @@ import { buttonCls, ErrorText, quietButtonCls } from "./ui";
 const ACTIONS = [
   "approval.decide", "approval.confirm", "agent.provisionRecommended", "task.create",
   "inbox.sync", "inbox.triage", "inbox.requestSend", "inbox.setMode",
-  "crm.qualifyLead", "crm.connectHubSpot", "finance.sync", "finance.chaseOverdue", "finance.connectStripe", "finance.recordPaymentCallback", "memory.add", "memory.forget", "billing.setBudget", "billing.checkout",
+  "crm.qualifyLead", "crm.connectHubSpot", "finance.sync", "finance.chaseOverdue", "finance.connectStripe", "finance.recordPaymentCallback", "memory.add", "memory.forget", "billing.setBudget", "billing.checkout", "billing.portal", "billing.setPostal",
   "chat.createThread", "chat.send", "agent.setPaused", "task.retry", "task.cancel",
   "org.removeMember", "org.setMemberRole", "org.revokeInvitation", "integration.disconnect",
   "scout.reviewProfile", "scout.scan", "scout.engage", "scout.disqualify", "scout.handoff",
@@ -71,7 +71,7 @@ export function ActionButton(props: {
             const taskId = (r as { taskId?: string | null } | undefined)?.taskId;
             if (props.redirectToTask && taskId) router.push(`/orgs/${props.redirectToTask.orgId}/tasks/${taskId}`);
             const url = (r as { url?: string } | undefined)?.url;
-            if (url?.startsWith("https://checkout.stripe.com/")) window.location.assign(url);
+            if (url?.startsWith("https://checkout.stripe.com/") || url?.startsWith("https://billing.stripe.com/")) window.location.assign(url);
           });
         }}
       >

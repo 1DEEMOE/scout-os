@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { agents, approvalRequests, memoryRecords, suppressionList, tasks, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
 import { checkEmailAllowed } from "../scout/consent";
@@ -10,8 +10,10 @@ import { getPack, type OutreachPurpose, type PackTemplate } from "../industries/
 import { readPackId } from "../industries/store";
 import { approvalExpiryMs } from "../kimi/cards";
 import { smsWindowOpen } from "./hours";
-import { isStartKeyword, isStopKeyword, normalizePhone, smsPortForSend } from "./sms";
+import { isHelpKeyword, isStartKeyword, isStopKeyword, normalizePhone, smsPortForSend, withSmsCompliance } from "./sms";
 import { SmsRegistrationBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./sms-registration";
+import { claimSmsSend, releaseSmsSend } from "./sms-claim";
+import { intakeOnlyDisclaimer, intakeOnlyViolation } from "../industries/intake-only";
 
 export type TemplateStatus = "ready_to_approve" | "approved";
 
@@ -88,9 +90,11 @@ export async function stagePackTemplates(tx: Tx, tenantId: string, userId: strin
   const pack = getPack(packId);
   const existing = await allScoped(tx, "speed:template:");
   if (existing.length) return existing.length;
+  const disclaimer = intakeOnlyDisclaimer(packId);
   for (const t of pack.templates) {
     const id = randomUUID();
-    const row: StagedTemplate = { id, purpose: t.purpose, channel: t.channel, name: t.name, body: t.body, status: "ready_to_approve" };
+    const body = disclaimer && t.channel === "sms" && !t.body.includes(disclaimer) ? `${t.body} ${disclaimer}` : t.body;
+    const row: StagedTemplate = { id, purpose: t.purpose, channel: t.channel, name: t.name, body, status: "ready_to_approve" };
     await put(tx, tenantId, userId, scopeTemplate(id), row);
   }
   await put(tx, tenantId, userId, "speed:menu", pack.services);
@@ -270,10 +274,16 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
   const now = input.now ?? new Date();
   const portMock = smsPortForSend(input.smsFrom).mock;
   const key = input.externalKey.slice(0, 80);
+  // Serialize same-key ingests for this tenant until this transaction ends.
+  // The loser then sees the winner's committed lead and does not send again.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${key}`}, 0))`);
   const prior = (await allScoped(tx, scopeLead(key)))[0];
   if (prior) {
     const existing = parse<LeadRecord>(prior.content);
-    if (existing) return existing;
+    // A quiet-hours or registration block is not a send. A later retry the
+    // same day may still go out. A sent, stopped, or consented refusal stands.
+    const retryable = existing?.outcome === "blocked" && !!existing.blockReason && /^(quiet_hours|sms_registration_)/.test(existing.blockReason);
+    if (existing && !retryable) return existing;
   }
   const phone = input.phone ? normalizePhone(input.phone) ?? "" : "";
   if (phone && isStopKeyword(input.customBody ?? "")) {
@@ -325,12 +335,34 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: g.reason, purpose } });
     return blocked;
   }
-  const body = renderTemplate(match.body, { name: lead.name, business: input.businessName });
+  const packId = await readPackId(tx);
+  const rendered = withSmsCompliance(renderTemplate(match.body, { name: lead.name, business: input.businessName }), input.businessName);
+  const violation = intakeOnlyViolation(packId, rendered);
+  if (violation) {
+    const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason: "intake_only", templateId: match.id };
+    await put(tx, tenantId, createdBy, scopeLead(key), blocked);
+    await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: "intake_only", purpose } });
+    return blocked;
+  }
+  const body = rendered;
   let sentMock = portMock;
   if (channel === "sms") {
+    // Stable key: the lead's external key (CallSid, MessageSid, or reminder day), never a fresh UUID.
+    const idempotencyKey = `sms:${key}`;
+    const won = await claimSmsSend(tenantId, idempotencyKey);
+    if (!won) {
+      const again = parse<LeadRecord>((await allScoped(tx, scopeLead(key)))[0]?.content ?? "");
+      if (again && again.outcome !== "blocked") return again;
+      const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason: "duplicate_send", templateId: match.id };
+      await put(tx, tenantId, createdBy, scopeLead(key), blocked);
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: "duplicate_send", purpose } });
+      return blocked;
+    }
     try {
-      sentMock = (await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey: `lead:${lead.id}` })).mock;
+      // Claim is already committed. This send is not inside that transaction.
+      sentMock = (await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey })).mock;
     } catch (e) {
+      await releaseSmsSend(tenantId, idempotencyKey);
       if (!(e instanceof SmsRegistrationBlocked)) throw e;
       const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason: e.reason, templateId: match.id };
       await put(tx, tenantId, createdBy, scopeLead(key), blocked);
@@ -383,9 +415,18 @@ export async function fulfillSpeedApproval(tx: Tx, tenantId: string, leadId: str
     return;
   }
   if (channel === "sms" && lead.customBody) {
+    const idempotencyKey = `sms:${lead.externalKey}:approval`;
+    const body = withSmsCompliance(lead.customBody, undefined);
+    const won = await claimSmsSend(tenantId, idempotencyKey);
+    if (!won) {
+      await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "sent", firstResponseAt: lead.firstResponseAt ?? now.toISOString() });
+      await taskUpdate("COMPLETED");
+      return;
+    }
     try {
-      await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body: lead.customBody, idempotencyKey: `lead:${lead.id}` });
+      await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey });
     } catch (e) {
+      await releaseSmsSend(tenantId, idempotencyKey);
       if (!(e instanceof SmsRegistrationBlocked)) throw e;
       await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason: e.reason });
       await taskUpdate("FAILED");
@@ -543,7 +584,7 @@ export interface InboundSmsInput {
 }
 
 export interface InboundSmsResult {
-  action: "stopped" | "started" | "received";
+  action: "stopped" | "started" | "received" | "help";
   lead?: LeadRecord;
   taskId?: string;
 }
@@ -569,6 +610,26 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
   if (isStartKeyword(input.body)) {
     await systemRecordSmsStart(tx, tenantId, phone, now);
     return { action: "started" };
+  }
+  if (isHelpKeyword(input.body)) {
+    const idempotencyKey = `sms:help:${input.messageSid.slice(0, 40)}`;
+    const helpBody = withSmsCompliance(
+      `${input.businessName?.trim() || "This business"}: Help. We text about the request you sent us. Msg and data rates may apply.`,
+      input.businessName,
+    );
+    const won = await claimSmsSend(tenantId, idempotencyKey);
+    let outcome: "sent" | "blocked" = "sent";
+    if (won) {
+      try {
+        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey });
+      } catch (e) {
+        await releaseSmsSend(tenantId, idempotencyKey);
+        if (!(e instanceof SmsRegistrationBlocked)) throw e;
+        outcome = "blocked";
+      }
+    }
+    await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "sms.help", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: outcome === "sent" ? "success" : "denied", metadata: { last4: phone.slice(-4), help: outcome } });
+    return { action: "help" };
   }
   const key = `twilio:sms:${input.messageSid.slice(0, 60)}`;
   // A webhook retry of a message we already filed must not open a second task.

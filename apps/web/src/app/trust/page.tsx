@@ -23,12 +23,12 @@ export default function TrustPage() {
 
       <section className={card} aria-labelledby="approvals">
         <h2 id="approvals" className="text-xl font-semibold">Approvals live in the software, not in a prompt</h2>
-        <p className="leading-relaxed">Reading and internal notes can run on their own. Sending a message, changing a price, or paying someone waits for a person.</p>
+        <p className="leading-relaxed">Reading and internal notes can run on their own. Sending a new message, changing a price, or paying someone waits for a person. A template that person already approved can send without asking again.</p>
         <ul className="flex flex-col gap-3 leading-relaxed">
           <li>Everyday reads and internal notes are the only things that run without a person.</li>
           <li>Email, text, and other messages wait for a person, unless that person already approved that exact template.</li>
           <li>Money and contracts always wait for a person. Nothing is paid automatically.</li>
-          <li>Deleting or changing access needs a second, different owner.</li>
+          <li>An owner or admin can remove a member or change a role on their own. Agent-proposed deletions still wait for a different owner. Direct removal by a person is not a two-owner step.</li>
           <li>A routine can only list or draft. It cannot send or pay on its own.</li>
         </ul>
       </section>
@@ -48,7 +48,11 @@ export default function TrustPage() {
         <p className="leading-relaxed">Texts are not sent without a recorded yes. STOP and the usual opt-out words are honored. Texts stay between 8am and 9pm in the recipient&apos;s local time. A pre-approved template is a human approval of that wording. A reply that is not that template waits in Approvals.</p>
       </section>
 
-      <p><a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href="/help">Help &amp; install</a></p>
+      <p className="flex flex-col gap-2 text-sm">
+        <a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href="/help">Help &amp; install</a>
+        <a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href="/legal/privacy">Privacy (draft, pending legal review)</a>
+        <a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href="/legal/terms">Terms (draft, pending legal review)</a>
+      </p>
     </div>
   );
 }

@@ -63,8 +63,9 @@ beforeEach(async () => {
     mailbox: resolver,
     retryBaseSeconds: 1,
   });
-  const { createOrg, inviteMember } = await import("../src/index");
+  const { createOrg, inviteMember, setPostalAddress } = await import("../src/index");
   orgId = (await createOrg({ actorUserId: "owner", name: "Inbox Co" })).orgId;
+  await setPostalAddress({ actorUserId: "owner", orgId, address: "100 Main Street, Austin, TX 78701" });
   await inviteMember({ actorUserId: "owner", orgId, email: "admin@example.test", role: "admin" });
   await inviteMember({ actorUserId: "owner", orgId, email: "member@example.test", role: "member" });
   await createAgent({
@@ -301,7 +302,8 @@ describe("owner draft and follow-up chip on the real inbox tools", () => {
     await decideApproval({ actorUserId: "owner", orgId, approvalId: fresh!.id, decision: "approve" });
     expect(await runTask(orgId, taskId)).toBe("COMPLETED");
     expect(mail.sendCalls).toBe(1);
-    expect([...mail.sent.values()][0]?.body).toBe(ownerText);
+    expect([...mail.sent.values()][0]?.body).toContain(ownerText);
+    expect([...mail.sent.values()][0]?.body).toContain("Unsubscribe:");
     expect([...mail.sent.values()][0]?.to).toEqual(["client@customer.test"]);
   });
 
@@ -381,7 +383,8 @@ describe("owner draft and follow-up chip on the real inbox tools", () => {
     await decideApproval({ actorUserId: "owner", orgId, approvalId: fresh!.id, decision: "approve" });
     expect(await runTask(orgId, taskId)).toBe("COMPLETED");
     expect(mail.sendCalls).toBe(1);
-    expect([...mail.sent.values()][0]?.body).toBe(ownerText);
+    expect([...mail.sent.values()][0]?.body).toContain(ownerText);
+    expect([...mail.sent.values()][0]?.body).toContain("Unsubscribe:");
   });
 
   it("a planned send resolves substituted draft ids, and a changed provider draft is not sent", async () => {
@@ -465,7 +468,8 @@ describe("owner draft and follow-up chip on the real inbox tools", () => {
     expect(conversation.draftExternalId).toBe(newerArgs.draftExternalId);
     await decideApproval({ actorUserId: "owner", orgId, approvalId: newerApproval!.id, decision: "approve" });
     expect(await runTask(orgId, newer.taskId)).toBe("COMPLETED");
-    expect([...mail.sent.values()].at(-1)?.body).toBe(newerArgs.body);
+    expect([...mail.sent.values()].at(-1)?.body).toContain(newerArgs.body);
+    expect([...mail.sent.values()].at(-1)?.body).toContain("Unsubscribe:");
   });
 
   it("three concurrent runs send once and the task is completed", async () => {

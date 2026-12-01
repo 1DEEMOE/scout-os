@@ -26,7 +26,7 @@ All seven gap-review items built and verified locally, one commit each (e94300b�
 | Pricing page + self-serve signup | Done — `/pricing` + `/pricing/start`, all prices from planCatalog/PRICING_DISPLAY_JSON, no numbers in code |
 | Live AI-visibility provider | Done — opt-in `AI_ANSWERS_PROVIDER=anthropic-websearch`, deterministic scoring, mock stays default |
 | Missed-call answering | Done — Twilio voice/SMS webhooks, signature-verified, consent ledger, one pre-approved text-back, voicemail task |
-| One-command setup | Done — `pnpm setup` (env secrets, roles/DBs, migrations, verification), idempotent |
+| One-command setup | Done — `pnpm bootstrap` (env secrets, roles/DBs, migrations, verification), idempotent. `pnpm setup` is pnpm's builtin. |
 
 ## Vertical jobs workspace (2026-11-18 session)
 The elite-pack engine is now a product surface: **Jobs** (pack-driven intake form → deterministic estimate → approval-gated send → booked → dispatched → in progress → done) and a **Dispatch** day board with crew lanes. Elite packs now cover **moving, house cleaning, HVAC, and plumbing**; the setup wizard badges industries that include the workspace. Estimates stay blocked until the owner confirms real prices and the pack's required business fields (e.g. USDOT) are on file; the send itself waits on a human approval at the pack's compliance floor. Interim persistence in `memory_records`; proposed migration **0026** (jobs + jobs_config, forced RLS, no DELETE) is ready for review with a rollback-transaction isolation test.

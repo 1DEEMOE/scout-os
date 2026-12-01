@@ -14,6 +14,10 @@ describe("scrubPii (G8)", () => {
     expect(out.nested.deeper.safe).toBe(42);
   });
 
+  it("redacts a customer name field", () => {
+    expect(scrubPii({ name: "Ada Lovelace", customerName: "Ada", count: 1 })).toEqual({ name: "[REDACTED]", customerName: "[REDACTED]", count: 1 });
+  });
+
   it("masks email addresses inside ordinary strings", () => {
     expect(scrubPii("reply to jane.doe@acme-corp.com please")).toBe("reply to [email] please");
     expect(scrubPii({ note: "cc: a@b.co, c@d.org" })).toEqual({ note: "cc: [email], [email]" });

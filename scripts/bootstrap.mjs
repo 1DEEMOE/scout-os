@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * One-command local setup: `pnpm setup`.
+ * One-command local setup: `pnpm bootstrap`.
+ * (`pnpm setup` is pnpm's own builtin and would hide a workspace script of that name.)
  *
  *   node scripts/bootstrap.mjs [--db-url postgres://user:pw@host:5432/postgres]
  *                              [--out apps/web/.env.local] [--skip-install]

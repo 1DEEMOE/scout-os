@@ -3,6 +3,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { CONVERSATION_CATEGORIES, conversations, messages, withTenant } from "@wos/db";
 import { recordAudit } from "../audit";
+import { AppError } from "../errors";
+import { applyCommercialMail, readPostalAddress } from "../mail/commercial";
 import { canonicalJson } from "../engine/digest";
 import { getEngine } from "../engine/runtime";
 import { objectResult, ToolError, type ToolContext, type ToolDefinition, type ToolRegistry } from "../engine/tools";
@@ -303,6 +305,25 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
         recipients: outboundRecipients(resolved),
       }));
       if (!gate.allowed) throw new ToolError(gate.message, false, gate.reason === "suppressed" ? "SUPPRESSED" : "NO_PERMISSION");
+      const postal = await withTenant(ctx.tenantId, (tx) => readPostalAddress(tx));
+      let commercial: { text: string; listUnsubscribe: string };
+      try {
+        commercial = applyCommercialMail(resolved.body, { postalAddress: postal, tenantId: ctx.tenantId, email: resolved.to[0] ?? a.to[0]! });
+      } catch (err) {
+        if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
+        throw err;
+      }
+      await box.provider.updateDraft(pinnedId, {
+        messageId: pinnedMessageId,
+        to: [...resolved.to],
+        cc: [...resolved.cc],
+        bcc: [...resolved.bcc],
+        replyTo: [...resolved.replyTo],
+        subject: resolved.subject,
+        body: commercial.text,
+        attachments: resolved.attachments.length ? resolved.attachments : undefined,
+        listUnsubscribe: commercial.listUnsubscribe,
+      });
       const { externalId } = await produceIntegration({
         tenantId: ctx.tenantId,
         integration: "mail",

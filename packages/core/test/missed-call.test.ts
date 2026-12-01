@@ -7,6 +7,7 @@ import {
   findLeadByExternalKey,
   inboundSmsReceived,
   ingestLead,
+  isHelpKeyword,
   missedCallReceived,
   quickstartBusiness,
   resetMockSms,
@@ -16,6 +17,7 @@ import {
   systemRecordSmsStop,
   twilioSmsPort,
   validTwilioSignature,
+  voiceAnswerTwiml,
   type SmsPort,
 } from "../src/index";
 import { resetDb, seedUser } from "../../db/test/helpers";
@@ -157,6 +159,14 @@ describe("smsPortForSend selection", () => {
   });
 });
 
+describe("voiceAnswerTwiml", () => {
+  it("registers a status callback so a greeting hang-up is still filed", () => {
+    const xml = voiceAnswerTwiml({ businessName: "Northside Nails", recordingActionUrl: "https://app.example/recording", statusCallbackUrl: "https://app.example/status" });
+    expect(xml).toContain('statusCallback="https://app.example/status"');
+    expect(xml).toContain('action="https://app.example/recording"');
+  });
+});
+
 describe("missedCallReceived", () => {
   const call = { from: "3125550100", to: "15559876543", businessName: "Northside Nails", timezone: "America/Chicago" };
 
@@ -245,6 +255,21 @@ describe("inboundSmsReceived", () => {
     const again = await tx((t) => inboundSmsReceived(t, orgId, input));
     expect(again.lead?.id).toBe(first.lead?.id);
     expect(again.taskId).toBeUndefined();
+    expect(sentTexts).toHaveLength(1);
+  });
+
+  it("answers HELP once, with the business name and STOP, and does not file a lead", async () => {
+    expect(isHelpKeyword("HELP")).toBe(true);
+    expect(isHelpKeyword("help me")).toBe(false);
+    const first = await tx((t) => inboundSmsReceived(t, orgId, { ...line, messageSid: "SMH1", from: "3125550100", body: "HELP", now: NOON_CHICAGO }));
+    expect(first.action).toBe("help");
+    expect(first.lead).toBeUndefined();
+    expect(sentTexts).toHaveLength(1);
+    expect(sentTexts[0]?.body).toContain("Northside Nails");
+    expect(sentTexts[0]?.body).toMatch(/STOP/i);
+    expect(sentTexts[0]?.idempotencyKey).toBe("sms:help:SMH1");
+    const again = await tx((t) => inboundSmsReceived(t, orgId, { ...line, messageSid: "SMH1", from: "3125550100", body: "HELP", now: NOON_CHICAGO }));
+    expect(again.action).toBe("help");
     expect(sentTexts).toHaveLength(1);
   });
 

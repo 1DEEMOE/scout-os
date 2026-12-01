@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closePool } from "@wos/db";
 import {
   approveAllTemplates,
@@ -10,11 +10,15 @@ import {
   ingestLead,
   listTemplates,
   quickstartBusiness,
+  remindVisit,
+  resetMockSms,
+  setSmsPortForTests,
   setVisitStatus,
   recordSmsConsent,
   resetNwsCache,
   smsWindowOpen,
   speedSummary,
+  type SmsPort,
 } from "../src/index";
 import { fetchNwsAlerts, NWS_USER_AGENT, parseNwsPayload } from "../src/speed/nws";
 import { resetDb, seedUser } from "../../db/test/helpers";
@@ -76,6 +80,56 @@ describe("speed to lead", () => {
     const other = (await createOrg({ actorUserId: "other", name: "Other Shop" })).orgId;
     expect((await speedSummary({ actorUserId: "other", orgId: other })).leads).toBe(0);
     await expect(speedSummary({ actorUserId: "other", orgId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("sms send idempotency", () => {
+  let sent: { idempotencyKey: string }[];
+  const port: SmsPort = {
+    mock: true,
+    async send(msg) {
+      sent.push(msg);
+      return { sid: `SM_${sent.length}`, mock: true };
+    },
+  };
+
+  beforeEach(async () => {
+    sent = [];
+    resetMockSms();
+    setSmsPortForTests(port);
+    await quickstartBusiness({ actorUserId: "owner", orgId, name: "Northside Nails", industry: "nail_salon", timezone: "America/Chicago" });
+    await approveAllTemplates({ actorUserId: "owner", orgId });
+    await recordSmsConsent({ actorUserId: "owner", orgId, phone: "3125550100", evidence: "Checked the box on the booking form." });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-15T17:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    setSmsPortForTests(undefined);
+  });
+
+  it("sends once for three concurrent ingests of the same key", async () => {
+    const input = { actorUserId: "owner", orgId, source: "sms" as const, externalKey: "same-lead", name: "Ana", phone: "3125550100", timezone: "America/Chicago", businessName: "Northside Nails" };
+    const leads = await Promise.all([ingestLead(input), ingestLead(input), ingestLead(input)]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.idempotencyKey).toBe("sms:same-lead");
+    expect(new Set(leads.map((l) => l.id)).size).toBe(1);
+    expect(leads.every((l) => l.outcome === "sent")).toBe(true);
+    const again = await ingestLead(input);
+    expect(again.id).toBe(leads[0]?.id);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("sends a reminder once per day even when the clock moves", async () => {
+    const first = await remindVisit({ actorUserId: "owner", orgId, name: "Ana", phone: "3125550100", purpose: "rebook", timezone: "America/Chicago" });
+    vi.setSystemTime(new Date("2026-06-15T17:00:03Z"));
+    const second = await remindVisit({ actorUserId: "owner", orgId, name: "Ana", phone: "3125550100", purpose: "rebook", timezone: "America/Chicago" });
+    expect(first.outcome).toBe("sent");
+    expect(second.id).toBe(first.id);
+    expect(second.externalKey).toBe(first.externalKey);
+    expect(second.externalKey).not.toMatch(/\d{13}/);
+    expect(sent).toHaveLength(1);
   });
 });
 

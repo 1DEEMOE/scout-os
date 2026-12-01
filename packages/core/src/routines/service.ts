@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { aiAnswerChecks, routineRuns, routines, type AgentKind, withTenant, withTenantOutOfBand, type Tx } from "@wos/db";
+import { aiAnswerChecks, organizations, routineRuns, routines, type AgentKind, withTenant, withTenantOutOfBand, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { logger } from "../logger";
@@ -10,6 +10,7 @@ import { insertTask } from "../engine/tasks";
 import { buildMorningBriefing, MissingSourceError, type Briefing, type SourceReader } from "./briefing";
 import { aiAnswersPeriod } from "../ai-answers/service";
 import { providerForAiAnswers } from "../ai-answers/live";
+import { aiAnswersMeasured } from "../ai-answers/provider";
 import { describeSchedule, nextRunAfter, validateSchedule, type Schedule } from "./schedule";
 import { enqueueRoutineRun, type RoutineRunJob } from "./queue";
 
@@ -213,6 +214,72 @@ export interface RunDeps {
  * only ever produce one run row. Stale jobs (routine paused, rescheduled or
  * already advanced) do nothing.
  */
+/**
+ * The scheduled visibility check. Uses the same business name as a manual
+ * check (the workspace name). An unmeasured result is not stored and does
+ * not move the trend.
+ */
+export async function applyMonthlyAiAnswers(
+  tx: Tx,
+  input: {
+    tenantId: string;
+    prior: { trade: string; zip: string; score: number; period: string };
+    at: Date;
+    routineRunId: string;
+    briefing: Briefing;
+    sourcesUsed: { source: string; rows: number; asOf: string }[];
+  },
+): Promise<void> {
+  const [org] = await tx.select({ name: organizations.name }).from(organizations);
+  const businessName = org?.name?.trim() || undefined;
+  const result = await providerForAiAnswers().check({
+    trade: input.prior.trade,
+    zip: input.prior.zip,
+    tenantId: input.tenantId,
+    businessName,
+  });
+  const period = aiAnswersPeriod(input.at);
+  const idx = input.briefing.sections.findIndex((s) => s.key === "ai_visibility");
+  if (!aiAnswersMeasured(result)) {
+    const section = {
+      key: "ai_visibility" as const,
+      title: "AI answers · are you recommended?",
+      status: "ok" as const,
+      count: 0,
+      items: [{ label: `Couldn't measure visibility for ${input.prior.trade} in ${input.prior.zip}`, detail: "No score was stored." }],
+      sources: ["ai_answers_monthly"],
+    };
+    if (idx >= 0) input.briefing.sections[idx] = section;
+    else input.briefing.sections.push(section);
+    input.sourcesUsed.push({ source: "ai_answers_monthly", rows: 0, asOf: input.at.toISOString() });
+    return;
+  }
+  const trendDelta = result.score - input.prior.score;
+  await tx.insert(aiAnswerChecks).values({
+    tenantId: input.tenantId,
+    period,
+    trade: input.prior.trade,
+    zip: input.prior.zip,
+    recommended: result.recommended,
+    score: result.score,
+    provider: result.provider,
+    suggestions: [...result.suggestions],
+    trendDelta,
+    routineRunId: input.routineRunId,
+  });
+  input.sourcesUsed.push({ source: "ai_answers_monthly", rows: 1, asOf: input.at.toISOString() });
+  const items = [
+    {
+      label: result.recommended ? `Recommended for ${input.prior.trade} in ${input.prior.zip}` : `Not clearly recommended for ${input.prior.trade} in ${input.prior.zip}`,
+      detail: `Score ${result.score}/100 · trend ${trendDelta >= 0 ? "+" : ""}${trendDelta} · ${period}`,
+    },
+    ...result.suggestions.map((s) => ({ label: s })),
+  ];
+  const section = { key: "ai_visibility" as const, title: "AI answers · are you recommended?", status: "ok" as const, count: 1, items, sources: ["ai_answers_monthly"] };
+  if (idx >= 0) input.briefing.sections[idx] = section;
+  else input.briefing.sections.push(section);
+}
+
 export async function executeRoutineRun(job: RoutineRunJob, deps: RunDeps = {}): Promise<RunOutcome> {
   const now = deps.now ?? (() => new Date());
   const key = job.trigger === "manual" ? `manual:${job.clientRef ?? ""}` : `schedule:${job.scheduledFor}`;
@@ -296,34 +363,7 @@ export async function executeRoutineRun(job: RoutineRunJob, deps: RunDeps = {}):
       if (prior?.zip) {
         const period = aiAnswersPeriod(at);
         if (prior.period !== period) {
-          // runAiAnswersCheck opens its own inOrg txn — call provider inline instead.
-          const result = await providerForAiAnswers().check({ trade: prior.trade, zip: prior.zip, tenantId: r.tenantId });
-          const trendDelta = result.score - prior.score;
-          await tx.insert(aiAnswerChecks).values({
-            tenantId: r.tenantId,
-            period,
-            trade: prior.trade,
-            zip: prior.zip,
-            recommended: result.recommended,
-            score: result.score,
-            provider: result.provider,
-            suggestions: [...result.suggestions],
-            trendDelta,
-            routineRunId: runId,
-          });
-          sourcesUsed.push({ source: "ai_answers_monthly", rows: 1, asOf: at.toISOString() });
-          // Refresh briefing section if present
-          const idx = briefing.sections.findIndex((s) => s.key === "ai_visibility");
-          const items = [
-            {
-              label: result.recommended ? `Recommended for ${prior.trade} in ${prior.zip}` : `Not clearly recommended for ${prior.trade} in ${prior.zip}`,
-              detail: `Score ${result.score}/100 · trend ${trendDelta >= 0 ? "+" : ""}${trendDelta} · ${period}`,
-            },
-            ...result.suggestions.map((s) => ({ label: s })),
-          ];
-          const section = { key: "ai_visibility" as const, title: "AI answers · are you recommended?", status: "ok" as const, count: 1, items, sources: ["ai_answers_monthly"] };
-          if (idx >= 0) briefing.sections[idx] = section;
-          else briefing.sections.push(section);
+          await applyMonthlyAiAnswers(tx, { tenantId: r.tenantId, prior, at, routineRunId: runId, briefing, sourcesUsed });
         }
       }
       await tx.raw.query("RELEASE SAVEPOINT ai_answers_step");

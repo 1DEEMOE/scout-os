@@ -89,12 +89,16 @@ describe("scorePresence", () => {
     expect(r).toMatchObject({ mentioned: false, position: null, candidateCount: 4, score: 25, recommended: false });
   });
 
-  it("scores 10 when the engine named nobody at all", () => {
-    expect(scorePresence("Unknown Roofing", []).score).toBe(10);
+  it("scores a successful empty list as a measurement, not a failure", () => {
+    expect(scorePresence("Unknown Roofing", [])).toMatchObject({ measured: true, score: 10, recommended: false });
   });
 
-  it("treats a missing business name as not mentioned", () => {
-    expect(scorePresence(undefined, candidates)).toMatchObject({ mentioned: false, score: 25 });
+  it("does not score a missing business name", () => {
+    expect(scorePresence(undefined, candidates)).toMatchObject({ measured: false, score: null, reason: "missing_business_name" });
+  });
+
+  it("does not score a list that was never parsed", () => {
+    expect(scorePresence("Unknown Roofing", null)).toMatchObject({ measured: false, score: null, reason: "unparseable" });
   });
 });
 
@@ -129,10 +133,17 @@ describe("LiveAiAnswersProvider", () => {
     expect(req.messages[0]?.content).toContain("30309");
   });
 
-  it("scores 10 when the model answers with garbage", async () => {
+  it("does not score garbage as 10", async () => {
     const { router } = liveRouter(() => ({ text: "I cannot browse the web." }));
     const res = await new LiveAiAnswersProvider(router).check({ trade: "roofing", zip: "30309", businessName: "Acme", tenantId: "t1" });
-    expect(res).toMatchObject({ recommended: false, score: 10 });
+    expect(res).toMatchObject({ recommended: false, score: null, measured: false });
+  });
+
+  it("scores a real empty JSON list and leaves a missing business name unmeasured", async () => {
+    const empty = await new LiveAiAnswersProvider(liveRouter(() => ({ text: "[]" })).router).check({ trade: "roofing", zip: "30309", businessName: "Acme", tenantId: "t1" });
+    expect(empty).toMatchObject({ measured: true, score: 10 });
+    const nameless = await new LiveAiAnswersProvider(liveRouter(() => ({ text: '["Acme"]' })).router).check({ trade: "roofing", zip: "30309", tenantId: "t1" });
+    expect(nameless).toMatchObject({ measured: false, score: null });
   });
 
   it("refuses to run without a tenantId (metering and budget need it)", async () => {
@@ -228,6 +239,26 @@ describe("AnthropicProvider server tools", () => {
     expect(tools[1]).toEqual({ type: "web_search_20250305", name: "web_search", max_uses: 3 });
     expect(res).toMatchObject({ text: '["Acme"]', provider: "anthropic", model: "test-model" });
     expect(res.usage).toEqual({ inputTokens: 3, outputTokens: 7 });
+  });
+
+  it("records Anthropic web_search request counts on the usage object", async () => {
+    const calls: Record<string, unknown>[] = [];
+    const client = {
+      messages: {
+        create: async (params: Record<string, unknown>) => {
+          calls.push(params);
+          return { content: [{ type: "text", text: "[]" }], usage: { input_tokens: 4, output_tokens: 2, server_tool_use: { web_search_requests: 2 } } };
+        },
+      },
+    } as unknown as Anthropic;
+    const res = await new AnthropicProvider("sk-test", "test-model", client).complete({
+      purpose: "classify",
+      tenantId: "t1",
+      system: "sys",
+      messages: [{ role: "user", content: "hi" }],
+      serverTools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
+    });
+    expect(res.usage).toEqual({ inputTokens: 4, outputTokens: 2, webSearchRequests: 2 });
   });
 
   it("omits the tools param entirely when there are none", async () => {

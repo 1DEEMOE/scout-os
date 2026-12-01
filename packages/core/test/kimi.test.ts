@@ -320,6 +320,31 @@ describe("pending effect lock and mock replay", () => {
     expect(tries).toBe(1);
   });
 
+  it("two overlapping replays of one dead letter run the effect once", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Race Replay" });
+    let tries = 0;
+    await expect(produceIntegration({
+      tenantId: orgId,
+      integration: "payments",
+      idempotencyKey: "pay-race",
+      journal: activeJournal(),
+      mock: true,
+      retry: async () => {
+        tries++;
+        await new Promise((r) => setTimeout(r, 30));
+        return { externalId: "mock-invoice", mock: true };
+      },
+      effect: async () => { throw new Error("mock down"); },
+    })).rejects.toThrow(/mock down/);
+    const [letter] = await listDeadLetters({ actorUserId: "owner", orgId });
+    const [a, b] = await Promise.all([
+      replayDeadLetter({ actorUserId: "owner", orgId, deadLetterId: letter!.id }),
+      replayDeadLetter({ actorUserId: "owner", orgId, deadLetterId: letter!.id }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual(["done", "duplicate"]);
+    expect(tries).toBe(1);
+  });
+
   it("does not run a live provider retry or report it as mock", async () => {
     let calls = 0;
     rememberMockRetry("tenant", "live-key", async () => {

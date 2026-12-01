@@ -32,7 +32,7 @@ export interface ModelRequest {
 export interface ModelResponse {
   text: string;
   toolCalls: { name: string; input: unknown }[];
-  usage: { inputTokens: number; outputTokens: number };
+  usage: { inputTokens: number; outputTokens: number; webSearchRequests?: number };
   provider: string;
   model: string;
 }
@@ -151,10 +151,16 @@ export class AnthropicProvider implements ModelProvider {
     });
     const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     const toolCalls = res.content.flatMap((b) => (b.type === "tool_use" ? [{ name: b.name, input: b.input }] : []));
+    const serverToolUse = (res.usage as { server_tool_use?: { web_search_requests?: number } }).server_tool_use;
+    const webSearchRequests = serverToolUse?.web_search_requests ?? 0;
     return {
       text,
       toolCalls,
-      usage: { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens },
+      usage: {
+        inputTokens: res.usage.input_tokens,
+        outputTokens: res.usage.output_tokens,
+        ...(webSearchRequests > 0 ? { webSearchRequests } : {}),
+      },
       provider: this.name,
       model,
     };
