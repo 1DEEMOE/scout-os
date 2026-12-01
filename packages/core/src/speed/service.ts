@@ -11,6 +11,7 @@ import { readPackId } from "../industries/store";
 import { approvalExpiryMs } from "../kimi/cards";
 import { smsWindowOpen } from "./hours";
 import { isHelpKeyword, isStartKeyword, isStopKeyword, normalizePhone, smsPortForSend, withSmsCompliance } from "./sms";
+import { meterVoiceMinutes } from "../batch2/caps";
 import { SmsRegistrationBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./sms-registration";
 import { claimSmsSend, releaseSmsSend } from "./sms-claim";
 import { intakeOnlyDisclaimer, intakeOnlyViolation } from "../industries/intake-only";
@@ -532,6 +533,7 @@ export interface MissedCallResult {
  */
 export async function missedCallReceived(tx: Tx, tenantId: string, input: MissedCallInput): Promise<MissedCallResult> {
   const now = input.now ?? new Date();
+  if (input.recordingDurationSec) await meterVoiceMinutes(tx, tenantId, input.recordingDurationSec);
   const phone = normalizePhone(input.from);
   const recent = phone ? await findRecentSentToPhone(tx, phone, TEXTBACK_WINDOW_MS, now) : false;
   const lead = await ingestLeadCore(tx, tenantId, "system:twilio", {
@@ -621,7 +623,7 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
     let outcome: "sent" | "blocked" = "sent";
     if (won) {
       try {
-        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey });
+        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey, purpose: "help" });
       } catch (e) {
         await releaseSmsSend(tenantId, idempotencyKey);
         if (!(e instanceof SmsRegistrationBlocked)) throw e;

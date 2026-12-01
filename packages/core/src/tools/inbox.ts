@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CONVERSATION_CATEGORIES, conversations, messages, withTenant } from "@wos/db";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
+import { gateEmailSend } from "../batch2/receipts";
 import { applyCommercialMail, readPostalAddress } from "../mail/commercial";
 import { canonicalJson } from "../engine/digest";
 import { getEngine } from "../engine/runtime";
@@ -309,6 +310,12 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
       let commercial: { text: string; listUnsubscribe: string };
       try {
         commercial = applyCommercialMail(resolved.body, { postalAddress: postal, tenantId: ctx.tenantId, email: resolved.to[0] ?? a.to[0]! });
+      } catch (err) {
+        if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
+        throw err;
+      }
+      try {
+        await withTenant(ctx.tenantId, (tx) => gateEmailSend(tx, { tenantId: ctx.tenantId, to: resolved.to[0] ?? a.to[0]!, body: commercial.text, approvedBy: null }));
       } catch (err) {
         if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
         throw err;

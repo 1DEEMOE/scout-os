@@ -209,3 +209,10 @@ export {
 export type { ManagedNumberStatus } from "./speed/managed-service";
 export { SmsRegistrationBlocked, attestSmsRegistration, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./speed/sms-registration";
 export type { RegistrationStatus, SendCheck } from "./speed/sms-registration";
+export { BATCH2_FLAGS, isBatch2Flag, isBatch2On, listBatch2Flags, setBatch2Flag, type Batch2Flag } from "./batch2/flags";
+export { domainRelation, foldDomain, levenshtein, vendorAmountOutlier } from "./batch2/fraud";
+export { PLACEHOLDER_CAPS, consumeCap, grantUsageTopup, meterVoiceMinutes, readUsage, usageSnapshot, type CapMetric } from "./batch2/caps";
+export { TEMPLATE_VERSION, gateEmailSend, gateSmsSend, licenseOk } from "./batch2/receipts";
+export { alertInterest, customerInAlert, draftWeatherOutreach, listWeatherDrafts, recordWeatherCustomer } from "./batch2/weather";
+export { prepareMonthlyReport, readMonthlyReport, releaseMonthlyReport, reportPdf } from "./batch2/report";
+export { COMPARE_SLOTS, comparisonRows } from "./batch2/pricing-compare";

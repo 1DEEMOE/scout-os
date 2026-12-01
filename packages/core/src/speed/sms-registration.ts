@@ -1,5 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { memoryRecords, type Tx } from "@wos/db";
+import { consumeCap } from "../batch2/caps";
+import { gateSmsSend } from "../batch2/receipts";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { MANAGERS, inOrg, requireRole } from "../org/access";
@@ -77,6 +79,8 @@ export class SmsRegistrationBlocked extends Error {
 export async function sendSmsGuarded(tx: Tx, tenantId: string, smsFrom: string | undefined, msg: Omit<OutboundSms, "tenantId">): Promise<SmsSendResult> {
   const check = await smsRegistrationCheck(tx, tenantId, smsFrom);
   if (!check.ok) throw new SmsRegistrationBlocked(check.reason ?? "sms_registration_unverified");
+  await gateSmsSend(tx, { tenantId, to: msg.to, body: msg.body, purpose: msg.purpose === "help" ? "help" : "outreach" });
+  await consumeCap(tx, tenantId, "sms", 1);
   return smsPortForSend(smsFrom).send({ ...msg, tenantId });
 }
 

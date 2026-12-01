@@ -38,6 +38,12 @@ Demo seed (synthetic accounts only): from `apps/web`, `npx tsx e2e/demo-seed.ts`
 
 Tests use the `TEST_DATABASE_URL` / `TEST_DATABASE_URL_OWNER` / `TEST_DATABASE_URL_ADMIN` triple (a separate database). `TEST_DATABASE_URL_ADMIN` is required by the front-desk and routine-reconciler tests — without it those tests fail with connection errors; see `.env.example` for what the admin role is for. E2E uses `E2E_DATABASE_URL` and `E2E_OWNER_DATABASE_URL`. On machines with ≤4 GB RAM, build with `npx next build --webpack` (the default Turbopack build can be OOM-killed there; both produce a working app).
 
+## Feature batch 2
+
+Five workspace flags, each **off** until an owner turns it on. Proposed SQL is `packages/db/proposed/0032_feature_batch_2.sql` and is not applied. What to configure is in `docs/plans/feature-batch-2.md`.
+
+The public pricing page adds a comparison table. The competitor names are filled in. Prices, dates, and sources stay empty until `PRICING_COMPARE_JSON` has figures you have checked.
+
 ## How it works
 
 - Agents **propose** actions; the platform decides. Tier 0–1 run; tier 2 (external), 3 (financial) and 4 (destructive) wait in Approvals. What a person approves is fingerprinted, so any change to the action voids the approval. Email/chat-origin data forces tier ≥ 2. The lead bot is capped at tier 3. Tier 4 needs a second confirmation from a different owner.

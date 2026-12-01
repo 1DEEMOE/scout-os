@@ -112,6 +112,11 @@ const input = () => ({
   briefingHour: 7,
   samples: false,
   words: "probe trade",
+  batch2Flag: "payment_fraud",
+  enabled: false,
+  weatherConsent: "email",
+  usageMetric: "sms",
+  topupUnits: 1,
 });
 
 beforeAll(async () => {

@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { organizations, withTenant } from "@wos/db";
+import { approvalRequests, isUuid, organizations, withTenant } from "@wos/db";
 import { renderEstimateText } from "../industries/elite";
 import { getMailSender } from "../mail/sender";
 import { applyCommercialMail } from "../mail/commercial";
+import { gateEmailSend } from "../batch2/receipts";
 import { checkEmailAllowed } from "../scout/consent";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
@@ -41,7 +42,7 @@ export function jobsTools(): ToolDefinition[] {
     mock: true, // sending is MOCK whenever the platform sender is not configured; the UI badge comes from getMailSender().mock at render time
     async execute(ctx, a) {
       return withTenant(ctx.tenantId, async (tx) => {
-        const { job, pack, estimate, business } = await jobForSend(tx, ctx.tenantId, a.jobId);
+        const { job, pack, estimate, business, businessFields } = await jobForSend(tx, ctx.tenantId, a.jobId);
         if (!job.customerEmail) throw new ToolError("The job has no customer email.", false, "VALIDATION");
         if (estimate.blockedReasons.length) {
           throw new ToolError(`Estimate is blocked and cannot be sent: ${estimate.blockedReasons.join(" ")}`, false, "VALIDATION");
@@ -66,6 +67,23 @@ export function jobsTools(): ToolDefinition[] {
         }
         const allowed = await checkEmailAllowed(tx, [job.customerEmail]);
         if (!allowed.allowed) throw new ToolError(allowed.message ?? "That address is not allowed.", false, "SUPPRESSED");
+        const approvedBy = isUuid(ctx.taskId)
+          ? (await tx.select({ decidedBy: approvalRequests.decidedBy }).from(approvalRequests).where(eq(approvalRequests.taskId, ctx.taskId)).limit(1))[0]?.decidedBy ?? null
+          : null;
+        try {
+          await gateEmailSend(tx, {
+            tenantId: ctx.tenantId,
+            to: job.customerEmail,
+            body: commercial.text,
+            approvedBy,
+            packId: pack.id,
+            jurisdiction: job.jurisdiction,
+            businessFields,
+          });
+        } catch (err) {
+          if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
+          throw err;
+        }
 
         const sender = getMailSender();
         await sender.send({

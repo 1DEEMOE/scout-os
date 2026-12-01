@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { checkoutRenewalDisclosure, logger, planCatalog, pricingCards, type PricingCard } from "@wos/core";
+import { checkoutRenewalDisclosure, comparisonRows, logger, planCatalog, pricingCards, type PricingCard } from "@wos/core";
 import { BRAND } from "@/brand";
 import { BrandMark } from "../brand-mark";
 
@@ -50,6 +50,13 @@ export default function PricingPage() {
     degraded = true;
     cards = pricingCardsUnpriced();
   }
+  let compare;
+  try {
+    compare = comparisonRows();
+  } catch (err) {
+    logger.error({ err }, "pricing comparison config is invalid; leaving the table unverified");
+    compare = comparisonRows("");
+  }
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-16">
       <header className="flex max-w-2xl flex-col gap-4">
@@ -93,6 +100,36 @@ export default function PricingPage() {
           </section>
         ))}
       </div>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-xl font-semibold">How this compares</h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted">
+          The names below are the products an owner asked to line up. A price, a date, and a source stay blank until someone checks them and writes them into the comparison config. A blank cell is not zero and not a guess.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-line text-muted">
+                <th className="py-2 pr-4 font-medium">Product</th>
+                <th className="py-2 pr-4 font-medium">Their price</th>
+                <th className="py-2 pr-4 font-medium">Our price</th>
+                <th className="py-2 pr-4 font-medium">As of</th>
+                <th className="py-2 font-medium">Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {compare.map((row) => (
+                <tr key={row.competitor} className="border-b border-line">
+                  <td className="py-3 pr-4">{row.competitor}</td>
+                  <td className="py-3 pr-4">{row.theirPrice ?? "Not verified"}</td>
+                  <td className="py-3 pr-4">{row.ourPrice ?? "Not verified"}</td>
+                  <td className="py-3 pr-4">{row.asOf ?? "—"}</td>
+                  <td className="py-3">{row.source ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
       <p className="max-w-2xl text-sm leading-relaxed text-muted">
         Prices are set by the operator of this installation and shown exactly as configured; checkout is handled by Stripe.
         {checkoutRenewalDisclosure(0)} A trial is not a free plan: when it ends, the paid price applies unless you cancel first.

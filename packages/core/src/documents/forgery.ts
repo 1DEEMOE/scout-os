@@ -4,16 +4,19 @@
  * duplicate numbers, amounts out of pattern, mismatched sender domains,
  * and altered PDF metadata. Raises Approvals; NEVER auto-pays.
  */
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import {
   agents,
   approvalRequests,
   incomingDocuments,
   invoices,
   paymentDestinations,
+  paymentDetailChanges,
   tasks,
   type Tx,
 } from "@wos/db";
+import { isBatch2On } from "../batch2/flags";
+import { domainRelation, vendorAmountOutlier } from "../batch2/fraud";
 import { recordAudit } from "../audit";
 import { actionDigest } from "../engine/digest";
 import { AppError } from "../errors";
@@ -53,6 +56,9 @@ export type RiskFlag =
   | "duplicate_number"
   | "amount_outlier"
   | "domain_mismatch"
+  | "lookalike_domain"
+  | "vendor_amount_outlier"
+  | "bank_recently_changed"
   | "pdf_metadata_altered";
 
 export const RISK_FLAG_LABELS: Record<RiskFlag, string> = {
@@ -61,6 +67,9 @@ export const RISK_FLAG_LABELS: Record<RiskFlag, string> = {
   duplicate_number: "duplicate document number",
   amount_outlier: "amount is far outside the usual pattern",
   domain_mismatch: "sender domain doesn't match",
+  lookalike_domain: "sender domain looks like the real one but isn't",
+  vendor_amount_outlier: "amount is far from this vendor's usual bills",
+  bank_recently_changed: "bank details for this vendor changed recently",
   pdf_metadata_altered: "PDF metadata looks edited",
 };
 
@@ -151,6 +160,28 @@ export async function analyzeIncomingDocument(input: IncomingDocInput): Promise<
     const expected = domainOf(input.expectedDomain);
     if (sender && expected && sender !== expected) flags.push("domain_mismatch");
 
+    if (await isBatch2On(tx, "payment_fraud")) {
+      if (sender && expected && domainRelation(sender, expected) === "lookalike") flags.push("lookalike_domain");
+      const history = await tx
+        .select({ amount: incomingDocuments.amountCents })
+        .from(incomingDocuments)
+        .where(sql`lower(${incomingDocuments.vendorName}) = ${input.vendorName.trim().toLowerCase()}`)
+        .limit(30);
+      if (vendorAmountOutlier(input.amountCents, history.map((h) => h.amount))) flags.push("vendor_amount_outlier");
+      if (input.destinationId) {
+        const [changed] = await tx
+          .select({ id: paymentDetailChanges.id })
+          .from(paymentDetailChanges)
+          .where(and(
+            eq(paymentDetailChanges.destinationId, input.destinationId),
+            sql`${paymentDetailChanges.createdAt} > now() - interval '90 days'`,
+            ne(paymentDetailChanges.status, "rejected"),
+          ))
+          .limit(1);
+        if (changed) flags.push("bank_recently_changed");
+      }
+    }
+
     if (evaluatePdfMetadata(input.pdfMetadata)) flags.push("pdf_metadata_altered");
 
     const uniqueFlags = [...new Set(flags)];
@@ -214,7 +245,7 @@ export async function analyzeIncomingDocument(input: IncomingDocInput): Promise<
           taskId: taskIdNew,
           agentId,
           toolName: FORGERY_REVIEW_TOOL,
-          tier: Math.max(FORGERY_MIN_TIER, uniqueFlags.includes("bank_mismatch") ? 3 : 2) as 2 | 3,
+          tier: Math.max(FORGERY_MIN_TIER, uniqueFlags.some((f) => f === "bank_mismatch" || f === "bank_recently_changed" || f === "lookalike_domain") ? 3 : 2) as 2 | 3,
           actionDigest: digest,
           payload: {
             tool: FORGERY_REVIEW_TOOL,

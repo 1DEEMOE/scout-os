@@ -15,6 +15,8 @@ export interface OutboundSms {
   idempotencyKey: string;
   /** Required by the live port for the event journal and circuit breaker. */
   tenantId?: string;
+  /** help: a reply to an inbound HELP keyword. It is still receipted, and quiet hours do not block it. */
+  purpose?: "outreach" | "help";
 }
 
 export interface SmsSendResult {

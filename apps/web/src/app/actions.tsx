@@ -15,6 +15,7 @@ const ACTIONS = [
   "scout.recordPermission", "scout.revokePermission", "scout.suppress",
   "routines.pause", "routines.resume", "routines.runNow", "routines.recoverLost",
   "gaps2.frontDeskEnable", "gaps2.frontDeskAddSlots", "gaps2.frontDeskSetStatus", "gaps2.aiAnswersRun", "gaps2.jobPhotoUpload", "gaps2.documentAnalyze",
+  "batch2.setFlag", "batch2.weatherCustomer", "batch2.weatherRun", "batch2.reportPrepare", "batch2.topup",
   "onboarding.clearDemo",
   "kimi.pause", "kimi.handBack", "kimi.saveRule", "kimi.takeOver", "kimi.goal", "kimi.artifact", "kimi.notifySave", "kimi.moneyCap", "kimi.undoPractice", "kimi.chip",
 ] as const;
