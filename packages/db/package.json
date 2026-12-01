@@ -8,7 +8,7 @@
   },
   "scripts": {
     "migrate": "tsx src/migrate.ts",
-    "migrate:test": "DATABASE_URL_OWNER=${TEST_DATABASE_URL_OWNER:-postgres://wos_owner:owner_dev_pw@localhost:5432/wos_test} tsx src/migrate.ts",
+    "migrate:test": "tsx ../../scripts/db-migrate-test.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

@@ -33,15 +33,19 @@ function sayTwiml(message: string): string {
  * recording laws are two-party-consent in some states), then a message is
  * taken. The recording posts to `recordingActionUrl`.
  */
-export function voiceAnswerTwiml(opts: { businessName: string; recordingActionUrl: string }): string {
+export function voiceAnswerTwiml(opts: { businessName: string; recordingActionUrl: string; statusCallbackUrl: string }): string {
   const greeting =
     `Thank you for calling ${opts.businessName}. This call may be recorded. ` +
     `We're sorry we missed you. Please leave your name, number, and what you need after the beep, ` +
     `and we'll text you back shortly.`;
+  // statusCallback is how a hang-up during the greeting is still filed. Record's
+  // action URL does not run until Record starts, so the greeting hang-up never
+  // reaches it. Twilio also accepts this URL on the call resource; we put it on
+  // the TwiML the voice response returns so the same signed webhook is registered.
   return (
     `<?xml version="1.0" encoding="UTF-8"?><Response>` +
     `<Say voice="alice">${xmlEscape(greeting)}</Say>` +
-    `<Record maxLength="120" playBeep="true" action="${xmlEscape(opts.recordingActionUrl)}" method="POST" />` +
+    `<Record maxLength="120" playBeep="true" action="${xmlEscape(opts.recordingActionUrl)}" method="POST" statusCallback="${xmlEscape(opts.statusCallbackUrl)}" statusCallbackMethod="POST" />` +
     `<Say voice="alice">We didn't receive a message, but we'll still text you back shortly. Goodbye.</Say>` +
     `</Response>`
   );
@@ -54,6 +58,8 @@ export interface TwilioVoiceInput {
   callSid: string;
   /** Absolute URL Twilio should post the recording to (built by the route). */
   recordingActionUrl: string;
+  /** Absolute URL for call-status events, including a hang-up during the greeting. */
+  statusCallbackUrl: string;
 }
 
 /**
@@ -76,7 +82,20 @@ export async function handleInboundVoice(input: TwilioVoiceInput): Promise<strin
       metadata: { last4: input.from.replace(/\D/g, "").slice(-4) || null },
     });
   });
-  return voiceAnswerTwiml({ businessName: ch.displayName, recordingActionUrl: input.recordingActionUrl });
+  return voiceAnswerTwiml({ businessName: ch.displayName, recordingActionUrl: input.recordingActionUrl, statusCallbackUrl: input.statusCallbackUrl });
+}
+
+const TERMINAL_CALL_STATUS = new Set(["completed", "busy", "no-answer", "canceled", "failed"]);
+
+/**
+ * Call-status webhook. A hang-up during the greeting never starts Record, so
+ * this is the path that still files one missed-call lead. The lead key is the
+ * CallSid, shared with the recording callback, so the two plus Twilio's
+ * retries are one lead and one text.
+ */
+export async function handleVoiceStatus(input: TwilioRecordingInput & { callStatus: string }): Promise<MissedCallResult | null> {
+  if (!TERMINAL_CALL_STATUS.has(input.callStatus)) return null;
+  return handleVoiceRecording(input);
 }
 
 export interface TwilioRecordingInput {

@@ -76,7 +76,15 @@ export function withFrontDeskToken<T>(tokenHash: string, fn: (tx: Tx) => Promise
   return inTransaction({ "app.front_desk_token_hash": tokenHash }, fn);
 }
 
-/** Global tables only (users). Tenant tables return no rows here. */
+/** Global tables only (users, webhook_events). Tenant tables return no rows here. */
 export function withGlobal<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return inTransaction({}, fn);
+}
+
+/**
+ * Like withGlobal, on the side pool. For a short committed write made while an
+ * outer transaction still holds a main-pool connection (an SMS send claim).
+ */
+export function withGlobalOutOfBand<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return inTransaction({}, fn, getSidePool());
 }

@@ -8,6 +8,8 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { pnpmBin, pnpmSpawnOptions } from "./pnpm-bin.mjs";
+import { assertRollbackTarget, quoteIdent } from "./rollback-guard.mjs";
 
 // pg is a dependency of @wos/db; resolve it from there (pnpm keeps no root copy).
 const require = createRequire(new URL("../packages/db/package.json", import.meta.url));
@@ -19,18 +21,26 @@ if (!ADMIN_URL || !DB) {
   console.error("ADMIN_URL and DB are required");
   process.exit(1);
 }
+try {
+  assertRollbackTarget(ADMIN_URL, DB);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+}
 const OWNER = `postgres://wos_owner:owner_dev_pw@${new URL(ADMIN_URL).host}/${DB}`;
+const quoted = quoteIdent(DB);
 
 const admin = new pg.Client({ connectionString: `${ADMIN_URL}/postgres` });
 await admin.connect();
-await admin.query(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`);
-await admin.query(`CREATE DATABASE ${DB} OWNER wos_owner`);
+await admin.query(`DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`);
+await admin.query(`CREATE DATABASE ${quoted} OWNER wos_owner`);
 await admin.end();
 
 const migrate = () =>
-  execFileSync("pnpm", ["--filter", "@wos/db", "migrate"], {
+  execFileSync(pnpmBin(), ["--filter", "@wos/db", "migrate"], {
     env: { ...process.env, DATABASE_URL_OWNER: OWNER },
     stdio: ["ignore", "ignore", "inherit"],
+    ...pnpmSpawnOptions(),
   });
 
 async function snapshot() {

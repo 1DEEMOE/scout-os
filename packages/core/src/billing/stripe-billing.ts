@@ -1,13 +1,27 @@
 import Stripe from "stripe";
-import { desc, eq, sql } from "drizzle-orm";
-import { billingLedger, isUuid, organizations, subscriptions, webhookEvents, withGlobal, withTenant } from "@wos/db";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { billingLedger, isUuid, memoryRecords, organizations, subscriptions, webhookEvents, withGlobal, withTenant } from "@wos/db";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { logger } from "../logger";
 import { ANY_ROLE, inOrg, requireRole } from "../org/access";
 import { periodOf } from "./metering";
-import { applyPlan, planForSubscription } from "./plans";
-import { checkoutPriceForPlan } from "./pricing";
+import { applyPlan, planForSubscription, planSpec } from "./plans";
+import { checkoutPriceForPlan, checkoutRenewalDisclosure } from "./pricing";
+
+const OPEN_CHECKOUT = "billing:open-checkout";
+const BLOCKING_SUBSCRIPTION = new Set(["active", "trialing", "past_due"]);
+
+/** One in-flight checkout per org+price+day, so two clicks share one Stripe call. */
+const inflightCheckout = new Map<string, Promise<{ url: string }>>();
+
+let stripeOverride: Stripe | null = null;
+
+/** Tests inject a fake. Production uses STRIPE_SECRET_KEY. */
+export function setStripeForTests(client: Stripe | null): void {
+  stripeOverride = client;
+  inflightCheckout.clear();
+}
 
 /**
  * Platform billing: the SaaS charging its customers (not a tenant's own
@@ -17,6 +31,7 @@ import { checkoutPriceForPlan } from "./pricing";
  * STRIPE_WEBHOOK_SECRET.
  */
 function platformStripe(): Stripe {
+  if (stripeOverride) return stripeOverride;
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new AppError("NOT_FOUND", "Billing is not configured on this server");
   return new Stripe(key, { maxNetworkRetries: 2 });
@@ -29,18 +44,101 @@ function platformStripe(): Stripe {
  * refused before any Stripe call.
  */
 export async function createCheckout(input: { actorUserId: string; orgId: string; returnUrl: string; plan?: string }): Promise<{ url: string }> {
-  await inOrg(input.orgId, (tx) => requireRole(tx, input.orgId, input.actorUserId, ["owner"], "billing.checkout"));
-  const { priceId, trialDays } = checkoutPriceForPlan(input.plan);
-  const session = await platformStripe().checkout.sessions.create({
-    mode: "subscription",
-    line_items: [{ price: priceId, quantity: 1 }],
-    client_reference_id: input.orgId,
-    metadata: { tenantId: input.orgId },
-    subscription_data: { metadata: { tenantId: input.orgId }, ...(trialDays > 0 ? { trial_period_days: trialDays } : {}) },
-    success_url: `${input.returnUrl}?checkout=success`,
-    cancel_url: `${input.returnUrl}?checkout=cancelled`,
+  await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, ["owner"], "billing.checkout");
+    const [sub] = await tx.select({ status: subscriptions.status }).from(subscriptions).orderBy(desc(subscriptions.updatedAt)).limit(1);
+    if (sub && BLOCKING_SUBSCRIPTION.has(sub.status)) {
+      throw new AppError("CONFLICT", "This workspace already has a subscription. Manage it from Billing instead of starting another checkout.");
+    }
   });
-  return { url: session.url! };
+  // Price mapping is checked after authorization, and still before any Stripe call.
+  const { priceId, trialDays } = checkoutPriceForPlan(input.plan);
+  const day = new Date().toISOString().slice(0, 10);
+  const idempotencyKey = `checkout:${input.orgId}:${priceId}:${day}`;
+  const pending = inflightCheckout.get(idempotencyKey);
+  if (pending) return pending;
+  const created = openCheckout(input, priceId, trialDays, idempotencyKey);
+  inflightCheckout.set(idempotencyKey, created);
+  void created.finally(() => {
+    if (inflightCheckout.get(idempotencyKey) === created) inflightCheckout.delete(idempotencyKey);
+  }).catch(() => undefined);
+  return created;
+}
+
+async function openCheckout(input: { actorUserId: string; orgId: string; returnUrl: string; plan?: string }, priceId: string, trialDays: number, idempotencyKey: string): Promise<{ url: string }> {
+  const stripe = platformStripe();
+  const stored = await inOrg(input.orgId, async (tx) => {
+    const [row] = await tx.select({ content: memoryRecords.content }).from(memoryRecords).where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `${OPEN_CHECKOUT}:${priceId}`)));
+    if (!row) return null;
+    try {
+      const parsed = JSON.parse(row.content) as { sessionId?: string };
+      return parsed.sessionId ?? null;
+    } catch {
+      return null;
+    }
+  });
+  if (stored) {
+    try {
+      const existing = await stripe.checkout.sessions.retrieve(stored);
+      if (existing.status === "open" && existing.url) return { url: existing.url };
+    } catch (err) {
+      logger.warn({ err, orgId: input.orgId }, "stored checkout session could not be reused");
+    }
+  }
+  const disclosure = checkoutRenewalDisclosure(trialDays);
+  const session = await stripe.checkout.sessions.create(
+    {
+      mode: "subscription",
+      line_items: [{ price: priceId, quantity: 1 }],
+      client_reference_id: input.orgId,
+      metadata: { tenantId: input.orgId, renewalDisclosure: "auto-renew-until-cancel" },
+      subscription_data: { metadata: { tenantId: input.orgId }, ...(trialDays > 0 ? { trial_period_days: trialDays } : {}) },
+      custom_text: { submit: { message: disclosure.slice(0, 1200) } },
+      success_url: `${input.returnUrl}?checkout=success`,
+      cancel_url: `${input.returnUrl}?checkout=cancelled`,
+    },
+    { idempotencyKey },
+  );
+  if (!session.url) throw new AppError("NOT_FOUND", "Stripe did not return a checkout URL");
+  const sessionId = session.id;
+  await inOrg(input.orgId, async (tx) => {
+    await tx.delete(memoryRecords).where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `${OPEN_CHECKOUT}:${priceId}`)));
+    await tx.insert(memoryRecords).values({
+      tenantId: input.orgId,
+      layer: "org",
+      scopeRef: `${OPEN_CHECKOUT}:${priceId}`,
+      content: JSON.stringify({ sessionId, priceId, plan: input.plan ?? null }),
+      trust: "user",
+      createdByUser: input.actorUserId,
+    });
+    await recordAudit(tx, {
+      tenantId: input.orgId,
+      actorType: "user",
+      actorId: input.actorUserId,
+      action: "billing.checkout.started",
+      target: `checkout:${sessionId}`,
+      tier: 3,
+      outcome: "success",
+      metadata: { priceId, plan: input.plan ?? null, trialDays, renewalDisclosure: "auto-renew-until-cancel", label: planSpec(input.plan).label },
+    });
+  });
+  return { url: session.url };
+}
+
+/** Stripe Customer Portal: cancel, payment method, and invoices. Owners only. */
+export async function createBillingPortal(input: { actorUserId: string; orgId: string; returnUrl: string }): Promise<{ url: string }> {
+  const customerId = await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, ["owner"], "billing.portal");
+    const [sub] = await tx.select({ stripeCustomerId: subscriptions.stripeCustomerId }).from(subscriptions).orderBy(desc(subscriptions.updatedAt)).limit(1);
+    return sub?.stripeCustomerId ?? null;
+  });
+  if (!customerId) throw new AppError("NOT_FOUND", "No Stripe customer on this workspace yet.");
+  const day = new Date().toISOString().slice(0, 10);
+  const session = await platformStripe().billingPortal.sessions.create(
+    { customer: customerId, return_url: input.returnUrl },
+    { idempotencyKey: `portal:${input.orgId}:${day}` },
+  );
+  return { url: session.url };
 }
 
 export async function getSubscription(input: { actorUserId: string; orgId: string }) {

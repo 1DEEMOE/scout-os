@@ -14,7 +14,7 @@
     "test:isolation": "pnpm --filter @wos/db migrate:test && vitest run packages/db/test/isolation.test.ts packages/db/test/proposed-0024-isolation.test.ts packages/db/test/proposed-0026-isolation.test.ts packages/db/test/proposed-0027-isolation.test.ts --reporter=verbose",
     "build": "pnpm --filter @wos/web build",
     "test:e2e": "pnpm --filter @wos/web test:e2e",
-    "setup": "node scripts/bootstrap.mjs",
+    "bootstrap": "node scripts/bootstrap.mjs",
     "db:backup": "node scripts/backup.mjs",
     "check:mail-dns": "pnpm --filter @wos/web exec tsx ../../scripts/check-mail-dns.mts",
     "check:sql-review": "node scripts/check-sql-for-review.mjs"

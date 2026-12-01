@@ -119,3 +119,7 @@ All forced RLS with the standard tenant policy, composite FKs, seeded in the iso
 `packages/db/proposed/0020_workspace_brand_and_watch.sql` (rollback alongside). Adds `organizations.brand_accent` (fixed palette) and `routines.watch_topics` (subset of briefing section keys; must include `pending_approvals`). Additive only. No code reads these columns yet. See `docs/design/plug-and-play.md`.
 
 No schema change was needed for plug and play itself: provisioning reuses `organizations` (name, industry, timezone, plan) and `organization_invitations` (role `owner`), and Google sign-in reuses `auth_accounts`.
+
+### Proposed migration 0030 — unmeasured AI-visibility scores (NOT APPLIED)
+
+`packages/db/proposed/0030_ai_answer_checks_unmeasured.sql`. Makes `ai_answer_checks.score` nullable and adds `status`. The running app does not depend on it: a check that could not be measured is not inserted. `webhook_events` rows with provider `wos_sms` are SMS send claims (hashed ids). That uses the existing primary key; no new table.

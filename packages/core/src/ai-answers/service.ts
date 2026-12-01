@@ -8,7 +8,7 @@ import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { ANY_ROLE, STAFF, inOrg, requireRole } from "../org/access";
 import { providerForAiAnswers } from "./live";
-import type { AiAnswersResult } from "./provider";
+import { aiAnswersMeasured, type AiAnswersResult } from "./provider";
 
 export function aiAnswersPeriod(d = new Date()): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -55,7 +55,12 @@ export async function runAiAnswersCheck(input: {
     }
 
     const provider = providerForAiAnswers();
-    const result = await provider.check({ trade, zip, businessName: org?.name, tenantId: input.orgId });
+    const businessName = org?.name?.trim() || undefined;
+    const result = await provider.check({ trade, zip, businessName, tenantId: input.orgId });
+    if (!aiAnswersMeasured(result)) {
+      // No row. A failed check must not become a score, and trend math ignores it.
+      return { checkId: "", result, trendDelta: null, period };
+    }
     const [prev] = await tx
       .select()
       .from(aiAnswerChecks)

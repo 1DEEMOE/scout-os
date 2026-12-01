@@ -54,7 +54,7 @@ function PlanPicker({ orgId }: { orgId: string }) {
             <span className="font-medium">{c.plan.label}</span>
             {c.display && <span className="text-sm">{c.display.price}<span className="text-muted">{c.display.period}</span></span>}
           </div>
-          {c.plan.trialDays > 0 && <span className="text-xs text-accent">Includes a {c.plan.trialDays}-day free trial</span>}
+          {c.plan.trialDays > 0 && <span className="text-xs text-accent">{c.plan.trialDays}-day trial, then the price shown unless you cancel</span>}
           <ActionButton path="billing.checkout" input={{ orgId, plan: c.plan.id }} label={`Choose ${c.plan.label}`} variant="primary" />
         </div>
       ))}
@@ -95,7 +95,13 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
           </ul>
         )}
         {isOwner && (
-          <div className="mt-4">
+          <div className="mt-4 flex flex-col gap-4">
+            <ActionForm path="billing.setPostal" fixed={{ orgId }} submitLabel="Save postal address">
+              <label className="flex flex-col gap-1 text-sm">Postal address for customer email
+                <input name="address" required minLength={8} maxLength={300} placeholder="Street, city, region, postal code" className={inputCls} />
+              </label>
+              <p className="text-xs text-muted">Commercial email is refused until this is saved. It is printed in the footer with an unsubscribe link.</p>
+            </ActionForm>
             <ActionForm path="billing.setBudget" fixed={{ orgId }} submitLabel="Set monthly budget">
               <label className="flex flex-col gap-1 text-sm">Monthly AI budget (US cents)
                 <input name="budgetCents" type="number" min={0} max={1000000} required defaultValue={Math.round(usage.budgetMicros / 10_000)} className={`${inputCls} w-48`} />
@@ -121,8 +127,10 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
         )}
         {sub ? (
           <>
-            <p className="text-sm">Subscription <Badge tone={sub.status === "active" ? "accent" : "warn"}>{sub.status}</Badge> renews <When date={sub.currentPeriodEnd} /></p>
-            <p className="mt-2 text-xs text-muted">To change plans, contact the team that runs this site — starting a second checkout would bill twice.</p>
+            <p className="text-sm">Subscription <Badge tone={sub.status === "active" || sub.status === "trialing" ? "accent" : "warn"}>{sub.status}</Badge> renews <When date={sub.currentPeriodEnd} /></p>
+            <p className="mt-2 text-sm leading-relaxed">It renews until you cancel. Cancel, update the card, and download invoices in Stripe.</p>
+            {isOwner && <div className="mt-3"><ActionButton path="billing.portal" input={{ orgId }} label="Manage subscription in Stripe" variant="primary" /></div>}
+            <p className="mt-2 text-xs text-muted">A second checkout is refused while this subscription is active, trialing, or past due.</p>
           </>
         ) : (
           <>

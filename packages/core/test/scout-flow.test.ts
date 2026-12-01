@@ -28,6 +28,7 @@ import {
   qualifyOpportunity,
   recordPermission,
   requestHandoff,
+  setPostalAddress,
   requestScan,
   requestSendDraft,
   reviewBusinessProfile,
@@ -103,6 +104,7 @@ beforeEach(async () => {
     retryBaseSeconds: 1,
   });
   orgId = (await createOrg({ actorUserId: "owner", name: "Roof Co" })).orgId;
+  await setPostalAddress({ actorUserId: "owner", orgId, address: "100 Main Street, Austin, TX 78701" });
   await inviteMember({ actorUserId: "owner", orgId, email: "member@example.test", role: "member" });
   for (const spec of AGENT_PRESETS.filter((p) => p.kind !== "finance")) await createAgent({ actorUserId: "owner", orgId, spec });
   await operatorSetPlan(orgId, "scout_pro", "test");

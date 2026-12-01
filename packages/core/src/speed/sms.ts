@@ -71,6 +71,25 @@ export function isStartKeyword(body: string): boolean {
   return START.test(body.trim());
 }
 
+/** CTIA help keyword. Exact, like STOP — "help me" is a real message, not the keyword. */
+const HELP = /^(help|info)[.!]?$/i;
+
+export function isHelpKeyword(body: string): boolean {
+  return HELP.test(body.trim());
+}
+
+/**
+ * Brand prefix and a STOP instruction on every outbound text. Idempotent:
+ * a template that already names the business and says STOP is left intact.
+ */
+export function withSmsCompliance(body: string, business?: string): string {
+  let out = body.trim();
+  const brand = business?.trim();
+  if (brand && !out.toLowerCase().includes(brand.toLowerCase())) out = `${brand}: ${out}`;
+  if (!/\bstop\b/i.test(out)) out = `${out} Reply STOP to opt out.`;
+  return out.slice(0, 1500);
+}
+
 /* ------------------------------------------------------------------ */
 /* Live Twilio REST send                                               */
 /* ------------------------------------------------------------------ */

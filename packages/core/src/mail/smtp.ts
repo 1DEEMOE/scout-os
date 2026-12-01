@@ -31,7 +31,14 @@ export class SmtpMailSender implements MailSender {
   }
 
   async send(mail: OutboundMail): Promise<{ id: string }> {
-    const info = (await this.transport.sendMail({ from: this.from, to: mail.to, subject: mail.subject, text: mail.text, ...(mail.html ? { html: mail.html } : {}) })) as { messageId?: string };
+    const info = (await this.transport.sendMail({
+      from: this.from,
+      to: mail.to,
+      subject: mail.subject,
+      text: mail.text,
+      ...(mail.html ? { html: mail.html } : {}),
+      ...(mail.headers ? { headers: mail.headers } : {}),
+    })) as { messageId?: string };
     // Subject only: recipients are personal data and bodies hold one-time links.
     logger.info({ mail: { subject: mail.subject, provider: "smtp" } }, "platform email sent");
     return { id: info.messageId ?? "smtp" };

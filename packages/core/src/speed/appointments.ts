@@ -7,7 +7,18 @@ import { MANAGERS, inOrg, requireRole, STAFF } from "../org/access";
 import { getPack } from "../industries/packs";
 import { readPackId } from "../industries/store";
 import { noteBookingRecovered } from "../pilot/metrics";
+import { normalizePhone } from "./sms";
 import { ingestLead, type LeadRecord } from "./service";
+
+/**
+ * One reminder per purpose, phone, and UTC day. Wall-clock milliseconds are
+ * not part of the key: a retry is the same send, not a new one.
+ */
+export function reminderExternalKey(purpose: string, phone: string, now = new Date()): string {
+  const digits = (normalizePhone(phone) ?? phone).replace(/\D/g, "").slice(-15);
+  const day = now.toISOString().slice(0, 10);
+  return `remind:${purpose}:${digits}:${day}`.slice(0, 80);
+}
 
 export interface BookedVisit {
   id: string;
@@ -103,6 +114,7 @@ export async function dueForRebook(input: Actor & { now?: Date }): Promise<{ ser
 }
 
 /** A follow-up text still goes through the same template and consent gates. */
-export async function remindVisit(input: Actor & { name: string; phone: string; purpose: "rebook" | "no_show" | "late_cancel" | "review"; now?: Date }): Promise<LeadRecord> {
-  return ingestLead({ ...input, source: "sms", externalKey: `remind:${input.purpose}:${input.phone}:${input.now?.toISOString() ?? Date.now()}`, purpose: input.purpose });
+export async function remindVisit(input: Actor & { name: string; phone: string; purpose: "rebook" | "no_show" | "late_cancel" | "review"; now?: Date; timezone?: string }): Promise<LeadRecord> {
+  const now = input.now ?? new Date();
+  return ingestLead({ ...input, now, source: "sms", externalKey: reminderExternalKey(input.purpose, input.phone, now), purpose: input.purpose });
 }

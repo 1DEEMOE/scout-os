@@ -1,9 +1,11 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closePool } from "@wos/db";
+import { closePool, subscriptions, withTenant } from "@wos/db";
 import {
   AppError,
   checkoutPriceForPlan,
+  checkoutRenewalDisclosure,
   configureEngine,
+  createBillingPortal,
   createCheckout,
   createOrg,
   inviteMember,
@@ -12,6 +14,7 @@ import {
   priceIdForPlan,
   pricingCards,
   pricingDisplayConfig,
+  setStripeForTests,
   stopBoss,
   ToolRegistry,
 } from "../src/index";
@@ -99,11 +102,6 @@ describe("createCheckout plan handling (no Stripe call is made)", () => {
     orgId = (await createOrg({ actorUserId: "owner", name: "Price Co" })).orgId;
     await inviteMember({ actorUserId: "owner", orgId, email: "member@example.test", role: "member" });
   });
-  afterAll(async () => {
-    await stopBoss();
-    await closePool();
-  });
-
   const expectCode = (p: Promise<unknown>, code: AppError["code"]) =>
     expect(p).rejects.toSatisfy((e: unknown) => e instanceof AppError && e.code === code);
 
@@ -117,4 +115,85 @@ describe("createCheckout plan handling (no Stripe call is made)", () => {
     // A valid plan gets past validation and only then discovers Stripe is not configured here.
     await expect(createCheckout({ actorUserId: "owner", orgId, plan: "growth", returnUrl: "http://x/b" })).rejects.toThrow(/Billing is not configured/);
   });
+});
+
+describe("createCheckout idempotency", () => {
+  let orgId: string;
+  const creates: { key?: string; message?: string }[] = [];
+
+  beforeEach(async () => {
+    await resetDb();
+    await seedUser("owner", "owner@example.test");
+    configureEngine({ router: new ModelRouter([new MockModelProvider(() => ({}))], "mock"), tools: new ToolRegistry() });
+    orgId = (await createOrg({ actorUserId: "owner", name: "Price Co" })).orgId;
+    process.env.STRIPE_SECRET_KEY = "sk_test_x";
+    process.env.STRIPE_PRICE_PLAN_MAP = JSON.stringify({ price_growth: "growth", price_pro: "scout_pro" });
+    creates.length = 0;
+    const sessions = new Map<string, { id: string; url: string; status: string; key: string }>();
+    let n = 0;
+    setStripeForTests({
+      checkout: {
+        sessions: {
+          create: async (params: { custom_text?: { submit?: { message?: string } } }, opts?: { idempotencyKey?: string }) => {
+            const key = opts?.idempotencyKey ?? "";
+            const prior = [...sessions.values()].find((s) => s.key === key);
+            if (prior) return prior;
+            n += 1;
+            const session = { id: `cs_${n}`, url: `https://checkout.stripe.com/c/pay/cs_${n}`, status: "open", key };
+            sessions.set(session.id, session);
+            creates.push({ key, message: params.custom_text?.submit?.message });
+            return session;
+          },
+          retrieve: async (id: string) => sessions.get(id) ?? { id, url: null, status: "expired", key: "" },
+        },
+      },
+      billingPortal: { sessions: { create: async () => ({ url: "https://billing.stripe.com/p/session/test" }) } },
+    } as never);
+  });
+
+  afterEach(() => setStripeForTests(null));
+
+  it("uses one Stripe session for two parallel checkouts of the same plan", async () => {
+    const [a, b] = await Promise.all([
+      createCheckout({ actorUserId: "owner", orgId, plan: "growth", returnUrl: "http://x/b" }),
+      createCheckout({ actorUserId: "owner", orgId, plan: "growth", returnUrl: "http://x/b" }),
+    ]);
+    expect(a.url).toBe(b.url);
+    expect(creates).toHaveLength(1);
+    expect(creates[0]?.key).toMatch(new RegExp(`^checkout:${orgId}:price_growth:`));
+    expect(creates[0]?.message).toContain("renews automatically");
+    expect(creates[0]?.message).toContain("14-day trial");
+  });
+
+  it("refuses a second checkout when a subscription is already active", async () => {
+    await withTenant(orgId, (tx) => tx.insert(subscriptions).values({
+      tenantId: orgId,
+      stripeCustomerId: "cus_test",
+      stripeSubscriptionId: "sub_test",
+      status: "active",
+    }));
+    await expect(createCheckout({ actorUserId: "owner", orgId, plan: "growth", returnUrl: "http://x/b" })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(creates).toHaveLength(0);
+  });
+
+  it("opens the customer portal for the Stripe customer on file", async () => {
+    await withTenant(orgId, (tx) => tx.insert(subscriptions).values({
+      tenantId: orgId,
+      stripeCustomerId: "cus_test",
+      stripeSubscriptionId: "sub_test",
+      status: "active",
+    }));
+    await expect(createBillingPortal({ actorUserId: "owner", orgId, returnUrl: "http://x/b" })).resolves.toEqual({ url: "https://billing.stripe.com/p/session/test" });
+  });
+
+  it("states what happens when a trial ends", () => {
+    expect(checkoutRenewalDisclosure(14)).toMatch(/14-day trial/);
+    expect(checkoutRenewalDisclosure(14)).toMatch(/unless you cancel before the trial ends/);
+    expect(checkoutRenewalDisclosure(0)).not.toMatch(/trial ends/);
+  });
+});
+
+afterAll(async () => {
+  await stopBoss();
+  await closePool();
 });

@@ -100,6 +100,24 @@ export async function recordModelUsage(req: ModelRequest, res: ModelResponse): P
       model: res.model,
       purpose: req.purpose,
     });
+    const searches = res.usage.webSearchRequests ?? 0;
+    if (searches > 0) {
+      // Count of provider web-search requests. Dollars stay 0 unless
+      // WEB_SEARCH_USD_PER_REQUEST is set from the provider's price list.
+      const perRequest = Number(process.env.WEB_SEARCH_USD_PER_REQUEST ?? 0);
+      const searchCost = Number.isFinite(perRequest) && perRequest > 0 ? Math.ceil(searches * perRequest * 1_000_000) : 0;
+      await tx.insert(usageEvents).values({
+        tenantId: req.tenantId,
+        taskId: req.taskId ?? null,
+        agentId: req.agentId ?? null,
+        kind: "tool_call",
+        quantity: searches,
+        costMicros: searchCost,
+        provider: res.provider,
+        model: res.model,
+        purpose: "web_search",
+      });
+    }
     if (!reservation) return;
     // Replace the soft reservation with the real cost (may be 0 for mock).
     const delta = cost - reservation.reserved;

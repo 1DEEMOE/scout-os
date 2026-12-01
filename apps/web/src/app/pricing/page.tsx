@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { logger, planCatalog, pricingCards, type PricingCard } from "@wos/core";
+import { checkoutRenewalDisclosure, logger, planCatalog, pricingCards, type PricingCard } from "@wos/core";
 import { BRAND } from "@/brand";
 import { BrandMark } from "../brand-mark";
 
@@ -20,7 +20,7 @@ function planFacts(c: PricingCard): string[] {
     c.plan.limits.routines === null ? "Unlimited active routines" : `${c.plan.limits.routines} active routine${c.plan.limits.routines === 1 ? "" : "s"}`,
   ];
   if (c.plan.features.includes("scout")) facts.push("Lead Finder with storm signals");
-  if (c.plan.trialDays > 0) facts.push(`${c.plan.trialDays}-day free trial`);
+  if (c.plan.trialDays > 0) facts.push(`${c.plan.trialDays}-day trial, then the price shown unless you cancel`);
   return facts;
 }
 
@@ -95,6 +95,7 @@ export default function PricingPage() {
       </div>
       <p className="max-w-2xl text-sm leading-relaxed text-muted">
         Prices are set by the operator of this installation and shown exactly as configured; checkout is handled by Stripe.
+        {checkoutRenewalDisclosure(0)} A trial is not a free plan: when it ends, the paid price applies unless you cancel first.
         Need something larger, or a custom contract? The Enterprise plan is arranged directly — contact the team that runs this site.
       </p>
     </div>

@@ -13,10 +13,21 @@ export interface AiAnswersQuery {
 
 export interface AiAnswersResult {
   recommended: boolean;
-  score: number; // 0-100
+  /**
+   * 0–100 when the check was measured. Null when it could not be measured.
+   * A failure is never stored as 0, 10, or 25.
+   */
+  score: number | null;
+  /** False when there is no score. Omitted means measured, for older callers. */
+  measured?: boolean;
   provider: string;
   /** Exactly three plain-language fix suggestions when not fully recommended. */
   suggestions: [string, string, string];
+  unmeasuredReason?: string;
+}
+
+export function aiAnswersMeasured(result: AiAnswersResult): result is AiAnswersResult & { score: number } {
+  return result.measured !== false && result.score !== null;
 }
 
 export interface AiAnswersProvider {
@@ -42,7 +53,7 @@ export class MockAiAnswersProvider implements AiAnswersProvider {
           "Claim and complete your Google Business profile with real photos of recent jobs.",
           "List the ZIP codes you cover on a single, easy-to-find service-area page.",
         ];
-    return { recommended, score, provider: this.name, suggestions };
+    return { recommended, score, measured: true, provider: this.name, suggestions };
   }
 }
 

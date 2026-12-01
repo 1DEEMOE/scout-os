@@ -24,6 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
       to: (form.To ?? "").slice(0, 40),
       callSid: (form.CallSid ?? "").slice(0, 64),
       recordingActionUrl: `${twilioPublicBase(req)}/api/front-desk/${encodeURIComponent(token)}/voice/recording`,
+      statusCallbackUrl: `${twilioPublicBase(req)}/api/front-desk/${encodeURIComponent(token)}/voice/status`,
     });
     return twimlResponse(twiml);
   } catch (err) {

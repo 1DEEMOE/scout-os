@@ -79,6 +79,17 @@ export {
   syncStormReportsAllTenants,
 } from "./scout/storm-sync";
 export { getMailSender, setMailSenderForTests, platformEmailConfigured, ConsoleMailSender, type MailSender, type OutboundMail } from "./mail/sender";
+export {
+  applyCommercialMail,
+  commercialFooter,
+  commercialUnsubscribeUrl,
+  listUnsubscribeHeaders,
+  readPostalAddress,
+  readUnsubscribeToken,
+  setPostalAddress,
+  suppressCommercialRecipient,
+  unsubscribeToken,
+} from "./mail/commercial";
 export { SmtpMailSender } from "./mail/smtp";
 
 export * from "./routines/schedule";
@@ -95,6 +106,7 @@ export * from "./onboarding/service";
 export * from "./onboarding/quickstart";
 export * from "./platform/admin";
 export { INDUSTRY_PACKS, PACK_GROUPS, PACK_VERSION, closestPack, getPack, listPacks, packsUsing, searchPacks } from "./industries/packs";
+export { INTAKE_ONLY_DISCLAIMER, INTAKE_ONLY_PACK_IDS, intakeOnlyDisclaimer, intakeOnlyViolation } from "./industries/intake-only";
 export { handoffReliability } from "./integrations/reliability";
 export { readPilotMetrics } from "./pilot/metrics";
 export { readPackId, writePackId } from "./industries/store";
@@ -122,14 +134,16 @@ export {
   type MissedCallInput,
   type MissedCallResult,
 } from "./speed/service";
-export { handleInboundSms, handleInboundVoice, handleVoiceRecording, voiceAnswerTwiml } from "./speed/missed-call";
-export { bookVisit, dueForRebook, setVisitStatus } from "./speed/appointments";
+export { handleInboundSms, handleInboundVoice, handleVoiceRecording, handleVoiceStatus, voiceAnswerTwiml } from "./speed/missed-call";
+export { bookVisit, dueForRebook, reminderExternalKey, remindVisit, setVisitStatus } from "./speed/appointments";
 export { collectSignals, seasonalHits } from "./signals/sources";
 export { NWS_USER_AGENT, fetchNwsAlerts, parseNwsPayload, resetNwsCache, setNwsFetchForTests } from "./speed/nws";
 export {
   expectedTwilioSignature,
+  isHelpKeyword,
   isStartKeyword,
   isStopKeyword,
+  withSmsCompliance,
   mockSmsPort,
   normalizePhone,
   resetMockSms,
