@@ -10,7 +10,7 @@ import { ThemeToggle } from "./theme";
  */
 export function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  if (/^\/orgs\/[^/]+/.test(path)) return <>{children}</>;
+  if (/^\/orgs\/[^/]+/.test(path) || path.startsWith("/ops-preview")) return <>{children}</>;
   return (
     <>
       <header className="border-b border-chrome-line bg-chrome text-chrome-ink">
