@@ -328,7 +328,7 @@ export async function memoryPanel(input: { actorUserId: string; orgId: string })
       .where(and(eq(memoryRecords.layer, "org"), sql`${memoryRecords.scopeRef} = 'org'`))
       .orderBy(desc(memoryRecords.createdAt))
       .limit(100);
-    return rows.map((r) => ({ id: r.id, text: r.content, by: r.createdByUser ?? "Scout", at: r.createdAt.toISOString(), trust: r.trust }));
+    return rows.map((r) => ({ id: r.id, text: r.content, by: r.createdByUser ?? "Nodwright", at: r.createdAt.toISOString(), trust: r.trust }));
   });
 }
 

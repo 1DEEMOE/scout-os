@@ -227,7 +227,7 @@ export async function exportClaimPacket(input: { actorUserId: string; orgId: str
 <title>Claim packet · job ${input.jobId}</title>
 <style>
   html,body{max-width:100%;overflow-x:hidden}
-  body{font-family:system-ui,sans-serif;margin:1rem;color:#111;max-width:960px}
+  body{font-family:Outfit,Segoe UI,sans-serif;margin:1rem;color:#0B1F17;background:#F7F6F2;max-width:960px}
   h1{font-size:1.5rem}
   table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:0.9rem}
   th,td{border:1px solid #ccc;padding:0.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
@@ -249,7 +249,7 @@ export async function exportClaimPacket(input: { actorUserId: string; orgId: str
 <tbody>
 ${photoRows || '<tr><td colspan="8">No photos</td></tr>'}
 </tbody></table>
-<p style="margin-top:2rem;color:#666;font-size:0.85rem">This packet is evidence of integrity checks performed by Ascend Software. It does not prove scene authenticity by itself.</p>
+<p style="margin-top:2rem;color:#3C5146;font-size:0.85rem">nodwright · This packet is evidence of integrity checks performed by Nodwright. It does not prove scene authenticity by itself.</p>
 </body></html>`;
 
   return { html, filename: `claim-packet-${input.jobId.slice(0, 8)}.html` };

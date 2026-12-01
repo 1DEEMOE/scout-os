@@ -113,8 +113,8 @@ afterAll(async () => {
   await closePool();
 });
 
-describe("Scout scan as an agent task", () => {
-  it("reviewing the profile sets up the Scout agent; the scan runs through the task engine and is attributed to it", async () => {
+describe("Lead Finder scan as an agent task", () => {
+  it("reviewing the profile sets up the Lead Finder; the scan runs through the task engine and is attributed to it", async () => {
     await scoutReady();
     const { taskId, state } = await scanNow();
     expect(state).toBe("COMPLETED");
@@ -282,7 +282,7 @@ describe("follow-up email gate", () => {
     expect(await outreach()).toEqual([{ kind: "blocked", reason: "suppressed", recipient: "ana@example.test", linked: true }]);
   });
 
-  it("blocks a Scout prospect whose permission was revoked", async () => {
+  it("blocks a Lead Finder prospect whose permission was revoked", async () => {
     const conv = await engagedAnaWithDraft();
     const taskId = await approveSend(conv);
     await revokePermission({ actorUserId: "member", orgId, email: "ana@example.test" });
@@ -303,7 +303,7 @@ describe("follow-up email gate", () => {
     await expectCode(recordPermission({ actorUserId: "owner", orgId, email: "x@example.test", basis: "express_written_consent", evidence: "Signed form" }), "CONFLICT");
   });
 
-  it("ordinary replies to people who aren't Scout prospects are unaffected", async () => {
+  it("ordinary replies to people who aren't Lead Finder prospects are unaffected", async () => {
     await connectGoogleMailbox({ actorUserId: "owner", orgId, address: "office@roof.test", tokens: { refresh_token: "r" }, scopes: [] });
     await setMailboxMode({ actorUserId: "owner", orgId, identityId: (await withTenant(orgId, (tx) => tx.select().from(emailIdentities)))[0]!.id, mode: "send_with_approval" });
     mail.inbox.push({ externalId: "m9", threadId: "t9", from: "client@customer.test", to: ["office@roof.test"], subject: "Invoice", body: "Resend please", sentAt: new Date(), direction: "inbound" });

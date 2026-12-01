@@ -2,7 +2,7 @@
 export const QUICKSTART_STEPS = [
   { n: 1, title: "Your business", minutesLeft: 5 },
   { n: 2, title: "Connect your email", minutesLeft: 3 },
-  { n: 3, title: "What Scout should watch", minutesLeft: 1 },
+  { n: 3, title: "What Nodwright should watch", minutesLeft: 1 },
 ] as const;
 
 export function stepFromOnboarding(step: string | null): 1 | 2 | 3 {

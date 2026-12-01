@@ -23,7 +23,7 @@ const d = (over: Partial<ShellData> = {}): ShellData => ({
 describe("navigation model", () => {
   it("has exactly five calm primary items, each with an icon", () => {
     const p = primaryItems(d());
-    expect(p.map((i) => i.label)).toEqual(["Today", "Approvals", "Work", "Customers", "Scout"]);
+    expect(p.map((i) => i.label)).toEqual(["Today", "Approvals", "Work", "Customers", "Lead Finder"]);
     expect(p.every((i) => i.icon)).toBe(true);
     expect(p[1]!.badge).toBe(3);
   });
@@ -38,10 +38,10 @@ describe("navigation model", () => {
   it("never offers a page the role can't open", () => {
     const viewer = d({ isViewer: true, role: "viewer", isManager: false });
     const everything = [...primaryItems(viewer), ...moreGroups(viewer).flatMap((g) => g.items)].map((i) => i.label);
-    for (const l of ["Scout", "Analytics", "Audit log", "Storm reports", "Scout setup"]) expect(everything).not.toContain(l);
+    for (const l of ["Lead Finder", "Analytics", "Audit log", "Storm reports", "Lead Finder setup"]) expect(everything).not.toContain(l);
     const labels = commands(viewer).map((c) => c.label);
     expect(labels).not.toContain("Audit log");
-    expect(labels).not.toContain("New chat with Scout");
+    expect(labels).not.toContain("New chat with Nodwright");
     expect(labels).not.toContain("Client workspaces (admin)");
   });
   it("the palette reaches every sidebar destination, once", () => {

@@ -19,7 +19,7 @@ export default async function SetupPage({ params }: { params: Promise<{ orgId: s
   const rowsLimit = plan.plan.limits["scout.prospect_rows"];
   return (
     <div>
-      <PageTitle sub="Three steps: describe your business, add storm reports, add the people you already know.">Scout setup</PageTitle>
+      <PageTitle sub="Three steps: describe your business, add storm reports, add the people you already know.">Lead Finder setup</PageTitle>
       <ScoutTabs orgId={orgId} active="setup" role={org.role} />
       <div className="flex flex-col gap-4">
         <Card
@@ -28,7 +28,7 @@ export default async function SetupPage({ params }: { params: Promise<{ orgId: s
           <ProfileForm orgId={orgId} profile={profile} suggestedServices={vertical("roofing").suggestedServices} canEdit={isManager} />
           {profile?.status === "draft" && isManager && (
             <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
-              <p className="text-sm">Check the area and services above. Once reviewed, Scout can scan using them.</p>
+              <p className="text-sm">Check the area and services above. Once reviewed, Lead Finder can scan using them.</p>
               <ActionButton path="scout.reviewProfile" input={{ orgId }} label="I've reviewed this profile" variant="primary" />
             </div>
           )}
@@ -38,7 +38,7 @@ export default async function SetupPage({ params }: { params: Promise<{ orgId: s
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card title="2. Storm reports">
               <p className="mb-3 text-sm text-muted">
-                Download a day&apos;s CSV from the NOAA Storm Prediction Center storm reports page and upload it here. Scout can&apos;t fetch it for you yet.
+                Download a day&apos;s CSV from the NOAA Storm Prediction Center storm reports page and upload it here. Lead Finder can&apos;t fetch it for you yet.
               </p>
               <StormUploadForm orgId={orgId} />
             </Card>

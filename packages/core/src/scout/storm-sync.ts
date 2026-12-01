@@ -28,7 +28,7 @@ import { parseSpcCsv } from "./spc";
  */
 
 export const SPC_HOST = "www.spc.noaa.gov";
-const SPC_USER_AGENT = process.env.WOS_SPC_USER_AGENT || "AscendSoftware/0.1 (storm-report sync; contact: ops@example.invalid)";
+const SPC_USER_AGENT = process.env.WOS_SPC_USER_AGENT || "Nodwright/0.1 (storm-report sync; contact: ops@example.invalid)";
 /** Fetching more than the upload cap is a bug or a hostile payload, not a report day. */
 const MAX_SPC_BYTES = 2_000_000;
 /** Re-sync this many previous report days; late reports trickle in and dedupe makes it free. */

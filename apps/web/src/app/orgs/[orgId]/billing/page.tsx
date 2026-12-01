@@ -9,7 +9,7 @@ const usd = (micros: number) => `$${(micros / 1e6).toFixed(2)}`;
 
 const QUOTA_ROWS: { metric: Metric; label: string }[] = [
   { metric: "tasks", label: "Tasks" },
-  { metric: "scout.opportunities", label: "New Scout opportunities" },
+  { metric: "scout.opportunities", label: "New Lead Finder opportunities" },
   { metric: "scout.prospect_rows", label: "Imported prospect rows" },
 ];
 
@@ -117,7 +117,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
           ))}
         </dl>
         {!plan.plan.features.includes("scout") && (
-          <p className="mb-3 text-sm text-muted">Scout lead intelligence is part of the Scout Pro and Enterprise plans.</p>
+          <p className="mb-3 text-sm text-muted">Lead Finder is part of the Pro and Enterprise plans.</p>
         )}
         {sub ? (
           <>

@@ -23,6 +23,10 @@ export function Frame({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-6 py-10 sm:px-8 sm:py-14">{children}</main>
+      <footer className="mx-auto flex max-w-5xl flex-col gap-3 px-6 pb-12 sm:px-8">
+        <BrandMark surface="light" />
+        <p className="text-sm text-muted">{BRAND.tagline}</p>
+      </footer>
     </>
   );
 }

@@ -93,7 +93,7 @@ export function Welcome(props: {
     <div className="mx-auto flex max-w-xl flex-col gap-10">
       <header className="flex flex-col gap-6">
         <div>
-          <p className="text-muted">Welcome to Ascend Software</p>
+          <p className="text-muted">Welcome to Nodwright</p>
           <p className="mt-1 text-xl font-semibold">{props.name}</p>
         </div>
         <Progress step={step} />
@@ -146,7 +146,7 @@ export function Welcome(props: {
             {visible.length === 0 && <p className="text-small text-muted">No industry matches that search.</p>}
             <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface px-5 py-4">
               <h2 className="text-sm font-semibold text-muted">Other / custom</h2>
-              <p className="text-small text-muted">Describe the business in a few words. Scout starts from the closest pack. You can change the services later. Nothing is sent.</p>
+              <p className="text-small text-muted">Describe the business in a few words. Nodwright starts from the closest pack. You can change the services later. Nothing is sent.</p>
               <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={200} placeholder="Mobile dog wash" className={inputCls} />
               <button
                 type="button"
@@ -181,7 +181,7 @@ export function Welcome(props: {
       {step === 2 && (
         <section className="flex flex-col gap-7">
           <h1 id="welcome-step" tabIndex={-1} className="text-display font-semibold outline-none">Connect your email</h1>
-          <p className="text-lg text-muted">Scout reads new leads and drafts replies for you. Nothing is sent until you OK it.</p>
+          <p className="text-lg text-muted">Nodwright reads new leads and drafts replies for you. Nothing is sent until you OK it.</p>
           {props.emailConnected ? (
             <p role="status" className="rounded-2xl border border-line bg-surface px-5 py-4">Gmail is connected.</p>
           ) : props.emailConnectAvailable ? (
@@ -203,9 +203,9 @@ export function Welcome(props: {
 
       {step === 3 && (
         <form action={(f) => finish(Number(f.get("hour") ?? 7), f.get("samples") === "on", f.get("approve") === "on")} className="flex flex-col gap-7">
-          <h1 id="welcome-step" tabIndex={-1} className="text-display font-semibold outline-none">What should Scout watch?</h1>
+          <h1 id="welcome-step" tabIndex={-1} className="text-display font-semibold outline-none">What should Nodwright watch?</h1>
           <p className="text-lg text-muted">
-            Each morning Scout puts a short briefing on your Today page: {selected?.watchLine ?? "new leads, follow-ups, invoices, and anything waiting for your OK"}.{props.serviceArea ? ` Service area: ${props.serviceArea}.` : ""}
+            Each morning Nodwright puts a short briefing on your Today page: {selected?.watchLine ?? "new leads, follow-ups, invoices, and anything waiting for your OK"}.{props.serviceArea ? ` Service area: ${props.serviceArea}.` : ""}
           </p>
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-base font-medium">Briefing time</legend>

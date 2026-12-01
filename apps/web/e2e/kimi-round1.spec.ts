@@ -40,7 +40,7 @@ test("first run, activity, memory, and opportunities stay spacious and labelled"
   await page.screenshot({ path: path.join(shots, "activity.png"), fullPage: true });
 
   await page.goto(`/orgs/${seed.orgId}/memory`);
-  await expect(page.getByRole("heading", { name: "What Scout knows" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What Nodwright knows" })).toBeVisible();
   await page.screenshot({ path: path.join(shots, "memory.png"), fullPage: true });
 
   await page.goto(`/orgs/${seed.orgId}/opportunities`);
@@ -53,7 +53,7 @@ test("chat remember, a scheduled sentence, takeover, and the new screens do real
   test.setTimeout(150_000);
   await signIn(page);
   await page.goto(`/orgs/${seed.orgId}/chat`);
-  await page.getByLabel("Ask Scout to do something").fill("remember the side gate code is 2468");
+  await page.getByLabel("Ask Nodwright to do something").fill("remember the side gate code is 2468");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Remembered: the side gate code is 2468")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
@@ -113,7 +113,7 @@ test("a chat sentence schedules a real read-only routine on a new organization",
   await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]+\/setup/, { timeout: 20_000 });
   const orgId = page.url().match(/orgs\/([0-9a-f-]+)/)![1];
   await page.goto(`/orgs/${orgId}/chat`);
-  await page.getByLabel("Ask Scout to do something").fill("every Friday, list next week's customers");
+  await page.getByLabel("Ask Nodwright to do something").fill("every Friday, list next week's customers");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("This is on the schedule. It does not send.")).toBeVisible({ timeout: 20_000 });
   await page.goto(`/orgs/${orgId}/routines`);

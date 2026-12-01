@@ -12,12 +12,12 @@ export default async function ChatPage({ params }: { params: Promise<{ orgId: st
   const threads = await listThreads({ actorUserId: userId, orgId });
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10">
-      <PageTitle sub="Every conversation with Scout. It hands work to your teammates; anything external still waits for your OK.">
+      <PageTitle sub="Every conversation with Nodwright. It hands work to your teammates; anything external still waits for your OK.">
         Chat {modelStatus() === "mock" && <MockBadge />}
       </PageTitle>
       {org.role !== "viewer" && <Composer orgId={orgId} />}
       {threads.length === 0 ? (
-        <Empty>No conversations yet. Ask Scout something above to start one.</Empty>
+        <Empty>No conversations yet. Ask Nodwright something above to start one.</Empty>
       ) : (
         <ul aria-label="Conversations" className="flex flex-col gap-2">
           {threads.map((t) => (

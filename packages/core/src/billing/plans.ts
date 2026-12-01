@@ -45,7 +45,8 @@ const CORE: Feature[] = ["core_agents", "chat", "crm", "finance"];
 export const DEFAULT_CATALOG: PlanSpec[] = [
   { id: "starter", label: "Starter", features: CORE, limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 1, "routine.runs": 62 }, trialDays: 0 },
   { id: "growth", label: "Growth", features: CORE, limits: { seats: 15, tasks: 5000, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 5, "routine.runs": 310 }, trialDays: 14 },
-  { id: "scout_pro", label: "Scout Pro", features: [...CORE, "scout"], limits: { seats: 15, tasks: 5000, "scout.opportunities": 500, "scout.prospect_rows": 5000, routines: 10, "routine.runs": 1000 }, trialDays: 14 },
+  // id stays scout_pro so existing organization.plan rows and STRIPE_PRICE_PLAN_MAP keep resolving. The label is Pro.
+  { id: "scout_pro", label: "Pro", features: [...CORE, "scout"], limits: { seats: 15, tasks: 5000, "scout.opportunities": 500, "scout.prospect_rows": 5000, routines: 10, "routine.runs": 1000 }, trialDays: 14 },
   { id: "enterprise", label: "Enterprise", features: [...CORE, "scout"], limits: { seats: null, tasks: null, "scout.opportunities": null, "scout.prospect_rows": null, routines: null, "routine.runs": null }, trialDays: 0 },
 ];
 
@@ -99,7 +100,7 @@ const FEATURE_LABEL: Record<Feature, string> = {
   chat: "Chat",
   crm: "Pipeline",
   finance: "Billing",
-  scout: "Scout lead intelligence",
+  scout: "Lead Finder",
 };
 
 /**
@@ -147,7 +148,7 @@ export async function consumeQuota(tx: Tx, tenantId: string, metric: Metric, n: 
 }
 
 function quotaMessage(metric: Metric, limit: number, plan: string, left = 0, requested = 0): string {
-  const what = { tasks: "tasks", "scout.opportunities": "new Scout opportunities", "scout.prospect_rows": "imported prospect rows", "routine.runs": "routine runs" }[metric];
+  const what = { tasks: "tasks", "scout.opportunities": "new Lead Finder opportunities", "scout.prospect_rows": "imported prospect rows", "routine.runs": "routine runs" }[metric];
   const allowance = `This month's allowance of ${limit.toLocaleString("en-US")} ${what} on the ${plan} plan`;
   // Say how much is left when the request is just too big, rather than "used up".
   if (left > 0 && requested > left) return `${allowance} has ${left.toLocaleString("en-US")} left; this needs ${requested.toLocaleString("en-US")}.`;

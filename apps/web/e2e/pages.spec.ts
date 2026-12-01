@@ -10,9 +10,9 @@ const shots = evidenceDir("pages");
 const PAGES: [string, string][] = [
   ["", "Today"], ["/approvals", "Needs your OK"], ["/tasks", "Tasks"], ["/inbox", "Inbox"], ["/sales", "Sales"],
   ["/finance", "Money · Invoices"], ["/agents", "AI workforce"], ["/audit", "Audit log"], ["/billing", "Billing"], ["/settings", "Settings"], ["/chat", "Chat"],
-  ["/first-run", "Your first 10 minutes"], ["/activity", "Activity"], ["/memory", "What Scout knows"], ["/opportunities", "Opportunities"],
+  ["/first-run", "Your first 10 minutes"], ["/activity", "Activity"], ["/memory", "What Nodwright knows"], ["/opportunities", "Opportunities"],
   ["/goals", "This week"], ["/library", "Library"], ["/settings/notifications", "Notifications"], ["/settings/money", "Money digest"],
-  ["/scout", "Scout"], ["/analytics", "Analytics"],
+  ["/scout", "Lead Finder"], ["/analytics", "Analytics"],
 ];
 
 test("every org page renders", async ({ page }) => {
@@ -43,5 +43,5 @@ test("every org page renders", async ({ page }) => {
     await page.screenshot({ path: path.join(shots, `page${suffix.replace("/", "-") || "-overview"}.png`), fullPage: true });
   }
   expect(errors).toEqual([]);
-  await expect(page).toHaveTitle(/Ascend Software/);
+  await expect(page).toHaveTitle(/Nodwright/);
 });

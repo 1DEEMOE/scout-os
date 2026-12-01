@@ -62,7 +62,9 @@ From `pnpm licenses list --prod`. Everything else is MIT, ISC, Apache-2.0, BSD, 
 | Bops (OrgoAI/bops) | FSL-1.1-ALv2 | **No code, assets, prompts or branding used.** We build a competing product, which the license forbids. Research used public behavior only. |
 | n8n | Sustainable Use License | Not a dependency. Do not embed or resell. |
 
-## Ascend Software (Session 6)
+## Lead intelligence (Session 6)
+
+The customer-facing name at the time of this section was later dropped. See ip-flags #1. No product-name dependency was added then.
 
 No new dependencies were added. The CSV reader (`packages/core/src/scout/csv.ts`) and distance function are written in-house. Data source: NOAA Storm Prediction Center local storm reports — US government work, public domain in the US (see ip-flags #9).
 
@@ -77,5 +79,6 @@ No new dependencies were added. The CSV reader (`packages/core/src/scout/csv.ts`
 
 | Name | Version | License | Use |
 |---|---|---|---|
-| @fontsource-variable/schibsted-grotesk | 5.3.0 | OFL-1.1 (font), MIT (package) | Self-hosted interface typeface |
+| Outfit (brand kit `apps/web/src/fonts/Outfit.ttf`) | variable, files from the Nodwright brand kit | OFL-1.1 (`apps/web/src/fonts/OFL.txt`) | Interface typeface. Not an npm package. |
+| @fontsource-variable/schibsted-grotesk | 5.3.0 | OFL-1.1 (font), MIT (package) | Removed from the web app and from package.json when Outfit replaced it. |
 | @axe-core/playwright | 4.14.0 | MPL-2.0 | Accessibility checks in e2e tests only (dev dependency, not shipped) |

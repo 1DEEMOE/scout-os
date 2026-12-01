@@ -1,4 +1,6 @@
 # Scout OS r1 — Verification Report (SELF-ASSESSMENT, not an independent review)
+
+Historical. The public name is now Nodwright. This report keeps the name used when it was written.
 Date: 2026-11-05 (America/New_York). Base: 40ad7c1 → HEAD f7aab64. Mock mode (WOS_MOCK_MODE=1), local Postgres, DBs scout_verify / scout_verify_test / scout_verify_e2e, port 3400 (3100/3200 untouched).
 
 ## Results

@@ -124,7 +124,7 @@ export async function provisionManagedNumber(i: {
 
   let owned = await i.port.findOwned(phone);
   if (owned) await i.port.updateWebhooks(owned.sid, urls); // already ours (earlier crash): just make sure it points here
-  else owned = await i.port.buy({ phone, friendlyName: `ascend:${i.businessName.slice(0, 40)}`, urls });
+  else owned = await i.port.buy({ phone, friendlyName: `nodwright:${i.businessName.slice(0, 40)}`, urls });
 
   const active: ManagedNumberRecord = { ...reserving, sid: owned.sid, status: "active", updatedAt: now() };
   await i.store.put(active);

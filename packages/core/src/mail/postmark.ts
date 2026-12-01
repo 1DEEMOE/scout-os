@@ -25,7 +25,7 @@ export class PostmarkMailSender implements MailSender {
     const res = await this.fetchImpl("https://api.postmarkapp.com/email", {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json", "x-postmark-server-token": this.token },
-      body: JSON.stringify({ From: this.from, To: mail.to, Subject: mail.subject, TextBody: mail.text, MessageStream: "outbound" }),
+      body: JSON.stringify({ From: this.from, To: mail.to, Subject: mail.subject, TextBody: mail.text, ...(mail.html ? { HtmlBody: mail.html } : {}), MessageStream: "outbound" }),
     });
     const data = (await res.json().catch(() => ({}))) as { MessageID?: string; ErrorCode?: number; Message?: string };
     if (!res.ok || (data.ErrorCode ?? 0) !== 0) throw new Error(`Postmark send failed (HTTP ${res.status}, code ${data.ErrorCode ?? "?"})`);

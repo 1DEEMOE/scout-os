@@ -1,5 +1,7 @@
 # Elite gap analysis — Scout OS
 
+Historical. The public name is now Nodwright. This note keeps the name used when it was written.
+
 **Status: SELF-ASSESSMENT.** This file is the author's inspection of the tree it names. It is not an independent verification. A separate reviewer re-runs the gates.
 
 **Inspected:** `main` at `ff59f125a6d03511b377de59ee5f905b41df2d7f` (merge of PR #4, `feat/pack-hardening`), checked out as `feat/elite-engineering` before any implementation commit on that branch.

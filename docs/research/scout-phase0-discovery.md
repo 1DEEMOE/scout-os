@@ -1,5 +1,7 @@
 # Scout OS — Phase 0: Discovery and Baseline Audit
 
+Historical (2026-11-04). The public name is now Nodwright. This audit keeps the name used when it was written.
+
 Date: 2026-11-04. Repository: Workforce OS at commit `5ffbf78` (M12 + Session 5 review).
 Method: read every migration, service, router and page; counted from the tree; ran the verified commands (results in H).
 Roles below are run one after another by a single agent and labelled; no parallel or independent review is claimed here (the independent audit is Phase 9).

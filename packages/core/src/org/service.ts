@@ -17,6 +17,7 @@ import { recordAudit } from "../audit";
 import { ANY_ROLE, auditDenied, inOrg, MANAGERS, requireRole, roleOf } from "./access";
 import { AppError } from "../errors";
 import { logger } from "../logger";
+import { brandEmailHtml, PRODUCT_NAME } from "../brand";
 import { getMailSender } from "../mail/sender";
 import { assertSeatAvailable } from "../billing/plans";
 import { withSpan } from "../tracing";
@@ -172,8 +173,9 @@ export async function inviteMember(input: { actorUserId: string; orgId: string; 
       const mailed = sender.mock ? false : await sender
         .send({
           to: email,
-          subject: "You've been invited to Ascend Software",
-          text: `You've been invited to join an organization on Ascend Software as ${role}.\n\nAccept the invitation: ${acceptUrl}\n\nThis link expires in 7 days. If you weren't expecting this, ignore it.`,
+          subject: `You've been invited to ${PRODUCT_NAME}`,
+          text: `You've been invited to join an organization on ${PRODUCT_NAME} as ${role}.\n\nAccept the invitation: ${acceptUrl}\n\nThis link expires in 7 days. If you weren't expecting this, ignore it.`,
+          html: brandEmailHtml(`You've been invited to join an organization on ${PRODUCT_NAME} as ${role}.\n\nAccept the invitation: ${acceptUrl}\n\nThis link expires in 7 days. If you weren't expecting this, ignore it.`),
         })
         .then(
           () => true,

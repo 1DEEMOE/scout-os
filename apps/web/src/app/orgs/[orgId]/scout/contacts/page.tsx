@@ -20,7 +20,7 @@ export default async function ContactRulesPage({ params }: { params: Promise<{ o
   const scout = plan.plan.features.includes("scout");
   return (
     <div>
-      <PageTitle sub="Having someone's email doesn't mean they agreed to hear from you. Scout prospects are only emailed with a recorded permission, and never if they're on the do-not-contact list.">Contact rules</PageTitle>
+      <PageTitle sub="Having someone's email doesn't mean they agreed to hear from you. Lead Finder prospects are only emailed with a recorded permission, and never if they're on the do-not-contact list.">Contact rules</PageTitle>
       {scout && <ScoutTabs orgId={orgId} active="contacts" role={org.role} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={`Do-not-contact (${rules.suppressed.length})`}>
@@ -62,7 +62,7 @@ export default async function ContactRulesPage({ params }: { params: Promise<{ o
               </label>
             </ActionForm>
           ) : (
-            <p className="text-sm text-muted">{scout ? "Managers record permissions." : "Permissions are part of Scout."} An email from someone records one automatically.</p>
+            <p className="text-sm text-muted">{scout ? "Managers record permissions." : "Permissions are part of Lead Finder."} An email from someone records one automatically.</p>
           )}
           {rules.permissions.length === 0 ? <div className="mt-3"><Empty>None recorded.</Empty></div> : (
             <ul className="mt-3 divide-y divide-line text-sm">

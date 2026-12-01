@@ -129,12 +129,12 @@ export async function requestHandoff(input: User & { opportunityId: string }) {
     const steps = [
       { tool: "crm.upsert_contact", args: { email: p.email, name: p.name, ...(p.phone ? { phone: p.phone } : {}) } },
       { tool: "crm.create_deal", args: { name: `Roofing: ${p.name}`.slice(0, 200), contactEmail: p.email } },
-      { tool: "crm.add_note", args: { contactEmail: p.email, body: [`Handed off from Scout (heuristic score ${o.score}).`, e.whyRelevant ?? "", q?.note ? `Qualification note: ${q.note}` : ""].filter(Boolean).join("\n").slice(0, 5000) } },
+      { tool: "crm.add_note", args: { contactEmail: p.email, body: [`Handed off from Lead Finder (heuristic score ${o.score}).`, e.whyRelevant ?? "", q?.note ? `Qualification note: ${q.note}` : ""].filter(Boolean).join("\n").slice(0, 5000) } },
     ];
     const { taskId } = await insertTask(tx, {
       orgId: input.orgId, actorUserId: input.actorUserId,
       title: `Hand off to Pipeline: ${p.name}`,
-      intent: `Add ${p.name} to the CRM with a deal and a note (Scout handoff).`,
+      intent: `Add ${p.name} to the CRM with a deal and a note (Lead Finder handoff).`,
       input: { agentKind: "sales", scoutOpportunityId: o.id, prospect: { name: p.name, email: p.email, phone: p.phone } },
       plan: { direct: steps },
       auditMetadata: { scoutOpportunityId: o.id },
@@ -165,7 +165,7 @@ export async function syncHandoffs(tx: Tx, tenantId: string): Promise<number> {
 }
 
 /**
- * An inbound email from a Scout prospect: they got in touch. Moves
+ * An inbound email from a Lead Finder prospect: they got in touch. Moves
  * prospect → engaged and records an inbound-inquiry permission for email,
  * unless they're on the do-not-contact list. Called by inbox sync.
  */

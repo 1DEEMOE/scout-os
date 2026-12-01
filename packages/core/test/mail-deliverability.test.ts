@@ -51,10 +51,10 @@ describe("suppression decisions", () => {
 describe("postmark adapter (fake fetch; never contacts Postmark)", () => {
   it("sends with the token header on the transactional stream", async () => {
     const calls: { url: string; headers: Record<string, string>; body: string }[] = [];
-    const p = new PostmarkMailSender("tok", "Ascend <no-reply@x.test>", async (url, init) => { calls.push({ url, headers: init.headers, body: init.body }); return { ok: true, status: 200, json: async () => ({ MessageID: "m1", ErrorCode: 0 }) }; });
+    const p = new PostmarkMailSender("tok", "Nodwright <no-reply@x.test>", async (url, init) => { calls.push({ url, headers: init.headers, body: init.body }); return { ok: true, status: 200, json: async () => ({ MessageID: "m1", ErrorCode: 0 }) }; });
     expect(await p.send({ to: "a@x.test", subject: "Hi", text: "Body" })).toEqual({ id: "m1" });
     expect(calls[0]!.headers["x-postmark-server-token"]).toBe("tok");
-    expect(JSON.parse(calls[0]!.body)).toMatchObject({ From: "Ascend <no-reply@x.test>", To: "a@x.test", MessageStream: "outbound" });
+    expect(JSON.parse(calls[0]!.body)).toMatchObject({ From: "Nodwright <no-reply@x.test>", To: "a@x.test", MessageStream: "outbound" });
   });
   it("throws on provider error and never claims success", async () => {
     const p = new PostmarkMailSender("tok", "f@x.test", async () => ({ ok: false, status: 422, json: async () => ({ ErrorCode: 406, Message: "inactive" }) }));

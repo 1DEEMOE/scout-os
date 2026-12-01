@@ -1,4 +1,4 @@
-# Ascend Software — status (2026-11-17)
+# Nodwright — status (2026-11-17)
 
 > **2026-11-23 update (Kimi review round, merged onto the v6 series; owner approved
 > adoption):** migrations 0020–0023 (`docs/plans/migration-review-0020-0023.md`) are
@@ -21,7 +21,7 @@ All seven gap-review items built and verified locally, one commit each (e94300b�
 | Gap | State |
 |---|---|
 | Booking API open to outside AI agents | Done — server-to-server callers (no Origin) accepted; browsers cross-site still blocked |
-| Customer-facing rebrand | Done — Ascend Software everywhere customer-facing |
+| Customer-facing rebrand | Done — Nodwright everywhere customer-facing |
 | Automatic NOAA SPC storm feed | Done — worker syncs current day + 2-day lookback per eligible tenant via the integration bus; manual CSV still works |
 | Pricing page + self-serve signup | Done — `/pricing` + `/pricing/start`, all prices from planCatalog/PRICING_DISPLAY_JSON, no numbers in code |
 | Live AI-visibility provider | Done — opt-in `AI_ANSWERS_PROVIDER=anthropic-websearch`, deterministic scoring, mock stays default |
@@ -51,10 +51,10 @@ Verification: lint 0, typecheck 0, full suite **1060** unit/integration tests, *
 | Phase | What |
 |---|---|
 | 0–1 | Discovery audit + architecture ADR-004 |
-| 2 | Customer-facing rebrand to Ascend Software (`apps/web/src/brand.ts`); security headers |
+| 2 | Customer-facing rebrand to Nodwright (`apps/web/src/brand.ts`); security headers |
 | 3 | Plans/entitlements/quotas; Stripe webhook plan updates |
 | 4–5 | Scout data model; roofing + NOAA SPC CSV; prospect import; heuristic score |
-| 6 | Scout agent + lifecycle + consent/suppression at send |
+| 6 | Lead Finder + lifecycle + consent/suppression at send |
 | 7–8 | Scout API + dashboard UI + DEMO seed |
 | 9 (this run) | 5k import batching; billing race fixes (newest sub, webhook claim, AI budget reserve); adversarial extras (kill switch on scout scan, forged plan, suppression-over-permission); user-facing README/CLAUDE/readiness rebrand; e2e re-run |
 
@@ -82,10 +82,10 @@ Verification: lint 0, typecheck 0, full suite **1060** unit/integration tests, *
 ## Not done / release decision: **NO-GO**
 - Independent audit not completed (this report is self-assessment only).
 - Live integrations unverified (Gmail, HubSpot, Stripe checkout/webhooks, Anthropic, live SPC fetch).
-- Trademark clearance for "Ascend Software" not done.
+- Trademark clearance for "Nodwright" not done.
 - Compliance review (CAN-SPAM / TCPA / state privacy / list licenses) not done.
 - Staging, monitoring, Phases 10–12 blocked pending owner authorization.
 - Open owner decisions: pricing, plan contents, member tier-3 tasks, single-owner tier-4 exception, launch channels (email vs email+SMS).
 
 ## Internal vs customer-facing names
-Customer-facing: **Ascend Software**. Internal packages `@wos/*`, env `WOS_*`, DB roles `wos_*` kept on purpose.
+Customer-facing: **Nodwright**. Internal packages `@wos/*`, env `WOS_*`, DB roles `wos_*` kept on purpose.

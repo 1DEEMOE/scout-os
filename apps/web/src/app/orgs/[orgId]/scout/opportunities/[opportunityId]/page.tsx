@@ -42,7 +42,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ or
       <ScoutTabs orgId={orgId} active="feed" role={org.role} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="flex flex-col gap-4">
-          <Card title="Why Scout picked this">
+          <Card title="Why Lead Finder picked this">
             <dl className="flex flex-col gap-3 text-sm">
               <div><dt className="text-muted">Why identified</dt><dd>{e.whyIdentified}</dd></div>
               <div><dt className="text-muted">Why it may be relevant</dt><dd>{e.whyRelevant}</dd></div>
@@ -110,7 +110,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ or
             </dl>
             {!d.suppressed && p.email && (
               <div className="mt-3">
-                <ActionButton path="scout.suppress" input={{ orgId, email: p.email, reason: "opt_out" }} label="Add to do-not-contact" variant="danger" confirm={`Never email ${p.email} from Ascend Software?`} />
+                <ActionButton path="scout.suppress" input={{ orgId, email: p.email, reason: "opt_out" }} label="Add to do-not-contact" variant="danger" confirm={`Never email ${p.email} from Nodwright?`} />
               </div>
             )}
           </Card>

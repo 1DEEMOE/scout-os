@@ -64,7 +64,7 @@ export const AGENT_PRESETS: AgentSpec[] = [
  */
 export const SCOUT_PRESET: AgentSpec = {
   kind: "scout",
-  displayName: "Scout",
+  displayName: "Lead Finder",
   instructions:
     "You find possible opportunities by matching the business's own prospect records against public storm reports in its reviewed service area. " +
     "You score with fixed rules and explain every score. You never contact anyone and never claim a property is damaged.",

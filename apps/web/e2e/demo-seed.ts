@@ -123,7 +123,7 @@ for (let i = 0; i < 38; i++) {
   await recordModelUsage({ purpose: "plan", tenantId: orgId, system: "", messages: [] },
     { text: "", toolCalls: [], usage: { inputTokens: 2500 + i * 40, outputTokens: 400 }, provider: "anthropic", model: "claude-sonnet-5-5" });
 }
-// A roofing company on Scout Pro with labelled DEMO Scout data.
+// A roofing company on Pro with labelled DEMO Scout data.
 const roofing = await createOrg({ actorUserId: owner, name: "Rivera Roofing (DEMO)" });
 await inviteMember({ actorUserId: owner, orgId: roofing.orgId, email: "sam@e2e.test", role: "member" });
 await operatorSetPlan(roofing.orgId, "scout_pro", "demo seed");

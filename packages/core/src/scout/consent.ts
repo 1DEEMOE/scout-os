@@ -15,7 +15,7 @@ export type SendCheck =
  * The follow-up gate (directive §10). Runs at execution time, after approval,
  * so neither an approval nor a stale draft can get around it.
  * - Anyone on the do-not-contact list: never.
- * - A Scout prospect (open opportunity): only with an active recorded permission.
+ * - A Lead Finder prospect (open opportunity): only with an active recorded permission.
  * Other recipients (ordinary replies to people who wrote in) pass.
  */
 export async function checkEmailAllowed(tx: Tx, recipients: string[]): Promise<SendCheck> {
@@ -34,7 +34,7 @@ export async function checkEmailAllowed(tx: Tx, recipients: string[]): Promise<S
     const ok = new Set((await tx.select({ v: communicationPermissions.value }).from(communicationPermissions)
       .where(and(eq(communicationPermissions.channel, "email"), isNull(communicationPermissions.revokedAt), inArray(communicationPermissions.value, [...opp.keys()])))).map((r) => r.v));
     const missing = [...opp.keys()].find((e) => !ok.has(e));
-    if (missing) return { allowed: false, recipient: missing, reason: "no_permission", message: `There's no recorded permission to email ${missing} (a Scout prospect). Record how they agreed to hear from you first.`, opportunityId: opp.get(missing) ?? null };
+    if (missing) return { allowed: false, recipient: missing, reason: "no_permission", message: `There's no recorded permission to email ${missing} (a Lead Finder prospect). Record how they agreed to hear from you first.`, opportunityId: opp.get(missing) ?? null };
   }
   return { allowed: true, opportunityIds: opp };
 }
