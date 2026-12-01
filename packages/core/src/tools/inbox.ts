@@ -11,6 +11,8 @@ import { objectResult, ToolError, type ToolContext, type ToolDefinition, type To
 import { messageIdFor, type MailAttachment, type MailDraft } from "../integrations/mail";
 import type { MailboxResolver } from "../inbox/mailbox";
 import { produceIntegration } from "../events/produce";
+import { authorizeOutbound } from "../compliance/receipt";
+import { FLAGS, flagOn } from "../flags";
 import { checkEmailAllowed, normalizeAddress, recordOutreach, type SendCheck } from "../scout/consent";
 import type { Tx } from "@wos/db";
 
@@ -305,6 +307,25 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
         recipients: outboundRecipients(resolved),
       }));
       if (!gate.allowed) throw new ToolError(gate.message, false, gate.reason === "suppressed" ? "SUPPRESSED" : "NO_PERMISSION");
+      if (flagOn(FLAGS.complianceReceipt)) {
+        const recipients = outboundRecipients(resolved);
+        const decision = await withTenant(ctx.tenantId, async (tx) => {
+          for (const recipient of recipients) {
+            const one = await authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+              channel: "email",
+              recipient,
+              templateId: "inbox.send_draft",
+              senderId: ctx.agentId,
+              timezone: "America/New_York",
+              basis: lastInbound ? "inbound_email" : "stored",
+              recordedAt: lastInbound ? new Date().toISOString() : undefined,
+            });
+            if (!one.allowed) return one;
+          }
+          return { allowed: true as const };
+        });
+        if (!decision.allowed) throw new ToolError("That email was blocked by the compliance check. It was not sent.", false, "COMPLIANCE");
+      }
       const postal = await withTenant(ctx.tenantId, (tx) => readPostalAddress(tx));
       let commercial: { text: string; listUnsubscribe: string };
       try {

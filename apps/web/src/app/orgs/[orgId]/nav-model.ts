@@ -22,6 +22,12 @@ export interface ShellData {
   orgs: { orgId: string; name: string; role: string }[];
   user: { name: string; email: string };
   isPlatformAdmin: boolean;
+  /** Batch 2 links. Omitted or false keeps them out of the nav. */
+  flags?: {
+    weatherOutreach?: boolean;
+    complianceReceipt?: boolean;
+    monthlyReport?: boolean;
+  };
 }
 
 export interface NavItem {
@@ -134,6 +140,9 @@ export function moreGroups(d: ShellData): NavGroup[] {
             ]
           : []),
         { href: "/billing", label: "Plan & billing", keywords: "usage subscription payment" },
+        ...(d.flags?.monthlyReport ? [{ href: "/reports/monthly", label: "Monthly results", keywords: "report revenue leads hours" }] : []),
+        ...(d.flags?.weatherOutreach && !d.isViewer ? [{ href: "/weather", label: "Weather drafts", keywords: "hail freeze wind outreach" }] : []),
+        ...(d.flags?.complianceReceipt && d.isManager ? [{ href: "/compliance", label: "Outbound receipts", keywords: "consent quiet hours sms email call" }] : []),
         { href: "/first-run", label: "First 10 minutes", keywords: "onboarding tour demo" },
         { href: "/memory", label: "What Nodwright knows", keywords: "memory facts forget" },
         ...(d.isViewer ? [] : [{ href: "/opportunities", label: "Opportunities", keywords: "reviews schedule weather drafts" }]),

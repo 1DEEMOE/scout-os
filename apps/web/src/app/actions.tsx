@@ -19,6 +19,7 @@ const ACTIONS = [
   "reviews.configure", "reviews.recordWork", "reviews.record", "reviews.decide", "reviews.retry", "reviews.recordPaid",
   "onboarding.clearDemo",
   "kimi.pause", "kimi.handBack", "kimi.saveRule", "kimi.takeOver", "kimi.goal", "kimi.artifact", "kimi.notifySave", "kimi.moneyCap", "kimi.undoPractice", "kimi.chip",
+  "batch2.assessPayment", "batch2.clearPayment", "batch2.markPaid", "batch2.saveServiceArea", "batch2.draftWeather", "batch2.approveWeather", "batch2.requestUpgrade", "batch2.claimFounding",
 ] as const;
 export type ActionPath = (typeof ACTIONS)[number];
 

@@ -208,7 +208,7 @@ export {
 } from "./speed/managed-service";
 export type { ManagedNumberStatus } from "./speed/managed-service";
 export { SmsRegistrationBlocked, attestSmsRegistration, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./speed/sms-registration";
-export type { RegistrationStatus, SendCheck } from "./speed/sms-registration";
+export type { RegistrationStatus, SendCheck, SmsComplianceContext } from "./speed/sms-registration";
 export { FEATURE_FLAGS, FEATURE_FLAG_LABEL, isFeatureFlag, isFlagOn, listFeatureFlags, requireFlag, setFeatureFlag, type FeatureFlag } from "./features/flags";
 export { CLAIM_TRADES, exportClaimArchive, getClaimSubject, normalizeClaimSubject, recheckStoredClaim, saveClaimSubject, verifyUploadedClaimPacket, vinOk, type ClaimSubject, type ClaimTrade } from "./job-photos/claim";
 export { sha256Bytes, simplePdf, unzipStore, verifyClaimArchive, verifyClaimFiles, zipStore, type PacketCheck } from "./job-photos/packet";
@@ -216,3 +216,39 @@ export { agentBookingAvailability, agentBookingDocuments, agentBookingProfile, g
 export { agentBookingLlmsTxt, agentBookingMcpManifest, agentBookingOpenApi } from "./agent-booking/discovery";
 export { configureReviewLink, decideReviewReply, listReviewDesk, recordCompletedPaidWork, recordInboundReview, recordJobPaid, recordReviewClick, reviewClickToken, sendDueReviewRequests } from "./reviews/service";
 export { stubReviewReply } from "./reviews/provider";
+export { FLAGS, batch2Flags, flagOn } from "./flags";
+export type { FlagName } from "./flags";
+export {
+  COMMERCIAL_PLANS,
+  FOUNDING_OFFER,
+  OPERATOR_SWITCHED_FEATURES,
+  PRICE_COMPARISONS,
+  USAGE_WARN_RATIO,
+  capsForPlan,
+  commercialPlan,
+  formatMonthlyPrice,
+} from "./billing/commercial-plans";
+export type { CommercialPlan, CommercialPlanId, PriceComparison, UsageCaps } from "./billing/commercial-plans";
+export { consumeCapped, effectiveCaps, recordVoiceMinutes, requestPlanUpgrade, smsSegmentCount, usageCapSummary } from "./billing/usage-caps";
+export type { CapMetric, CapResult } from "./billing/usage-caps";
+export { claimFoundingOffer, foundingStatus } from "./billing/founding";
+export {
+  PAYMENT_EVIDENCE_KINDS,
+  PAYMENT_FRAUD_FLAGS,
+  PAYMENT_FRAUD_LABELS,
+  assessPayment,
+  clearPaymentAssessment,
+  markJobPaid,
+  namesMatch,
+  normName,
+  paymentFraudByInvoice,
+  paymentFraudForJob,
+  scorePaymentEvidence,
+} from "./documents/payment-fraud";
+export type { PaymentEvidence, PaymentEvidenceKind, PaymentFraudFlag, PaymentFraudView, PaymentScore } from "./documents/payment-fraud";
+export { ComplianceBlocked, authorizeOutbound, exportReceipts, guardSms, listReceipts, prepareCall, receiptsToCsv } from "./compliance/receipt";
+export type { OutboundChannel, OutboundIntent, Receipt } from "./compliance/receipt";
+export { approveWeatherDraft, draftWeatherOutreach, listWeatherDrafts, outreachKind, saveServiceArea } from "./outreach/weather-drafts";
+export type { OutreachKind, WeatherDraft } from "./outreach/weather-drafts";
+export { buildMonthlyReport, currentReportPeriod, monthlyReport, reportToHtml, reportToPdf } from "./reports/monthly";
+export type { MonthlyReport } from "./reports/monthly";

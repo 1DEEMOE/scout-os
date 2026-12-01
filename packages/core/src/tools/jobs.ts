@@ -4,6 +4,8 @@ import { organizations, withTenant } from "@wos/db";
 import { renderEstimateText } from "../industries/elite";
 import { getMailSender } from "../mail/sender";
 import { applyCommercialMail } from "../mail/commercial";
+import { authorizeOutbound } from "../compliance/receipt";
+import { FLAGS, flagOn } from "../flags";
 import { checkEmailAllowed } from "../scout/consent";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
@@ -66,6 +68,18 @@ export function jobsTools(): ToolDefinition[] {
         }
         const allowed = await checkEmailAllowed(tx, [job.customerEmail]);
         if (!allowed.allowed) throw new ToolError(allowed.message ?? "That address is not allowed.", false, "SUPPRESSED");
+        if (flagOn(FLAGS.complianceReceipt)) {
+          const decision = await authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+            channel: "email",
+            recipient: job.customerEmail,
+            templateId: "jobs.send_estimate",
+            senderId: ctx.agentId,
+            timezone: "America/New_York",
+            basis: "customer_on_job",
+            recordedAt: job.createdAt,
+          });
+          if (!decision.allowed) throw new ToolError("That estimate email was blocked by the compliance check. It was not sent.", false, "COMPLIANCE");
+        }
 
         const sender = getMailSender();
         await sender.send({
