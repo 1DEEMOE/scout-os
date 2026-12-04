@@ -182,7 +182,7 @@ async function sendChannels(tx: Tx, input: { orgId: string; target: CustomerTarg
       const first = input.target.customerName.split(/\s+/)[0]?.replace(/[\r\n]+/g, "").slice(0, 40) || "there";
       const body = withSmsCompliance(`Hi ${first}, thanks for choosing ${business}. If you have a minute, a short review helps: ${link} Reply HELP for help.`, business);
       try {
-        const sent = await sendSmsGuarded(tx, input.orgId, undefined, { to: phone, body, idempotencyKey: `review:${input.target.jobId}:sms` });
+        const sent = await sendSmsGuarded(tx, input.orgId, undefined, { to: phone, body, idempotencyKey: `review:${input.target.jobId}:sms`, purpose: "review_request" });
         sms = { outcome: "sent", mock: sent.mock };
       } catch (err) {
         sms = { outcome: "blocked", reason: err instanceof SmsRegistrationBlocked ? err.reason : "sms_failed" };
@@ -207,7 +207,7 @@ async function sendChannels(tx: Tx, input: { orgId: string; target: CustomerTarg
             { postalAddress: postal, tenantId: input.orgId, email },
           );
           try {
-            const sent = await sendCustomerMail(tx, input.orgId, "review_request", { to: email, subject: `How did we do?`, text: text.text, headers: text.headers });
+            const sent = await sendCustomerMail(tx, input.orgId, "review_request", { to: email, subject: `How did we do?`, text: text.text, headers: text.headers }, { idempotencyKey: `review:${input.target.jobId}:email` });
             mail = { outcome: "sent", mock: sent.mock };
           } catch (e) {
             if (!(e instanceof MailBlocked)) throw e;

@@ -17,7 +17,6 @@ import {
   domainRelation,
   draftWeatherOutreach,
   flagOn,
-  getMailSender,
   listReceipts,
   markJobPaid,
   monthlyReport,
@@ -43,6 +42,7 @@ import {
   vendorAmountOutlier,
   consumeCapped,
 } from "../src/index";
+import { getMailSender } from "../src/mail/sender";
 import { resetDb, seedUser } from "../../db/test/helpers";
 
 const FLAGS_ALL = Object.values(FLAGS);
@@ -274,7 +274,7 @@ describe("batch 2 shop operations", () => {
     const night = new Date("2026-06-15T03:00:00Z");
     await recordSmsConsent({ actorUserId: "owner", orgId, phone: "+13145550100", evidence: "Customer agreed in person" });
     await withTenant(orgId, (tx) =>
-      sendSmsGuarded(tx, orgId, undefined, { to: "+13145550100", body: "Hello from the shop", idempotencyKey: "sms-ok" }, {
+      sendSmsGuarded(tx, orgId, undefined, { to: "+13145550100", body: "Hello from the shop", purpose: "customer_requested", idempotencyKey: "sms-ok" }, {
         templateId: "tpl",
         senderId: "owner",
         timezone: "America/Chicago",
@@ -286,7 +286,7 @@ describe("batch 2 shop operations", () => {
     expect(rows[0]).toMatchObject({ channel: "sms", outcome: "allowed", consentSource: "recorded_sms_consent", quiet: "open", optedOut: false, templateId: "tpl", senderId: "owner" });
     await expect(
       withTenant(orgId, (tx) =>
-        sendSmsGuarded(tx, orgId, undefined, { to: "+13145550100", body: "Too late", idempotencyKey: "sms-night" }, {
+        sendSmsGuarded(tx, orgId, undefined, { to: "+13145550100", body: "Too late", purpose: "customer_requested", idempotencyKey: "sms-night" }, {
           templateId: "tpl",
           senderId: "owner",
           timezone: "America/Chicago",
@@ -319,7 +319,7 @@ describe("batch 2 shop operations", () => {
     );
     await expect(
       withTenant(orgId, (tx) =>
-        sendSmsGuarded(tx, orgId, undefined, { to: "+13145550199", body: "Nope", idempotencyKey: "sms-stop" }, {
+        sendSmsGuarded(tx, orgId, undefined, { to: "+13145550199", body: "Nope", purpose: "customer_requested", idempotencyKey: "sms-stop" }, {
           templateId: "tpl",
           senderId: "owner",
           timezone: "America/Chicago",
@@ -329,7 +329,7 @@ describe("batch 2 shop operations", () => {
       ),
     ).rejects.toMatchObject({ reason: "opted_out" });
     await expect(
-      withTenant(orgId, (tx) => sendSmsGuarded(tx, orgId, undefined, { to: "+13145550100", body: "x", idempotencyKey: "sms-missing" })),
+      withTenant(orgId, (tx) => sendSmsGuarded(tx, orgId, undefined, { to: "+13145550100", body: "x", purpose: "customer_requested", idempotencyKey: "sms-missing" })),
     ).rejects.toMatchObject({ reason: "compliance_context_required" });
     await expect(prepareCall({ actorUserId: "owner", orgId, to: "+13145550999", templateId: "call", timezone: "America/Chicago", now: noon })).rejects.toMatchObject({ code: "CONFLICT" });
     const call = await prepareCall({ actorUserId: "owner", orgId, to: "+13145550100", templateId: "call", timezone: "America/Chicago", now: noon });

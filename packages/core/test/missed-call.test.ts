@@ -13,13 +13,12 @@ import {
   resetMockSms,
   resetSmsPorts,
   setSmsPortForTests,
-  smsPortForSend,
   systemRecordSmsStop,
-  twilioSmsPort,
   validTwilioSignature,
   voiceAnswerTwiml,
   type SmsPort,
 } from "../src/index";
+import { smsPortForSend, twilioSmsPort } from "../src/speed/sms";
 import { resetDb, seedUser } from "../../db/test/helpers";
 
 const ENV_KEYS = ["WOS_MOCK_MODE", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"] as const;

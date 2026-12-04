@@ -1,3 +1,5 @@
+import { AuthorizationInvalid } from "../compliance/authorization";
+import { DispatchFailed, DispatchUncertain, DuplicateDispatch } from "../compliance/dispatch-state";
 import { SuppressedRecipient, lockRecipient } from "../compliance/suppression-gate";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -151,9 +153,16 @@ function smsCompliance(lead: LeadRecord, templateId: string, now: Date, inbound?
   };
 }
 
+/** An uncertain or duplicate attempt must KEEP its claim: releasing it would permit a blind retry that could double-send. */
+function keepsClaim(err: unknown): boolean { return err instanceof DispatchUncertain || err instanceof DuplicateDispatch; }
+
 function sendBlockReason(err: unknown): string | null {
   if (err instanceof SmsRegistrationBlocked || err instanceof ComplianceBlocked) return err.reason;
   if (err instanceof SuppressedRecipient) return err.reason === "opted_out" ? "stop" : err.reason;
+  if (err instanceof DispatchUncertain) return "delivery_uncertain";
+  if (err instanceof DuplicateDispatch) return "duplicate_dispatch";
+  if (err instanceof DispatchFailed) return "provider_refused";
+  if (err instanceof AuthorizationInvalid) return `authorization_${err.reason}`;
   if (err instanceof AppError && err.code === "QUOTA_EXCEEDED") return "quota";
   return null;
 }
@@ -380,9 +389,9 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     }
     try {
       // Claim is already committed. This send is not inside that transaction.
-      sentMock = (await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey }, smsCompliance(lead, match.id, now, input.inboundInitiated))).mock;
+      sentMock = (await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey, purpose: input.inboundInitiated ? "customer_requested" : "sales_followup" }, smsCompliance(lead, match.id, now, input.inboundInitiated))).mock;
     } catch (e) {
-      await releaseSmsSend(tenantId, idempotencyKey);
+      if (!keepsClaim(e)) await releaseSmsSend(tenantId, idempotencyKey);
       const blockReason = sendBlockReason(e);
       if (!blockReason) throw e;
       const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason, templateId: match.id };
@@ -445,9 +454,9 @@ export async function fulfillSpeedApproval(tx: Tx, tenantId: string, leadId: str
       return;
     }
     try {
-      await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey }, smsCompliance(lead, lead.templateId ?? "custom", now, false));
+      await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey, purpose: lead.source === "sms" || lead.source === "missed_call" ? "customer_requested" : "sales_followup" }, smsCompliance(lead, lead.templateId ?? "custom", now, false));
     } catch (e) {
-      await releaseSmsSend(tenantId, idempotencyKey);
+      if (!keepsClaim(e)) await releaseSmsSend(tenantId, idempotencyKey);
       const blockReason = sendBlockReason(e);
       if (!blockReason) throw e;
       await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason });
@@ -667,7 +676,7 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
     let outcome: "sent" | "blocked" = "sent";
     if (won) {
       try {
-        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey }, {
+        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey, purpose: "customer_requested" }, {
           templateId: "sms_help",
           senderId: normalizePhone(input.to) ?? "workspace-line",
           timezone: input.timezone || "America/New_York",
@@ -676,7 +685,7 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
           now,
         });
       } catch (e) {
-        await releaseSmsSend(tenantId, idempotencyKey);
+        if (!keepsClaim(e)) await releaseSmsSend(tenantId, idempotencyKey);
         if (!sendBlockReason(e)) throw e;
         outcome = "blocked";
       }

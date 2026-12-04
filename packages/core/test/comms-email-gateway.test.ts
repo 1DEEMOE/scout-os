@@ -50,8 +50,9 @@ describe("customer mail gateway (no feature flag involved)", () => {
 
 describe("platform mail purposes", () => {
   it("only enumerated platform purposes; marketing is not representable", async () => {
-    await sendPlatformMail("authentication", { to: "u@example.com", subject: "s", text: "t" });
     await expect(sendPlatformMail("marketing" as never, { to: "u@example.com", subject: "s", text: "t" })).rejects.toMatchObject({ reason: "unknown_purpose" });
+    await expect(sendPlatformMail("authentication", { to: "stranger@example.com", subject: "s", text: "t" })).rejects.toMatchObject({ reason: "relationship_unverified" });
+    await sendPlatformMail("authentication", { to: "O1@example.test", subject: "s", text: "t" }); // an existing account, any case
     expect(box.sent).toHaveLength(1);
   });
 });

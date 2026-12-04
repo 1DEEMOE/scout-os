@@ -1,6 +1,9 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { suppressionList, type Tx } from "@wos/db";
-import { lockRecipient } from "../compliance/suppression-gate";
+import { and, eq, sql } from "drizzle-orm";
+import { getAuthPool, organizationInvitations, organizationMembers, users, type Tx } from "@wos/db";
+import { AuthorizationInvalid, type CommunicationAuthorization } from "../compliance/authorization";
+import { DispatchFailed, DispatchUncertain, DuplicateDispatch } from "../compliance/dispatch-state";
+import { dispatchCommunication } from "../compliance/gateway";
+import { SuppressedRecipient, foldEmail } from "../compliance/suppression-gate";
 import { getMailSender, type OutboundMail } from "./sender";
 
 /**
@@ -20,39 +23,73 @@ const CUSTOMER_PURPOSES: ReadonlySet<string> = new Set(["marketing", "sales_foll
 const PLATFORM_PURPOSES: ReadonlySet<string> = new Set(["authentication", "security_notification", "account_invitation", "administrative_report"]);
 
 export class MailBlocked extends Error {
-  constructor(readonly reason: "suppressed" | "invalid_recipient" | "unknown_purpose" | "unsubscribe_required" | "suppression_unreadable") {
+  constructor(readonly reason: "suppressed" | "invalid_recipient" | "unknown_purpose" | "unsubscribe_required" | "suppression_unreadable" | "relationship_unverified" | "marketing_content_in_platform_mail" | "delivery_uncertain" | "duplicate_dispatch" | "provider_refused" | "authorization_invalid") {
     super(`Email blocked: ${reason}`);
     this.name = "MailBlocked";
   }
 }
 
-const foldAddress = (raw: string): string | null => {
-  const a = ((raw.match(/<([^>]+)>/)?.[1]) ?? raw).trim().toLowerCase();
-  return /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(a) && !/[\r\n]/.test(raw) ? a : null;
-};
 
-export async function sendCustomerMail(tx: Tx, tenantId: string, purpose: CustomerMailPurpose, mail: OutboundMail): Promise<{ id: string; mock: boolean }> {
+
+const REASONS: Record<SuppressedRecipient["reason"], MailBlocked["reason"]> = { opted_out: "suppressed", invalid_recipient: "invalid_recipient", suppression_unreadable: "suppression_unreadable", no_consent: "suppressed" };
+
+export interface CustomerMailOptions { idempotencyKey?: string; authorization?: CommunicationAuthorization }
+
+export async function sendCustomerMail(tx: Tx, tenantId: string, purpose: CustomerMailPurpose, mail: OutboundMail, opts: CustomerMailOptions = {}): Promise<{ id: string; mock: boolean }> {
   if (!CUSTOMER_PURPOSES.has(purpose)) throw new MailBlocked("unknown_purpose");
-  const to = foldAddress(mail.to);
-  if (!to) throw new MailBlocked("invalid_recipient");
+  if (!foldEmail(mail.to)) throw new MailBlocked("invalid_recipient");
   if (COMMERCIAL.has(purpose) && !mail.headers?.["List-Unsubscribe"]) throw new MailBlocked("unsubscribe_required");
   try {
-    await lockRecipient(tx, tenantId, "email", to);
-    const hit = await tx.select({ v: suppressionList.value }).from(suppressionList)
-      .where(and(eq(suppressionList.tenantId, tenantId), eq(suppressionList.channel, "email"), inArray(suppressionList.value, [to])));
-    if (hit.length) throw new MailBlocked("suppressed");
+    return await dispatchCommunication({
+      tx, tenantId, channel: "email", purpose, recipient: mail.to,
+      message: { to: mail.to, subject: mail.subject, text: mail.text, html: mail.html, headers: mail.headers ? JSON.stringify(Object.entries(mail.headers).sort()) : undefined },
+      idempotencyKey: opts.idempotencyKey, authorization: opts.authorization,
+      send: async () => { const sender = getMailSender(); const r = await sender.send(mail); return { id: r.id, mock: sender.mock }; },
+    });
   } catch (e) {
-    if (e instanceof MailBlocked) throw e;
-    throw new MailBlocked("suppression_unreadable");
+    if (e instanceof SuppressedRecipient) throw new MailBlocked(REASONS[e.reason]);
+    if (e instanceof DispatchUncertain) throw new MailBlocked("delivery_uncertain");
+    if (e instanceof DuplicateDispatch) throw new MailBlocked("duplicate_dispatch");
+    if (e instanceof DispatchFailed) throw new MailBlocked("provider_refused");
+    if (e instanceof AuthorizationInvalid) throw new MailBlocked("authorization_invalid");
+    throw e;
   }
-  const sender = getMailSender();
-  const r = await sender.send(mail);
-  return { id: r.id, mock: sender.mock };
 }
 
-export async function sendPlatformMail(purpose: PlatformMailPurpose, mail: OutboundMail): Promise<{ id: string; mock: boolean }> {
+/** Where a platform purpose is legitimate. The caller's label alone is never enough: the recipient relationship is verified. */
+export interface PlatformMailContext { tx: Tx; tenantId: string }
+
+const marketingMarkers = (m: OutboundMail) => Boolean(m.headers && Object.keys(m.headers).some((h) => h.toLowerCase() === "list-unsubscribe")) || /unsubscribe/i.test(m.text) || /unsubscribe/i.test(m.html ?? "");
+
+async function relationshipHolds(purpose: PlatformMailPurpose, to: string, ctx?: PlatformMailContext): Promise<boolean> {
+  try {
+    if (purpose === "authentication" || purpose === "security_notification") {
+      const r = await getAuthPool().query("select 1 from users where lower(email) = $1 limit 1", [to]);
+      return (r.rowCount ?? 0) > 0;
+    }
+    if (!ctx) return false;
+    if (purpose === "account_invitation") {
+      const rows = await ctx.tx.select({ id: organizationInvitations.id }).from(organizationInvitations)
+        .where(and(eq(organizationInvitations.tenantId, ctx.tenantId), eq(organizationInvitations.status, "pending"), sql`lower(${organizationInvitations.email}) = ${to}`)).limit(1);
+      return rows.length > 0;
+    }
+    if (purpose === "administrative_report") {
+      const rows = await ctx.tx.select({ id: organizationMembers.userId }).from(organizationMembers).innerJoin(users, eq(users.id, organizationMembers.userId))
+        .where(and(eq(organizationMembers.tenantId, ctx.tenantId), eq(organizationMembers.role, "owner"), sql`lower(${users.email}) = ${to}`)).limit(1);
+      return rows.length > 0;
+    }
+    return false;
+  } catch {
+    return false; // unreadable relationship = not verified = blocked
+  }
+}
+
+export async function sendPlatformMail(purpose: PlatformMailPurpose, mail: OutboundMail, ctx?: PlatformMailContext): Promise<{ id: string; mock: boolean }> {
   if (!PLATFORM_PURPOSES.has(purpose)) throw new MailBlocked("unknown_purpose");
-  if (!foldAddress(mail.to)) throw new MailBlocked("invalid_recipient");
+  const to = foldEmail(mail.to);
+  if (!to) throw new MailBlocked("invalid_recipient");
+  if (marketingMarkers(mail)) throw new MailBlocked("marketing_content_in_platform_mail");
+  if (!(await relationshipHolds(purpose, to, ctx))) throw new MailBlocked("relationship_unverified");
   const sender = getMailSender();
   const r = await sender.send(mail);
   return { id: r.id, mock: sender.mock };

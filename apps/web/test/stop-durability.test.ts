@@ -36,7 +36,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await fixStopWrites().catch(() => undefined); vi.useRealTimers(); setSmsPortForTests(undefined); if (ORIGINAL_AUTH === undefined) delete process.env.TWILIO_AUTH_TOKEN; else process.env.TWILIO_AUTH_TOKEN = ORIGINAL_AUTH; });
 afterAll(async () => { await closePool(); });
-const trySend = () => withTenant(orgId, (t) => sendSmsGuarded(t, orgId, LINE, { to: PHONE, body: "Hello", idempotencyKey: `k${Math.random()}` }));
+const trySend = () => withTenant(orgId, (t) => sendSmsGuarded(t, orgId, LINE, { to: PHONE, body: "Hello", idempotencyKey: `k${Math.random()}`, purpose: "customer_requested" }));
 
 describe("inbound STOP durability", () => {
   it("records STOP, acknowledges 200, and repeated STOP is idempotent", async () => {

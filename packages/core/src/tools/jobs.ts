@@ -108,7 +108,7 @@ export function jobsTools(): ToolDefinition[] {
             subject: `${estimate.kind === "binding" ? "Binding estimate" : "Estimate"} from ${org?.name ?? "your service provider"}`,
             text: commercial.text,
             headers: commercial.headers,
-          });
+          }, { idempotencyKey: `estimate:${job.id}` });
         } catch (e) {
           if (e instanceof MailBlocked) throw new ToolError("That address is not allowed.", false, "SUPPRESSED");
           throw e;

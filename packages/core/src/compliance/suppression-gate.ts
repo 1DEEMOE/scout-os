@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { and, eq, like, sql } from "drizzle-orm";
-import { memoryRecords, webhookEvents, withGlobalOutOfBand, type Tx } from "@wos/db";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { memoryRecords, suppressionList, webhookEvents, withGlobalOutOfBand, type Tx } from "@wos/db";
 import { normalizePhone } from "../speed/sms";
 
 /**
@@ -10,7 +10,7 @@ import { normalizePhone } from "../speed/sms";
  * Fails CLOSED: an unparseable recipient, or any error reading the store, blocks the send.
  */
 export class SuppressedRecipient extends Error {
-  constructor(readonly reason: "opted_out" | "invalid_recipient" | "suppression_unreadable") {
+  constructor(readonly reason: "opted_out" | "invalid_recipient" | "suppression_unreadable" | "no_consent") {
     super(`Communication blocked: ${reason}`);
     this.name = "SuppressedRecipient";
   }
@@ -23,19 +23,49 @@ export async function lockRecipient(tx: Tx, tenantId: string, channelGroup: "pho
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`recipient:${tenantId}:${channelGroup}:${key}`}, 0))`);
 }
 
-export async function assertSmsNotSuppressed(tx: Tx, tenantId: string, to: string): Promise<void> {
-  const phone = normalizePhone(to);
-  if (!phone) throw new SuppressedRecipient("invalid_recipient");
+export interface SuppressionCheck { normalized: string; stateVersion: string }
+const ver = (parts: unknown) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+export const foldEmail = (raw: string): string | null => {
+  if (/[\r\n]/.test(raw)) return null;
+  const a = ((raw.match(/<([^>]+)>/)?.[1]) ?? raw).trim().toLowerCase();
+  return /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(a) ? a : null;
+};
+
+/**
+ * Authoritative suppression decision for one recipient, under the per-recipient lock. Fails closed.
+ * Returns the normalized recipient and a state version; throws SuppressedRecipient otherwise.
+ */
+export async function checkSuppression(tx: Tx, tenantId: string, channel: "sms" | "email", raw: string): Promise<SuppressionCheck> {
+  const normalized = channel === "sms" ? normalizePhone(raw) : foldEmail(raw);
+  if (!normalized) throw new SuppressedRecipient("invalid_recipient");
   try {
-    await lockRecipient(tx, tenantId, "phone", phone);
-    const rows = await tx.select({ scopeRef: memoryRecords.scopeRef }).from(memoryRecords)
-      .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), like(memoryRecords.scopeRef, `${STOP_SCOPE_PREFIX}%`)));
-    if (rows.some((r) => normalizePhone(r.scopeRef.slice(STOP_SCOPE_PREFIX.length)) === phone)) throw new SuppressedRecipient("opted_out");
-    if (await hasPendingStop(tenantId, phone)) throw new SuppressedRecipient("opted_out");
+    await lockRecipient(tx, tenantId, channel === "sms" ? "phone" : "email", normalized);
+    if (channel === "sms") {
+      const rows = await tx.select({ scopeRef: memoryRecords.scopeRef }).from(memoryRecords)
+        .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), like(memoryRecords.scopeRef, `${STOP_SCOPE_PREFIX}%`)));
+      if (rows.some((r) => normalizePhone(r.scopeRef.slice(STOP_SCOPE_PREFIX.length)) === normalized)) throw new SuppressedRecipient("opted_out");
+      if (await hasPendingStop(tenantId, normalized)) throw new SuppressedRecipient("opted_out");
+    } else {
+      const hit = await tx.select({ v: suppressionList.value }).from(suppressionList)
+        .where(and(eq(suppressionList.tenantId, tenantId), eq(suppressionList.channel, "email"), inArray(suppressionList.value, [normalized])));
+      if (hit.length) throw new SuppressedRecipient("opted_out");
+    }
   } catch (e) {
     if (e instanceof SuppressedRecipient) throw e;
     throw new SuppressedRecipient("suppression_unreadable");
   }
+  return { normalized, stateVersion: ver({ channel, suppressed: false }) };
+}
+
+export async function assertSmsNotSuppressed(tx: Tx, tenantId: string, to: string): Promise<void> {
+  await checkSuppression(tx, tenantId, "sms", to);
+}
+
+/** Stored SMS opt-in on record for this number (legacy store; dual-read with the ledger once adopted). */
+export async function smsConsentOnRecord(tx: Tx, tenantId: string, phone: string): Promise<boolean> {
+  const rows = await tx.select({ scopeRef: memoryRecords.scopeRef }).from(memoryRecords)
+    .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), like(memoryRecords.scopeRef, "speed:consent:%")));
+  return rows.some((r) => normalizePhone(r.scopeRef.slice("speed:consent:".length)) === phone);
 }
 
 /**

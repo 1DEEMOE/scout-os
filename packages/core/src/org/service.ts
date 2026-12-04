@@ -175,7 +175,7 @@ export async function inviteMember(input: { actorUserId: string; orgId: string; 
           subject: `You've been invited to ${PRODUCT_NAME}`,
           text: `You've been invited to join an organization on ${PRODUCT_NAME} as ${role}.\n\nAccept the invitation: ${acceptUrl}\n\nThis link expires in 7 days. If you weren't expecting this, ignore it.`,
           html: brandEmailHtml(`You've been invited to join an organization on ${PRODUCT_NAME} as ${role}.\n\nAccept the invitation: ${acceptUrl}\n\nThis link expires in 7 days. If you weren't expecting this, ignore it.`),
-        })
+        }, { tx, tenantId: input.orgId })
         .then(
           () => true,
           (err) => {

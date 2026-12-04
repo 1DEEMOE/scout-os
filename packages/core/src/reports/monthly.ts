@@ -210,7 +210,7 @@ export async function releaseMonthlyReport(tx: Tx, tenantId: string, period: str
     subject: `${org?.name ?? "Workspace"} results for ${period}`,
     text: `The ${period} results are in the product. This email was sent because a person approved it.`,
     html: reportToHtml(report, org?.name ?? "Workspace"),
-  });
+  }, { tx, tenantId });
   await recordAudit(tx, {
     tenantId,
     actorType: "system",
