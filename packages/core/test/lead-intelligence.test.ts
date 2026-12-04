@@ -52,15 +52,36 @@ describe("three separate scores", () => {
   });
 });
 
+describe("warm needs known facts or verified intent", () => {
+  it("public-only evidence with thin fit data is nurture, not warm", () => {
+    const r = run({ icp: { dims: { serviceRelevance: 1, geography: 1 } }, signals: [sig("p", "storm_event", 1)] });
+    expect(r.classification).toBe("nurture");
+    expect(r.reasons.join(" ")).toMatch(/too little is known/);
+  });
+  it("the same public evidence with full fit data can be warm", () => {
+    expect(run({ signals: [sig("p", "permit", 1)] }).classification).toBe("warm");
+  });
+  it("verified intent can make a lead warm even when fit data is thin", () => {
+    expect(run({ icp: { dims: { serviceRelevance: 1, geography: 1 } }, signals: [sig("r", "reply", 1)] }).classification).toBe("warm");
+  });
+});
+
 describe("negative signals, exclusions, unknowns", () => {
-  it.each(["unsubscribe", "do_not_contact", "rejection", "closed_business", "duplicate", "disqualified", "invalid_contact"] as const)("%s makes it unqualified", (k) => {
+  it.each(["rejection", "closed_business", "disqualified"] as const)("lifecycle signal %s makes it unqualified", (k) => {
     const r = run({ signals: [sig("q", "quote_request", 0.2), sig("n", k, 0.1)] });
     expect(r.classification).toBe("unqualified");
   });
-  it("unsubscribe / DNC / invalid blocks automatic contact and zeroes contactability", () => {
-    const r = run({ signals: [sig("n", "unsubscribe", 1)] });
+  it.each(["unsubscribe", "do_not_contact", "invalid_contact"] as const)("suppression %s blocks contact independently of classification", (k) => {
+    const r = run({ signals: [sig("q", "quote_request", 0.2), sig("n", k, 0.1)] });
+    expect(r.suppression.blocked).toBe(true);
     expect(r.contactBlocked).toBe(true);
     expect(r.contactability).toBe(0);
+    expect(r.classification).toBe("hot"); // the lead is still real; it just must not be contacted
+    expect(r.nextAction).toMatch(/Do not contact/);
+  });
+  it("a suppression-list flag blocks contact without any signal", () => {
+    const r = run({ contact: { ...goodContact, blocked: true }, signals: [] });
+    expect(r.suppression).toEqual({ blocked: true, reasons: ["on a suppression list"] });
   });
   it("exclusion rule hit is unqualified whatever the score", () => {
     expect(run({ icp: { ...strongFit, excludedBy: ["individual consumers"] }, signals: [sig("s", "quote_request", 0.1)] }).classification).toBe("unqualified");
@@ -70,9 +91,37 @@ describe("negative signals, exclusions, unknowns", () => {
     expect(r.icpFit).toBeNull();
     expect(r.classification).toBe("new");
   });
-  it("unknown dimensions are skipped rather than counted as zero", () => {
-    const r = run({ icp: { dims: { industry: 1, size: null } }, signals: [] });
-    expect(r.icpFit).toBe(100);
+  it("missing information cannot inflate fit: one perfect dimension is not a perfect fit", () => {
+    const one = run({ icp: { dims: { industry: 1 } }, signals: [] });
+    const full = run({ icp: { dims: { industry: 1, serviceRelevance: 1, geography: 1, businessType: 1, size: 1, valuePotential: 1, historicalSimilarity: 1 } }, signals: [] });
+    expect(full.icpFit).toBe(100);
+    expect(one.icpFit!).toBeLessThan(60);
+    expect(one.dataCoverage).toBeLessThan(full.dataCoverage);
+  });
+  it("thin fit data cannot reach hot even with verified intent", () => {
+    const r = run({ icp: { dims: { industry: 1, geography: 1 } }, signals: [sig("q", "quote_request", 0.1)] });
+    expect(r.classification).not.toBe("hot");
+    expect(r.warnings.join(" ")).toMatch(/cannot reach hot/);
+  });
+  it("demo, duplicate and future signals are listed as excluded with a reason", () => {
+    const r = run({ signals: [{ ...sig("d", "quote_request", 0.1), demo: true }, sig("x", "reply", 1), sig("x", "reply", 1), sig("f", "reply", -2)] });
+    expect(r.excluded.map((e) => e.signalId).sort()).toEqual(["d", "f", "x"]);
+    expect(r.intent).toBeGreaterThan(0);
+    expect(r.contributions.map((c) => c.signalId)).toEqual(["x"]);
+  });
+  it("every contribution exposes timestamp, source, verification and factors", () => {
+    const c = run({ signals: [sig("v", "pricing_visit", 2, false)] }).contributions[0]!;
+    expect(c).toMatchObject({ signalId: "v", verified: false, source: "test source", reliabilityFactor: 0.4 });
+    expect(c.freshnessFactor).toBeGreaterThan(0);
+    expect(new Date(c.at).toISOString()).toBe(c.at);
+  });
+  it("priority rating always agrees with classification", () => {
+    for (const sigs of [[], [sig("q", "quote_request", 0.1)], [sig("p", "permit", 3)]]) {
+      const r = run({ signals: sigs });
+      const [lo, hi] = ({ hot: [8, 10], warm: [5, 7], nurture: [2, 4], new: [1, 4], unqualified: [1, 1] } as Record<string, [number, number]>)[r.classification]!;
+      expect(r.priority).toBeGreaterThanOrEqual(lo);
+      expect(r.priority).toBeLessThanOrEqual(hi);
+    }
   });
   it("poor fit is unqualified", () => {
     expect(run({ icp: { dims: { industry: 0.1, serviceRelevance: 0.1, geography: 0 } }, signals: [sig("s", "quote_request", 0.1)] }).classification).toBe("unqualified");

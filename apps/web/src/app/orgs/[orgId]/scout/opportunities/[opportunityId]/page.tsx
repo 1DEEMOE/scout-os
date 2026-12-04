@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
-import { AppError, getOpportunity, listMembers, planSummary } from "@wos/core";
+import { AppError, getOpportunity, listMembers, planSummary, type StoredIntelligence } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton, ActionForm } from "../../../../../actions";
 import { Badge, Card, inputCls, PageTitle, StateBadge, When } from "../../../../../ui";
 import { actorName, DemoBadge, ScoreTable, ScoutTabs, StageBadge, UpgradeNotice, Utc } from "../../parts";
 import { QualifyForm } from "../../forms";
+import { IntelligenceBreakdown } from "../../intelligence-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,11 @@ export default async function OpportunityPage({ params }: { params: Promise<{ or
       <ScoutTabs orgId={orgId} active="feed" role={org.role} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="flex flex-col gap-4">
+          {(e as unknown as { intelligence?: StoredIntelligence }).intelligence ? (
+            <Card title="Intelligence"><IntelligenceBreakdown i={(e as unknown as { intelligence: StoredIntelligence }).intelligence} /></Card>
+          ) : (
+            <Card title="Intelligence"><p className="text-sm text-muted">Not yet evaluated. Run a scan and this lead gets separate fit, intent and contactability scores with their evidence.</p></Card>
+          )}
           <Card title="Why Lead Finder picked this">
             <dl className="flex flex-col gap-3 text-sm">
               <div><dt className="text-muted">Why identified</dt><dd>{e.whyIdentified}</dd></div>
@@ -51,7 +57,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ or
               <div><dt className="text-muted">How sure</dt><dd>{e.confidenceBasis}</dd></div>
             </dl>
           </Card>
-          <Card title="Score"><ScoreTable score={o.score} breakdown={o.scoreBreakdown} /></Card>
+          <Card title="How this match was found"><p className="mb-2 text-sm text-muted">This older storm-proximity score only decides whether a lead is created. The fit, intent and contactability scores above decide how it is classified.</p><ScoreTable score={o.score} breakdown={o.scoreBreakdown} /></Card>
           <Card title={`Evidence (${e.evidence.length})`}>
             <ul className="divide-y divide-line text-sm">
               {e.evidence.map((ev) => (

@@ -1,5 +1,5 @@
 import { closePool } from "@wos/db";
-import { configureEngine, createAgent, createOrg, createTask, inviteMember, loadScoutDemo, MockLedger, mockTools, ModelRouter, operatorSetPlan, runTask, scoutTools, stopBoss, ToolRegistry, UnconfiguredProvider } from "@wos/core";
+import { addSuppression, configureEngine, createAgent, importProspects, reviewBusinessProfile, runEngineScan, saveBusinessProfile, saveEngineConfig, setFeatureFlag, uploadStormReports, createOrg, createTask, inviteMember, loadScoutDemo, MockLedger, mockTools, ModelRouter, operatorSetPlan, runTask, scoutTools, stopBoss, ToolRegistry, UnconfiguredProvider } from "@wos/core";
 import { getAuth } from "../src/server/auth";
 import { seedMorningBriefing } from "./briefing-seed";
 import { ownerQuery, resetDb } from "../../../packages/db/test/helpers";
@@ -54,6 +54,23 @@ await operatorSetPlan(scout.orgId, "scout_pro", "e2e seed");
 await loadScoutDemo({ actorUserId: userId, orgId: scout.orgId });
 // A real, generated morning briefing for the roofing org (Today leads with it).
 await seedMorningBriefing({ actorUserId: userId, orgId: scout.orgId, timezone: "America/Chicago" });
+// A third org: a REAL engine scan over synthetic inputs (no DEMO rows), so the Lead Finder shows
+// engine-produced intelligence. 30 prospects exercise pagination; one is suppressed.
+const intel = await createOrg({ actorUserId: userId, name: "E2E Intelligence (synthetic)" });
+await operatorSetPlan(intel.orgId, "scout_pro", "e2e seed");
+await setFeatureFlag({ actorUserId: userId, orgId: intel.orgId, flag: "lead_engine", enabled: true });
+await saveBusinessProfile({ actorUserId: userId, orgId: intel.orgId, profile: { vertical: "roofing", services: ["Roof inspection"], idealCustomer: "Homeowners", serviceArea: { states: [], counties: [{ state: "TX", county: "Dallas County" }], center: null }, settings: { radiusMiles: 10, lookbackDays: 30, minScore: 30 } } });
+await reviewBusinessProfile({ actorUserId: userId, orgId: intel.orgId });
+await saveEngineConfig({ actorUserId: userId, orgId: intel.orgId, packId: "roofing", enabledSources: ["storms"], seasonality: true });
+const day = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+await uploadStormReports({ actorUserId: userId, orgId: intel.orgId, reportDay: day, csv: "Time,Size,Location,County,State,Lat,Lon,Comments\n2105,175,2 W Richardson,Dallas,TX,32.95,-96.76,Golf ball size hail. (FWD)\n" });
+const rowsCsv = ["name,email,address,city,county,state,zip,lat,lon", ...Array.from({ length: 30 }, (_, n) => `Synthetic Lead ${String(n + 1).padStart(2, "0")},lead${n + 1}@example.test,${n + 1} Elm St,Richardson,Dallas,TX,75080,${(32.96 + n * 0.002).toFixed(4)},-96.74`)].join("\n");
+await importProspects({ actorUserId: userId, orgId: intel.orgId, csv: rowsCsv, label: "Synthetic list", usageRights: "Synthetic e2e data.", attest: true });
+await addSuppression({ actorUserId: userId, orgId: intel.orgId, email: "lead3@example.test", reason: "opt_out" });
+await runEngineScan({ actorUserId: userId, orgId: intel.orgId });
+// An empty org on Pro: the empty state with nothing invented.
+const empty = await createOrg({ actorUserId: userId, name: "E2E Empty Finder (synthetic)" });
+await operatorSetPlan(empty.orgId, "scout_pro", "e2e seed");
 await stopBoss();
 await closePool();
-console.log(JSON.stringify({ orgId, scoutOrgId: scout.orgId, emailTaskId: email.taskId, deleteTaskId: del.taskId, password: PASSWORD }));
+console.log(JSON.stringify({ orgId, scoutOrgId: scout.orgId, intelOrgId: intel.orgId, emptyOrgId: empty.orgId, emailTaskId: email.taskId, deleteTaskId: del.taskId, password: PASSWORD }));

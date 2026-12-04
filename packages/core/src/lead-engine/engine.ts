@@ -1,3 +1,4 @@
+import { evaluateMatch } from "./intelligence-wiring";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import {
@@ -183,7 +184,20 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
       const sameCounty = !s.county || normCounty(s.county) === normCounty(p.county);
       return s.state === p.state && sameCounty ? [{ s, d: null as number | null }] : [];
     });
-    if (!matches.length) continue;
+    if (!matches.length) {
+      // Stale evidence loses influence: re-evaluate an already-evaluated open lead with no signals in the window.
+      // History (explanation evidence, stage events) is kept; only the intelligence block is refreshed.
+      const prior = openByProspect.get(p.id);
+      if (prior) {
+        const [row] = await tx.select({ explanation: opportunities.explanation }).from(opportunities).where(eq(opportunities.id, prior.id));
+        const ex = (row?.explanation ?? {}) as Record<string, unknown>;
+        if (ex.intelligence) {
+          const intel = evaluateMatch(pack, { address: p.address, email: p.email, createdAt: p.createdAt, engaged: prior.stage !== "prospect", consentedEmail: !!p.email && permitted.has(p.email), suppressed: !!p.email && suppressed.has(p.email) }, [], cfg.radiusMiles, now);
+          await tx.update(opportunities).set({ explanation: { ...ex, intelligence: intel }, updatedAt: now }).where(eq(opportunities.id, prior.id));
+        }
+      }
+      continue;
+    }
     const engaged = (p.email ? permitted.has(p.email) : false) || (openByProspect.get(p.id)?.stage ?? "prospect") !== "prospect";
     const reliability = p.contactId ? ("crm_contact" as const) : p.lat !== null ? ("import_with_coordinates" as const) : ("import_county_only" as const);
     const scored = matches
@@ -238,6 +252,14 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
           ? "Follow up on your existing conversation. Sending still needs approval."
           : "Don't contact yet. There's no recorded permission. If they reach out, or you have an existing relationship, record it first.",
       confidenceBasis: `Heuristic score from fixed rules, not a probability. ${pack.limitations}`,
+      // Canonical intelligence block (see docs/plans/lead-intelligence-contract.md). Additive: older readers ignore it.
+      intelligence: evaluateMatch(
+        pack,
+        { address: p.address, email: p.email, createdAt: p.createdAt, engaged, consentedEmail: !!p.email && permitted.has(p.email), suppressed: !!p.email && suppressed.has(p.email) },
+        scored.map((m) => ({ id: m.s.id, kind: m.s.kind as string, eventAt: m.s.eventAt, demo: m.s.demo, source: sourceNameOf(m.s.id), magnitude: m.s.magnitude === null ? null : Number(m.s.magnitude), magnitudeUnit: m.s.magnitudeUnit, description: pack.describeSignal({ kind: m.s.kind, magnitude: m.s.magnitude === null ? null : Number(m.s.magnitude), magnitudeUnit: m.s.magnitudeUnit }), distanceMiles: m.d })),
+        cfg.radiusMiles,
+        now,
+      ),
     };
     const existing = openByProspect.get(p.id);
     if (existing) {
