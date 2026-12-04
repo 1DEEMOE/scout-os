@@ -41,6 +41,8 @@ describe("proposed 0049 review 5 (rolled back, never applied)", () => {
         ["forged marker + membership in a built-in role", ["CREATE ROLE wos_signal_worker NOLOGIN", MARK, "GRANT pg_read_all_data TO wos_signal_worker"], /member of other roles/],
         ["forged marker + per-role setting", ["CREATE ROLE wos_signal_worker NOLOGIN", MARK, "ALTER ROLE wos_signal_worker SET search_path = public"], /per-role configuration/],
         ["marked ingest role with LOGIN", ["CREATE ROLE wos_signal_ingest LOGIN", "COMMENT ON ROLE wos_signal_ingest IS 'created by migration 0049'"], /elevated attribute/],
+        ["forged marker + another role is a member of it (worker)", ["CREATE ROLE wos_signal_worker NOLOGIN", MARK, "CREATE ROLE t_member NOLOGIN IN ROLE wos_signal_worker"], /member roles that inherit its privileges/],
+        ["marked ingest role that another role is a member of", ["CREATE ROLE wos_signal_ingest NOLOGIN", "COMMENT ON ROLE wos_signal_ingest IS 'created by migration 0049'", "CREATE ROLE t_member NOLOGIN IN ROLE wos_signal_ingest"], /member roles that inherit its privileges/],
         ["marked ingest role with a membership", ["CREATE ROLE wos_signal_ingest NOLOGIN", "COMMENT ON ROLE wos_signal_ingest IS 'created by migration 0049'", "GRANT app_user TO wos_signal_ingest"], /member of other roles/],
       ];
       for (const [name, setup, re] of cases) expect(await attempt(c, setup), name).toMatch(re);
@@ -174,6 +176,49 @@ describe("proposed 0049 review 5 (rolled back, never applied)", () => {
       expect((await c.query("SELECT count(*)::int n FROM lead_signal_events_purge_log WHERE tenant_id = $1 AND reason = 'tenant_erasure'", [t1])).rows[0].n).toBe(before);
       expect(await count(foreign), "tenant erasure leaves other tenants alone").toBe(3);
       await c.query("SET CONSTRAINTS ALL IMMEDIATE"); // no dangling supersession reference anywhere
+    });
+  });
+
+  it("P0-1 rollback: with member roles attached in both directions, the down script drops both roles and leaves no membership", async () => {
+    await withTx(async (c) => {
+      for (const s of up) await c.query(s);
+      await c.query("CREATE ROLE t_login_w NOLOGIN IN ROLE wos_signal_worker");
+      await c.query("CREATE ROLE t_login_i NOLOGIN IN ROLE wos_signal_ingest");
+      const mem = "SELECT count(*)::int n FROM pg_auth_members m JOIN pg_roles r ON r.oid IN (m.roleid, m.member) WHERE r.rolname LIKE 'wos_signal_%'";
+      expect((await c.query(mem)).rows[0].n, "setup: memberships exist").toBe(2);
+      for (const s of down) await c.query(s);
+      expect((await c.query("SELECT count(*)::int n FROM pg_roles WHERE rolname LIKE 'wos_signal_%'")).rows[0].n).toBe(0);
+      expect((await c.query("SELECT count(*)::int n FROM pg_auth_members m WHERE NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.oid = m.roleid) OR NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.oid = m.member)")).rows[0].n, "no orphan membership rows").toBe(0);
+      expect((await c.query("SELECT count(*)::int n FROM pg_roles WHERE rolname IN ('t_login_w','t_login_i')")).rows[0].n, "the member logins themselves are left alone").toBe(2);
+      expect((await c.query("SELECT count(*)::int n FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname IN ('t_login_w','t_login_i')")).rows[0].n).toBe(0);
+      for (const s of up) await c.query(s); // and the migration re-applies cleanly afterwards
+      for (const s of down) await c.query(s);
+    });
+  });
+
+  it("P0-2: column-level-only grants (named role, PUBLIC, grant option and a passed-on grant) are removed and the catalogs prove it", async () => {
+    await withTx(async (c) => {
+      const L = "lead_signal_events_purge_log";
+      await c.query(LOG_DDL());
+      await c.query("CREATE ROLE t_x NOLOGIN; CREATE ROLE t_y NOLOGIN");
+      await c.query(`GRANT SELECT (reason), UPDATE (txid) ON ${L} TO app_user`);
+      await c.query(`GRANT SELECT (tenant_id) ON ${L} TO PUBLIC`);
+      await c.query(`GRANT UPDATE (reason) ON ${L} TO t_x WITH GRANT OPTION`);
+      await c.query("SET LOCAL ROLE t_x");
+      await c.query(`GRANT UPDATE (reason) ON ${L} TO t_y`); // passed on by the grant-option holder
+      await c.query("RESET ROLE");
+      const cols = `SELECT attname, attacl::text AS acl FROM pg_attribute WHERE attrelid = '${L}'::regclass AND attacl IS NOT NULL ORDER BY attname`;
+      const before = (await c.query(cols)).rows;
+      expect((await c.query(`SELECT relacl IS NULL AS no_table_acl FROM pg_class WHERE oid = '${L}'::regclass`)).rows[0].no_table_acl, "setup: NO table-level grant, column-level only").toBe(true);
+      expect(before.map((r) => r.attname)).toEqual(["reason", "tenant_id", "txid"]);
+      expect(before.find((r) => r.attname === "reason")!.acl).toMatch(/t_y=w\//);
+      expect(await attempt(c, [])).toBeUndefined();
+      const after = (await c.query(cols)).rows;
+      expect(after, "catalog: no column ACL entry left for anyone but the owner").toEqual([]);
+      expect((await c.query(nonOwnerAcl)).rows[0].n).toBe(0);
+      for (const [role, col, priv] of [["app_user", "reason", "SELECT"], ["app_user", "txid", "UPDATE"], ["t_x", "reason", "UPDATE"], ["t_y", "reason", "UPDATE"]] as const)
+        expect((await c.query("SELECT has_column_privilege($1, $2, $3, $4) p", [role, L, col, priv])).rows[0].p, `${role} ${priv}(${col})`).toBe(false);
+      expect((await c.query("SELECT has_column_privilege('public', $1, 'tenant_id', 'SELECT') p", [L])).rows[0].p, "PUBLIC SELECT(tenant_id)").toBe(false);
     });
   });
 });

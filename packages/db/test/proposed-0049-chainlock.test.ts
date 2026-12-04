@@ -129,6 +129,32 @@ describe("proposed 0049 chain locking (deterministic interleavings, disposable d
       await expect(orphan).rejects.toThrow(/superseded event not found/);
       expect((await state(ids)).length).toBe(0);
       expect((await setup.query("SELECT count(*)::int n FROM lead_signal_events WHERE tenant_id = $1 AND supersedes_event_id IS NOT NULL AND supersedes_event_id <> ALL (SELECT id FROM lead_signal_events WHERE tenant_id = $1)", [tenant])).rows[0].n, "no dangling supersession reference").toBe(0);
+
+      // 5. two supersession INSERTS extending the same chain: the second waits for the first, then hits the one-successor rule.
+      ids = await chain3();
+      const B2 = await open("wos_signal_ingest", tenant);
+      const b2p = await pid(B2);
+      await B.query("BEGIN"); await B.query(next("retraction", `C${n}d`), [tenant, ids[2]]);
+      const dup = B2.query(next("retraction", `C${n}e`), [tenant, ids[2]]); const s5 = pending(dup);
+      await blocked(b2p); expect(s5.done).toBe(false);
+      await B.query("COMMIT");
+      await expect(dup).rejects.toThrow(/duplicate key|supersedes_once/);
+      expect((await state(ids)).length).toBe(3);
+
+      // 6. the chain's ROOT is being purged while a link and an insert target other members: both wait on the same key (derived from
+      // the root, visible to them until the purge commits), then find nothing to change; nothing dangles.
+      ids = await chain3();
+      await owner.query("BEGIN"); await owner.query("SET LOCAL app.signal_purge_reason = 'subject_erasure'");
+      await owner.query("DELETE FROM lead_signal_events WHERE id = $1", [ids[0]]); // root: the whole chain goes
+      const bwp6 = await pid(Bw), bp6 = await pid(B);
+      const link6 = Bw.query(LINK, [p1, ids[2]]); const s6 = pending(link6);
+      const ins6 = B.query(next("retraction", `C${n}f`), [tenant, ids[2]]); const s6b = pending(ins6);
+      await blocked(bwp6); await blocked(bp6);
+      expect(s6.done || s6b.done).toBe(false);
+      await owner.query("COMMIT");
+      expect((await link6).rowCount, "link of a purged event changes nothing").toBe(0);
+      await expect(ins6).rejects.toThrow(/superseded event not found/);
+      expect((await state(ids)).length).toBe(0);
     } finally {
       for (const c of clients) await c.end().catch(() => undefined);
       await root.query(`DROP DATABASE IF EXISTS ${dbName}`);

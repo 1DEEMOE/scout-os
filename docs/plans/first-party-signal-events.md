@@ -19,6 +19,21 @@ The test `proposed-0049-contracts` audits exact grants via pg_attribute/relacl/p
 - **consent_context** is descriptive metadata, never authorization to contact. **lead_signal_text_clean** is a backstop, not PII detection; ingestion uses templates and opaque refs.
 - The durable evaluation ledger stays a separate follow-on proposal.
 
+## Review-6 additions
+- **Role membership** is checked in both directions (roles the signal role belongs to, and roles that belong to it). Consequence: a deployment that attached login principals to `wos_signal_*` must revoke those memberships before re-applying over kept roles. The down script drops both roles; PostgreSQL removes their memberships with them (tested: no orphan rows, the member logins survive).
+- **Purge-log column privileges** are revoked explicitly per column and grantee (PUBLIC, named roles, grant options via CASCADE), then table and column ACLs are verified owner-only. Evidence note: the previous SQL (table-level `REVOKE ALL` for every grantee found in either ACL) also removed a column-only grant in the PostgreSQL 16 test; the explicit column revoke is added for clarity and robustness, and the catalog assertions prove the result.
+- **Purge is tenant-scoped.** The DELETE policy is `tenant_id = app_current_tenant()` and FORCE RLS applies to the owner. Ordinary purges delete only the tenant named by `app.tenant_id`; with no tenant set nothing is visible or deletable. Tested with a real non-superuser login assuming the non-superuser, non-BYPASSRLS table owner.
+- **Tenant erasure is separate and reason-gated:** deleting the organization row (in that tenant's own context) cascades through the logging trigger (referential-integrity actions do not apply the owner's FORCE RLS). Reason `tenant_erasure` is accepted only for that cascade and the cascade accepts no other reason; a direct DELETE of events cannot use it. Intentionally privileged exception: the organization cascade itself.
+
+| Reason | Meaning |
+|---|---|
+| retention_expiry | An event is deleted only when every event of its supersession chain has expired; the newest governs. Per tenant. |
+| legal_hold_release | A hold ended: same eligibility as retention_expiry (only fully expired chains); nothing unexpired becomes deletable. Per tenant. |
+| subject_erasure | The event and its whole chain (one lead's evidence) are erased regardless of expiry. Per tenant. |
+| owner_correction | Same chain-as-a-unit deletion, for administrative correction. Per tenant. |
+| tenant_erasure | Organization delete cascades every event of the tenant; each event is logged. |
+Every deleted event is logged individually (same txid and reason; purged_by is the authenticated login, ran_as the role in effect).
+
 ## Purge actor model
 `app.signal_purge_actor` (user-settable) is NOT identity and is not trusted. The log records the authenticated DB principal (`session_user`, `current_user`), client address, backend pid, txid. "DB principal" = who connected; "initiating actor" (human/service request) must be recorded by the erasure executor in its own audit trail, keyed by txid. The purge reason is asserted, not authenticated.
 

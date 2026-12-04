@@ -66,6 +66,9 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = rr.oid) THEN
       RAISE EXCEPTION 'role % is a member of other roles (inherited privileges); refusing to adopt it', r;
     END IF;
+    IF EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid = rr.oid) THEN
+      RAISE EXCEPTION 'role % has member roles that inherit its privileges; refusing to adopt it (revoke the memberships, then re-apply)', r;
+    END IF;
   END LOOP;
 END $$;
 
@@ -170,7 +173,7 @@ CREATE UNIQUE INDEX lead_signal_events_supersedes_once ON lead_signal_events (te
 -- security configuration match; unexpected ACL entries are REVOKED (explicit policy) and the final state is verified for
 -- fresh and adopted tables alike. Policies, rewrite rules, inheritance, row security and foreign triggers are REFUSED.
 DO $$
-DECLARE shape text; g oid; gname text; l regclass;
+DECLARE shape text; g oid; gname text; l regclass; col record;
 BEGIN
   IF to_regclass('public.lead_signal_events_purge_log') IS NOT NULL THEN
     l := 'public.lead_signal_events_purge_log'::regclass;
@@ -203,13 +206,24 @@ BEGIN
     );
   END IF;
   l := 'public.lead_signal_events_purge_log'::regclass;
-  -- Policy for pre-existing grants: revoke every table- and column-level privilege held by anyone but the owner (PUBLIC included).
-  FOR g IN
-    SELECT DISTINCT grantee FROM (
-      SELECT (aclexplode(relacl)).grantee AS grantee FROM pg_class WHERE oid = l
-      UNION ALL SELECT (aclexplode(attacl)).grantee FROM pg_attribute WHERE attrelid = l AND attacl IS NOT NULL) x
-    WHERE grantee <> (SELECT relowner FROM pg_class WHERE oid = l)
+  -- Policy for pre-existing grants: revoke every column-level privilege (named per column and grantee) and every table-level
+  -- privilege held by anyone but the owner, PUBLIC included. ALL PRIVILEGES covers grant options; CASCADE removes grants that a
+  -- grant-option holder passed on. Column privileges are revoked EXPLICITLY, not left to the table-level statement.
+  FOR col IN
+    SELECT a.attname, (aclexplode(a.attacl)).grantee AS grantee FROM pg_attribute a
+      WHERE a.attrelid = l AND a.attacl IS NOT NULL
   LOOP
+    CONTINUE WHEN col.grantee = (SELECT relowner FROM pg_class WHERE oid = l);
+    IF col.grantee = 0 THEN
+      EXECUTE format('REVOKE ALL (%I) ON public.lead_signal_events_purge_log FROM PUBLIC CASCADE', col.attname);
+    ELSE
+      EXECUTE format('REVOKE ALL (%I) ON public.lead_signal_events_purge_log FROM %I CASCADE', col.attname, pg_get_userbyid(col.grantee));
+    END IF;
+  END LOOP;
+  FOR g IN
+    SELECT DISTINCT (aclexplode(relacl)).grantee FROM pg_class WHERE oid = l
+  LOOP
+    CONTINUE WHEN g = (SELECT relowner FROM pg_class WHERE oid = l);
     IF g = 0 THEN
       REVOKE ALL ON public.lead_signal_events_purge_log FROM PUBLIC CASCADE;
     ELSE
@@ -398,12 +412,23 @@ BEGIN
   IF why NOT IN ('retention_expiry', 'tenant_erasure', 'subject_erasure', 'legal_hold_release', 'owner_correction') THEN
     RAISE EXCEPTION 'unknown purge reason %', why USING ERRCODE = 'integrity_constraint_violation';
   END IF;
+  -- REASON GATING. 'tenant_erasure' is valid only for the organization cascade (a nested delete that is not a chain expansion);
+  -- a direct delete of events cannot use it, and the cascade cannot use any other reason. Chain expansion (set by
+  -- lead_signal_events_purge_rest) inherits the ordinary reason of the top-level statement.
+  IF pg_trigger_depth() <= 1 THEN
+    IF why = 'tenant_erasure' THEN
+      RAISE EXCEPTION 'reason tenant_erasure is only valid when an organization is erased' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+  ELSIF coalesce(current_setting('app.signal_chain_expansion', true), '') <> 'on' AND why <> 'tenant_erasure' THEN
+    RAISE EXCEPTION 'erasing an organization requires reason tenant_erasure' USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
   -- CHAIN SEMANTICS: a supersession chain describes one lead's evolving evidence, so it is retained and purged AS A UNIT.
-  --   * retention_expiry: an expired event is skipped (the delete returns no row, nothing is logged) until EVERY event in its
-  --     chain has expired, so the newest event's retention governs the chain.
-  --   * every other reason (subject/tenant erasure, legal-hold release, owner correction): deleting any event also deletes the
-  --     rest of its chain in the same transaction (AFTER trigger lead_signal_events_purge_rest); every deleted row is logged
-  --     individually (same txid, same reason), so the audit trail names every erased event.
+  --   * retention_expiry and legal_hold_release (a hold ends, so only EXPIRED records become deletable): an event is skipped (the
+  --     delete returns no row, nothing is logged) until EVERY event in its chain has expired; the newest event governs the chain.
+  --   * subject_erasure and owner_correction: deleting any event also deletes the rest of its chain in the same transaction
+  --     (AFTER trigger lead_signal_events_purge_rest), expired or not; the chain is one lead's evidence. 
+  --   * tenant_erasure: the organization cascade removes every event of the tenant.
+  --   Every deleted row is logged individually (same txid, same reason), so the audit trail names every erased event.
   --   The supersedes foreign key is DEFERRED so a chain can be removed in any order. Nested deletes (the chain expansion itself
   --   and the organization cascade) never expand again: a cascade already removes every event of the tenant.
   IF pg_trigger_depth() <= 1 THEN
@@ -413,7 +438,7 @@ BEGIN
       SELECT e.id, e.supersedes_event_id FROM lead_signal_events e JOIN anc u ON e.tenant_id = OLD.tenant_id AND e.id = u.supersedes_event_id
     ) SELECT id INTO root FROM anc WHERE supersedes_event_id IS NULL;
     PERFORM pg_advisory_xact_lock(hashtextextended('lead_signal_chain:' || OLD.tenant_id::text || ':' || coalesce(root, OLD.id)::text, 0));
-    IF why = 'retention_expiry' THEN
+    IF why IN ('retention_expiry', 'legal_hold_release') THEN
       WITH RECURSIVE down AS (
         SELECT id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND id = coalesce(root, OLD.id)
         UNION ALL
@@ -436,6 +461,7 @@ CREATE TRIGGER lead_signal_events_no_truncate BEFORE TRUNCATE ON lead_signal_eve
 CREATE FUNCTION lead_signal_events_purge_rest() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   IF pg_trigger_depth() <= 1 THEN
+    PERFORM set_config('app.signal_chain_expansion', 'on', true);
     DELETE FROM lead_signal_events e WHERE e.tenant_id = OLD.tenant_id AND e.id IN (
       WITH RECURSIVE anc AS (
         SELECT id, supersedes_event_id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND id = OLD.supersedes_event_id
@@ -446,6 +472,7 @@ BEGIN
         UNION ALL
         SELECT x.id FROM lead_signal_events x JOIN down d ON x.tenant_id = OLD.tenant_id AND x.supersedes_event_id = d.id
       ) SELECT id FROM anc UNION SELECT id FROM down);
+    PERFORM set_config('app.signal_chain_expansion', 'off', true);
   END IF;
   RETURN NULL;
 END $$;
@@ -469,8 +496,11 @@ CREATE POLICY lead_signal_events_insert_trusted ON lead_signal_events FOR INSERT
   WITH CHECK (tenant_id = app_current_tenant());
 CREATE POLICY lead_signal_events_update_worker ON lead_signal_events FOR UPDATE TO wos_signal_worker
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
--- DELETE: for the owner's erasure/retention path and ON DELETE CASCADE from organizations. No app role holds DELETE.
-CREATE POLICY lead_signal_events_purge ON lead_signal_events FOR DELETE USING (true);
+-- DELETE: tenant-scoped, and FORCE ROW LEVEL SECURITY applies to the owner too. Ordinary purges (retention, subject erasure, legal-hold
+-- release, owner correction) therefore see and delete only the tenant named by app.tenant_id; a cross-tenant delete removes nothing.
+-- Tenant erasure is a SEPARATE mechanism: deleting the organization row cascades (referential-integrity actions run without the
+-- owner's FORCE RLS) and is accepted only with reason 'tenant_erasure' (see lead_signal_events_no_delete). No app role holds DELETE.
+CREATE POLICY lead_signal_events_purge ON lead_signal_events FOR DELETE USING (tenant_id = app_current_tenant());
 
 REVOKE ALL ON lead_signal_events FROM PUBLIC;
 GRANT SELECT ON lead_signal_events TO app_user, wos_signal_ingest, wos_signal_worker;
