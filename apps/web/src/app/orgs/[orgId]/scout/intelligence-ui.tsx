@@ -1,0 +1,87 @@
+import type { Classification, Contribution, Excluded, StoredIntelligence } from "@wos/core";
+import { Utc } from "./parts";
+
+export const CLASS_LABEL: Record<Classification, string> = { hot: "Hot", warm: "Warm", nurture: "Nurture", new: "New", unqualified: "Unqualified" };
+const CLASS_STYLE: Record<Classification, string> = {
+  hot: "bg-danger/15 text-danger border-danger/40",
+  warm: "bg-warn/15 text-warn border-warn/40",
+  nurture: "bg-accent/10 text-accent border-accent/30",
+  new: "bg-line/40 text-muted border-line",
+  unqualified: "bg-line/20 text-muted border-line",
+};
+export const CLASS_HELP: Record<Classification, string> = {
+  hot: "Strong fit and recent, verified intent.",
+  warm: "Good fit and some relevant activity, short of hot evidence.",
+  nurture: "Relevant, but no meaningful current intent.",
+  new: "Awaiting enough information to evaluate.",
+  unqualified: "Fails a fit or lifecycle rule.",
+};
+
+export function ClassBadge({ c }: { c: Classification }) {
+  return <span title={CLASS_HELP[c]} className={`inline-flex items-center rounded border px-2 py-0.5 text-sm font-medium ${CLASS_STYLE[c]}`}>{CLASS_LABEL[c]}</span>;
+}
+
+/** The four scores, each labelled. Click-through to the lead for the breakdown. */
+export function ScoreChips({ i, nowrap }: { i: StoredIntelligence | null; nowrap?: boolean }) {
+  if (!i) return <span className="text-sm text-muted">Not yet evaluated. Run a scan.</span>;
+  const chip = (label: string, v: number | null, title: string) => (
+    <span key={label} title={title} className="inline-flex shrink-0 flex-col items-start rounded border border-line px-2 py-1 leading-tight">
+      <span className="text-xs uppercase tracking-wide text-muted">{label}</span>
+      <span className="font-semibold tabular-nums">{v === null ? "—" : Math.round(v)}</span>
+    </span>
+  );
+  return (
+    <div className={`flex gap-1.5 ${nowrap ? "flex-nowrap" : "flex-wrap"}`}>
+      {chip("Fit", i.icpFit, "ICP fit: how closely the lead matches what you sell, from the facts we know. Unknown details lower trust, never raise the score.")}
+      {chip("Intent", i.intent, "Intent: recent evidence of a possible need. Public records are capped; only your own verified records can make it high.")}
+      {chip("Contact", i.contactability, "Contactability: how reliably you could reach them. It is not permission to contact.")}
+      {chip("Overall", i.opportunity, "Overall opportunity: fit 40%, intent 45%, contactability 15% by default.")}
+    </div>
+  );
+}
+
+export function PriorityBadge({ n }: { n: number }) {
+  return <span title="1-10 prioritisation rating. A prioritisation aid, not a probability of closing." className="tabular-nums text-sm"><span className="font-semibold">{n}</span><span className="text-muted">/10</span></span>;
+}
+
+export function latestSignal(i: StoredIntelligence | null): Contribution | null {
+  if (!i || i.contributions.length === 0) return null;
+  return [...i.contributions].sort((a, b) => +new Date(b.at) - +new Date(a.at))[0]!;
+}
+
+/** Full, human-readable breakdown of how each number was reached. */
+export function IntelligenceBreakdown({ i }: { i: StoredIntelligence }) {
+  const timeline = [...i.contributions].sort((a, b) => +new Date(b.at) - +new Date(a.at));
+  return (
+    <div className="flex flex-col gap-5 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <ClassBadge c={i.classification} /> <PriorityBadge n={i.priority} />
+        <span className="text-muted">Evidence confidence: <strong className="text-ink">{i.confidence}</strong></span>
+        <span className="text-muted">Data coverage: <strong className="text-ink">{i.dataCoverage}%</strong></span>
+      </div>
+      <ScoreChips i={i} />
+      <div><h4 className="mb-1 font-medium">Why this classification</h4><ul className="list-disc pl-5 text-muted">{i.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>
+      {i.warnings.length > 0 && <div><h4 className="mb-1 font-medium">Cautions</h4><ul className="list-disc pl-5 text-muted">{i.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>}
+      <div>
+        <h4 className="mb-1 font-medium">Intent evidence timeline ({timeline.length})</h4>
+        {timeline.length === 0 ? <p className="text-muted">No counted signals in the current window, so intent is 0.</p> : (
+          <ol className="flex flex-col gap-2">
+            {timeline.map((c) => (
+              <li key={c.signalId} className="border-l-2 border-line pl-3">
+                <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{c.kind.replace(/_/g, " ")}</span><span className="tabular-nums">+{c.points}</span>{!c.verified && <span className="rounded border border-warn/40 px-1.5 text-xs text-warn">unverified, discounted</span>}</div>
+                <div className="text-xs text-muted"><Utc date={c.at} /> · {c.source} · base weight {c.baseWeight} × freshness {c.freshnessFactor} × reliability {c.reliabilityFactor}</div>
+                <div className="text-muted">{c.why}</div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      {i.excluded.length > 0 && <ExcludedList items={i.excluded} />}
+      <div><h4 className="mb-1 font-medium">Recommended next action</h4><p>{i.nextAction}</p></div>
+      <p className="text-xs text-muted">Heuristic scores from fixed rules, evaluated {new Date(i.evaluatedAt).toISOString().slice(0, 10)}. They prioritise attention; they are not a probability of closing.</p>
+    </div>
+  );
+}
+function ExcludedList({ items }: { items: Excluded[] }) {
+  return <div><h4 className="mb-1 font-medium">Signals not counted ({items.length})</h4><ul className="list-disc pl-5 text-muted">{items.map((e) => <li key={e.signalId + e.reason}>{e.kind.replace(/_/g, " ")}: {e.reason}</li>)}</ul></div>;
+}

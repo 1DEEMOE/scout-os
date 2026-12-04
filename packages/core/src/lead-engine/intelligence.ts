@@ -38,19 +38,26 @@ export const SIGNAL_KINDS = {
   new_registration: { group: "public", weight: 0.3, durability: 3 },
   hiring: { group: "public", weight: 0.2, durability: 2 },
   announcement: { group: "public", weight: 0.2, durability: 2 },
-  // negative, terminal
+  storm_event: { group: "public", weight: 0.5, durability: 3 },
+  area_indicator: { group: "public", weight: 0.35, durability: 3 },
+  // first-party history
+  past_customer: { group: "engagement", weight: 0.5, durability: 6 },
+  // negative: lifecycle (rejection, closed, disqualified) or suppression (unsubscribe, DNC, invalid contact)
   unsubscribe: { group: "negative", weight: 1, durability: 1 },
   do_not_contact: { group: "negative", weight: 1, durability: 1 },
   invalid_contact: { group: "negative", weight: 1, durability: 1 },
   rejection: { group: "negative", weight: 1, durability: 1 },
   closed_business: { group: "negative", weight: 1, durability: 1 },
-  duplicate: { group: "negative", weight: 1, durability: 1 },
   disqualified: { group: "negative", weight: 1, durability: 1 },
 } as const satisfies Record<string, { group: SignalGroup; weight: number; durability: number }>;
 export type SignalKind = keyof typeof SIGNAL_KINDS;
+/** Signals that can count as CURRENT, verified intent. Public records and historical customer status cannot. */
+export const isIntentEvidence = (k: SignalKind) => SIGNAL_KINDS[k].group !== "public" && SIGNAL_KINDS[k].group !== "negative" && k !== "past_customer";
 
 export interface IntentSignal {
   id: string;
+  /** Demonstration data never contributes to a score. */
+  demo?: boolean;
   kind: SignalKind;
   at: Date;
   /** Where the evidence came from, e.g. "web form", "city permit feed". Required for traceability. */
@@ -88,7 +95,13 @@ export const DEFAULT_CONFIG: IntelligenceConfig = {
   publicIntentCap: 45,
   minIcp: 20,
 };
-export const withConfig = (o: Partial<IntelligenceConfig>): IntelligenceConfig => ({ ...DEFAULT_CONFIG, ...o, weights: { ...DEFAULT_CONFIG.weights, ...o.weights }, thresholds: { ...DEFAULT_CONFIG.thresholds, ...o.thresholds } });
+export function withConfig(o: Partial<IntelligenceConfig>): IntelligenceConfig {
+  const c = { ...DEFAULT_CONFIG, ...o, weights: { ...DEFAULT_CONFIG.weights, ...o.weights }, thresholds: { ...DEFAULT_CONFIG.thresholds, ...o.thresholds } };
+  const w = Object.values(c.weights);
+  if (w.some((n) => !Number.isFinite(n) || n < 0) || w.reduce((a, b) => a + b, 0) <= 0) throw new Error("Score weights must be non-negative numbers that add up to more than 0.");
+  if (!c.decay.length) throw new Error("The freshness decay table needs at least one tier.");
+  return c;
+}
 
 /** ICP fit dimensions, each 0..1, or null when unknown. Unknown is not counted as a match or a miss. */
 export interface IcpInput {
@@ -111,7 +124,11 @@ export interface ContactInput {
 
 export type Classification = "hot" | "warm" | "nurture" | "unqualified" | "new";
 export type Confidence = "high" | "medium" | "low";
-export interface Contribution { signalId: string; kind: SignalKind; verified: boolean; points: number; why: string }
+export interface Contribution {
+  signalId: string; kind: SignalKind; verified: boolean; points: number; why: string;
+  at: string; source: string; baseWeight: number; freshnessFactor: number; reliabilityFactor: number;
+}
+export interface Excluded { signalId: string; kind: SignalKind; reason: string }
 export interface Intelligence {
   icpFit: number | null;
   intent: number;
@@ -120,24 +137,40 @@ export interface Intelligence {
   confidence: Confidence;
   classification: Classification;
   contributions: Contribution[];
+  excluded: Excluded[];
+  /** 0-100: how much of the fit and contact information is actually known. */
+  dataCoverage: number;
+  /** 1-10 prioritisation indicator, always consistent with the classification. */
+  priority: number;
+  nextAction: string;
   reasons: string[];
   warnings: string[];
   /** True when outreach must not happen automatically (suppressed or no consent). Scoring never grants permission. */
   contactBlocked: boolean;
+  /** Suppression is independent of score and classification. */
+  suppression: { blocked: boolean; reasons: string[] };
 }
 
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export function decayFactor(ageDays: number, kind: SignalKind, cfg: IntelligenceConfig): number {
-  const dur = cfg.durabilityOverrides[kind] ?? SIGNAL_KINDS[kind].durability;
+  const dur = Math.max(0.01, cfg.durabilityOverrides[kind] ?? SIGNAL_KINDS[kind].durability);
   const eff = Math.max(0, ageDays) / dur;
+  if (!cfg.decay.length) return 0;
   return (cfg.decay.find((t) => eff <= t.maxDays) ?? cfg.decay[cfg.decay.length - 1]!).factor;
 }
 
+const ICP_BASE_WEIGHTS: Record<string, number> = { industry: 25, serviceRelevance: 20, geography: 20, businessType: 10, size: 10, valuePotential: 10, historicalSimilarity: 5 };
+/** Share (0..1) of fit weight that is actually known. Unknown information lowers trust, never raises the score. */
+export function icpCoverage(i: IcpInput): number {
+  const w = { ...ICP_BASE_WEIGHTS, ...i.weights };
+  const total = Object.values(w).reduce<number>((a, b) => a + (b ?? 0), 0);
+  const known = Object.entries(i.dims).reduce((a, [k, v]) => a + (v === null || v === undefined ? 0 : (w as Record<string, number>)[k] ?? 0), 0);
+  return total ? Math.min(1, known / total) : 0;
+}
 export function icpFitScore(i: IcpInput): number | null {
-  const base: Record<string, number> = { industry: 25, serviceRelevance: 20, geography: 20, businessType: 10, size: 10, valuePotential: 10, historicalSimilarity: 5 };
-  const w = { ...base, ...i.weights };
+  const w = { ...ICP_BASE_WEIGHTS, ...i.weights };
   let num = 0, den = 0;
   for (const [k, v] of Object.entries(i.dims)) {
     if (v === null || v === undefined) continue;
@@ -145,7 +178,8 @@ export function icpFitScore(i: IcpInput): number | null {
     den += w[k] ?? 0;
   }
   if (den === 0) return null; // nothing known: not evaluated, so classification is "new"
-  return r1((num / den) * 100);
+  // shrink by coverage: knowing only one favourable dimension must not look like a perfect fit
+  return r1((num / den) * 100 * (0.4 + 0.6 * icpCoverage(i)));
 }
 
 export function contactabilityScore(c: ContactInput): number {
@@ -163,68 +197,100 @@ export function contactabilityScore(c: ContactInput): number {
   return clamp(s);
 }
 
-export function intentScore(signals: IntentSignal[], now: Date, cfg: IntelligenceConfig = DEFAULT_CONFIG): { score: number; contributions: Contribution[]; verifiedActive: boolean } {
+export function intentScore(signals: IntentSignal[], now: Date, cfg: IntelligenceConfig = DEFAULT_CONFIG): { score: number; contributions: Contribution[]; excluded: Excluded[]; verifiedActive: boolean } {
   const contributions: Contribution[] = [];
+  const excluded: Excluded[] = [];
   const seen = new Set<string>();
-  for (const s of signals) {
+  // Sort first so the result never depends on input order (including which duplicate is kept).
+  const ordered = [...signals].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : +(a.at instanceof Date ? a.at : 0) - +(b.at instanceof Date ? b.at : 0)));
+  for (const s of ordered) {
     const spec = SIGNAL_KINDS[s.kind];
-    if (spec.group === "negative" || seen.has(s.id)) continue;
+    if (spec.group === "negative") continue;
+    if (seen.has(s.id)) { excluded.push({ signalId: s.id, kind: s.kind, reason: "Duplicate of a signal already counted" }); continue; }
     seen.add(s.id);
+    if (s.demo) { excluded.push({ signalId: s.id, kind: s.kind, reason: "Demonstration data never counts toward a score" }); continue; }
+    if (!(s.at instanceof Date) || Number.isNaN(s.at.getTime())) { excluded.push({ signalId: s.id, kind: s.kind, reason: "Invalid date, so not counted" }); continue; }
     const age = (now.getTime() - s.at.getTime()) / 86_400_000;
-    if (age < 0) continue; // future-dated evidence is ignored, never trusted
+    if (age < 0) { excluded.push({ signalId: s.id, kind: s.kind, reason: "Dated in the future, so not trusted" }); continue; }
     const reliability = s.verified ? 1 : 0.4;
     const f = decayFactor(age, s.kind, cfg);
     const p = spec.weight * f * reliability;
-    contributions.push({ signalId: s.id, kind: s.kind, verified: s.verified, points: r1(p * 100), why: `${s.kind.replace(/_/g, " ")} (${s.source}), ${Math.floor(age)}d ago${s.verified ? "" : ", unverified"}: ${s.evidence}` });
+    contributions.push({ signalId: s.id, kind: s.kind, verified: s.verified, points: r1(p * 100), at: s.at.toISOString(), source: s.source, baseWeight: spec.weight, freshnessFactor: f, reliabilityFactor: reliability, why: `${s.kind.replace(/_/g, " ")} (${s.source}), ${Math.floor(age)}d ago${s.verified ? "" : ", unverified"}: ${s.evidence}` });
   }
-  // noisy-or so repeated evidence helps but with diminishing returns and a hard ceiling of 100
-  let miss = 1;
-  let publicMiss = 1;
+  // Noisy-or per class of evidence, then combined. Public evidence is capped BEFORE combining, so it can never
+  // lift a lead on its own, and adding one weak private signal cannot remove the cap on the public part.
+  let pubMiss = 1, privMiss = 1;
   for (const c of contributions) {
-    miss *= 1 - c.points / 100;
-    if (SIGNAL_KINDS[c.kind].group === "public") publicMiss *= 1 - c.points / 100;
+    if (SIGNAL_KINDS[c.kind].group === "public") pubMiss *= 1 - c.points / 100; else privMiss *= 1 - c.points / 100;
   }
-  let score = (1 - miss) * 100;
-  const onlyPublic = contributions.length > 0 && contributions.every((c) => SIGNAL_KINDS[c.kind].group === "public");
-  if (onlyPublic) score = Math.min(score, cfg.publicIntentCap, (1 - publicMiss) * 100);
-  const verifiedActive = contributions.some((c) => c.verified && SIGNAL_KINDS[c.kind].group !== "public" && c.points >= 25);
-  return { score: r1(clamp(score)), contributions: contributions.sort((a, b) => b.points - a.points), verifiedActive };
+  const pub = Math.min(1 - pubMiss, cfg.publicIntentCap / 100);
+  const score = (1 - (1 - pub) * privMiss) * 100;
+  const verifiedActive = contributions.some((c) => c.verified && isIntentEvidence(c.kind) && c.points >= 25);
+  return { score: r1(clamp(score)), contributions: contributions.sort((a, b) => b.points - a.points || (a.signalId < b.signalId ? -1 : 1)), excluded, verifiedActive };
+}
+
+const SUPPRESSING = ["unsubscribe", "do_not_contact", "invalid_contact"] as const;
+const LIFECYCLE_NEGATIVE = ["rejection", "closed_business", "disqualified"] as const;
+/** Priority range allowed for each classification so rating and classification never disagree. */
+const PRIORITY_RANGE: Record<Classification, [number, number]> = { hot: [8, 10], warm: [5, 7], nurture: [2, 4], new: [1, 4], unqualified: [1, 1] };
+export function priorityRating(classification: Classification, opportunity: number): number {
+  const [lo, hi] = PRIORITY_RANGE[classification];
+  return Math.max(lo, Math.min(hi, Math.round(clamp(opportunity) / 10)));
+}
+function dataCoverageOf(icp: IcpInput, c: ContactInput): number {
+  const contactKnown = [c.emailVerified, c.phoneVerified, c.hasWebsite, c.hasAddress, c.consent, c.dataAgeDays].filter((v) => v !== undefined && v !== null).length;
+  return Math.round(((icpCoverage(icp) + contactKnown / 6) / 2) * 100);
 }
 
 export function evaluateLead(input: { icp: IcpInput; signals: IntentSignal[]; contact: ContactInput; now: Date; config?: IntelligenceConfig }): Intelligence {
   const cfg = input.config ?? DEFAULT_CONFIG;
   const negatives = input.signals.filter((s) => SIGNAL_KINDS[s.kind].group === "negative");
-  const suppressed = negatives.some((s) => ["unsubscribe", "do_not_contact", "invalid_contact"].includes(s.kind));
-  const contactBlocked = suppressed || !!input.contact.blocked;
+  const lifecycle = negatives.filter((s) => (LIFECYCLE_NEGATIVE as readonly string[]).includes(s.kind));
+  const suppressReasons = [...new Set([...negatives.filter((s) => (SUPPRESSING as readonly string[]).includes(s.kind)).map((s) => s.kind.replace(/_/g, " ")), ...(input.contact.blocked ? ["on a suppression list"] : [])])];
+  const contactBlocked = suppressReasons.length > 0;
   const icpFit = icpFitScore(input.icp);
-  const { score: intent, contributions, verifiedActive } = intentScore(input.signals, input.now, cfg);
+  const fitCoverage = icpCoverage(input.icp);
+  const { score: intent, contributions, excluded, verifiedActive } = intentScore(input.signals, input.now, cfg);
   const contactability = contactabilityScore({ ...input.contact, blocked: contactBlocked });
+  const dataCoverage = dataCoverageOf(input.icp, input.contact);
   const warnings: string[] = [];
   const reasons: string[] = [];
 
   const verifiedCount = contributions.filter((c) => c.verified).length;
-  const freshBest = contributions[0]?.points ?? 0;
-  const confidence: Confidence = verifiedActive && verifiedCount >= 1 && freshBest >= 40 ? "high" : contributions.length > 0 && (verifiedCount >= 1 || contributions.length >= 2) ? "medium" : "low";
+  const freshBest = contributions.filter((c) => c.verified && isIntentEvidence(c.kind)).reduce((m, c) => Math.max(m, c.points), 0);
+  const confidence: Confidence = verifiedActive && verifiedCount >= 1 && freshBest >= 40 && fitCoverage >= 0.5 ? "high" : contributions.length > 0 && (verifiedCount >= 1 || contributions.length >= 2) ? "medium" : "low";
 
   const w = cfg.weights;
   const wsum = w.icp + w.intent + w.contactability;
+  if (!(wsum > 0)) throw new Error("Score weights must add up to more than 0.");
   const opportunity = r1(((icpFit ?? 0) * w.icp + intent * w.intent + contactability * w.contactability) / wsum);
 
   let classification: Classification;
-  if (negatives.length > 0) { classification = "unqualified"; reasons.push(`Negative signal: ${negatives.map((n) => n.kind.replace(/_/g, " ")).join(", ")}`); }
+  if (lifecycle.length > 0) { classification = "unqualified"; reasons.push(`Lifecycle: ${lifecycle.map((n) => n.kind.replace(/_/g, " ")).join(", ")}`); }
   else if ((input.icp.excludedBy?.length ?? 0) > 0) { classification = "unqualified"; reasons.push(`Excluded by: ${input.icp.excludedBy!.join(", ")}`); }
   else if (icpFit === null) { classification = "new"; reasons.push("Not enough information to evaluate fit yet"); warnings.push("Missing fit information"); }
   else if (icpFit < cfg.minIcp) { classification = "unqualified"; reasons.push(`Fit ${icpFit}/100 is below the minimum of ${cfg.minIcp}`); }
-  else if (icpFit >= cfg.thresholds.hotIcp && intent >= cfg.thresholds.hotIntent && verifiedActive && confidence !== "low") { classification = "hot"; reasons.push("Strong fit and recent, verified intent"); }
-  else if (icpFit >= cfg.thresholds.warmIcp && intent >= cfg.thresholds.warmIntent) { classification = "warm"; reasons.push("Good fit with some relevant activity, short of hot evidence"); }
-  else { classification = "nurture"; reasons.push(intent < cfg.thresholds.warmIntent ? "Relevant prospect without meaningful current intent" : "Activity present but fit is below warm threshold"); }
+  else if (icpFit >= cfg.thresholds.hotIcp && intent >= cfg.thresholds.hotIntent && verifiedActive && confidence === "high") { classification = "hot"; reasons.push("Strong fit and recent, verified intent"); }
+  else if (icpFit >= cfg.thresholds.warmIcp && intent >= cfg.thresholds.warmIntent && (fitCoverage >= 0.5 || verifiedActive)) { classification = "warm"; reasons.push("Good fit with some relevant activity, short of hot evidence"); }
+  else { classification = "nurture"; reasons.push(intent < cfg.thresholds.warmIntent ? "Relevant prospect without meaningful current intent" : fitCoverage < 0.5 && !verifiedActive ? "Public activity nearby, but too little is known about this lead to call it warm" : "Activity present but fit is below warm threshold"); }
 
   if (icpFit !== null && icpFit >= cfg.thresholds.hotIcp && !verifiedActive && classification !== "unqualified") reasons.push("High fit alone never makes a lead hot: no verified recent intent");
-  if (contactBlocked) warnings.push("Do not contact automatically: suppressed or no valid channel");
+  if (fitCoverage < 0.5 && classification !== "unqualified" && classification !== "new") warnings.push(`Fit rests on only ${Math.round(fitCoverage * 100)}% of the information; it cannot reach hot until more is known`);
+  if (contactBlocked) warnings.push(`Do not contact: ${suppressReasons.join(", ")}`);
   else if (!(input.contact.consent?.email || input.contact.consent?.sms || input.contact.consent?.call) && classification !== "unqualified") warnings.push("No recorded consent: public contact details are not permission to market");
   if (!input.contact.emailVerified && !input.contact.phoneVerified) warnings.push("No verified contact channel");
   if (input.contact.dataAgeDays !== null && input.contact.dataAgeDays !== undefined && input.contact.dataAgeDays > 365) warnings.push("Contact data is over a year old");
   for (const c of contributions.slice(0, 3)) reasons.push(c.why);
 
-  return { icpFit, intent, contactability, opportunity, confidence, classification, contributions, reasons, warnings, contactBlocked };
+  const hasConsent = !!(input.contact.consent?.email || input.contact.consent?.sms || input.contact.consent?.call);
+  const priority = priorityRating(classification, opportunity);
+  const nextAction =
+    classification === "unqualified" ? "No action. It fails your fit or lifecycle rules."
+    : contactBlocked ? "Do not contact. Review the lead only if the suppression is lifted by the person."
+    : classification === "hot" ? (hasConsent ? "Review today and, with the required approval, follow up while the evidence is fresh." : "Review today. Do not contact until permission is recorded (or they have reached out); sending still needs approval.")
+    : classification === "warm" ? "Add to your follow-up list and confirm the details that would make it a fit. Contact only where you have permission."
+    : classification === "new" ? "Add the missing business details so it can be evaluated."
+    : "Keep listed and watch for a new signal. Nurture only where you have permission.";
+
+  return { icpFit, intent, contactability, opportunity, confidence, classification, contributions, excluded, dataCoverage, priority, nextAction, reasons, warnings, contactBlocked, suppression: { blocked: contactBlocked, reasons: suppressReasons } };
 }
