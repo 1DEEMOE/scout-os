@@ -146,3 +146,12 @@ export function ScoutTabs({ orgId, active, role }: { orgId: string; active: "fee
     </nav>
   );
 }
+
+const TEMP_STYLE = { hot: "bg-danger/15 text-danger border-danger/40", warm: "bg-warn/15 text-warn border-warn/40", cold: "bg-line/40 text-muted border-line" } as const;
+export function TemperatureBadge({ t }: { t: { rating: number; band: "hot" | "warm" | "cold"; label: string; reasons: string[]; nextAction: string } }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-sm ${TEMP_STYLE[t.band]}`} title={`${t.reasons.join("\n")}\n\nNext: ${t.nextAction}\n(Prioritisation aid, not a probability of closing.)`}>
+      <span className="font-semibold tabular-nums">{t.rating}/10</span> {t.label}
+    </span>
+  );
+}

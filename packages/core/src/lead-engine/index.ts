@@ -7,3 +7,4 @@ export * from "./custom-packs";
 export * from "./caps";
 export * from "./outreach";
 export * from "./report";
+export * from "./temperature";

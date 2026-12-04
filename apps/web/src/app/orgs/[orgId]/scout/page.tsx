@@ -1,16 +1,16 @@
-import { getBusinessProfile, listOpportunities, listSignals, planSummary } from "@wos/core";
+import { getBusinessProfile, leadTemperature, listOpportunities, listSignals, planSummary } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
 import { Card, Empty, PageTitle, When } from "../../../ui";
-import { DemoBadge, ScoreCell, ScoutTabs, StageBadge, STAGE_LABEL, UpgradeNotice } from "./parts";
+import { DemoBadge, ScoreCell, ScoutTabs, StageBadge, STAGE_LABEL, TemperatureBadge, UpgradeNotice } from "./parts";
 
 export const dynamic = "force-dynamic";
 
 const STAGES = ["prospect", "engaged", "qualified", "opportunity", "disqualified"] as const;
 
-export default async function ScoutPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ stage?: string }> }) {
+export default async function ScoutPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ stage?: string; temp?: string }> }) {
   const { orgId } = await params;
-  const { stage } = await searchParams;
+  const { stage, temp } = await searchParams;
   const { userId, isManager, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
   const title = <PageTitle sub="Possible jobs from your own records and public storm reports. Every score is explained. Lead Finder never contacts anyone.">Lead Finder</PageTitle>;
@@ -22,7 +22,14 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
     listOpportunities({ actorUserId: userId, orgId, limit: 500 }),
     listSignals({ actorUserId: userId, orgId, limit: 1 }),
   ]);
-  const rows = filter ? all.filter((o) => o.stage === filter) : all.filter((o) => o.stage !== "disqualified");
+  const rated = all.map((o) => ({ o, t: leadTemperature({ score: o.score, breakdown: o.scoreBreakdown as Record<string, unknown>, stage: o.stage }) }));
+  const tempOf = new Map(rated.map((x) => [x.o.id, x.t]));
+  const tempFilter = temp === "hot" || temp === "warm" || temp === "cold" ? temp : undefined;
+  const open = filter ? all.filter((o) => o.stage === filter) : all.filter((o) => o.stage !== "disqualified");
+  const rows = open
+    .filter((o) => !tempFilter || tempOf.get(o.id)!.band === tempFilter)
+    .sort((a, b) => tempOf.get(b.id)!.rating - tempOf.get(a.id)!.rating || b.score - a.score);
+  const bandCount = (b: string) => open.filter((o) => tempOf.get(o.id)!.band === b).length;
   const count = (s: string) => all.filter((o) => o.stage === s).length;
   const oppLimit = plan.plan.limits["scout.opportunities"];
   const ready = profile?.status === "reviewed";
@@ -37,6 +44,14 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
           <a className="underline" href={`/orgs/${orgId}/scout/setup`}>Go to setup</a>
         </div>
       )}
+      <div className="mb-3 grid grid-cols-3 gap-3">
+        {(["hot", "warm", "cold"] as const).map((b) => (
+          <a key={b} href={tempFilter === b ? "?" : `?temp=${b}${filter ? `&stage=${filter}` : ""}`} className={`rounded-md border p-4 hover:bg-line/30 ${tempFilter === b ? "border-accent" : "border-line"}`}>
+            <div className="text-2xl font-semibold tabular-nums">{bandCount(b)}</div>
+            <div className="text-sm text-muted">{b === "hot" ? "Hot (8-10)" : b === "warm" ? "Warm (5-7)" : "Cold (1-4), listed"}</div>
+          </a>
+        ))}
+      </div>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(["prospect", "engaged", "qualified", "opportunity"] as const).map((s) => (
           <a key={s} href={`?stage=${s}`} className={`rounded-md border p-5 hover:bg-line/30 ${filter === s ? "border-accent" : "border-line"}`}>
@@ -75,7 +90,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
                       <a className="font-medium underline" href={`/orgs/${orgId}/scout/opportunities/${o.id}`}>{o.prospect.name}</a>
                       <div className="text-sm text-muted">{[o.prospect.city, o.prospect.state].filter(Boolean).join(", ")}</div>
                     </div>
-                    <div className="w-24 shrink-0"><ScoreCell score={o.score} breakdown={o.scoreBreakdown} /></div>
+                    <div className="w-24 shrink-0 space-y-1"><TemperatureBadge t={tempOf.get(o.id)!} /><ScoreCell score={o.score} breakdown={o.scoreBreakdown} /></div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2"><StageBadge stage={o.stage} /> {o.demo && <DemoBadge />}</div>
                   {ev && <p className="text-sm text-muted">{ev.description}, {ev.distanceMiles === null ? "same county" : `${ev.distanceMiles} mi`}</p>}
@@ -89,6 +104,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
                 <tr>
                   <th className="py-3 pr-4 font-normal">Who</th>
                   <th className="py-3 pr-4 font-normal">Stage</th>
+                  <th className="py-3 pr-4 font-normal">Temperature</th>
                   <th className="py-3 pr-4 font-normal">Heuristic score</th>
                   <th className="py-3 pr-4 font-normal">Closest report</th>
                   <th className="py-2 font-normal">Updated</th>
@@ -105,6 +121,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
                         <div className="text-sm text-muted">{[o.prospect.city, o.prospect.county && `${o.prospect.county} Co.`, o.prospect.state].filter(Boolean).join(", ")}</div>
                       </td>
                       <td className="py-3 pr-4"><StageBadge stage={o.stage} /></td>
+                      <td className="py-3 pr-4"><TemperatureBadge t={tempOf.get(o.id)!} /></td>
                       <td className="w-36 py-3 pr-4"><ScoreCell score={o.score} breakdown={o.scoreBreakdown} /></td>
                       <td className="py-3 pr-4">
                         {ev ? <>{ev.description}, {ev.distanceMiles === null ? "same county" : `${ev.distanceMiles} mi`}<div className="text-sm text-muted">{ev.place}</div></> : <span className="text-muted">—</span>}
