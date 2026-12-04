@@ -144,6 +144,15 @@ END $$;
 CREATE TRIGGER lead_signal_events_no_delete BEFORE DELETE ON lead_signal_events FOR EACH ROW EXECUTE FUNCTION lead_signal_events_no_delete();
 CREATE TRIGGER lead_signal_events_no_truncate BEFORE TRUNCATE ON lead_signal_events FOR EACH STATEMENT EXECUTE FUNCTION lead_signal_events_no_delete();
 
+-- ENABLE ALWAYS: the guards also fire when a superuser sets session_replication_role = replica, which would
+-- otherwise silently skip ordinary triggers. A table owner can still ALTER TABLE ... DISABLE TRIGGER; that is a
+-- DDL act by the owner credential, which the app never holds (see TRUST BOUNDARY) and which pgaudit/DDL logging
+-- should record. The database cannot make its own owner powerless.
+ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_guard;
+ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_supersede_check;
+ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_no_delete;
+ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_no_truncate;
+
 ALTER TABLE lead_signal_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lead_signal_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY lead_signal_events_tenant ON lead_signal_events
