@@ -22,6 +22,13 @@
 --   allowlisted schema (see lead_signal_consent_context_valid). evidence_ref is an opaque reference (provider SID, or a
 --   SHA-256 of a message id), never an address; evidence_summary is rejected if it contains an email address or a phone
 --   number pattern, and the ingestion code builds it from templates, never from message text.
+-- CONSENT: consent_context is DESCRIPTIVE METADATA about what the source recorded, validated only for shape and allowed
+--   values. It is NOT a consent ledger and never authorizes contact: a valid object (even scope 'marketing_email') does not mean
+--   anyone may be messaged. Channel authorization, opt-outs and contact eligibility live in their own enforceable logic.
+-- TEXT FILTER: lead_signal_text_clean is a best-effort backstop, not PII detection (unusual separators or partial numbers can
+--   pass). Ingestion must build summaries from fixed templates and evidence_ref from opaque identifiers; never message bodies.
+-- CHAINS: a supersession chain is locked per chain (advisory lock on its oldest event) by every writer of the chain (link,
+--   supersede, purge), is linked or unlinked as a whole, and is retained/purged as a unit (see lead_signal_events_no_delete).
 -- PURGE: deletes are owner-only and need SET LOCAL app.signal_purge_reason (a fixed list of codes). The accountable
 --   identity is the AUTHENTICATED database principal (session_user), recorded with the connection details in the
 --   append-only lead_signal_events_purge_log. The reason is an asserted intent, not an authenticated fact. Run each
@@ -35,10 +42,12 @@ SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
 DO $$
-DECLARE r text;
+DECLARE r text; rr pg_roles%ROWTYPE;
 BEGIN
   FOREACH r IN ARRAY ARRAY['wos_signal_ingest', 'wos_signal_worker'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      -- A comment is only a claim of ownership. An existing role is adopted only if it is ALSO in exactly the state this
+      -- migration would have created: marker present AND (validated below) no elevated attribute, membership or setting.
       IF coalesce(shobj_description((SELECT oid FROM pg_roles WHERE rolname = r), 'pg_authid'), '') <> 'created by migration 0049' THEN
         RAISE EXCEPTION 'role % already exists and was not created by 0049; refusing to adopt it', r;
       END IF;
@@ -46,10 +55,20 @@ BEGIN
       EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS', r);
       EXECUTE format('COMMENT ON ROLE %I IS %L', r, 'created by migration 0049');
     END IF;
+    -- Validate the final state of BOTH fresh and adopted roles.
+    SELECT * INTO rr FROM pg_roles WHERE rolname = r;
+    IF rr.rolcanlogin OR rr.rolsuper OR rr.rolcreatedb OR rr.rolcreaterole OR rr.rolreplication OR rr.rolbypassrls THEN
+      RAISE EXCEPTION 'role % carries an elevated attribute (login/superuser/createdb/createrole/replication/bypassrls); refusing to adopt it', r;
+    END IF;
+    IF rr.rolconfig IS NOT NULL OR EXISTS (SELECT 1 FROM pg_db_role_setting WHERE setrole = rr.oid) THEN
+      RAISE EXCEPTION 'role % has per-role configuration settings; refusing to adopt it', r;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = rr.oid) THEN
+      RAISE EXCEPTION 'role % is a member of other roles (inherited privileges); refusing to adopt it', r;
+    END IF;
   END LOOP;
 END $$;
 
--- consent_context allowlist: fixed keys, enumerated values, no free text, so no contact data can be stored in it.
 CREATE FUNCTION lead_signal_consent_context_valid(c jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   SELECT jsonb_typeof(c) = 'object'
     AND NOT EXISTS (SELECT 1 FROM jsonb_object_keys(c) k WHERE k NOT IN ('scope', 'basis', 'channel', 'recorded_at', 'revoked', 'policy_version'))
@@ -110,7 +129,8 @@ CREATE TABLE lead_signal_events (
   UNIQUE (tenant_id, source_system, source_ref, external_event_id),
   UNIQUE (tenant_id, source_system, source_ref, idempotency_key),
   FOREIGN KEY (tenant_id, prospect_id) REFERENCES prospects (tenant_id, id) ON DELETE SET NULL (prospect_id),
-  FOREIGN KEY (tenant_id, supersedes_event_id) REFERENCES lead_signal_events (tenant_id, id),
+  -- DEFERRED so a whole supersession chain can be purged as one unit (see lead_signal_events_no_delete); the insert trigger still validates the target immediately.
+  FOREIGN KEY (tenant_id, supersedes_event_id) REFERENCES lead_signal_events (tenant_id, id) DEFERRABLE INITIALLY DEFERRED,
   CHECK ((verification_status = 'verified') = (verified_at IS NOT NULL)),
   CHECK (verification_status = 'verified' OR verification_method = 'tenant_form_token'),
   CHECK (occurred_at <= received_at + interval '5 minutes'),
@@ -146,17 +166,27 @@ CREATE INDEX lead_signal_events_pending_idx ON lead_signal_events (tenant_id, re
 CREATE INDEX lead_signal_events_unmatched_idx ON lead_signal_events (tenant_id, contact_key_hmac, contact_key_version) WHERE prospect_id IS NULL AND contact_key_hmac IS NOT NULL;
 CREATE UNIQUE INDEX lead_signal_events_supersedes_once ON lead_signal_events (tenant_id, supersedes_event_id) WHERE supersedes_event_id IS NOT NULL;
 
--- Purge log. A table that already exists (kept by an earlier rollback) is accepted only if its shape and owner match.
+-- Purge log. A table that already exists (kept by an earlier rollback) is adopted only if its shape, owner, constraints AND
+-- security configuration match; unexpected ACL entries are REVOKED (explicit policy) and the final state is verified for
+-- fresh and adopted tables alike. Policies, rewrite rules, inheritance, row security and foreign triggers are REFUSED.
 DO $$
-DECLARE shape text;
+DECLARE shape text; g oid; gname text; l regclass;
 BEGIN
   IF to_regclass('public.lead_signal_events_purge_log') IS NOT NULL THEN
+    l := 'public.lead_signal_events_purge_log'::regclass;
     SELECT string_agg(attname || ':' || format_type(atttypid, atttypmod), ',' ORDER BY attnum) INTO shape
-      FROM pg_attribute WHERE attrelid = 'public.lead_signal_events_purge_log'::regclass AND attnum > 0 AND NOT attisdropped;
+      FROM pg_attribute WHERE attrelid = l AND attnum > 0 AND NOT attisdropped;
     IF shape IS DISTINCT FROM 'id:bigint,tenant_id:uuid,event_id:uuid,purged_by:text,ran_as:text,client_addr:inet,backend_pid:integer,txid:bigint,reason:text,purged_at:timestamp with time zone'
-       OR (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'public.lead_signal_events_purge_log'::regclass) <> current_user
-       OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.lead_signal_events_purge_log'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%tenant_erasure%') THEN
+       OR (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = l) <> current_user
+       OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = l AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%tenant_erasure%') THEN
       RAISE EXCEPTION 'lead_signal_events_purge_log already exists with an incompatible shape, owner or constraints; refusing to adopt it';
+    END IF;
+    IF (SELECT relkind <> 'r' OR relispartition OR relhassubclass OR relrowsecurity OR relforcerowsecurity OR relhasrules FROM pg_class WHERE oid = l)
+       OR EXISTS (SELECT 1 FROM pg_inherits WHERE inhrelid = l OR inhparent = l)
+       OR EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = l)
+       OR EXISTS (SELECT 1 FROM pg_rewrite WHERE ev_class = l)
+       OR EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = l AND NOT tgisinternal AND tgname NOT IN ('lead_signal_purge_log_guard_row', 'lead_signal_purge_log_guard_stmt')) THEN
+      RAISE EXCEPTION 'lead_signal_events_purge_log already exists with policies, rules, inheritance, row security or foreign triggers; refusing to adopt it';
     END IF;
   ELSE
     CREATE TABLE public.lead_signal_events_purge_log (
@@ -172,8 +202,30 @@ BEGIN
       purged_at   timestamptz NOT NULL DEFAULT clock_timestamp()
     );
   END IF;
+  l := 'public.lead_signal_events_purge_log'::regclass;
+  -- Policy for pre-existing grants: revoke every table- and column-level privilege held by anyone but the owner (PUBLIC included).
+  FOR g IN
+    SELECT DISTINCT grantee FROM (
+      SELECT (aclexplode(relacl)).grantee AS grantee FROM pg_class WHERE oid = l
+      UNION ALL SELECT (aclexplode(attacl)).grantee FROM pg_attribute WHERE attrelid = l AND attacl IS NOT NULL) x
+    WHERE grantee <> (SELECT relowner FROM pg_class WHERE oid = l)
+  LOOP
+    IF g = 0 THEN
+      REVOKE ALL ON public.lead_signal_events_purge_log FROM PUBLIC CASCADE;
+    ELSE
+      gname := pg_get_userbyid(g);
+      EXECUTE format('REVOKE ALL ON public.lead_signal_events_purge_log FROM %I CASCADE', gname);
+    END IF;
+  END LOOP;
+  -- Verify the resulting state (fresh or adopted): nobody but the owner holds any privilege on the table or its columns.
+  IF EXISTS (
+    SELECT 1 FROM (
+      SELECT (aclexplode(relacl)).grantee AS grantee FROM pg_class WHERE oid = l
+      UNION ALL SELECT (aclexplode(attacl)).grantee FROM pg_attribute WHERE attrelid = l AND attacl IS NOT NULL) x
+    WHERE grantee <> (SELECT relowner FROM pg_class WHERE oid = l)) THEN
+    RAISE EXCEPTION 'lead_signal_events_purge_log still carries privileges for a non-owner after revocation';
+  END IF;
 END $$;
-REVOKE ALL ON lead_signal_events_purge_log FROM PUBLIC;
 CREATE OR REPLACE FUNCTION lead_signal_purge_log_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   RAISE EXCEPTION 'lead_signal_events_purge_log is append-only' USING ERRCODE = 'insufficient_privilege';
@@ -187,9 +239,20 @@ ALTER TABLE lead_signal_events_purge_log ENABLE ALWAYS TRIGGER lead_signal_purge
 
 -- INSERT: a superseding event inherits its target's lead; a chain is never partially linked.
 CREATE FUNCTION lead_signal_events_insert_check() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
-DECLARE t lead_signal_events%ROWTYPE;
+DECLARE t lead_signal_events%ROWTYPE; root uuid;
 BEGIN
   IF NEW.supersedes_event_id IS NOT NULL THEN
+    -- Serialize with every other writer of this chain (late linking, other supersessions, purge): one advisory lock per chain,
+    -- keyed on the chain's oldest event (ancestry is immutable, so the key is stable). Taken BEFORE the target is read, so the
+    -- read below sees any association committed by a transaction that held the lock first.
+    WITH RECURSIVE up AS (
+      SELECT id, supersedes_event_id FROM lead_signal_events WHERE tenant_id = NEW.tenant_id AND id = NEW.supersedes_event_id
+      UNION ALL
+      SELECT e.id, e.supersedes_event_id FROM lead_signal_events e JOIN up u ON e.tenant_id = NEW.tenant_id AND e.id = u.supersedes_event_id
+    ) SELECT id INTO root FROM up WHERE supersedes_event_id IS NULL;
+    IF root IS NOT NULL THEN
+      PERFORM pg_advisory_xact_lock(hashtextextended('lead_signal_chain:' || NEW.tenant_id::text || ':' || root::text, 0));
+    END IF;
     SELECT * INTO t FROM lead_signal_events WHERE tenant_id = NEW.tenant_id AND id = NEW.supersedes_event_id;
     IF NOT FOUND THEN RAISE EXCEPTION 'superseded event not found in this tenant' USING ERRCODE = 'foreign_key_violation'; END IF;
     IF t.kind = 'retraction' THEN RAISE EXCEPTION 'a retraction cannot be superseded' USING ERRCODE = 'integrity_constraint_violation'; END IF;
@@ -215,7 +278,7 @@ CREATE TRIGGER lead_signal_events_insert_check BEFORE INSERT ON lead_signal_even
 -- and a late link propagates atomically through the whole supersession chain (or the whole update is rejected).
 CREATE FUNCTION lead_signal_events_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE
-  chain uuid[]; n_other int; n_upd int;
+  chain uuid[]; n_other int; n_upd int; root uuid;
   v_transition boolean := NEW.processing_status = 'processed' AND OLD.processing_status <> 'processed';
   v_late boolean := false;
 BEGIN
@@ -252,6 +315,17 @@ BEGIN
         RAISE EXCEPTION 'a nested lead association may only be a supersession propagation' USING ERRCODE = 'integrity_constraint_violation';
       END IF;
       -- the whole supersession chain this event belongs to (both directions)
+      IF pg_trigger_depth() <= 1 THEN
+        -- Chain lock (same key as insert_check and purge). The chain, its members' links and conflicts are all read AFTER the
+        -- lock is held, so competing associations and competing supersession inserts are serialized, not raced. Two writers
+        -- that already hold different chain rows can still deadlock; PostgreSQL aborts one (SQLSTATE 40P01) and nothing commits.
+        WITH RECURSIVE anc AS (
+          SELECT id, supersedes_event_id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND id = OLD.id
+          UNION ALL
+          SELECT e.id, e.supersedes_event_id FROM lead_signal_events e JOIN anc u ON e.tenant_id = OLD.tenant_id AND e.id = u.supersedes_event_id
+        ) SELECT id INTO root FROM anc WHERE supersedes_event_id IS NULL;
+        PERFORM pg_advisory_xact_lock(hashtextextended('lead_signal_chain:' || OLD.tenant_id::text || ':' || coalesce(root, OLD.id)::text, 0));
+      END IF;
       WITH RECURSIVE up AS (
         SELECT id, supersedes_event_id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND id = OLD.id
         UNION ALL
@@ -314,7 +388,7 @@ CREATE TRIGGER lead_signal_events_guard BEFORE UPDATE ON lead_signal_events FOR 
 
 -- DELETE/TRUNCATE: owner path only, validated reason, always logged against the AUTHENTICATED principal. Never truncate.
 CREATE FUNCTION lead_signal_events_no_delete() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
-DECLARE why text := nullif(current_setting('app.signal_purge_reason', true), '');
+DECLARE why text := nullif(current_setting('app.signal_purge_reason', true), ''); root uuid; chain uuid[];
 BEGIN
   IF TG_OP = 'TRUNCATE' THEN RAISE EXCEPTION 'lead_signal_events cannot be truncated' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF current_user <> (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'lead_signal_events'::regclass) THEN
@@ -324,6 +398,32 @@ BEGIN
   IF why NOT IN ('retention_expiry', 'tenant_erasure', 'subject_erasure', 'legal_hold_release', 'owner_correction') THEN
     RAISE EXCEPTION 'unknown purge reason %', why USING ERRCODE = 'integrity_constraint_violation';
   END IF;
+  -- CHAIN SEMANTICS: a supersession chain describes one lead's evolving evidence, so it is retained and purged AS A UNIT.
+  --   * retention_expiry: an expired event is skipped (the delete returns no row, nothing is logged) until EVERY event in its
+  --     chain has expired, so the newest event's retention governs the chain.
+  --   * every other reason (subject/tenant erasure, legal-hold release, owner correction): deleting any event also deletes the
+  --     rest of its chain in the same transaction (AFTER trigger lead_signal_events_purge_rest); every deleted row is logged
+  --     individually (same txid, same reason), so the audit trail names every erased event.
+  --   The supersedes foreign key is DEFERRED so a chain can be removed in any order. Nested deletes (the chain expansion itself
+  --   and the organization cascade) never expand again: a cascade already removes every event of the tenant.
+  IF pg_trigger_depth() <= 1 THEN
+    WITH RECURSIVE anc AS (
+      SELECT id, supersedes_event_id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND id = OLD.id
+      UNION ALL
+      SELECT e.id, e.supersedes_event_id FROM lead_signal_events e JOIN anc u ON e.tenant_id = OLD.tenant_id AND e.id = u.supersedes_event_id
+    ) SELECT id INTO root FROM anc WHERE supersedes_event_id IS NULL;
+    PERFORM pg_advisory_xact_lock(hashtextextended('lead_signal_chain:' || OLD.tenant_id::text || ':' || coalesce(root, OLD.id)::text, 0));
+    IF why = 'retention_expiry' THEN
+      WITH RECURSIVE down AS (
+        SELECT id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND id = coalesce(root, OLD.id)
+        UNION ALL
+        SELECT e.id FROM lead_signal_events e JOIN down d ON e.tenant_id = OLD.tenant_id AND e.supersedes_event_id = d.id
+      ) SELECT array_agg(id) INTO chain FROM down;
+      IF EXISTS (SELECT 1 FROM lead_signal_events e WHERE e.tenant_id = OLD.tenant_id AND e.id = ANY (chain) AND e.retention_until > now()) THEN
+        RETURN NULL;
+      END IF;
+    END IF;
+  END IF;
   INSERT INTO lead_signal_events_purge_log (tenant_id, event_id, purged_by, ran_as, client_addr, backend_pid, txid, reason)
     VALUES (OLD.tenant_id, OLD.id, session_user, current_user, inet_client_addr(), pg_backend_pid(), txid_current(), why);
   RETURN OLD;
@@ -331,12 +431,33 @@ END $$;
 CREATE TRIGGER lead_signal_events_no_delete BEFORE DELETE ON lead_signal_events FOR EACH ROW EXECUTE FUNCTION lead_signal_events_no_delete();
 CREATE TRIGGER lead_signal_events_no_truncate BEFORE TRUNCATE ON lead_signal_events FOR EACH STATEMENT EXECUTE FUNCTION lead_signal_events_no_delete();
 
+-- AFTER the statement's own rows are processed (a BEFORE trigger must not delete rows its own command is still scanning),
+-- remove whatever is left of the deleted event's supersession chain. Each removal fires the logging trigger above.
+CREATE FUNCTION lead_signal_events_purge_rest() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF pg_trigger_depth() <= 1 THEN
+    DELETE FROM lead_signal_events e WHERE e.tenant_id = OLD.tenant_id AND e.id IN (
+      WITH RECURSIVE anc AS (
+        SELECT id, supersedes_event_id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND id = OLD.supersedes_event_id
+        UNION ALL
+        SELECT x.id, x.supersedes_event_id FROM lead_signal_events x JOIN anc u ON x.tenant_id = OLD.tenant_id AND x.id = u.supersedes_event_id
+      ), down AS (
+        SELECT id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND supersedes_event_id = OLD.id
+        UNION ALL
+        SELECT x.id FROM lead_signal_events x JOIN down d ON x.tenant_id = OLD.tenant_id AND x.supersedes_event_id = d.id
+      ) SELECT id FROM anc UNION SELECT id FROM down);
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER lead_signal_events_purge_rest AFTER DELETE ON lead_signal_events FOR EACH ROW EXECUTE FUNCTION lead_signal_events_purge_rest();
+
 -- ENABLE ALWAYS: guards also fire under session_replication_role = replica. A table owner can still ALTER TABLE ...
 -- DISABLE TRIGGER; that needs the owner credential, which the app never holds. DDL audit logging should record it.
 ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_insert_check;
 ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_guard;
 ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_no_delete;
 ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_no_truncate;
+ALTER TABLE lead_signal_events ENABLE ALWAYS TRIGGER lead_signal_events_purge_rest;
 
 ALTER TABLE lead_signal_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lead_signal_events FORCE ROW LEVEL SECURITY;

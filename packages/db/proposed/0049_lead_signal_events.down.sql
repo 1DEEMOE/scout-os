@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS lead_signal_events;
 DROP FUNCTION IF EXISTS lead_signal_events_guard();
 DROP FUNCTION IF EXISTS lead_signal_events_insert_check();
 DROP FUNCTION IF EXISTS lead_signal_events_no_delete();
+DROP FUNCTION IF EXISTS lead_signal_events_purge_rest();
 DROP FUNCTION IF EXISTS lead_signal_consent_context_valid(jsonb);
 DROP FUNCTION IF EXISTS lead_signal_text_clean(text);
 DO $$

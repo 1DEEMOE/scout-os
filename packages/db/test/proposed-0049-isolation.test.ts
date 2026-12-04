@@ -233,15 +233,19 @@ describe("proposed 0049 lead_signal_events (rolled back, never applied)", () => 
       await expectPg(c, "DELETE FROM lead_signal_events WHERE id = $1", [fid], /requires SET LOCAL app.signal_purge_reason/);
       await c.query("SET LOCAL app.signal_purge_reason = 'because I felt like it'");
       await expectPg(c, "DELETE FROM lead_signal_events WHERE id = $1", [fid], /unknown purge reason/); // free text is refused
+      await c.query("SET CONSTRAINTS ALL IMMEDIATE"); // flush deferred supersession checks so the TRUNCATE guard itself is what answers
       await expectPg(c, "TRUNCATE lead_signal_events", [], /cannot be truncated/);
       await c.query("SET LOCAL app.signal_purge_reason = 'retention_expiry'");
+      expect((await c.query("DELETE FROM lead_signal_events WHERE id = $1", [fid])).rowCount).toBe(0); // not expired (default 730 days): skipped, not logged
+      expect((await c.query("SELECT count(*)::int n FROM lead_signal_events_purge_log WHERE event_id = $1", [fid])).rows[0]!.n).toBe(0);
+      await c.query("SET LOCAL app.signal_purge_reason = 'subject_erasure'");
       await c.query("DELETE FROM lead_signal_events WHERE id = $1", [fid]);
       // identity spoofing: a session setting naming some other actor changes nothing; the AUTHENTICATED session_user is what is logged
       await c.query("SET LOCAL app.signal_purge_actor = 'someone-else'");
       await c.query("SET LOCAL app.signal_purge_by = 'someone-else'");
       const su = (await c.query("SELECT session_user u")).rows[0]!.u as string;
       const log = await c.query("SELECT purged_by, ran_as, reason, backend_pid > 0 AS pid, txid > 0 AS tx FROM lead_signal_events_purge_log WHERE event_id = $1", [fid]);
-      expect(log.rows).toEqual([{ purged_by: su, ran_as: su, reason: "retention_expiry", pid: true, tx: true }]);
+      expect(log.rows).toEqual([{ purged_by: su, ran_as: su, reason: "subject_erasure", pid: true, tx: true }]);
       expect(JSON.stringify(log.rows)).not.toContain("someone-else");
       await expectPg(c, "UPDATE lead_signal_events_purge_log SET reason = 'owner_correction'", [], /append-only/);
       await expectPg(c, "DELETE FROM lead_signal_events_purge_log", [], /append-only/);
@@ -266,7 +270,7 @@ describe("proposed 0049 lead_signal_events (rolled back, never applied)", () => 
       expect((await c.query("SELECT count(*)::int n FROM pg_roles WHERE rolname IN ('wos_signal_ingest','wos_signal_worker')")).rows[0]!.n).toBe(0);
       expect((await c.query("SELECT to_regclass('lead_signal_events_purge_log') AS t")).rows[0]!.t).not.toBeNull();
       await expectPg(c, "DELETE FROM lead_signal_events_purge_log", [], /append-only/); // the kept log is still protected after rollback
-      for (const fn of ["lead_signal_events_guard()", "lead_signal_events_insert_check()", "lead_signal_events_no_delete()", "lead_signal_consent_context_valid(jsonb)", "lead_signal_text_clean(text)"]) {
+      for (const fn of ["lead_signal_events_guard()", "lead_signal_events_insert_check()", "lead_signal_events_no_delete()", "lead_signal_events_purge_rest()", "lead_signal_consent_context_valid(jsonb)", "lead_signal_text_clean(text)"]) {
         expect((await c.query("SELECT to_regprocedure($1) AS f", [fn])).rows[0]!.f, `${fn} leaked`).toBeNull();
       }
       const acl = await c.query("SELECT (SELECT count(*) FROM pg_attribute WHERE attrelid = 'opportunities'::regclass AND attacl::text LIKE '%wos_signal%') AS cols, (SELECT count(*) FROM pg_class WHERE relname = 'opportunities' AND relacl::text LIKE '%wos_signal%') AS tbl, (SELECT count(*) FROM pg_proc WHERE proname = 'app_current_tenant' AND proacl::text LIKE '%wos_signal%') AS fn");

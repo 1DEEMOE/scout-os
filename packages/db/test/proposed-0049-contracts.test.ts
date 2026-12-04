@@ -191,6 +191,7 @@ describe("proposed 0049 contracts (rolled back)", () => {
       await run(c, { tenant_id: t, kind: "contact_form", occurred_at: NOW, source_system: "web_form", source_ref: "", external_event_id: "rep1", idempotency_key: "rep1", evidence_ref: "f", evidence_summary: "Form", contact_channel: "web" });
       await c.query("SET LOCAL session_replication_role = replica");
       await expectPg(c, "UPDATE lead_signal_events SET evidence_summary = 'rewritten' WHERE tenant_id = $1", [t], /append-only/);
+      await c.query("SET CONSTRAINTS ALL IMMEDIATE"); // flush deferred supersession checks so the TRUNCATE guard itself is what answers
       await expectPg(c, "TRUNCATE lead_signal_events", [], /cannot be truncated/);
       await expectPg(c, "DELETE FROM lead_signal_events WHERE tenant_id = $1", [t], /requires SET LOCAL app.signal_purge_reason/);
       await c.query("SET LOCAL app.signal_purge_reason = 'owner_correction'");
