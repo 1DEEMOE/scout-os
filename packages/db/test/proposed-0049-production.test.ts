@@ -38,6 +38,7 @@ async function withProductionDb(body: (env: { root: pg.Client; db: string; conn:
   await root.connect();
   const clients: pg.Client[] = [];
   try {
+    await root.query("SELECT pg_advisory_lock(4900049)"); // serialise concurrent runs: fixed role names and the sweeper are cluster-wide
     await sweepStaleScratch(root);
     let created = false;
     for (let i = 0; i < 10 && !created; i++) {
@@ -62,6 +63,7 @@ async function withProductionDb(body: (env: { root: pg.Client; db: string; conn:
     const leaked = await root.query("SELECT count(*)::int n FROM pg_roles WHERE rolname LIKE 't0049\\_%' OR rolname LIKE 'wos_signal\\_%'");
     expect(left.rowCount, "scratch database dropped").toBe(0);
     expect(leaked.rows[0].n, "no leaked roles").toBe(0);
+    await root.query("SELECT pg_advisory_unlock(4900049)").catch(() => undefined);
     await root.end();
   }
 }

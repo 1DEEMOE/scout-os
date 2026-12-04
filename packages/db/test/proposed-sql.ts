@@ -53,15 +53,15 @@ export const fail = (c: pg.Client, o: Record<string, Val>, re: RegExp) => { cons
  */
 export async function sweepStaleScratch(root: pg.Client): Promise<{ droppedDatabases: string[]; droppedRoles: string[] }> {
   const droppedDatabases: string[] = [], droppedRoles: string[] = [];
-  const stale = await root.query("SELECT datname FROM pg_database d WHERE datname LIKE 'wos_scratch_0049_%' AND (pg_stat_file('base/' || d.oid || '/PG_VERSION')).modification < now() - interval '15 minutes'");
+  const stale = await root.query("SELECT datname FROM pg_database d WHERE datname ~ '^wos_scratch_0049_[0-9a-f]{8}$' AND (pg_stat_file('base/' || d.oid || '/PG_VERSION')).modification < now() - interval '15 minutes'");
   for (const { datname } of stale.rows as { datname: string }[]) {
     await root.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1", [datname]);
     await root.query(`DROP DATABASE IF EXISTS "${datname}"`);
     droppedDatabases.push(datname);
   }
-  const remaining = await root.query("SELECT count(*)::int n FROM pg_database WHERE datname LIKE 'wos_scratch_0049_%'");
+  const remaining = await root.query("SELECT count(*)::int n FROM pg_database WHERE datname ~ '^wos_scratch_0049_[0-9a-f]{8}$'");
   if ((remaining.rows[0] as { n: number }).n === 0) {
-    const roles = await root.query("SELECT rolname FROM pg_roles WHERE rolname LIKE 't0049\\_%' ORDER BY rolname");
+    const roles = await root.query("SELECT rolname FROM pg_roles WHERE rolname ~ '^t0049_[a-z_]+$' ORDER BY rolname");
     for (const { rolname } of roles.rows as { rolname: string }[]) { await root.query(`DROP ROLE IF EXISTS "${rolname}"`); droppedRoles.push(rolname); }
     for (const role of ["wos_signal_ingest", "wos_signal_worker"]) {
       const m = await root.query("SELECT shobj_description(oid, 'pg_authid') d FROM pg_roles WHERE rolname = $1", [role]);
