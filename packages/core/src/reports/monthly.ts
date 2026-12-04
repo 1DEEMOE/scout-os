@@ -1,3 +1,4 @@
+import { sendPlatformMail } from "../mail/dispatch";
 import { randomUUID } from "node:crypto";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { agents, approvalRequests, invoices, organizationMembers, organizations, tasks, users, type Tx } from "@wos/db";
@@ -8,7 +9,6 @@ import { AppError } from "../errors";
 import { FLAGS, flagOn } from "../flags";
 import { logger } from "../logger";
 import { listJobRecordsTx } from "../jobs/service";
-import { getMailSender } from "../mail/sender";
 import { ANY_ROLE, inOrg, MANAGERS, requireRole } from "../org/access";
 
 /**
@@ -205,8 +205,7 @@ export async function releaseMonthlyReport(tx: Tx, tenantId: string, period: str
     .limit(1);
   if (!owner?.email) throw new AppError("VALIDATION", "This workspace has no owner email.");
   const [org] = await tx.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, tenantId));
-  const sender = getMailSender();
-  await sender.send({
+  const sender = await sendPlatformMail("administrative_report", {
     to: owner.email,
     subject: `${org?.name ?? "Workspace"} results for ${period}`,
     text: `The ${period} results are in the product. This email was sent because a person approved it.`,

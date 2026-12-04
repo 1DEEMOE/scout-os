@@ -1,3 +1,4 @@
+import { sendPlatformMail } from "../mail/dispatch";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -167,11 +168,9 @@ export async function inviteMember(input: { actorUserId: string; orgId: string; 
       });
 
       const acceptUrl = acceptUrlFor(input.orgId, token);
-      const sender = getMailSender();
       // The MOCK console sender "succeeds" without delivering anything, so it
       // must never be reported as emailed (Law 2).
-      const mailed = sender.mock ? false : await sender
-        .send({
+      const mailed = getMailSender().mock ? false : await sendPlatformMail("account_invitation", {
           to: email,
           subject: `You've been invited to ${PRODUCT_NAME}`,
           text: `You've been invited to join an organization on ${PRODUCT_NAME} as ${role}.\n\nAccept the invitation: ${acceptUrl}\n\nThis link expires in 7 days. If you weren't expecting this, ignore it.`,
@@ -184,7 +183,7 @@ export async function inviteMember(input: { actorUserId: string; orgId: string; 
             return false;
           },
         );
-      const emailDelivery = sender.mock ? ("not_configured" as const) : mailed ? ("sent" as const) : ("failed" as const);
+      const emailDelivery = getMailSender().mock ? ("not_configured" as const) : mailed ? ("sent" as const) : ("failed" as const);
       logger.info({ orgId: input.orgId, actor: input.actorUserId, invitationId, role, emailDelivery }, "invitation created");
       return { kind: "invitation", invitationId, acceptUrl, emailed: mailed, emailDelivery };
     }),

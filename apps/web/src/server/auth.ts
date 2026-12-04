@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { getAuthPool } from "@wos/db";
-import { brandEmailHtml, getMailSender, logger } from "@wos/core";
+import { brandEmailHtml, logger, sendPlatformMail } from "@wos/core";
 import { BRAND } from "../brand";
 
 const ts = { createdAt: "created_at", updatedAt: "updated_at" } as const;
@@ -9,7 +9,7 @@ const ts = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 async function deliver(to: string, subject: string, text: string): Promise<void> {
   // Mail failures must not break auth flows: the user can resend from the UI.
   try {
-    await getMailSender().send({ to, subject, text, html: brandEmailHtml(text) });
+    await sendPlatformMail("authentication", { to, subject, text, html: brandEmailHtml(text) });
   } catch (err) {
     logger.warn({ err, subject }, "auth email delivery failed");
   }

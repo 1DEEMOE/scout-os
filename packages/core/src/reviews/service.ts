@@ -1,3 +1,4 @@
+import { MailBlocked, sendCustomerMail } from "../mail/dispatch";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { invoices, memoryRecords, organizations, withTenant, type Tx } from "@wos/db";
@@ -7,7 +8,6 @@ import { isFlagOn, requireFlag } from "../features/flags";
 import { listOrgJson, readOrgJson, writeOrgJson } from "../features/memory";
 import { logger } from "../logger";
 import { applyCommercialMail, readPostalAddress } from "../mail/commercial";
-import { getMailSender } from "../mail/sender";
 import { checkEmailAllowed, normalizeAddress } from "../scout/consent";
 import { smsWindowOpen } from "../speed/hours";
 import { SmsRegistrationBlocked, sendSmsGuarded } from "../speed/sms-registration";
@@ -206,9 +206,13 @@ async function sendChannels(tx: Tx, input: { orgId: string; target: CustomerTarg
             `Hi ${input.target.customerName.replace(/[\r\n]+/g, " ").slice(0, 80)},\n\nThank you for choosing ${business}. If you have a minute, a short review helps other customers:\n${link}\n`,
             { postalAddress: postal, tenantId: input.orgId, email },
           );
-          const sender = getMailSender();
-          await sender.send({ to: email, subject: `How did we do?`, text: text.text, headers: text.headers });
-          mail = { outcome: "sent", mock: sender.mock };
+          try {
+            const sent = await sendCustomerMail(tx, input.orgId, "review_request", { to: email, subject: `How did we do?`, text: text.text, headers: text.headers });
+            mail = { outcome: "sent", mock: sent.mock };
+          } catch (e) {
+            if (!(e instanceof MailBlocked)) throw e;
+            mail = { outcome: "blocked", reason: e.reason === "suppressed" ? "suppressed" : "no_permission" };
+          }
         }
       }
     }

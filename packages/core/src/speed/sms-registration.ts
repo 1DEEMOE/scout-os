@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { memoryRecords, type Tx } from "@wos/db";
 import { consumeCapped, smsSegmentCount } from "../billing/usage-caps";
 import { guardSms, withStopAndHelp } from "../compliance/receipt";
+import { assertSmsNotSuppressed } from "../compliance/suppression-gate";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { FLAGS, flagOn } from "../flags";
@@ -93,6 +94,8 @@ export async function sendSmsGuarded(
   msg: Omit<OutboundSms, "tenantId">,
   compliance?: SmsComplianceContext,
 ): Promise<SmsSendResult> {
+  // Mandatory and flag-independent: runs before anything optional, and takes the per-recipient lock.
+  await assertSmsNotSuppressed(tx, tenantId, msg.to);
   const check = await smsRegistrationCheck(tx, tenantId, smsFrom);
   if (!check.ok) throw new SmsRegistrationBlocked(check.reason ?? "sms_registration_unverified");
   const body = flagOn(FLAGS.complianceReceipt) ? withStopAndHelp(msg.body) : msg.body;

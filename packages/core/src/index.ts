@@ -82,6 +82,7 @@ export {
   syncSpcDay,
   syncStormReportsAllTenants,
 } from "./scout/storm-sync";
+export { sendPlatformMail, sendCustomerMail, MailBlocked, type CustomerMailPurpose, type PlatformMailPurpose } from "./mail/dispatch";
 export { getMailSender, resetMailSenderForTests, setMailSenderForTests, platformEmailConfigured, ConsoleMailSender, type MailSender, type OutboundMail } from "./mail/sender";
 export {
   applyCommercialMail,

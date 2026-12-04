@@ -1,3 +1,4 @@
+import { lockRecipient } from "../compliance/suppression-gate";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { agents, approvalRequests, memoryRecords, suppressionList, tasks, type Tx } from "@wos/db";
@@ -479,6 +480,7 @@ export const TEXTBACK_WINDOW_MS = 24 * 3_600_000;
 export async function systemRecordSmsStop(tx: Tx, tenantId: string, phoneRaw: string, now = new Date()): Promise<void> {
   const phone = normalizePhone(phoneRaw);
   if (!phone) return;
+  await lockRecipient(tx, tenantId, "phone", phone);
   await put(tx, tenantId, "system:twilio", `speed:stop:${phone}`, { at: now.toISOString() });
   await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.sms.stop", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4), via: "twilio_webhook" } });
 }
@@ -487,6 +489,7 @@ export async function systemRecordSmsStop(tx: Tx, tenantId: string, phoneRaw: st
 export async function systemRecordSmsStart(tx: Tx, tenantId: string, phoneRaw: string, now = new Date()): Promise<void> {
   const phone = normalizePhone(phoneRaw);
   if (!phone) return;
+  await lockRecipient(tx, tenantId, "phone", phone);
   await tx.delete(memoryRecords).where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `speed:stop:${phone}`)));
   await put(tx, tenantId, "system:twilio", `speed:consent:${phone}`, { at: now.toISOString(), evidence: "Texted START to the business line" });
   await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.sms.start", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4), via: "twilio_webhook" } });
