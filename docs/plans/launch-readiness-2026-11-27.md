@@ -31,4 +31,4 @@ CI on the draft PR; fix anything it finds; then the three erasure findings.
 - Staging runbook updated (gates, 25 migrations, retention): `docs/plans/staging-runbook.md`
 - Pilot plan: `docs/plans/pilot-plan.md`
 - Legal drafts for counsel (not publishable): `docs/commercial/legal/`
-- Preliminary trademark look: `docs/commercial/legal/trademark-preliminary-search.md`. Finding: "Ascend Software" collides with existing Ascend Software, LLC marks (accounts-payable SaaS; business-automation software). The public name is now **Nodwright** (wordmark `nodwright`). Clearance for Nodwright is still pending.
+- Preliminary trademark look: `docs/commercial/legal/trademark-preliminary-search.md`. Finding: Nodwright shows no exact match in public listings, but NOD- family marks in software exist and need a lawyer's clearance. Owner decides the name.
