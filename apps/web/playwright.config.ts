@@ -21,6 +21,16 @@ const env = {
   // The operator account that may create client workspaces (seeded with a verified email).
   // MOCK operator only. owner@e2e.test is a normal demo user and is not listed here.
   WOS_PLATFORM_ADMIN_EMAILS: "mock-admin@e2e.test",
+  // These specs were written against the catalog where Starter and Growth do NOT include Lead
+  // Finder (nav shows "Leads", the Starter plan gate is exercised). The shipped default now
+  // includes it on every paid plan, so this run pins the earlier catalog. The new default is
+  // covered by the unit/integration suites. Plan limits for scout are 0 here (fail closed).
+  SCOUT_PLAN_CATALOG: JSON.stringify([
+    { id: "starter", label: "Starter", features: ["core_agents", "chat", "crm", "finance"], limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 1, "routine.runs": 62 }, trialDays: 0 },
+    { id: "growth", label: "Growth", features: ["core_agents", "chat", "crm", "finance"], limits: { seats: 15, tasks: 5000, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 5, "routine.runs": 310 }, trialDays: 14 },
+    { id: "scout_pro", label: "Pro", features: ["core_agents", "chat", "crm", "finance", "scout"], limits: { seats: 15, tasks: 5000, "scout.opportunities": 500, "scout.prospect_rows": 5000, routines: 10, "routine.runs": 1000 }, trialDays: 14 },
+    { id: "enterprise", label: "Enterprise", features: ["core_agents", "chat", "crm", "finance", "scout"], limits: { seats: null, tasks: null, "scout.opportunities": null, "scout.prospect_rows": null, routines: null, "routine.runs": null }, trialDays: 0 },
+  ]),
 };
 Object.assign(process.env, env);
 
