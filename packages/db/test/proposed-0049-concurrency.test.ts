@@ -93,11 +93,22 @@ describe("proposed 0049 under real concurrency (disposable database)", () => {
 
       // 4. processing: processed vs failed vs processed racing on one event. Exactly one transition applies.
       const pe = (await ingest[0]!.query(sms("acct-1", "SMPROC", "proc-1", "reply"), [a])).rows[0].id as string;
-      const toProcessed = "UPDATE lead_signal_events SET processing_status = 'processed', processed_at = now() WHERE id = $1";
+      const toProcessed = "UPDATE lead_signal_events SET processing_status = 'processed' WHERE id = $1";
       const toFailed = "UPDATE lead_signal_events SET processing_status = 'failed', processing_error = 'x' WHERE id = $1";
       r = await settled([worker[0]!.query(toProcessed, [pe]), worker[1]!.query(toFailed, [pe]), worker[2]!.query(toProcessed, [pe])]);
       const finalState = (await setup.query("SELECT processing_status s FROM lead_signal_events WHERE id = $1", [pe])).rows[0].s as string;
-      if (finalState === "processed") { expect(ok(r)).toBe(1); expect(r[1]!.status).toBe("rejected"); }
+      if (finalState === "processed") {
+        // The failure racer must be refused (processed is terminal). A second 'processed' request is an idempotent no-op:
+        // it may succeed, but it can never restamp the time or change anything.
+        expect(r[1]!.status).toBe("rejected");
+        expect(ok(r)).toBeGreaterThanOrEqual(1);
+        expect(ok(r)).toBeLessThanOrEqual(2);
+        const t1 = (await setup.query("SELECT processed_at, processing_error FROM lead_signal_events WHERE id = $1", [pe])).rows[0];
+        await settled([worker[3]!.query(toProcessed, [pe])]); // yet another idempotent request
+        const t2 = (await setup.query("SELECT processed_at FROM lead_signal_events WHERE id = $1", [pe])).rows[0];
+        expect(t2.processed_at.getTime()).toBe(t1.processed_at.getTime());
+        expect(t1.processing_error).toBeNull();
+      }
       else { expect(finalState).toBe("failed"); expect(ok(r)).toBe(1); expect(r[1]!.status).toBe("fulfilled"); } // processed attempts refused
       // retry race on a failed event: two workers both ask for failed -> received; the state ends 'received'
       if (finalState === "failed") {
@@ -119,6 +130,23 @@ describe("proposed 0049 under real concurrency (disposable database)", () => {
       expect(ok(r)).toBe(1);
       const linkedTo = (await setup.query("SELECT prospect_id FROM lead_signal_events WHERE id = $1", [le])).rows[0].prospect_id as string;
       expect([p1, p2]).toContain(linkedTo);
+
+      // 5b. chains: workers race to link DIFFERENT members of one 3-event chain to DIFFERENT prospects.
+      // Exactly one association may win and the whole chain must end up on that one prospect (never split).
+      for (let round = 0; round < 4; round++) {
+        const staffEv = (kind: string, n: string, supersedes: string) => `INSERT INTO lead_signal_events (${COLS}, supersedes_event_id) VALUES ($1, '${kind}', now(), 'staff', 'owner', '${n}', '${n}', 'verified', 'staff_confirmed', now(), 'r', 's', 'web', '${supersedes}') RETURNING id`;
+        const c1 = (await ingest[0]!.query(sms("acct-1", `CH${round}`, `CH${round}`), [a])).rows[0].id as string;
+        const c2 = (await ingest[1]!.query(staffEv("rejection", `CH${round}b`, c1), [a])).rows[0].id as string;
+        const c3 = (await ingest[2]!.query(staffEv("unsubscribe", `CH${round}c`, c2), [a])).rows[0].id as string;
+        const link = "UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2";
+        const res = await settled([worker[0]!.query(link, [p1, c1]), worker[1]!.query(link, [p2, c3]), worker[2]!.query(link, [p2, c2])]);
+        expect(ok(res), `round ${round}: exactly one association wins`).toBe(1);
+        const rows = (await setup.query("SELECT prospect_id, prospect_link_basis FROM lead_signal_events WHERE id = ANY($1)", [[c1, c2, c3]])).rows;
+        expect(new Set(rows.map((x) => x.prospect_id)).size, `round ${round}: one prospect for the whole chain`).toBe(1);
+        expect(rows.every((x) => x.prospect_id !== null)).toBe(true);
+        expect(rows.filter((x) => x.prospect_link_basis === "verified_contact_match")).toHaveLength(1); // one explicit link, two inherited
+        expect(rows.filter((x) => x.prospect_link_basis === "inherited_supersession")).toHaveLength(2);
+      }
 
       // 6. cross-tenant supersession and association under every role are refused / invisible
       const otherIngest = await open("wos_signal_ingest", b);
