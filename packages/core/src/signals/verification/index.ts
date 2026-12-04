@@ -7,7 +7,7 @@ export * from "./errors";
 export { SecretKey, sha256Hex, hmacSha256, timingSafeEqualBytes, hkdfSha256, lengthPrefixed, decodeHexExact, decodeBase64Exact } from "./crypto";
 export { CanonicalContact, isCanonicalContact, normalizeEmail, normalizePhone, type ContactKind, type PhoneOptions } from "./normalize";
 export * from "./contact-key";
-export { isTrusted } from "./trust";
+export { isTrusted, type TrustKind } from "./trust";
 export * from "./timestamps";
 export * from "./twilio";
 export * from "./twilio-events";

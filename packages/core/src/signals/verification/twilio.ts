@@ -100,5 +100,5 @@ export function verifyTwilioRequest(i: TwilioVerifyInput): VerifiedTwilioRequest
     if (timingSafeEqualBytes(expectedTwilioSignatureBytes(i.authToken, u, params), got)) match = true;
   }
   if (!match) return reject("signature_mismatch");
-  return register({ kind: "twilio_verified" as const, provider: "twilio" as const, method: "provider_signature" as const, params: Object.freeze({ ...params }) });
+  return register({ kind: "twilio_verified" as const, provider: "twilio" as const, method: "provider_signature" as const, params: Object.freeze({ ...params }) }, "twilio_verified");
 }

@@ -82,9 +82,9 @@ describe("generic signed webhook", () => {
 const trusted = call(ep());
 const RECV = new Date("2026-12-04T12:00:00.000Z");
 describe("timestamp authority", () => {
-  it("live request with no authority: server receipt, eligible; client time is ignored, never used", () => {
+  it("live request with no authority: server receipt, NOT fresh-intent eligible; client time is ignored, never used", () => {
     const d = resolveOccurrence({ mode: "live", receivedAt: RECV, clientTime: new Date("2020-01-01T00:00:00Z"), intentCapable: true });
-    expect(d).toMatchObject({ provenance: "server_receipt", freshIntentEligible: true, clientTimeIgnored: true });
+    expect(d).toMatchObject({ provenance: "server_receipt", freshIntentEligible: false, clientTimeIgnored: true });
     expect(d.occurredAt.getTime()).toBe(RECV.getTime());
   });
   it("provider-authoritative time is used (even old, in reconciliation); needs a trusted proof", () => {
@@ -108,9 +108,9 @@ describe("timestamp authority", () => {
     rejects(() => resolveOccurrence({ mode: "live", receivedAt: RECV, authority: { source: "provider", time: new Date("nope"), proof: trusted }, intentCapable: true }), "malformed_timestamp");
     rejects(() => resolveOccurrence({ mode: "live", receivedAt: new Date("nope"), intentCapable: true }), "malformed_timestamp");
   });
-  it("freshness eligibility table is exhaustive and never grants it to client or unknown time", () => {
+  it("freshness eligibility table is exhaustive and grants it only to authenticated provider/mailbox time", () => {
     const table = Object.fromEntries(TIMESTAMP_PROVENANCE.map((p) => [p, [canEstablishFreshIntent(p, "live"), canEstablishFreshIntent(p, "reconciliation")]]));
-    expect(table).toEqual({ provider_authoritative: [true, true], authenticated_mailbox: [true, true], server_receipt: [true, false], untrusted_client: [false, false], unknown: [false, false] });
+    expect(table).toEqual({ provider_authoritative: [true, true], authenticated_mailbox: [true, true], server_receipt: [false, false], untrusted_client: [false, false], unknown: [false, false] });
   });
 });
 

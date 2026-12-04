@@ -3,9 +3,10 @@
  *
  *   provider_authoritative  the provider stamped the event and the request was verified (signature) - may be old
  *   authenticated_mailbox   the authenticated mailbox's own internal date
- *   server_receipt          our clock when we received a LIVE request. Truthful about "now", but a signed provider
- *                           request that carries no timestamp can be replayed later and look fresh: replay safety for
- *                           those rests on idempotency (and its tombstone TTL), not on this time.
+ *   server_receipt          our clock when we received the request. Truthful about when WE saw it, never about when the
+ *                           customer acted: a captured signed request replayed after its tombstone expires gets a new,
+ *                           perfectly "fresh" receipt time. Operational processing only; it can NEVER establish fresh
+ *                           verified buying intent, in live or reconciliation mode (P0-1 closure).
  *   untrusted_client        a browser/client-supplied time. NEVER used as occurred_at; ignored (and noted).
  *   unknown                 reconciliation of an event with no trustworthy time.
  *
@@ -18,7 +19,7 @@
  * (source_system, kind); unknown-time events are therefore never stored for intent-capable kinds.
  */
 import { reject } from "./errors";
-import { requireTrusted } from "./trust";
+import { register, requireTrusted } from "./trust";
 
 export const TIMESTAMP_PROVENANCE = ["provider_authoritative", "authenticated_mailbox", "server_receipt", "untrusted_client", "unknown"] as const;
 export type TimestampProvenance = (typeof TIMESTAMP_PROVENANCE)[number];
@@ -32,7 +33,7 @@ export interface OccurrenceDecision {
   readonly receivedAt: Date;
   readonly provenance: TimestampProvenance;
   readonly mode: DeliveryMode;
-  /** May this event's time support FRESH verified buying intent? (Still subject to the kind and the freshness decay.) */
+  /** Does the OCCURRENCE TIME have an authenticated source (provider/mailbox)? Necessary, not sufficient, for fresh verified intent. */
   readonly freshIntentEligible: boolean;
   /** True when a client-supplied time was offered and deliberately ignored. */
   readonly clientTimeIgnored: boolean;
@@ -58,31 +59,35 @@ export function resolveOccurrence(i: OccurrenceInput): OccurrenceDecision {
   if (!validDate(i.receivedAt)) return reject("malformed_timestamp");
   const clientTimeIgnored = i.clientTime !== undefined && i.clientTime !== null;
   if (i.authority) {
-    requireTrusted(i.authority.proof);
+    requireTrusted(i.authority.proof, ["twilio_verified", "webhook_verified"]);
     if (!validDate(i.authority.time)) return reject("malformed_timestamp");
     if (i.authority.time.getTime() > i.receivedAt.getTime() + FUTURE_SKEW_MS) return reject("timestamp_in_future");
     const tol = i.liveToleranceMs ?? DEFAULT_LIVE_TOLERANCE_MS;
     if (i.mode === "live" && i.receivedAt.getTime() - i.authority.time.getTime() > tol) return reject("stale_live_delivery");
-    return Object.freeze({
-      occurredAt: i.authority.time, receivedAt: i.receivedAt, mode: i.mode, clientTimeIgnored,
+    return register({
+      occurredAt: new Date(i.authority.time.getTime()), receivedAt: new Date(i.receivedAt.getTime()), mode: i.mode, clientTimeIgnored,
       provenance: i.authority.source === "provider" ? "provider_authoritative" as const : "authenticated_mailbox" as const,
       freshIntentEligible: true,
-    });
+    }, "occurrence");
   }
   if (i.mode === "live") {
-    return Object.freeze({ occurredAt: i.receivedAt, receivedAt: i.receivedAt, mode: i.mode, clientTimeIgnored, provenance: "server_receipt" as const, freshIntentEligible: true });
+    // Receipt time is operational only: it may order and expire processing but cannot establish fresh verified intent.
+    return register({ occurredAt: new Date(i.receivedAt.getTime()), receivedAt: new Date(i.receivedAt.getTime()), mode: i.mode, clientTimeIgnored, provenance: "server_receipt" as const, freshIntentEligible: false }, "occurrence");
   }
   // Reconciliation without an authoritative time: our receipt time says nothing about when it happened.
   if (i.intentCapable) return reject("unknown_occurrence_time");
-  return Object.freeze({ occurredAt: i.receivedAt, receivedAt: i.receivedAt, mode: i.mode, clientTimeIgnored, provenance: "unknown" as const, freshIntentEligible: false });
+  return register({ occurredAt: new Date(i.receivedAt.getTime()), receivedAt: new Date(i.receivedAt.getTime()), mode: i.mode, clientTimeIgnored, provenance: "unknown" as const, freshIntentEligible: false }, "occurrence");
 }
 
-/** Can an event with this provenance in this mode support fresh intent? Pure table, tested exhaustively. */
-export function canEstablishFreshIntent(p: TimestampProvenance, mode: DeliveryMode): boolean {
+/**
+ * Can an event whose time has this provenance support FRESH verified buying intent? Only an authenticated source's
+ * occurrence time can; server receipt, client and unknown times never can, in either mode. `mode` is accepted for
+ * API stability and deliberately does not widen the answer. Pure table, tested exhaustively.
+ */
+export function canEstablishFreshIntent(p: TimestampProvenance, _mode: DeliveryMode): boolean {
   switch (p) {
     case "provider_authoritative": case "authenticated_mailbox": return true;
-    case "server_receipt": return mode === "live";
-    case "untrusted_client": case "unknown": return false;
+    case "server_receipt": case "untrusted_client": case "unknown": return false;
   }
 }
 

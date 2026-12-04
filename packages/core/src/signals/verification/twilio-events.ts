@@ -2,8 +2,17 @@
  * Event adapters for VERIFIED Twilio requests (inbound SMS and the initial inbound-voice webhook only).
  * The tenant and source_ref come from the caller's trusted integration mapping, never from the payload; the payload
  * must agree with that mapping (AccountSid, and the called number when configured) or the request is rejected as
- * belonging to another integration (this is the endpoint-reassignment contract: a number moved to another tenant or
- * account stops matching the old mapping and cannot create events under it).
+ * belonging to another integration.
+ *
+ * ENDPOINT COMPATIBILITY IS NOT HISTORICAL OWNERSHIP (P1-2). Matching AccountSid and the called number proves only that
+ * a verified request is COMPATIBLE with the integration the caller supplied. It does not prove that the integration's
+ * tenant owned that number at the time of the request: a managed number moved between tenants under one provider
+ * account still matches both mappings, and a captured old request still verifies. This library takes the
+ * tenant-to-endpoint mapping as a TRUSTED INPUT and cannot check its currency. Phase 3 must supply and enforce it:
+ * endpoint assignment generations (a monotonically increasing generation per (provider account, number), bumped on every
+ * reassignment) or ownership intervals [valid_from, valid_to) per tenant, resolved server-side at receipt, with requests
+ * for a number evaluated against the assignment current at receipt (and, for reconciliation, at the provider-attested
+ * time). Persistent assignments are NOT implemented in Phase 1.
  *
  * Message text (Body) is never read. SMS becomes `inbound_message` (contact activity); a call becomes `inbound_call`.
  * Opt-out keywords (STOP) stay with the existing synchronous handler and the Phase 2 suppression gate; this adapter
@@ -31,7 +40,7 @@ export interface TwilioEventOptions { receivedAt: Date; mode?: DeliveryMode }
 
 const ACCOUNT = /^AC[0-9a-f]{32}$/;
 function common(v: VerifiedTwilioRequest, i: TwilioIntegration) {
-  requireTrusted(v);
+  requireTrusted(v, ["twilio_verified"]);
   if (!ACCOUNT.test(i.expectedAccountSid)) return reject("endpoint_mismatch");
   if (v.params.AccountSid !== i.expectedAccountSid) return reject("endpoint_mismatch");
   if (i.expectedTo) {

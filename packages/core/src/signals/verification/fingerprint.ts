@@ -13,6 +13,7 @@
  * Unordered members (public evidence, events) are CanonSets keyed by their own canonical bytes; ordered arrays are
  * never reordered. Decimals have a fixed scale of 4. This module does not read or write the database.
  */
+import { types } from "node:util";
 import { lengthPrefixed, sha256Hex } from "./crypto";
 import { assertTenantId } from "./contact-key";
 import { canonicalBytes, CanonDecimal, CanonSet, CanonTimestamp, type CanonValue } from "./canonical";
@@ -78,8 +79,48 @@ const perChannel = <T extends string>(o: PerChannel<T>, set: readonly T[]): Cano
 };
 function uniqueIds(ids: string[]): void { if (new Set(ids).size !== ids.length) bad(); }
 
+/**
+ * Takes ONE detached, plain-data snapshot of the caller's input before anything is validated, so validation and
+ * serialization see the same values (no accessor or Proxy can answer differently on a second read) and the caller can
+ * mutate its object afterwards without effect. Accessors, Proxies, symbols, non-enumerable properties, sparse arrays,
+ * custom prototypes, cycles and over-deep graphs are rejected, not transformed. Dates are copied.
+ */
+function detach(v: unknown, depth = 0): unknown {
+  if (depth > 12) return bad();
+  if (v === null || typeof v === "string" || typeof v === "boolean" || typeof v === "undefined") return v;
+  if (typeof v === "number") return v;
+  if (typeof v !== "object") return bad();
+  if (types.isProxy(v)) return bad();
+  if (v instanceof Date) {
+    if (Object.getPrototypeOf(v) !== Date.prototype || Object.getOwnPropertyNames(v).length > 0) return bad();
+    return new Date(Date.prototype.getTime.call(v));
+  }
+  if (Array.isArray(v)) {
+    if (Object.getPrototypeOf(v) !== Array.prototype || Object.getOwnPropertyNames(v).length !== v.length + 1 || Object.getOwnPropertySymbols(v).length > 0) return bad();
+    return Array.from({ length: v.length }, (_, k) => {
+      const d = Object.getOwnPropertyDescriptor(v, k);
+      if (!d || !("value" in d) || !d.enumerable) return bad();
+      return detach(d.value, depth + 1);
+    });
+  }
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) return bad();
+  const keys = Object.keys(v);
+  if (Object.getOwnPropertyNames(v).length !== keys.length || Object.getOwnPropertySymbols(v).length > 0) return bad();
+  const out: Record<string, unknown> = {};
+  for (const k of keys) {
+    if (k === "__proto__") return bad();
+    const d = Object.getOwnPropertyDescriptor(v, k);
+    if (!d || !("value" in d)) return bad();
+    out[k] = detach(d.value, depth + 1);
+  }
+  return out;
+}
+
 /** Validates and converts to the canonical value model. Unknown or missing fields are rejected. */
-export function toCanonicalEvaluationInput(i: EvaluationInput): CanonValue {
+export function toCanonicalEvaluationInput(raw: EvaluationInput): CanonValue {
+  const i = detach(raw) as EvaluationInput;
+  if (typeof i !== "object" || i === null) return bad();
   assertTenantId(i.tenantId); assertTenantId(i.prospectId);
   if (!(i.asOf instanceof Date)) return bad();
   if (!HEX64.test(i.model?.configHash) || !HEX64.test(i.icp?.hash)) return bad();

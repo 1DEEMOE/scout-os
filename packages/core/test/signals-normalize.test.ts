@@ -31,8 +31,8 @@ describe("phone normalization (E.164, strict)", () => {
 });
 
 describe("email normalization", () => {
-  it("trims, lower-cases, punycodes the domain; equivalent spellings collapse", () => {
-    expect(normalizeEmail("  Jane.Doe@Example.COM ").value).toBe("jane.doe@example.com");
+  it("trims, lower-cases and punycodes the DOMAIN, preserves the local part exactly (email-strict-v1)", () => {
+    expect(normalizeEmail("  Jane.Doe@Example.COM ").value).toBe("Jane.Doe@example.com");
     expect(normalizeEmail("a@BÜCHER.example").value).toBe("a@xn--bcher-kva.example");
     expect(normalizeEmail("a@xn--bcher-kva.example").value).toBe(normalizeEmail("a@bücher.example").value);
     expect(normalizeEmail("a@b" + "c\u0327" + ".example").value).toBe(normalizeEmail("a@b" + "\u00e7" + ".example").value); // NFD vs NFC domain

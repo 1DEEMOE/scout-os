@@ -18,7 +18,9 @@ describe("contact key derivation (specification reproduced independently)", () =
     const a = contactKeyActive(ring, TENANT_A, "sms", normalizePhone("(415) 555-2671", { defaultRegion: "US" }));
     const b = contactKeyActive(ring, TENANT_A, "sms", normalizePhone("+1 415-555-2671"));
     expect(a).toEqual(b);
-    expect(contactKeyActive(ring, TENANT_A, "email", normalizeEmail(" Jane@EXAMPLE.com "))).toEqual(contactKeyActive(ring, TENANT_A, "email", email));
+    // domain case and surrounding whitespace do not matter; local-part case DOES (strict identity, see signals-email-policy)
+    expect(contactKeyActive(ring, TENANT_A, "email", normalizeEmail(" jane@EXAMPLE.com "))).toEqual(contactKeyActive(ring, TENANT_A, "email", email));
+    expect(contactKeyActive(ring, TENANT_A, "email", normalizeEmail("Jane@example.com"))).not.toEqual(contactKeyActive(ring, TENANT_A, "email", email));
   });
   it("tenants, channels, versions and purposes are cryptographically separated", () => {
     const base = contactKey(ring, 2, TENANT_A, "sms", phone).hmac;

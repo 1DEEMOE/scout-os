@@ -126,7 +126,8 @@ describe("verified events built from a REAL verification result", () => {
     const e = buildVerifiedEvent(input());
     expect(e.verification).toEqual({ status: "verified", method: "signed_webhook" });
     expect(e.dimensions.authenticity.level).toBe("webhook_signed");
-    expect(e.dimensions.intent).toMatchObject({ class: "explicit_request", strength: "strong" });
+    // receipt time alone: authentic request, but NOT verified-fresh intent (P0-1): strength is capped at "possible"
+    expect(e.dimensions.intent).toMatchObject({ class: "explicit_request", strength: "possible", intentEligible: true, freshIntentEligible: false, verifiedFreshIntent: false });
     expect(e.dimensions.identity.verifiedIdentityRelationship).toBe(false); // verified event != verified identity relationship
     expect(e.dimensions.communication.authorizes).toBe(false);
   });

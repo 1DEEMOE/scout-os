@@ -16,7 +16,7 @@ export const REJECTION_CODES = [
   "invalid_phone", "ambiguous_phone", "invalid_email", "unsupported_email", "channel_contact_mismatch", "invalid_channel",
   // contracts
   "unsupported_source", "unsupported_kind", "unsupported_verification", "invalid_identifier", "invalid_tenant", "invalid_source_ref",
-  "invalid_evidence", "invalid_metadata", "client_claimed_trust_field", "unverified_source", "not_a_trusted_result",
+  "invalid_evidence", "invalid_metadata", "client_claimed_trust_field", "unverified_source", "not_a_trusted_result", "trusted_result_modified",
   // canonical serialization
   "unsupported_value", "ambiguous_value", "input_too_large", "invalid_fingerprint_input",
 ] as const;
@@ -58,6 +58,7 @@ const MESSAGES: Record<RejectionCode, string> = {
   client_claimed_trust_field: "the request attempted to set a field only the server may set",
   unverified_source: "the source was not verified",
   not_a_trusted_result: "the value was not produced by a verifier of this library",
+  trusted_result_modified: "a verified result was modified after verification",
   unsupported_value: "the value cannot be serialized canonically",
   ambiguous_value: "the value has more than one possible canonical form",
   input_too_large: "the input exceeds the size limit",

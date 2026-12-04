@@ -14,12 +14,12 @@
  * secret, protect it accordingly.
  */
 import { hkdfSha256, hmacSha256, lengthPrefixed, SecretKey } from "./crypto";
-import { isCanonicalContact, type CanonicalContact } from "./normalize";
+import { candidateForm, isCanonicalContact, type CanonicalContact } from "./normalize";
 import { reject } from "./errors";
 
 export const CONTACT_CHANNELS = ["email", "sms", "voice"] as const;
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
-export const KEY_PURPOSES = ["contact", "replay", "relay", "webhook"] as const;
+export const KEY_PURPOSES = ["contact", "replay", "relay", "webhook", "candidate"] as const;
 export type KeyPurpose = (typeof KEY_PURPOSES)[number];
 
 const SALT = "wos:signals:v1";
@@ -88,6 +88,34 @@ export const contactKeyActive = (ring: Keyring, tenantId: string, channel: Conta
 /** Historical matching: the key under every version the keyring holds, oldest first. */
 export const contactKeysAllVersions = (ring: Keyring, tenantId: string, channel: ContactChannel, contact: CanonicalContact): ContactKey[] =>
   ring.versions().map((v) => contactKey(ring, v, tenantId, channel, contact));
+
+/**
+ * CANDIDATE keys: HMAC of the CASE-FOLDED value under a separate "candidate" sub-key. They locate POTENTIAL duplicates
+ * (John@x vs john@x); a match is a lead for a human or Phase 4 resolution, NEVER an identity relationship. The value
+ * space is disjoint from contact keys (different purpose, so different sub-key) and the type is distinct, so a
+ * candidate key can never be stored or compared as an identity key by accident.
+ */
+export interface CandidateKey { readonly hmac: string; readonly version: number; readonly relationship: "candidate"; readonly identityEstablished: false }
+export function candidateKey(ring: Keyring, version: number, tenantId: string, channel: ContactChannel, contact: CanonicalContact): CandidateKey {
+  assertTenantId(tenantId);
+  assertChannel(channel);
+  if (!isCanonicalContact(contact)) return reject("invalid_key_material");
+  if ((channel === "email") !== (contact.kind === "email")) return reject("channel_contact_mismatch");
+  const sub = deriveSubkey(ring, "candidate", version, [tenantId, channel]);
+  return Object.freeze({ hmac: hmacSha256(sub, lengthPrefixed([channel, contact.kind, candidateForm(contact)])).toString("hex"), version, relationship: "candidate" as const, identityEstablished: false as const });
+}
+export const candidateKeysAllVersions = (ring: Keyring, tenantId: string, channel: ContactChannel, contact: CanonicalContact): CandidateKey[] =>
+  ring.versions().map((v) => candidateKey(ring, v, tenantId, channel, contact));
+
+/**
+ * SUPPRESSION lookup keys, conservative by construction: for a contact it returns the strict identity key AND the
+ * case-folded candidate key under every held version, so a suppression recorded for ANY case variant of an address is
+ * found when sending to ANY other variant (the safe direction: we may withhold a message from a different mailbox, we
+ * never message someone who opted out). Suppression matching grants nothing and establishes no identity.
+ */
+export function suppressionKeys(ring: Keyring, tenantId: string, channel: ContactChannel, contact: CanonicalContact): { identity: ContactKey[]; folded: CandidateKey[] } {
+  return { identity: contactKeysAllVersions(ring, tenantId, channel, contact), folded: candidateKeysAllVersions(ring, tenantId, channel, contact) };
+}
 
 /**
  * Replay id: an HMAC of the provider-assigned event id inside its namespace, under the REPLAY sub-key (never the

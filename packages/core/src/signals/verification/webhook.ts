@@ -73,5 +73,5 @@ export function verifySignedWebhook(i: WebhookVerifyInput): VerifiedSignedWebhoo
   let match = false;
   for (const s of ep.secrets) if (timingSafeEqualBytes(hmacSha256(webhookSigningKey(s, ep.id), signed), got)) match = true;
   if (!match) return reject("signature_mismatch");
-  return register({ kind: "webhook_verified" as const, method: "signed_webhook" as const, endpointId: ep.id, signedAt: new Date(sentMs), bodySha256: bodyHash });
+  return register({ kind: "webhook_verified" as const, method: "signed_webhook" as const, endpointId: ep.id, signedAt: new Date(sentMs), bodySha256: bodyHash }, "webhook_verified");
 }

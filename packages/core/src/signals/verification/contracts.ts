@@ -101,7 +101,8 @@ export type AuthenticityLevel = "provider_signed" | "webhook_signed" | "form_tok
 export interface EventDimensions {
   readonly authenticity: { readonly method: VerificationMethod; readonly level: AuthenticityLevel };
   readonly identity: { readonly state: "unresolved" | "contact_key_candidate"; readonly verifiedIdentityRelationship: false };
-  readonly intent: Classification & { readonly freshIntentEligible: boolean };
+  /** `freshIntentEligible`: the occurrence time has an authenticated source. `verifiedFreshIntent`: verified AND authenticated time AND an intent-capable kind: the ONLY prerequisite Hot may rely on. */
+  readonly intent: Classification & { readonly freshIntentEligible: boolean; readonly verifiedFreshIntent: boolean };
   readonly communication: { readonly state: "not_evaluated"; readonly authorizes: false };
 }
 export interface SignalEvent {
@@ -155,22 +156,27 @@ function assemble(a: Assemble): SignalEvent {
   const req = required[a.sourceSystem];
   if (req && channel !== req) return reject("channel_contact_mismatch");
   const cls = classifyEvent(a.kind, a.status);
-  const fresh = canEstablishFreshIntent(a.occurrence.provenance, a.occurrence.mode) && a.occurrence.freshIntentEligible;
+  requireTrusted(a.occurrence, ["occurrence"]); // a hand-built or modified occurrence cannot claim an authoritative time
+  const timeAuthoritative = canEstablishFreshIntent(a.occurrence.provenance, a.occurrence.mode) && a.occurrence.freshIntentEligible;
+  // Verified-fresh intent needs verified authenticity AND an authenticated occurrence time. Anything else may still be
+  // operationally processed and, if the kind is a request, counted as at most POSSIBLE intent (strength is capped).
+  const verifiedFresh = cls.intentEligible && a.status === "verified" && timeAuthoritative;
+  const strength = verifiedFresh ? cls.strength : cls.strength === "strong" ? "possible" as const : cls.strength;
   const event: SignalEvent = {
     tenantId: a.tenantId, sourceSystem: a.sourceSystem, sourceRef: a.sourceRef, kind: a.kind,
     externalEventId: a.externalEventId, idempotencyKey: a.externalEventId,
     verification: Object.freeze({ status: a.status, method: a.method }),
-    occurredAt: a.occurrence.occurredAt, receivedAt: a.occurrence.receivedAt, timestampProvenance: a.occurrence.provenance,
+    occurredAt: new Date(a.occurrence.occurredAt.getTime()), receivedAt: new Date(a.occurrence.receivedAt.getTime()), timestampProvenance: a.occurrence.provenance,
     contactChannel: channel, contactKey: key ? Object.freeze(key) : null,
     evidenceRef: a.evidenceRef, evidenceSummary: summary, consentContext: validateConsentContext(a.consentContext),
     dimensions: Object.freeze({
       authenticity: Object.freeze({ method: a.method, level: LEVEL[a.method] }),
       identity: Object.freeze({ state: key ? "contact_key_candidate" as const : "unresolved" as const, verifiedIdentityRelationship: false as const }),
-      intent: Object.freeze({ ...cls, intentEligible: cls.intentEligible && fresh, freshIntentEligible: fresh }),
+      intent: Object.freeze({ ...cls, strength, freshIntentEligible: timeAuthoritative, verifiedFreshIntent: verifiedFresh }),
       communication: Object.freeze({ state: "not_evaluated" as const, authorizes: false as const }),
     }),
   };
-  return register(event);
+  return register(event, "signal_event");
 }
 
 /** A verified event. `proof` must be a trusted result of verifyTwilioRequest / verifySignedWebhook. */
@@ -181,7 +187,8 @@ export interface VerifiedEventInput {
   contact?: { channel: ContactChannel; contact: CanonicalContact } | null; keyring?: Keyring | null; consentContext?: unknown;
 }
 export function buildVerifiedEvent(i: VerifiedEventInput): SignalEvent {
-  requireTrusted(i.proof);
+  requireTrusted(i.proof, ["twilio_verified", "webhook_verified"]);
+  requireTrusted(i.occurrence, ["occurrence"]);
   const c = (SOURCE_CONTRACT as Record<string, SourceContract | undefined>)[i.sourceSystem];
   if (!c || c.phase1Builder === "none" || c.phase1Builder === "form") return reject("unsupported_source"); // mailbox/staff/form: no verifier in Phase 1
   const method = i.proof.method;
@@ -222,6 +229,7 @@ export interface FormEventInput {
 export function buildFormEvent(i: FormEventInput): SignalEvent {
   assertNoClientTrustClaims(i.clientClaims);
   if (i.sourceSystem !== "web_form" && i.sourceSystem !== "front_desk") return reject("unsupported_source");
+  requireTrusted(i.occurrence, ["occurrence"]);
   if (i.occurrence.provenance !== "server_receipt" || i.occurrence.mode !== "live") return reject("unknown_occurrence_time"); // forms have no authoritative time
   return assemble({ tenantId: i.tenantId, sourceSystem: i.sourceSystem, sourceRef: i.sourceRef, kind: i.kind, externalEventId: i.submissionId, status: "unverified", method: "tenant_form_token", occurrence: i.occurrence, contact: i.contact ?? null, keyring: i.keyring ?? null, defaultChannel: "web", evidenceRef: `form:${i.submissionId}`, consentContext: i.consentContext });
 }
@@ -232,9 +240,9 @@ export function buildFormEvent(i: FormEventInput): SignalEvent {
  * columns at all (they come from column defaults). Requires a SignalEvent built by this library.
  */
 export function toInsertRow(e: SignalEvent, as: "ingest" | "app_user" = "ingest"): Record<string, unknown> {
-  requireTrusted(e);
+  requireTrusted(e, ["signal_event"]);
   const row: Record<string, unknown> = {
-    tenant_id: e.tenantId, kind: e.kind, occurred_at: e.occurredAt, source_system: e.sourceSystem, source_ref: e.sourceRef,
+    tenant_id: e.tenantId, kind: e.kind, occurred_at: new Date(e.occurredAt.getTime()), source_system: e.sourceSystem, source_ref: e.sourceRef,
     external_event_id: e.externalEventId, idempotency_key: e.idempotencyKey,
     evidence_ref: e.evidenceRef, evidence_summary: e.evidenceSummary, contact_channel: e.contactChannel,
     contact_key_hmac: e.contactKey?.hmac ?? null, contact_key_version: e.contactKey?.version ?? null, consent_context: e.consentContext,
@@ -243,6 +251,6 @@ export function toInsertRow(e: SignalEvent, as: "ingest" | "app_user" = "ingest"
     if (e.sourceSystem !== "web_form" || e.verification.status !== "unverified") return reject("unsupported_source");
     return row;
   }
-  return { ...row, verification_status: e.verification.status, verification_method: e.verification.method, verified_at: e.verification.status === "verified" ? e.receivedAt : null };
+  return { ...row, verification_status: e.verification.status, verification_method: e.verification.method, verified_at: e.verification.status === "verified" ? new Date(e.receivedAt.getTime()) : null };
 }
 export type { SignalClass };
