@@ -3,7 +3,7 @@
 Effective date: [DATE]. Provider: [LEGAL ENTITY NAME], a [STATE] [ENTITY TYPE] ("we"). Contact: [EMAIL], [MAILING ADDRESS].
 
 ## 1. The service
-Nodwright is software that helps a business draft and send customer messages, track leads and follow-ups, and prepare briefings, using AI. **COUNSEL: trademark clearance for "Nodwright" is pending. The previous public name "Ascend Software" was dropped because it collides with existing marks (see `trademark-preliminary-search.md`). Do not publish until counsel approves the name.**
+Nodwright is software that helps a business draft and send customer messages, track leads and follow-ups, and prepare briefings, using AI. **COUNSEL: trademark clearance for "Nodwright" is pending. The previous public name "Nodwright" was dropped because it collides with existing marks (see `trademark-preliminary-search.md`). Do not publish until counsel approves the name.**
 
 ## 2. Your account and your customers' data
 You must be 18+ and authorised to bind your business. You are responsible for your users, your credentials, and the lawfulness of the data you load (including having the right to contact your own customers). You keep ownership of your data; you grant us a licence to host and process it only to provide the service.
