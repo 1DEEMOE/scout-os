@@ -1,4 +1,4 @@
-import { lockRecipient } from "../compliance/suppression-gate";
+import { SuppressedRecipient, lockRecipient } from "../compliance/suppression-gate";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { agents, approvalRequests, memoryRecords, suppressionList, tasks, type Tx } from "@wos/db";
@@ -153,6 +153,7 @@ function smsCompliance(lead: LeadRecord, templateId: string, now: Date, inbound?
 
 function sendBlockReason(err: unknown): string | null {
   if (err instanceof SmsRegistrationBlocked || err instanceof ComplianceBlocked) return err.reason;
+  if (err instanceof SuppressedRecipient) return err.reason === "opted_out" ? "stop" : err.reason;
   if (err instanceof AppError && err.code === "QUOTA_EXCEEDED") return "quota";
   return null;
 }
@@ -477,11 +478,33 @@ export async function closeSpeedApproval(tx: Tx, tenantId: string, leadId: strin
 export const TEXTBACK_WINDOW_MS = 24 * 3_600_000;
 
 /** STOP from the provider webhook: hard-block the number. System actor — the caller authenticated via the provider signature, not a login. */
+/**
+ * A STOP cancels every eligible QUEUED text to that number (awaiting-approval leads on the SMS channel).
+ * Same transaction as the STOP record: either both commit or neither does.
+ */
+export async function cancelQueuedForPhone(tx: Tx, tenantId: string, phone: string): Promise<number> {
+  const rows = await allScoped(tx, "speed:lead:");
+  let n = 0;
+  for (const row of rows) {
+    const lead = parse<LeadRecord>(row.content);
+    if (!lead || lead.outcome !== "queued" || (lead.email && lead.email.length) || normalizePhone(lead.phone) !== phone) continue;
+    await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason: "stop" });
+    if (lead.approvalId) {
+      const [ap] = await tx.select({ taskId: approvalRequests.taskId }).from(approvalRequests).where(eq(approvalRequests.id, lead.approvalId));
+      if (ap) await tx.update(tasks).set({ state: "FAILED", updatedAt: new Date() }).where(eq(tasks.id, ap.taskId));
+    }
+    await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.queued.cancelled_by_stop", target: `lead:${lead.id}`, tier: 1, outcome: "denied", metadata: { reason: "stop" } });
+    n++;
+  }
+  return n;
+}
+
 export async function systemRecordSmsStop(tx: Tx, tenantId: string, phoneRaw: string, now = new Date()): Promise<void> {
   const phone = normalizePhone(phoneRaw);
   if (!phone) return;
   await lockRecipient(tx, tenantId, "phone", phone);
   await put(tx, tenantId, "system:twilio", `speed:stop:${phone}`, { at: now.toISOString() });
+  await cancelQueuedForPhone(tx, tenantId, phone);
   await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.sms.stop", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4), via: "twilio_webhook" } });
 }
 
