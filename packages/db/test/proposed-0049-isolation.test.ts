@@ -254,6 +254,7 @@ describe("proposed 0049 lead_signal_events (rolled back, never applied)", () => 
       await c.query("RESET app.signal_purge_reason");
       await expectPg(c, "DELETE FROM organizations WHERE id = $1", [b], /requires SET LOCAL app.signal_purge_reason/);
       await c.query("SET LOCAL app.signal_purge_reason = 'tenant_erasure'");
+      await c.query("SELECT set_config('app.tenant_id', $1, true)", [b]); // tenant erasure runs in the erased tenant's own context
       const bEvents = (await c.query("SELECT count(*)::int n FROM lead_signal_events WHERE tenant_id = $1", [b])).rows[0]!.n as number;
       expect(bEvents).toBeGreaterThan(0);
       await c.query("DELETE FROM organizations WHERE id = $1", [b]);

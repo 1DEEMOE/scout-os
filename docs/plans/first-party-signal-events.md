@@ -50,3 +50,41 @@ No existing evaluation ledger. `opportunities.explanation.intelligence` is overw
 - Free-text summaries are pattern-filtered only; ingestion must build summaries from templates and evidence_ref must be opaque.
 - Chain-race detection test is probabilistic.
 - Passing tests are not production readiness.
+
+## Review 7 — production-equivalent execution, trigger context, operational lifecycle
+
+Status: **proposal only. 0049 has not been applied to any real database, merged or deployed. No ingestion exists.**
+
+### Principals (verified in `proposed-0049-production.test.ts`, disposable database)
+| Principal | Attributes | Role in the lifecycle |
+|---|---|---|
+| `wos_owner` (migration login, `DATABASE_URL_OWNER`) | LOGIN, NOSUPERUSER, NOCREATEROLE, NOCREATEDB, NOBYPASSRLS | Owns the database, schema objects and `app_current_tenant()`. Runs `0049_lead_signal_events.sql` / `.down.sql`. **Cannot create or drop roles.** |
+| administrative principal (the user that ran `scripts/render-db-roles.sql`; CREATEROLE) | CREATEROLE | Runs `0049_bootstrap_roles.sql` first, later provisions logins. Never runs the migration. |
+| `wos_signal_ingest`, `wos_signal_worker` | NOLOGIN, all elevated attributes off, marker comment `created by migration 0049` | Created by the bootstrap. Privileges granted only by 0049. |
+| ingestion login, worker login | LOGIN, member of exactly one signal role | Provisioned by the administrative principal **after** 0049. Never given to request handlers. |
+
+### Order of operations
+1. Admin: `0049_bootstrap_roles.sql` (idempotent; refuses a pre-existing unmarked role).
+2. Migration principal: `0049_lead_signal_events.sql`. Without step 1 it stops with *"run 0049_bootstrap_roles.sql as the administrative principal first"* and applies nothing.
+3. Admin: `CREATE ROLE <login> LOGIN PASSWORD … IN ROLE wos_signal_ingest|wos_signal_worker` (one credential per service; never reuse `app_user`, `wos_owner` or each other).
+4. Rollback: revoke memberships/drop logins → `0049_lead_signal_events.down.sql` as `wos_owner` (drops table and functions; keeps roles, with every privilege revoked, because it cannot drop them) → admin `0049_bootstrap_roles.down.sql` (drops the roles, memberships go with them; logins survive).
+5. Reapply: revoke deployed login memberships first (adoption refuses roles that members can inherit or `SET ROLE` to; an ADMIN-only membership, which PostgreSQL 16 gives a CREATEROLE creator, is tolerated), then run step 2 again; compatible roles and the kept purge log are adopted and foreign ACLs on them removed. Re-grant logins afterwards.
+6. Credential revocation: `REVOKE <role> FROM <login>` (immediate for new sessions) and `ALTER ROLE <login> NOLOGIN`; terminate live sessions with `pg_terminate_backend`.
+7. Requires PostgreSQL 16+ (explicit check in the migration).
+
+### Deadlock retry
+Chain locks (advisory) and row locks can interleave; PostgreSQL aborts one transaction with SQLSTATE `40P01` (or `40001`) and nothing from it is committed. Callers (ingestion, link worker, purge job) must retry the **whole transaction**, bounded (e.g. 3–5 attempts) with jittered backoff.
+
+### Trigger context: what is and is not guaranteed
+`pg_trigger_depth()` is **not authentication of the initiating trigger**. It only says a delete happens inside another trigger. A nested delete is accepted only if (a) the transaction-bound marker `app.signal_chain_expansion` equals `txid_current()` (set by this migration's own AFTER trigger), or (b) reason `tenant_erasure`, `app.tenant_id` equals the event's tenant, and the organization row is already gone. A direct delete with `tenant_erasure`, an unrelated trigger's side-effect delete, a stale or wrong-txid marker, or a wrong reason on an organization cascade are all refused (tests: trigger-context test).
+
+| Guarantee | Application principals (`app_user`, ingest, worker logins) | Trusted admin principals (`wos_owner`, superuser) |
+|---|---|---|
+| No DELETE/UPDATE-beyond-grant, no purge-log access | Enforced by privileges (tested for all three) | Not applicable |
+| Purge reason cannot be mislabeled by accident or via other triggers | n/a (no DELETE) | Enforced by the checks above |
+| Purge log records authenticated `session_user` | n/a | Enforced; `current_user` also logged |
+| Cannot forge the chain-expansion marker | Cannot (no DELETE, cannot `SET ROLE wos_owner`) | **Can**: a principal running SQL as the owner can set the marker to a guessed `txid_current()` in its own transaction. Accepted: the owner is trusted and the log still records who did it. Not claimed otherwise. |
+| Tenant isolation | FORCE RLS | FORCE RLS applies to the owner; superuser bypasses it by design |
+
+### Failed chain expansion
+A failure while expanding a chain rolls back the whole statement: all members remain, no purge-log rows are written, the marker is transaction-local and not left behind, and the next purge works (tested with an injected failure).

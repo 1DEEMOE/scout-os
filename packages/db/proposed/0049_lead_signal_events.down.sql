@@ -14,7 +14,7 @@ DROP FUNCTION IF EXISTS lead_signal_events_purge_rest();
 DROP FUNCTION IF EXISTS lead_signal_consent_context_valid(jsonb);
 DROP FUNCTION IF EXISTS lead_signal_text_clean(text);
 DO $$
-DECLARE r text;
+DECLARE r text; can_drop boolean := (SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = current_user);
 BEGIN
   FOREACH r IN ARRAY ARRAY['wos_signal_ingest', 'wos_signal_worker'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)
@@ -22,7 +22,13 @@ BEGIN
       EXECUTE format('REVOKE SELECT (tenant_id, prospect_id, explanation) ON opportunities FROM %I', r);
       EXECUTE format('REVOKE ALL ON opportunities FROM %I', r);
       EXECUTE format('REVOKE EXECUTE ON FUNCTION app_current_tenant() FROM %I', r);
-      EXECUTE format('DROP ROLE %I', r);
+      -- The migration principal (wos_owner) cannot drop roles. Without CREATEROLE the marked roles are left in place, with
+      -- every privilege revoked above; 0049_bootstrap_roles.down.sql (administrative principal) drops them.
+      IF can_drop THEN
+        EXECUTE format('DROP ROLE %I', r);
+      ELSE
+        RAISE NOTICE 'role % kept (migration principal cannot drop roles); revoked all its privileges; drop it with 0049_bootstrap_roles.down.sql', r;
+      END IF;
     END IF;
   END LOOP;
 END $$;

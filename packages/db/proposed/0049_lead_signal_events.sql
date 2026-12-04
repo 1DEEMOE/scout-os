@@ -44,6 +44,9 @@ SET LOCAL statement_timeout = '60s';
 DO $$
 DECLARE r text; rr pg_roles%ROWTYPE;
 BEGIN
+  IF current_setting('server_version_num')::int < 160000 THEN
+    RAISE EXCEPTION 'migration 0049 requires PostgreSQL 16 or later (role membership inherit/set options)';
+  END IF;
   FOREACH r IN ARRAY ARRAY['wos_signal_ingest', 'wos_signal_worker'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       -- A comment is only a claim of ownership. An existing role is adopted only if it is ALSO in exactly the state this
@@ -52,6 +55,11 @@ BEGIN
         RAISE EXCEPTION 'role % already exists and was not created by 0049; refusing to adopt it', r;
       END IF;
     ELSE
+      -- The intended migration principal (wos_owner) is NOSUPERUSER NOCREATEROLE and cannot create roles. Role provisioning is a
+      -- separate, explicitly privileged bootstrap: 0049_bootstrap_roles.sql, run once by the administrative principal.
+      IF NOT (SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = current_user) THEN
+        RAISE EXCEPTION 'role % does not exist and the migration principal cannot create roles; run 0049_bootstrap_roles.sql as the administrative principal first', r;
+      END IF;
       EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS', r);
       EXECUTE format('COMMENT ON ROLE %I IS %L', r, 'created by migration 0049');
     END IF;
@@ -66,7 +74,10 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = rr.oid) THEN
       RAISE EXCEPTION 'role % is a member of other roles (inherited privileges); refusing to adopt it', r;
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid = rr.oid) THEN
+    -- Members that can inherit the role's privileges or SET ROLE to it are refused. A membership that carries ONLY the ADMIN option
+    -- (inherit false, set false) confers no privileges; PostgreSQL 16 creates exactly that for a CREATEROLE principal that creates
+    -- the role (the bootstrap principal), so it is tolerated and documented.
+    IF EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid = rr.oid AND (inherit_option OR set_option)) THEN
       RAISE EXCEPTION 'role % has member roles that inherit its privileges; refusing to adopt it (revoke the memberships, then re-apply)', r;
     END IF;
   END LOOP;
@@ -419,8 +430,20 @@ BEGIN
     IF why = 'tenant_erasure' THEN
       RAISE EXCEPTION 'reason tenant_erasure is only valid when an organization is erased' USING ERRCODE = 'integrity_constraint_violation';
     END IF;
-  ELSIF coalesce(current_setting('app.signal_chain_expansion', true), '') <> 'on' AND why <> 'tenant_erasure' THEN
-    RAISE EXCEPTION 'erasing an organization requires reason tenant_erasure' USING ERRCODE = 'integrity_constraint_violation';
+  ELSIF coalesce(current_setting('app.signal_chain_expansion', true), '') <> txid_current()::text THEN
+    -- A nested delete that is not our own chain expansion (the marker carries THIS transaction's id, so a stale or hand-set value
+    -- from another transaction never matches). pg_trigger_depth() only says "some trigger is running", it does not say which one,
+    -- so the organization cascade is recognized by what must be true during it, not by depth alone: reason tenant_erasure, the
+    -- erased tenant's own context, and the organization row already deleted.
+    IF why <> 'tenant_erasure' THEN
+      RAISE EXCEPTION 'a nested delete of signal events is only valid as chain expansion or while an organization is erased (reason tenant_erasure)' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    IF app_current_tenant() IS DISTINCT FROM OLD.tenant_id THEN
+      RAISE EXCEPTION 'tenant erasure must run in the erased tenant''s own context (app.tenant_id)' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM organizations WHERE id = OLD.tenant_id) THEN
+      RAISE EXCEPTION 'a nested delete of signal events is only valid while its organization is being erased' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
   END IF;
   -- CHAIN SEMANTICS: a supersession chain describes one lead's evolving evidence, so it is retained and purged AS A UNIT.
   --   * retention_expiry and legal_hold_release (a hold ends, so only EXPIRED records become deletable): an event is skipped (the
@@ -461,7 +484,7 @@ CREATE TRIGGER lead_signal_events_no_truncate BEFORE TRUNCATE ON lead_signal_eve
 CREATE FUNCTION lead_signal_events_purge_rest() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   IF pg_trigger_depth() <= 1 THEN
-    PERFORM set_config('app.signal_chain_expansion', 'on', true);
+    PERFORM set_config('app.signal_chain_expansion', txid_current()::text, true);
     DELETE FROM lead_signal_events e WHERE e.tenant_id = OLD.tenant_id AND e.id IN (
       WITH RECURSIVE anc AS (
         SELECT id, supersedes_event_id FROM lead_signal_events WHERE tenant_id = OLD.tenant_id AND id = OLD.supersedes_event_id
@@ -502,7 +525,8 @@ CREATE POLICY lead_signal_events_update_worker ON lead_signal_events FOR UPDATE 
 -- owner's FORCE RLS) and is accepted only with reason 'tenant_erasure' (see lead_signal_events_no_delete). No app role holds DELETE.
 CREATE POLICY lead_signal_events_purge ON lead_signal_events FOR DELETE USING (tenant_id = app_current_tenant());
 
-REVOKE ALL ON lead_signal_events FROM PUBLIC;
+-- Default privileges (ALTER DEFAULT PRIVILEGES) may have granted on the new table already: clear every named grantee explicitly.
+REVOKE ALL ON lead_signal_events FROM PUBLIC, app_user, wos_signal_ingest, wos_signal_worker;
 GRANT SELECT ON lead_signal_events TO app_user, wos_signal_ingest, wos_signal_worker;
 GRANT INSERT (tenant_id, kind, occurred_at, source_system, source_ref, external_event_id, idempotency_key,
               evidence_ref, evidence_summary, contact_channel, contact_key_hmac, contact_key_version, consent_context)

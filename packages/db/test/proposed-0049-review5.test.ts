@@ -43,11 +43,15 @@ describe("proposed 0049 review 5 (rolled back, never applied)", () => {
         ["marked ingest role with LOGIN", ["CREATE ROLE wos_signal_ingest LOGIN", "COMMENT ON ROLE wos_signal_ingest IS 'created by migration 0049'"], /elevated attribute/],
         ["forged marker + another role is a member of it (worker)", ["CREATE ROLE wos_signal_worker NOLOGIN", MARK, "CREATE ROLE t_member NOLOGIN IN ROLE wos_signal_worker"], /member roles that inherit its privileges/],
         ["marked ingest role that another role is a member of", ["CREATE ROLE wos_signal_ingest NOLOGIN", "COMMENT ON ROLE wos_signal_ingest IS 'created by migration 0049'", "CREATE ROLE t_member NOLOGIN IN ROLE wos_signal_ingest"], /member roles that inherit its privileges/],
+        ["forged marker + member that may only SET ROLE (no inherit)", ["CREATE ROLE wos_signal_worker NOLOGIN", MARK, "CREATE ROLE t_member NOLOGIN", "GRANT wos_signal_worker TO t_member WITH INHERIT FALSE, SET TRUE"], /member roles that inherit its privileges/],
         ["marked ingest role with a membership", ["CREATE ROLE wos_signal_ingest NOLOGIN", "COMMENT ON ROLE wos_signal_ingest IS 'created by migration 0049'", "GRANT app_user TO wos_signal_ingest"], /member of other roles/],
       ];
       for (const [name, setup, re] of cases) expect(await attempt(c, setup), name).toMatch(re);
       // the roles never leaked from refused attempts
       expect((await c.query("SELECT count(*)::int n FROM pg_roles WHERE rolname LIKE 'wos_signal_%'")).rows[0].n).toBe(0);
+      // an ADMIN-only membership (inherit false, set false) is what PostgreSQL 16 gives a CREATEROLE creator: tolerated
+      expect(await attempt(c, ["CREATE ROLE wos_signal_worker NOLOGIN", MARK, "CREATE ROLE t_adm_only NOLOGIN", "GRANT wos_signal_worker TO t_adm_only WITH ADMIN OPTION, INHERIT FALSE, SET FALSE"])).toBeUndefined();
+      for (const s of down) await c.query(s);
       // a correctly marked, clean role IS adopted (this is what a rollback-then-reapply produces)
       expect(await attempt(c, ["CREATE ROLE wos_signal_worker NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS", MARK])).toBeUndefined();
       // and a fresh apply leaves both roles in exactly the validated state
@@ -169,6 +173,7 @@ describe("proposed 0049 review 5 (rolled back, never applied)", () => {
 
       // tenant erasure with chains is functional and auditable
       await c.query("SET LOCAL app.signal_purge_reason = 'tenant_erasure'");
+      await c.query("SELECT set_config('app.tenant_id', $1, true)", [t1]);
       const before = (await c.query("SELECT count(*)::int n FROM lead_signal_events WHERE tenant_id = $1", [t1])).rows[0].n as number;
       expect(before).toBeGreaterThan(0);
       await c.query("DELETE FROM organizations WHERE id = $1", [t1]);

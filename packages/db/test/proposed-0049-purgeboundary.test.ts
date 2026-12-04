@@ -112,7 +112,7 @@ describe("proposed 0049 purge boundary (real non-superuser owner login, disposab
       const ownerB = await login("t0049_owner_login", B);
       await expect(ownerB.query("DELETE FROM organizations WHERE id = $1", [B])).rejects.toThrow(/requires SET LOCAL app.signal_purge_reason/);
       await reason(ownerB, "retention_expiry");
-      await expect(ownerB.query("DELETE FROM organizations WHERE id = $1", [B])).rejects.toThrow(/requires reason tenant_erasure/);
+      await expect(ownerB.query("DELETE FROM organizations WHERE id = $1", [B])).rejects.toThrow(/only valid as chain expansion or while an organization is erased/);
       const ownerWrong = await login("t0049_owner_login", A); await reason(ownerWrong, "tenant_erasure");
       expect((await ownerWrong.query("DELETE FROM organizations WHERE id = $1", [B])).rowCount, "another tenant's context cannot erase tenant B").toBe(0);
       expect(await count(B)).toBe(3);
