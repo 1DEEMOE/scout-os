@@ -7,7 +7,7 @@ const CLASS_STYLE: Record<Classification, string> = {
   warm: "bg-warn/15 text-warn border-warn/40",
   nurture: "bg-accent/10 text-accent border-accent/30",
   new: "bg-line/40 text-muted border-line",
-  unqualified: "bg-line/20 text-muted border-line line-through decoration-muted/40",
+  unqualified: "bg-line/20 text-muted border-line",
 };
 export const CLASS_HELP: Record<Classification, string> = {
   hot: "Strong fit and recent, verified intent.",
@@ -24,15 +24,15 @@ export function ClassBadge({ c }: { c: Classification }) {
 /** The four scores, each labelled. Click-through to the lead for the breakdown. */
 export function ScoreChips({ i, nowrap }: { i: StoredIntelligence | null; nowrap?: boolean }) {
   if (!i) return <span className="text-sm text-muted">Not yet evaluated. Run a scan.</span>;
-  const chip = (label: string, v: number, title: string) => (
+  const chip = (label: string, v: number | null, title: string) => (
     <span key={label} title={title} className="inline-flex shrink-0 flex-col items-start rounded border border-line px-2 py-1 leading-tight">
-      <span className="text-[11px] uppercase tracking-wide text-muted">{label}</span>
-      <span className="font-semibold tabular-nums">{Math.round(v)}</span>
+      <span className="text-xs uppercase tracking-wide text-muted">{label}</span>
+      <span className="font-semibold tabular-nums">{v === null ? "—" : Math.round(v)}</span>
     </span>
   );
   return (
     <div className={`flex gap-1.5 ${nowrap ? "flex-nowrap" : "flex-wrap"}`}>
-      {chip("Fit", i.icpFit ?? 0, "ICP fit: how closely the lead matches what you sell, from the facts we know. Unknown details lower trust, never raise the score.")}
+      {chip("Fit", i.icpFit, "ICP fit: how closely the lead matches what you sell, from the facts we know. Unknown details lower trust, never raise the score.")}
       {chip("Intent", i.intent, "Intent: recent evidence of a possible need. Public records are capped; only your own verified records can make it high.")}
       {chip("Contact", i.contactability, "Contactability: how reliably you could reach them. It is not permission to contact.")}
       {chip("Overall", i.opportunity, "Overall opportunity: fit 40%, intent 45%, contactability 15% by default.")}

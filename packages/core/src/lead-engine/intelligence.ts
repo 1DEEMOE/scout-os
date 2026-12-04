@@ -51,6 +51,8 @@ export const SIGNAL_KINDS = {
   disqualified: { group: "negative", weight: 1, durability: 1 },
 } as const satisfies Record<string, { group: SignalGroup; weight: number; durability: number }>;
 export type SignalKind = keyof typeof SIGNAL_KINDS;
+/** Signals that can count as CURRENT, verified intent. Public records and historical customer status cannot. */
+export const isIntentEvidence = (k: SignalKind) => SIGNAL_KINDS[k].group !== "public" && SIGNAL_KINDS[k].group !== "negative" && k !== "past_customer";
 
 export interface IntentSignal {
   id: string;
@@ -93,7 +95,13 @@ export const DEFAULT_CONFIG: IntelligenceConfig = {
   publicIntentCap: 45,
   minIcp: 20,
 };
-export const withConfig = (o: Partial<IntelligenceConfig>): IntelligenceConfig => ({ ...DEFAULT_CONFIG, ...o, weights: { ...DEFAULT_CONFIG.weights, ...o.weights }, thresholds: { ...DEFAULT_CONFIG.thresholds, ...o.thresholds } });
+export function withConfig(o: Partial<IntelligenceConfig>): IntelligenceConfig {
+  const c = { ...DEFAULT_CONFIG, ...o, weights: { ...DEFAULT_CONFIG.weights, ...o.weights }, thresholds: { ...DEFAULT_CONFIG.thresholds, ...o.thresholds } };
+  const w = Object.values(c.weights);
+  if (w.some((n) => !Number.isFinite(n) || n < 0) || w.reduce((a, b) => a + b, 0) <= 0) throw new Error("Score weights must be non-negative numbers that add up to more than 0.");
+  if (!c.decay.length) throw new Error("The freshness decay table needs at least one tier.");
+  return c;
+}
 
 /** ICP fit dimensions, each 0..1, or null when unknown. Unknown is not counted as a match or a miss. */
 export interface IcpInput {
@@ -147,8 +155,9 @@ const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export function decayFactor(ageDays: number, kind: SignalKind, cfg: IntelligenceConfig): number {
-  const dur = cfg.durabilityOverrides[kind] ?? SIGNAL_KINDS[kind].durability;
+  const dur = Math.max(0.01, cfg.durabilityOverrides[kind] ?? SIGNAL_KINDS[kind].durability);
   const eff = Math.max(0, ageDays) / dur;
+  if (!cfg.decay.length) return 0;
   return (cfg.decay.find((t) => eff <= t.maxDays) ?? cfg.decay[cfg.decay.length - 1]!).factor;
 }
 
@@ -192,12 +201,15 @@ export function intentScore(signals: IntentSignal[], now: Date, cfg: Intelligenc
   const contributions: Contribution[] = [];
   const excluded: Excluded[] = [];
   const seen = new Set<string>();
-  for (const s of signals) {
+  // Sort first so the result never depends on input order (including which duplicate is kept).
+  const ordered = [...signals].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : +(a.at instanceof Date ? a.at : 0) - +(b.at instanceof Date ? b.at : 0)));
+  for (const s of ordered) {
     const spec = SIGNAL_KINDS[s.kind];
     if (spec.group === "negative") continue;
     if (seen.has(s.id)) { excluded.push({ signalId: s.id, kind: s.kind, reason: "Duplicate of a signal already counted" }); continue; }
     seen.add(s.id);
     if (s.demo) { excluded.push({ signalId: s.id, kind: s.kind, reason: "Demonstration data never counts toward a score" }); continue; }
+    if (!(s.at instanceof Date) || Number.isNaN(s.at.getTime())) { excluded.push({ signalId: s.id, kind: s.kind, reason: "Invalid date, so not counted" }); continue; }
     const age = (now.getTime() - s.at.getTime()) / 86_400_000;
     if (age < 0) { excluded.push({ signalId: s.id, kind: s.kind, reason: "Dated in the future, so not trusted" }); continue; }
     const reliability = s.verified ? 1 : 0.4;
@@ -205,17 +217,15 @@ export function intentScore(signals: IntentSignal[], now: Date, cfg: Intelligenc
     const p = spec.weight * f * reliability;
     contributions.push({ signalId: s.id, kind: s.kind, verified: s.verified, points: r1(p * 100), at: s.at.toISOString(), source: s.source, baseWeight: spec.weight, freshnessFactor: f, reliabilityFactor: reliability, why: `${s.kind.replace(/_/g, " ")} (${s.source}), ${Math.floor(age)}d ago${s.verified ? "" : ", unverified"}: ${s.evidence}` });
   }
-  // noisy-or so repeated evidence helps but with diminishing returns and a hard ceiling of 100
-  let miss = 1;
-  let publicMiss = 1;
+  // Noisy-or per class of evidence, then combined. Public evidence is capped BEFORE combining, so it can never
+  // lift a lead on its own, and adding one weak private signal cannot remove the cap on the public part.
+  let pubMiss = 1, privMiss = 1;
   for (const c of contributions) {
-    miss *= 1 - c.points / 100;
-    if (SIGNAL_KINDS[c.kind].group === "public") publicMiss *= 1 - c.points / 100;
+    if (SIGNAL_KINDS[c.kind].group === "public") pubMiss *= 1 - c.points / 100; else privMiss *= 1 - c.points / 100;
   }
-  let score = (1 - miss) * 100;
-  const onlyPublic = contributions.length > 0 && contributions.every((c) => SIGNAL_KINDS[c.kind].group === "public");
-  if (onlyPublic) score = Math.min(score, cfg.publicIntentCap, (1 - publicMiss) * 100);
-  const verifiedActive = contributions.some((c) => c.verified && SIGNAL_KINDS[c.kind].group !== "public" && c.points >= 25);
+  const pub = Math.min(1 - pubMiss, cfg.publicIntentCap / 100);
+  const score = (1 - (1 - pub) * privMiss) * 100;
+  const verifiedActive = contributions.some((c) => c.verified && isIntentEvidence(c.kind) && c.points >= 25);
   return { score: r1(clamp(score)), contributions: contributions.sort((a, b) => b.points - a.points || (a.signalId < b.signalId ? -1 : 1)), excluded, verifiedActive };
 }
 
@@ -247,11 +257,12 @@ export function evaluateLead(input: { icp: IcpInput; signals: IntentSignal[]; co
   const reasons: string[] = [];
 
   const verifiedCount = contributions.filter((c) => c.verified).length;
-  const freshBest = contributions[0]?.points ?? 0;
+  const freshBest = contributions.filter((c) => c.verified && isIntentEvidence(c.kind)).reduce((m, c) => Math.max(m, c.points), 0);
   const confidence: Confidence = verifiedActive && verifiedCount >= 1 && freshBest >= 40 && fitCoverage >= 0.5 ? "high" : contributions.length > 0 && (verifiedCount >= 1 || contributions.length >= 2) ? "medium" : "low";
 
   const w = cfg.weights;
   const wsum = w.icp + w.intent + w.contactability;
+  if (!(wsum > 0)) throw new Error("Score weights must add up to more than 0.");
   const opportunity = r1(((icpFit ?? 0) * w.icp + intent * w.intent + contactability * w.contactability) / wsum);
 
   let classification: Classification;
@@ -271,11 +282,12 @@ export function evaluateLead(input: { icp: IcpInput; signals: IntentSignal[]; co
   if (input.contact.dataAgeDays !== null && input.contact.dataAgeDays !== undefined && input.contact.dataAgeDays > 365) warnings.push("Contact data is over a year old");
   for (const c of contributions.slice(0, 3)) reasons.push(c.why);
 
+  const hasConsent = !!(input.contact.consent?.email || input.contact.consent?.sms || input.contact.consent?.call);
   const priority = priorityRating(classification, opportunity);
   const nextAction =
     classification === "unqualified" ? "No action. It fails your fit or lifecycle rules."
     : contactBlocked ? "Do not contact. Review the lead only if the suppression is lifted by the person."
-    : classification === "hot" ? "Review today and, with the required approval, follow up while the evidence is fresh."
+    : classification === "hot" ? (hasConsent ? "Review today and, with the required approval, follow up while the evidence is fresh." : "Review today. Do not contact until permission is recorded (or they have reached out); sending still needs approval.")
     : classification === "warm" ? "Add to your follow-up list and confirm the details that would make it a fit. Contact only where you have permission."
     : classification === "new" ? "Add the missing business details so it can be evaluated."
     : "Keep listed and watch for a new signal. Nurture only where you have permission.";

@@ -24,6 +24,7 @@ import { SCOUT_PRESET } from "../engine/presets";
 import { insertTask } from "../engine/tasks";
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import { syncHandoffs } from "./lifecycle";
+import { withLiveSuppression } from "../lead-engine/intelligence-wiring";
 import { parseCsv, stripControl } from "./csv";
 import { milesBetween, normCounty } from "./geo";
 import { scoreMatch } from "./score";
@@ -386,7 +387,9 @@ export async function listOpportunities(input: User & { stage?: string; limit?: 
       .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
       .where(input.stage ? eq(opportunities.stage, input.stage as "prospect") : undefined)
       .orderBy(desc(opportunities.score), desc(opportunities.updatedAt)).limit(Math.min(input.limit ?? 100, 500));
-    return rows.map(({ o, p }) => ({ ...o, prospect: { id: p.id, name: p.name, email: p.email, phone: p.phone, address: p.address, city: p.city, county: p.county, state: p.state, demo: p.demo, contactId: p.contactId } }));
+    const emails = [...new Set(rows.map(({ p }) => p.email).filter((e): e is string => !!e))];
+    const live = new Set(emails.length ? (await tx.select({ v: suppressionList.value }).from(suppressionList).where(inArray(suppressionList.value, emails))).map((r) => r.v) : []);
+    return rows.map(({ o, p }) => ({ ...o, explanation: withLiveSuppression(o.explanation, !!p.email && live.has(p.email)), prospect: { id: p.id, name: p.name, email: p.email, phone: p.phone, address: p.address, city: p.city, county: p.county, state: p.state, demo: p.demo, contactId: p.contactId } }));
   });
 }
 

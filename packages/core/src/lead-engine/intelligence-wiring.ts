@@ -1,5 +1,5 @@
 import type { LeadPack } from "./packs";
-import { evaluateLead, type IcpInput, type Intelligence, type IntentSignal, type SignalKind } from "./intelligence";
+import { evaluateLead, priorityRating, type IcpInput, type Intelligence, type IntentSignal, type SignalKind } from "./intelligence";
 
 /**
  * Bridges the scan pipeline to the intelligence contract:
@@ -29,9 +29,11 @@ export const INTELLIGENCE_VERSION = 1;
 export type ContactStatus = "suppressed" | "consent_recorded" | "no_permission";
 export type StoredIntelligence = Omit<Intelligence, "contactBlocked"> & {
   /** Permission state only. Nothing here verifies that an email address or phone number is valid. */
-  contactStatus: ContactStatus; version: number; evaluatedAt: string; signalWindow: "matched" | "none_in_window" };
+  contactStatus: ContactStatus;
+  /** The fit facts used, so a later re-evaluation with no signals keeps them instead of forgetting the lead. */
+  fitDims: IcpInput["dims"]; version: number; evaluatedAt: string; signalWindow: "matched" | "none_in_window" };
 
-export function evaluateMatch(pack: LeadPack, p: ProspectFacts, matches: MatchedSignal[], radiusMiles: number, now: Date): StoredIntelligence {
+export function evaluateMatch(pack: LeadPack, p: ProspectFacts, matches: MatchedSignal[], radiusMiles: number, now: Date, priorDims?: IcpInput["dims"]): StoredIntelligence {
   const signals: IntentSignal[] = matches.map((m) => ({
     id: m.id,
     kind: intelligenceKindOf(m.kind),
@@ -47,7 +49,7 @@ export function evaluateMatch(pack: LeadPack, p: ProspectFacts, matches: Matched
   const nearest = matches.reduce<number | null>((n, m) => (m.distanceMiles === null ? n : n === null ? m.distanceMiles : Math.min(n, m.distanceMiles)), null);
   const anyExact = nearest !== null;
   const icp: IcpInput = {
-    dims: {
+    dims: matches.length === 0 && priorDims ? priorDims : {
       // Industry, business type, size and value are not recorded for imported prospects, so they stay unknown rather than guessed.
       serviceRelevance: best ? best.points / best.max : null,
       geography: matches.length === 0 ? null : anyExact ? Math.max(0.5, 1 - 0.5 * (nearest! / Math.max(radiusMiles, 1))) : 0.5,
@@ -62,5 +64,24 @@ export function evaluateMatch(pack: LeadPack, p: ProspectFacts, matches: Matched
   });
   const { contactBlocked: _drop, ...rest } = r;
   void _drop;
-  return { ...rest, contactStatus: p.suppressed ? "suppressed" : p.consentedEmail ? "consent_recorded" : "no_permission", version: INTELLIGENCE_VERSION, evaluatedAt: now.toISOString(), signalWindow: matches.length ? "matched" : "none_in_window" };
+  return { ...rest, fitDims: icp.dims, contactStatus: p.suppressed ? "suppressed" : p.consentedEmail ? "consent_recorded" : "no_permission", version: INTELLIGENCE_VERSION, evaluatedAt: now.toISOString(), signalWindow: matches.length ? "matched" : "none_in_window" };
+}
+
+/**
+ * Live overlay: a suppression added after the last scan must show immediately. Pure; does not write.
+ * Contactability goes to 0, the opportunity score and priority are recomputed with the default weights,
+ * and the next action says do not contact. Classification is left alone (suppression is independent of it).
+ */
+export function overlaySuppression(i: StoredIntelligence, blocked: boolean): StoredIntelligence {
+  if (!blocked || i.suppression.blocked) return i;
+  const w = { icp: 0.4, intent: 0.45, contactability: 0.15 };
+  const opportunity = Math.round((((i.icpFit ?? 0) * w.icp + i.intent * w.intent) / (w.icp + w.intent + w.contactability)) * 10) / 10;
+  return { ...i, contactability: 0, opportunity, priority: priorityRating(i.classification, opportunity), contactStatus: "suppressed", suppression: { blocked: true, reasons: ["on a suppression list"] }, nextAction: "Do not contact. Review the lead only if the suppression is lifted by the person.", warnings: [...i.warnings, "Do not contact: on a suppression list"] };
+}
+
+/** Applies the live suppression overlay to an opportunity's stored explanation JSON, leaving everything else untouched. */
+export function withLiveSuppression<T>(explanation: T, blocked: boolean): T {
+  const ex = explanation as unknown as { intelligence?: StoredIntelligence } | null;
+  if (!blocked || !ex?.intelligence) return explanation;
+  return { ...ex, intelligence: overlaySuppression(ex.intelligence, true) } as unknown as T;
 }

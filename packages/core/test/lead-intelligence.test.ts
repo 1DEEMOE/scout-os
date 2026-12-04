@@ -52,6 +52,43 @@ describe("three separate scores", () => {
   });
 });
 
+describe("review findings: hot cannot be reached through history, public stacking, or bad config", () => {
+  const past = sig("pc", "past_customer", 30);
+  it("a past-customer record plus public data is never hot (history is not current intent)", () => {
+    const r = run({ signals: [past, sig("a", "permit", 1), sig("b", "storm_event", 1), sig("c", "construction_project", 1)], contact: { ...goodContact, consent: {} } });
+    expect(r.classification).not.toBe("hot");
+    expect(r.confidence).not.toBe("high");
+  });
+  it("public evidence stays capped even when one weak private signal is added", () => {
+    const pubOnly = run({ signals: [sig("a", "permit", 0.5), sig("b", "storm_event", 0.5), sig("c", "construction_project", 0.5)] }).intent;
+    const withWeak = run({ signals: [sig("a", "permit", 0.5), sig("b", "storm_event", 0.5), sig("c", "construction_project", 0.5), { ...sig("w", "service_page_repeat", 60, false) }] }).intent;
+    expect(pubOnly).toBeLessThanOrEqual(DEFAULT_CONFIG.publicIntentCap);
+    expect(withWeak).toBeLessThan(DEFAULT_CONFIG.publicIntentCap + 8);
+  });
+  it("hot and warm next actions never tell you to follow up when no consent is recorded", () => {
+    const r = run({ signals: [sig("q", "quote_request", 0.1)], contact: { ...goodContact, consent: {} } });
+    expect(r.classification).toBe("hot");
+    expect(r.nextAction).toMatch(/Do not contact until permission is recorded/);
+  });
+  it("zero or invalid weights and empty decay tables are rejected, not turned into NaN", () => {
+    expect(() => withConfig({ weights: { icp: 0, intent: 0, contactability: 0 } })).toThrow(/weights/);
+    expect(() => withConfig({ weights: { icp: -1, intent: 1, contactability: 1 } })).toThrow(/weights/);
+    expect(() => withConfig({ decay: [] })).toThrow(/decay/);
+  });
+  it("an invalid signal date is excluded with a reason instead of throwing", () => {
+    const bad: IntentSignal = { ...sig("bad", "reply", 1), at: new Date("not a date") };
+    const r = run({ signals: [bad, sig("ok", "reply", 1)] });
+    expect(r.excluded).toEqual([{ signalId: "bad", kind: "reply", reason: "Invalid date, so not counted" }]);
+    expect(r.contributions).toHaveLength(1);
+  });
+  it("durability override of 0 does not produce NaN", () => {
+    expect(Number.isFinite(decayFactor(0, "permit", withConfig({ durabilityOverrides: { permit: 0 } })))).toBe(true);
+  });
+  it("a Warm Permit scenario is actually warm (non-vacuous check)", () => {
+    expect(run({ signals: [sig("p", "permit", 1)] }).classification).toBe("warm");
+  });
+});
+
 describe("warm needs known facts or verified intent", () => {
   it("public-only evidence with thin fit data is nurture, not warm", () => {
     const r = run({ icp: { dims: { serviceRelevance: 1, geography: 1 } }, signals: [sig("p", "storm_event", 1)] });

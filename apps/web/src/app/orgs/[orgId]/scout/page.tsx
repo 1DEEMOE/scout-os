@@ -11,10 +11,14 @@ const STAGES = ["prospect", "engaged", "qualified", "opportunity", "disqualified
 const CLASSES: Classification[] = ["hot", "warm", "nurture", "new", "unqualified"];
 type SP = Record<string, string | undefined>;
 const num = (v?: string) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : undefined);
+const MAX_LOADED = 500;
+/** Query params can repeat (?a=1&a=2 arrives as an array). Take the first value, as a string, capped in length. */
+const clean = (raw: Record<string, string | string[] | undefined>): SP =>
+  Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, (Array.isArray(v) ? v[0] : v)?.slice(0, 80)]));
 
-export default async function ScoutPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<SP> }) {
+export default async function ScoutPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { orgId } = await params;
-  const sp = await searchParams;
+  const sp = clean(await searchParams);
   const { userId, isManager, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
   const title = <PageTitle sub="Ranked by evidence, not just fit. Every score is explained. Lead Finder never contacts anyone.">Lead Finder</PageTitle>;
@@ -24,26 +28,28 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
   const cls = CLASSES.includes(sp.class as Classification) ? (sp.class as Classification) : undefined;
   const [profile, all, signals] = await Promise.all([
     getBusinessProfile({ actorUserId: userId, orgId }),
-    listOpportunities({ actorUserId: userId, orgId, limit: 500 }),
+    listOpportunities({ actorUserId: userId, orgId, limit: MAX_LOADED }),
     listSignals({ actorUserId: userId, orgId, limit: 1 }),
   ]);
   const rows: FinderRow[] = all
-    .filter((o) => (stage ? o.stage === stage : o.stage !== "disqualified" || cls === "unqualified"))
-    .map((o) => ({
-      id: o.id, stage: o.stage, vertical: o.vertical, updatedAt: o.updatedAt,
-      intelligence: ((o.explanation as { intelligence?: StoredIntelligence }).intelligence ?? null),
-      prospect: { name: o.prospect.name, city: o.prospect.city, county: o.prospect.county, state: o.prospect.state },
-    }));
+    .filter((o) => !stage || o.stage === stage)
+    .map((o) => {
+      const stored = (o.explanation as { intelligence?: StoredIntelligence }).intelligence ?? null;
+      // A person ruling a lead out always wins over the computed class.
+      const intelligence = stored && o.stage === "disqualified" ? { ...stored, classification: "unqualified" as const, priority: 1, nextAction: "No action. A person ruled this lead out." } : stored;
+      return { id: o.id, stage: o.stage, vertical: o.vertical, updatedAt: o.updatedAt, intelligence, prospect: { name: o.prospect.name, city: o.prospect.city, county: o.prospect.county, state: o.prospect.state } };
+    });
   const byId = new Map(all.map((o) => [o.id, o]));
   const result = queryLeads(rows, {
-    classification: cls ? [cls] : undefined,
+    // Unqualified leads stay out of the default list but are always counted and one click away.
+    classification: cls ? [cls] : stage ? undefined : CLASSES.filter((c) => c !== "unqualified"),
     industry: sp.industry || undefined,
     location: sp.location,
     minIcp: num(sp.minIcp), minIntent: num(sp.minIntent), minContactability: num(sp.minContact), minOpportunity: num(sp.minOverall),
     freshDays: num(sp.fresh),
     source: sp.source,
     contactStatus: (["suppressed", "consent_recorded", "no_permission"] as const).find((c) => c === sp.contact),
-    page: num(sp.page), pageSize: 25,
+    page: num(sp.page) !== undefined ? Math.trunc(num(sp.page)!) : undefined, pageSize: 25,
   });
   const verticals = [...new Set(all.map((o) => o.vertical))];
   const oppLimit = plan.plan.limits["scout.opportunities"];
@@ -66,6 +72,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
           <a className="underline" href={`/orgs/${orgId}/scout/setup`}>Go to setup</a>
         </div>
       )}
+      {all.length >= MAX_LOADED && <p role="status" className="mb-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm">Showing your {MAX_LOADED} most relevant leads. Counts and filters cover only those. Narrow the service area or rule out old leads to see the rest.</p>}
       <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {CLASSES.map((c) => (
           <a key={c} href={cls === c ? keep({ class: undefined, page: undefined }) : keep({ class: c, page: undefined })} title={CLASS_HELP[c]} className={`rounded-md border p-4 hover:bg-line/30 ${cls === c ? "border-accent" : "border-line"}`}>
@@ -74,6 +81,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
           </a>
         ))}
       </div>
+      <p className="mb-3 text-sm text-muted">Hot: strong fit and recent verified intent · Warm: good fit and some activity · Nurture: relevant, no current intent · New: not enough information yet · Unqualified: ruled out or not a fit.</p>
       <form method="get" className="mb-4 grid grid-cols-2 gap-2 rounded-md border border-line p-3 text-sm sm:grid-cols-4 lg:grid-cols-6" aria-label="Filter leads">
         {cls && <input type="hidden" name="class" value={cls} />}
         {stage && <input type="hidden" name="stage" value={stage} />}
@@ -138,13 +146,14 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
             </ul>
             <div className="-mx-4 hidden overflow-x-auto px-4 sm:block">
               <table className="w-full min-w-[48rem] text-base">
+                <caption className="sr-only">Leads ranked by classification, then priority, then intent</caption>
                 <thead className="text-left text-sm text-muted">
                   <tr>
-                    <th className="py-3 pr-4 font-normal">Who</th>
-                    <th className="py-3 pr-4 font-normal">Class · priority</th>
-                    <th className="py-3 pr-4 font-normal">Scores</th>
-                    <th className="py-3 pr-4 font-normal">Latest signal</th>
-                    <th className="py-3 font-normal">Next action</th>
+                    <th scope="col" className="py-3 pr-4 font-normal">Who</th>
+                    <th scope="col" className="py-3 pr-4 font-normal">Class · priority</th>
+                    <th scope="col" className="py-3 pr-4 font-normal">Scores</th>
+                    <th scope="col" className="py-3 pr-4 font-normal">Latest signal</th>
+                    <th scope="col" className="py-3 font-normal">Next action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -176,9 +185,9 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
             </div>
             {result.pages > 1 && (
               <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
-                <a className={`underline ${result.page <= 1 ? "pointer-events-none opacity-40" : ""}`} href={keep({ page: String(result.page - 1) })} aria-disabled={result.page <= 1}>Previous</a>
+                {result.page <= 1 ? <span className="text-muted">Previous</span> : <a className="underline" href={keep({ page: String(result.page - 1) })}>Previous</a>}
                 <span className="text-muted">Page {result.page} of {result.pages}</span>
-                <a className={`underline ${result.page >= result.pages ? "pointer-events-none opacity-40" : ""}`} href={keep({ page: String(result.page + 1) })} aria-disabled={result.page >= result.pages}>Next</a>
+                {result.page >= result.pages ? <span className="text-muted">Next</span> : <a className="underline" href={keep({ page: String(result.page + 1) })}>Next</a>}
               </nav>
             )}
           </>

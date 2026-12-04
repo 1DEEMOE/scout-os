@@ -29,12 +29,14 @@ export interface FinderQuery {
   now?: Date;
 }
 const RANK: Record<Classification, number> = { hot: 0, warm: 1, nurture: 2, new: 3, unqualified: 4 };
-export const classificationOf = (r: FinderRow): Classification => r.intelligence?.classification ?? "new";
+/** A person ruling a lead out always wins over the computed class. */
+export const classificationOf = (r: FinderRow): Classification => (r.stage === "disqualified" ? "unqualified" : r.intelligence?.classification ?? "new");
+const fin = (n: number | undefined, d: number) => (n === undefined || !Number.isFinite(n) ? d : n);
 
 export function queryLeads(rows: FinderRow[], q: FinderQuery) {
   const now = q.now ?? new Date();
-  const loc = q.location?.trim().toLowerCase();
-  const src = q.source?.trim().toLowerCase();
+  const loc = typeof q.location === "string" ? q.location.trim().toLowerCase() : undefined;
+  const src = typeof q.source === "string" ? q.source.trim().toLowerCase() : undefined;
   const filtered = rows.filter((r) => {
     const i = r.intelligence;
     if (q.classification?.length && !q.classification.includes(classificationOf(r))) return false;
@@ -61,9 +63,9 @@ export function queryLeads(rows: FinderRow[], q: FinderQuery) {
       || a.prospect.name.localeCompare(b.prospect.name)
       || (a.id < b.id ? -1 : 1);
   });
-  const pageSize = Math.max(1, Math.min(q.pageSize ?? 25, 100));
+  const pageSize = Math.max(1, Math.min(Math.trunc(fin(q.pageSize, 25)), 100));
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
-  const page = Math.max(1, Math.min(q.page ?? 1, pages));
+  const page = Math.max(1, Math.min(Math.trunc(fin(q.page, 1)), pages));
   const counts: Record<Classification, number> = { hot: 0, warm: 0, nurture: 0, new: 0, unqualified: 0 };
   for (const r of rows) counts[classificationOf(r)]++;
   return { total: sorted.length, page, pages, pageSize, items: sorted.slice((page - 1) * pageSize, page * pageSize), counts };

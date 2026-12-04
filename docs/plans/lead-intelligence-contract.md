@@ -10,7 +10,7 @@ Discovery (source rows) -> Normalization (`evaluateMatch` maps source kinds to i
 ## The one classification (exactly five)
 | Class | Meaning |
 |---|---|
-| hot | Fit >= 60, intent >= 60, a verified non-public signal that is still fresh, evidence confidence high |
+| hot | Fit >= 60, intent >= 60, a verified, still-fresh signal of CURRENT intent (direct, behavioural or engagement; never a public record, never `past_customer` history), evidence confidence high |
 | warm | Fit >= 45 and intent >= 25, **and** (fit coverage >= 50% or verified intent) |
 | nurture | Relevant but no meaningful current intent, or too little known to call it warm |
 | new | Fit cannot be evaluated yet (nothing known) |
@@ -26,6 +26,11 @@ Thresholds and weights are configurable per industry (`IntelligenceConfig`). Def
 - **Evidence confidence** (high/medium/low): verified, fresh evidence plus enough fit information.
 - **Data coverage (0-100)**: share of fit and contact information actually known.
 - **Priority (1-10)**: `round(overall/10)` clamped into the class range (hot 8-10, warm 5-7, nurture 2-4, new 1-4, unqualified 1). A separate indicator that can never disagree with the class.
+
+## Live overlays and human decisions
+- A suppression added after the last scan is overlaid at read time (`overlaySuppression`), so the UI never says "follow up" for a suppressed person while waiting for a rescan.
+- A lead a person disqualified always displays as unqualified, whatever its stored class.
+- County-only location matches use a fixed fit value of 0.5 (same county, no exact distance). This is a documented rule, not a measurement.
 
 ## Independent states
 - **Suppression** (unsubscribe, do-not-contact, invalid contact, suppression list) is `suppression.blocked`. It does not change classification and it zeroes contactability and the next action says do not contact. Automation must check it; scoring never grants permission.

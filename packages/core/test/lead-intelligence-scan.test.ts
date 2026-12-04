@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  configureEngine, createOrg, importProspects, listOpportunities, MockLedger, MockModelProvider, mockTools, ModelRouter,
+  configureEngine, createOrg, getOpportunity, importProspects, listOpportunities, MockLedger, MockModelProvider, mockTools, ModelRouter,
   reviewBusinessProfile, runEngineScan, saveEngineConfig, saveBusinessProfile, scoutTools, setFeatureFlag, stopBoss, ToolRegistry, uploadStormReports,
   addSuppression, evaluateMatch, leadPack,
   type StoredIntelligence,
@@ -123,16 +123,56 @@ describe("scan -> intelligence -> Lead Finder data", () => {
     expect(i.nextAction).toMatch(/Do not contact/);
   });
 
-  it("tenant isolation: another org's scan never sees or alters this org's intelligence", async () => {
+  it("tenant isolation: each org sees only its own leads and prospects; ids never overlap", async () => {
     await setup(orgId, OWNER);
     await runEngineScan({ actorUserId: OWNER, orgId }, NOW);
     const other = (await createOrg({ actorUserId: OTHER, name: "Other Co" })).orgId;
     expect(await listOpportunities({ actorUserId: OTHER, orgId: other })).toHaveLength(0);
-    await setup(other, OTHER, "hvac");
+    await setup(other, OTHER, "roofing");
     await runEngineScan({ actorUserId: OTHER, orgId: other }, NOW);
     const mine = await listOpportunities({ actorUserId: OWNER, orgId });
     const theirs = await listOpportunities({ actorUserId: OTHER, orgId: other });
-    expect(new Set(mine.map((o) => o.id)).size + new Set(theirs.map((o) => o.id)).size).toBe(new Set([...mine, ...theirs].map((o) => o.id)).size);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(theirs.length).toBeGreaterThan(0);
+    expect(mine.every((o) => o.tenantId === orgId)).toBe(true);
+    expect(theirs.every((o) => o.tenantId === other)).toBe(true);
+    expect(mine.filter((o) => theirs.some((t) => t.id === o.id))).toHaveLength(0);
+    // a suppression in one org never touches the other
+    await addSuppression({ actorUserId: OWNER, orgId, email: "ana@example.test", reason: "opt_out" });
+    const theirsAfter = (await listOpportunities({ actorUserId: OTHER, orgId: other })).find((o) => o.prospect.name === "Ana Diaz")!;
+    expect(intel(theirsAfter)!.suppression.blocked).toBe(false);
+  });
+
+  it("a suppression added AFTER the scan shows immediately, without waiting for the next scan", async () => {
+    await setup(orgId, OWNER);
+    await runEngineScan({ actorUserId: OWNER, orgId }, NOW);
+    const before = intel((await listOpportunities({ actorUserId: OWNER, orgId })).find((o) => o.prospect.name === "Ana Diaz")!)!;
+    expect(before.suppression.blocked).toBe(false);
+    await addSuppression({ actorUserId: OWNER, orgId, email: "ana@example.test", reason: "opt_out" });
+    const ana = (await listOpportunities({ actorUserId: OWNER, orgId })).find((o) => o.prospect.name === "Ana Diaz")!;
+    const after = intel(ana)!;
+    expect(after.suppression.blocked).toBe(true);
+    expect(after.contactability).toBe(0);
+    expect(after.nextAction).toMatch(/Do not contact/);
+    expect(after.classification).toBe(before.classification); // independent of classification
+    expect(after.contributions).toEqual(before.contributions); // history untouched
+    const detail = await getOpportunity({ actorUserId: OWNER, orgId, opportunityId: ana.id });
+    expect(intel({ explanation: detail.opportunity.explanation })!.suppression.blocked).toBe(true);
+  });
+
+  it("an aged-out lead keeps its fit facts, stays nurture (not 'new'), and a no-change rescan writes nothing", async () => {
+    await setup(orgId, OWNER);
+    await runEngineScan({ actorUserId: OWNER, orgId }, NOW);
+    const later = new Date("2027-02-01T00:00:00Z");
+    await runEngineScan({ actorUserId: OWNER, orgId }, later);
+    const a = (await listOpportunities({ actorUserId: OWNER, orgId })).find((o) => o.prospect.name === "Ana Diaz")!;
+    const i = intel(a)!;
+    expect(i.classification).toBe("nurture");
+    expect(i.icpFit).not.toBeNull();
+    const second = await runEngineScan({ actorUserId: OWNER, orgId }, new Date(later.getTime() + 60_000));
+    expect(second.updated).toBe(0);
+    const b = (await listOpportunities({ actorUserId: OWNER, orgId })).find((o) => o.prospect.name === "Ana Diaz")!;
+    expect(intel(b)!.evaluatedAt).toBe(i.evaluatedAt);
   });
 
   it("six industry packs score the same facts through their own relevance (pure, no migration needed)", () => {
