@@ -1,0 +1,287 @@
+@import "tailwindcss";
+
+/* Desktop icon rail: set on <html data-rail="1"> before first paint (NAV_BOOT), so it never flashes. */
+@custom-variant rail {
+  @media (width >= 64rem) {
+    :where(html[data-rail="1"]) & {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Nodwright design tokens. Signature palette: The Signal.
+ * Paper #F7F6F2, emerald black #0B1F17, white, and signal lime #B6F03C.
+ * Lime is the dot and a dark-surface accent only. It is never text on paper,
+ * white, or the soft tint (that pair is about 1.4:1). Light-mode accent text
+ * is a deep green. Body ink on paper is >= 7:1.
+ * Checked by apps/web/test/contrast.test.ts.
+ * Theme: data-theme="light" | "dark" on <html>, or follow the system when unset.
+ * Reading size: data-text="large" | "larger" (default is 18px).
+ * Industry: data-accent shifts only the accent. Status still has words.
+ * --color-signal is not a Tailwind text color on purpose.
+ */
+@theme {
+  --color-paper: #f7f6f2;
+  --color-surface: #ffffff;
+  --color-soft: #e6eee6;
+  --color-ink: #0b1f17;
+  --color-muted: #3c5146;
+  --color-line: #d5e0d6;
+  --color-accent: #0f5132;
+  --color-accent-soft: #e4f2d8;
+  --color-on-accent: #ffffff;
+  --color-accent-from: #0f5132;
+  --color-accent-to: #146b42;
+  --color-danger: #9f1239;
+  --color-warn: #8a4b00;
+  --color-caution: #9a3412;
+  --color-chrome: #0b1f17;
+  --color-chrome-ink: #ffffff;
+  --color-chrome-muted: #d5e2d8;
+  --color-chrome-accent: #b6f03c;
+  --color-chrome-soft: #163328;
+  --color-chrome-line: #2a4a3c;
+
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Type scale. Body is the root (18px+). Small never drops under 16px. */
+  --text-xs: 1rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5;
+  --text-small: 1rem;
+  --text-small--line-height: 1.5;
+  --text-message: 1.125rem;
+  --text-message--line-height: 1.6;
+  --text-display: 2.25rem;
+  --text-display--line-height: 1.15;
+
+  /* Spacing rhythm: generous gaps, chat-first, not compact. */
+  --spacing-page: 1.75rem;
+  --spacing-section: 3rem;
+  --spacing-card: 1.75rem;
+  --radius-card: 1.5rem;
+  --radius-control: 0.875rem;
+
+  --shadow-raised: 0 1px 2px rgb(11 31 23 / 0.06), 0 12px 28px -14px rgb(11 31 23 / 0.16);
+
+  --ease-calm: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --motion-rise: 220ms;
+}
+
+:root {
+  /* Signal lime. Fills and the logo dot only — never a text color on a light surface. */
+  --color-signal: #b6f03c;
+}
+
+:root[data-theme="dark"] {
+  --color-paper: #0b1f17;
+  --color-surface: #12281f;
+  --color-soft: #1a3328;
+  --color-ink: #f7f6f2;
+  --color-muted: #d5e2d8;
+  --color-line: #2a4a3c;
+  --color-accent: #b6f03c;
+  --color-accent-soft: #243816;
+  --color-on-accent: #0b1f17;
+  --color-accent-from: #b6f03c;
+  --color-accent-to: #c6f56a;
+  --color-danger: #ffb4a8;
+  --color-warn: #f0c36a;
+  --color-caution: #f5b48a;
+  --color-chrome: #0b1f17;
+  --color-chrome-ink: #ffffff;
+  --color-chrome-muted: #d5e2d8;
+  --color-chrome-accent: #b6f03c;
+  --color-chrome-soft: #163328;
+  --color-chrome-line: #2a4a3c;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-paper: #0b1f17;
+    --color-surface: #12281f;
+    --color-soft: #1a3328;
+    --color-ink: #f7f6f2;
+    --color-muted: #d5e2d8;
+    --color-line: #2a4a3c;
+    --color-accent: #b6f03c;
+    --color-accent-soft: #243816;
+    --color-on-accent: #0b1f17;
+    --color-accent-from: #b6f03c;
+    --color-accent-to: #c6f56a;
+    --color-danger: #ffb4a8;
+    --color-warn: #f0c36a;
+    --color-caution: #f5b48a;
+    --color-chrome: #0b1f17;
+    --color-chrome-ink: #ffffff;
+    --color-chrome-muted: #d5e2d8;
+    --color-chrome-accent: #b6f03c;
+    --color-chrome-soft: #163328;
+    --color-chrome-line: #2a4a3c;
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
+    color-scheme: dark;
+  }
+  :root:not([data-theme="light"])[data-accent="home"] { --color-accent: #7ddec0; --color-accent-soft: #143028; --color-on-accent: #1a0a14; --color-accent-from: #7ddec0; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="shops"] { --color-accent: #ffb086; --color-accent-soft: #3a2418; --color-on-accent: #1a0a14; --color-accent-from: #ffb086; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="beauty"] { --color-accent: #ffb0cc; --color-accent-soft: #3a1828; --color-on-accent: #1a0a14; --color-accent-from: #ffb0cc; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="health"] { --color-accent: #7ee0d6; --color-accent-soft: #12302c; --color-on-accent: #1a0a14; --color-accent-from: #7ee0d6; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="pets"] { --color-accent: #f0c36a; --color-accent-soft: #3a2c12; --color-on-accent: #1a0a14; --color-accent-from: #f0c36a; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="food"] { --color-accent: #ffb0a4; --color-accent-soft: #3a1c18; --color-on-accent: #1a0a14; --color-accent-from: #ffb0a4; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="retail"] { --color-accent: #c6e07a; --color-accent-soft: #243014; --color-on-accent: #1a0a14; --color-accent-from: #c6e07a; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="professional"] { --color-accent: #a8c4ff; --color-accent-soft: #1a2444; --color-on-accent: #1a0a14; --color-accent-from: #a8c4ff; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="education"] { --color-accent: #d2b4ff; --color-accent-soft: #2a1844; --color-on-accent: #1a0a14; --color-accent-from: #d2b4ff; --color-accent-to: #fda4af; }
+  :root:not([data-theme="light"])[data-accent="events"] { --color-accent: #f0a0e8; --color-accent-soft: #3a1840; --color-on-accent: #1a0a14; --color-accent-from: #f0a0e8; --color-accent-to: #fda4af; }
+}
+
+/* Industry accents. Words still name the status. Only the accent hue moves. */
+html[data-accent="home"] { --color-accent: #0b6a3c; --color-accent-soft: #d8f3e4; --color-on-accent: #ffffff; --color-accent-from: #0b6a3c; --color-accent-to: #e11d48; }
+html[data-accent="shops"] { --color-accent: #a83208; --color-accent-soft: #ffe8dc; --color-on-accent: #ffffff; --color-accent-from: #a83208; --color-accent-to: #e11d48; }
+html[data-accent="beauty"] { --color-accent: #a81450; --color-accent-soft: #fde4f0; --color-on-accent: #ffffff; --color-accent-from: #a81450; --color-accent-to: #e11d48; }
+html[data-accent="health"] { --color-accent: #0c6860; --color-accent-soft: #d4f4f0; --color-on-accent: #ffffff; --color-accent-from: #0c6860; --color-accent-to: #e11d48; }
+html[data-accent="pets"] { --color-accent: #8a4e04; --color-accent-soft: #feefd0; --color-on-accent: #ffffff; --color-accent-from: #8a4e04; --color-accent-to: #e11d48; }
+html[data-accent="food"] { --color-accent: #b01c14; --color-accent-soft: #fde4de; --color-on-accent: #ffffff; --color-accent-from: #b01c14; --color-accent-to: #e11d48; }
+html[data-accent="retail"] { --color-accent: #3f6a0c; --color-accent-soft: #e8f5cc; --color-on-accent: #ffffff; --color-accent-from: #3f6a0c; --color-accent-to: #e11d48; }
+html[data-accent="professional"] { --color-accent: #1d4ed8; --color-accent-soft: #dce8ff; --color-on-accent: #ffffff; --color-accent-from: #1d4ed8; --color-accent-to: #e11d48; }
+html[data-accent="education"] { --color-accent: #6d28d9; --color-accent-soft: #f0e6ff; --color-on-accent: #ffffff; --color-accent-from: #6d28d9; --color-accent-to: #e11d48; }
+html[data-accent="events"] { --color-accent: #8e1898; --color-accent-soft: #f8e4ff; --color-on-accent: #ffffff; --color-accent-from: #8e1898; --color-accent-to: #e11d48; }
+
+:root[data-theme="dark"][data-accent="home"] { --color-accent: #7ddec0; --color-accent-soft: #143028; --color-on-accent: #1a0a14; --color-accent-from: #7ddec0; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="shops"] { --color-accent: #ffb086; --color-accent-soft: #3a2418; --color-on-accent: #1a0a14; --color-accent-from: #ffb086; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="beauty"] { --color-accent: #ffb0cc; --color-accent-soft: #3a1828; --color-on-accent: #1a0a14; --color-accent-from: #ffb0cc; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="health"] { --color-accent: #7ee0d6; --color-accent-soft: #12302c; --color-on-accent: #1a0a14; --color-accent-from: #7ee0d6; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="pets"] { --color-accent: #f0c36a; --color-accent-soft: #3a2c12; --color-on-accent: #1a0a14; --color-accent-from: #f0c36a; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="food"] { --color-accent: #ffb0a4; --color-accent-soft: #3a1c18; --color-on-accent: #1a0a14; --color-accent-from: #ffb0a4; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="retail"] { --color-accent: #c6e07a; --color-accent-soft: #243014; --color-on-accent: #1a0a14; --color-accent-from: #c6e07a; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="professional"] { --color-accent: #a8c4ff; --color-accent-soft: #1a2444; --color-on-accent: #1a0a14; --color-accent-from: #a8c4ff; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="education"] { --color-accent: #d2b4ff; --color-accent-soft: #2a1844; --color-on-accent: #1a0a14; --color-accent-from: #d2b4ff; --color-accent-to: #fda4af; }
+:root[data-theme="dark"][data-accent="events"] { --color-accent: #f0a0e8; --color-accent-soft: #3a1840; --color-on-accent: #1a0a14; --color-accent-from: #f0a0e8; --color-accent-to: #fda4af; }
+
+/* Primary buttons and links only. Badges, meters, and charts stay a flat accent. */
+.accent-fill {
+  background-image: linear-gradient(105deg, var(--color-accent-from), var(--color-accent-to));
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+html[data-text="large"] { font-size: 18px; }
+html[data-text="larger"] { font-size: 20px; }
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  line-height: 1.6;
+  font-size: 1.125rem;
+  font-feature-settings: "ss01", "tnum" 0;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Visible keyboard focus (WCAG 2.4.7 / 2.4.11 / 1.4.11).
+   A single accent color cannot clear 3:1 on both the ink bar and the paper.
+   The inner ink ring is what shows on the paper. A gap of the page color
+   separates it from the outer light ring, which is what shows on the bar.
+   Industry accents do not repaint these two rings. */
+:focus-visible {
+  outline: 2px solid var(--color-chrome-ink);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 2px var(--color-ink);
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+}
+
+/* New messages and expanding sections: a short rise, fully opaque the whole time.
+   A fade would drop text under WCAG AA while axe (and people) are still looking. */
+@keyframes rise-in {
+  from {
+    transform: translateY(6px);
+  }
+  to {
+    transform: none;
+  }
+}
+.motion-rise {
+  animation: rise-in 220ms var(--ease-calm) both;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.motion-drawer {
+  animation: drawer-in 200ms var(--ease-calm) both;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.motion-sheet {
+  animation: sheet-in 220ms var(--ease-calm) both;
+}
+
+@keyframes pop-in {
+  from {
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    transform: none;
+  }
+}
+.motion-pop {
+  animation: pop-in 160ms var(--ease-calm) both;
+}
+
+/* Sidebar width: roomy by default, a slim icon rail when collapsed. */
+:root {
+  --sidebar-w: 17.5rem;
+}
+:root[data-rail="1"] {
+  --sidebar-w: 5.25rem;
+}
+
+.mark-on-light { display: block; }
+.mark-on-dark { display: none; }
+:root[data-theme="dark"] .mark-on-light { display: none; }
+:root[data-theme="dark"] .mark-on-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mark-on-light { display: none; }
+  :root:not([data-theme="light"]) .mark-on-dark { display: block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
