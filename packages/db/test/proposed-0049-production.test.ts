@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
-import { statements, sweepStaleScratch } from "./proposed-sql";
+import { statements } from "./proposed-sql";
+import { beginScratchRun, labelScratchDb } from "./scratch-safety";
 
 /**
  * PRODUCTION-EQUIVALENT execution of proposed 0049 (disposable database, dropped at the end; nothing real is touched).
@@ -38,11 +39,10 @@ async function withProductionDb(body: (env: { root: pg.Client; db: string; conn:
   await root.connect();
   const clients: pg.Client[] = [];
   try {
-    await root.query("SELECT pg_advisory_lock(4900049)"); // serialise concurrent runs: fixed role names and the sweeper are cluster-wide
-    await sweepStaleScratch(root);
+    await beginScratchRun(root, urlFor("postgres"), db);
     let created = false;
     for (let i = 0; i < 10 && !created; i++) {
-      try { await root.query(`CREATE DATABASE ${db} OWNER wos_owner TEMPLATE wos_test`); created = true; }
+      try { await root.query(`CREATE DATABASE ${db} OWNER wos_owner TEMPLATE wos_test`); created = true; await labelScratchDb(root, db); }
       catch (e) { if (!/being accessed by other users/.test((e as Error).message)) throw e; await new Promise((r) => setTimeout(r, 500)); }
     }
     expect(created).toBe(true);
@@ -63,7 +63,6 @@ async function withProductionDb(body: (env: { root: pg.Client; db: string; conn:
     const leaked = await root.query("SELECT count(*)::int n FROM pg_roles WHERE rolname LIKE 't0049\\_%' OR rolname LIKE 'wos_signal\\_%'");
     expect(left.rowCount, "scratch database dropped").toBe(0);
     expect(leaked.rows[0].n, "no leaked roles").toBe(0);
-    await root.query("SELECT pg_advisory_unlock(4900049)").catch(() => undefined);
     await root.end();
   }
 }

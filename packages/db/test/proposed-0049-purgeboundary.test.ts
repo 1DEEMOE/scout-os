@@ -1,3 +1,4 @@
+import { beginScratchRun, labelScratchDb } from "./scratch-safety";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
@@ -22,12 +23,13 @@ describe("proposed 0049 purge boundary (real non-superuser owner login, disposab
     const dbName = `wos_scratch_0049_${randomUUID().slice(0, 8)}`;
     const root = new pg.Client({ connectionString: adminUrl("postgres") });
     await root.connect();
+    await beginScratchRun(root, adminUrl("postgres"), dbName);
     const clients: pg.Client[] = [];
     const LOGINS = ["t0049_owner_login", "t0049_app_login"];
     try {
       let created = false;
       for (let i = 0; i < 10 && !created; i++) {
-        try { await root.query(`CREATE DATABASE ${dbName} TEMPLATE wos_test`); created = true; }
+        try { await root.query(`CREATE DATABASE ${dbName} TEMPLATE wos_test`); created = true; await labelScratchDb(root, dbName); }
         catch (e) { if (!/being accessed by other users/.test((e as Error).message)) throw e; await new Promise((r) => setTimeout(r, 500)); }
       }
       expect(created).toBe(true);
