@@ -86,6 +86,12 @@ describe("plan catalog", () => {
 
 describe("features", () => {
   it("refuses Scout on plans without it, audits the refusal, and allows it after an upgrade", async () => {
+    // Pin a legacy no-Scout catalog: the default catalog now includes "scout" on starter/growth.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 500, "scout.opportunities": 500, "scout.prospect_rows": 5000 } },
+    ]);
+    resetPlanCatalogCache();
     await expectCode(withTenant(orgId, (tx) => requireFeature(tx, orgId, "scout", { type: "user", id: "owner" }, "scout.scan")), "UPGRADE_REQUIRED");
     const denied = await audits("scout.scan");
     expect(denied).toHaveLength(1);
@@ -130,6 +136,12 @@ describe("quotas", () => {
   });
 
   it("refuses a single request bigger than the whole allowance, and zero-limit metrics", async () => {
+    // Pin a legacy catalog: the default catalog now grants starter real scout limits.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 500, "scout.opportunities": 500, "scout.prospect_rows": 5000 } },
+    ]);
+    resetPlanCatalogCache();
     await expectCode(withTenant(orgId, (tx) => consumeQuota(tx, orgId, "scout.prospect_rows", 1)), "QUOTA_EXCEEDED"); // starter: 0
     await operatorSetPlan(orgId, "scout_pro", "test");
     await expectCode(withTenant(orgId, (tx) => consumeQuota(tx, orgId, "scout.prospect_rows", 5001)), "QUOTA_EXCEEDED");
@@ -213,6 +225,13 @@ describe("plan follows the Stripe subscription (signed webhooks)", () => {
   });
 
   it("a downgrade takes effect immediately for feature checks", async () => {
+    // Pin a legacy catalog where "growth" lacks Scout: the default catalog now includes it.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "growth", label: "Growth", features: ["core_agents"], limits: { seats: 10, tasks: 2000, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 20, tasks: 10000, "scout.opportunities": 500, "scout.prospect_rows": 5000 } },
+    ]);
+    resetPlanCatalogCache();
     await deliver("active", "price_scout", 5000);
     await expect(withTenant(orgId, (tx) => requireFeature(tx, orgId, "scout", { type: "agent", id: "a" }, "scout.scan"))).resolves.toBeTruthy();
     await deliver("active", "price_growth", 5001);

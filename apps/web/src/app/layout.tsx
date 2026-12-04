@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { BRAND } from "@/brand";
 import { Frame } from "./frame";
 import { NAV_BOOT, THEME_BOOT } from "./boot";
+import { nonceFromCsp } from "@/server/csp";
 import "./globals.css";
 
 const outfit = localFont({
@@ -45,11 +47,16 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // The nonce comes from the CSP header middleware stamped on this request;
+  // without it this inline script would be blocked by the very policy it is
+  // exempted from. Reading headers() makes every page dynamic, which this app
+  // already is (every route is session-dependent).
+  const nonce = nonceFromCsp((await headers()).get("content-security-policy"));
   return (
     <html lang="en" className={outfit.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT + NAV_BOOT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT + NAV_BOOT }} />
       </head>
       <body className="min-h-screen font-sans antialiased">
         <Frame>{children}</Frame>

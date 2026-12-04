@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { listContactsEnriched, listDeals, listPipeline, OPEN_STAGES, pipelineForecast, type ContactScore, type DealView } from "@wos/core";
+import { findDuplicateContacts, listContactsEnriched, listDeals, listFeatureFlags, listPipeline, OPEN_STAGES, pipelineForecast, type ContactScore, type DealView, type DuplicateGroup } from "@wos/core";
 import { orgContext } from "@/server/org-context";
+import { ActionButton } from "../../../actions";
 import { Badge, Card, Empty, money, PageTitle, stageLabel } from "../../../ui";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,48 @@ export const dynamic = "force-dynamic";
 function ScoreChip({ score }: { score: ContactScore }) {
   const tone = score.grade === "hot" ? "accent" : score.grade === "warm" ? "warn" : "muted";
   return <Badge tone={tone}>{score.grade} · {score.score}</Badge>;
+}
+
+function DuplicatesCard({ orgId, groups, isManager }: { orgId: string; groups: DuplicateGroup[]; isManager: boolean }) {
+  return (
+    <Card title="Duplicate contacts">
+      <p className="mb-3 text-sm text-muted">
+        These contacts share an email or phone number. Merging keeps one contact, moves its deals across, and keeps every note — undoing a merge puts everything back.
+      </p>
+      {groups.length === 0 ? (
+        <Empty>No duplicates found. That&apos;s checked again every time this page loads.</Empty>
+      ) : (
+        <ul className="divide-y divide-line">
+          {groups.map((g) => {
+            const [winner, ...rest] = g.contacts;
+            const merged = rest[0];
+            return (
+              <li key={g.key} className="flex flex-wrap items-center justify-between gap-2 py-3 text-base">
+                <span className="min-w-0">
+                  <span className="font-medium">{g.contacts.length} contacts</span>{" "}
+                  <span className="text-muted">share {g.reason === "email" ? "an email" : "a phone"} ·</span>{" "}
+                  {g.contacts.map((c, i) => (
+                    <span key={c.id}>
+                      {i > 0 && ", "}
+                      <Link href={`/orgs/${orgId}/sales/contacts/${c.id}`} className="text-accent underline">{c.name || c.email || c.phone || "Unnamed"}</Link>
+                    </span>
+                  ))}
+                </span>
+                {isManager && winner && merged && (
+                  <ActionButton
+                    path="leadEngine.mergeContacts"
+                    input={{ orgId, winnerId: winner.id, mergedId: merged.id }}
+                    label={`Merge “${merged.name || merged.email || "dupe"}” into “${winner.name || winner.email || "keep"}”`}
+                    confirm={`Merge ${merged.name || merged.email || "this contact"} into ${winner.name || winner.email || "the other"}? Their deals move across; undo restores them.`}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
 }
 
 function DealCard({ orgId, deal }: { orgId: string; deal: DealView }) {
@@ -27,6 +70,7 @@ function DealCard({ orgId, deal }: { orgId: string; deal: DealView }) {
         <span>{Math.round(deal.probabilityBps / 100)}%</span>
         {deal.expectedClose && <span>· closes {deal.expectedClose}</span>}
         {deal.source === "web_form" && <Badge tone="accent">web form</Badge>}
+        {deal.stale === true && <Badge tone="warn">stale · {deal.staleDays}d</Badge>}
       </div>
     </Link>
   );
@@ -34,13 +78,15 @@ function DealCard({ orgId, deal }: { orgId: string; deal: DealView }) {
 
 export default async function SalesPage({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;
-  const { userId } = await orgContext(orgId);
-  const [pipeline, forecast, contacts, external] = await Promise.all([
+  const { userId, isManager } = await orgContext(orgId);
+  const [pipeline, forecast, contacts, external, flags] = await Promise.all([
     listPipeline({ actorUserId: userId, orgId }),
     pipelineForecast({ actorUserId: userId, orgId }),
     listContactsEnriched({ actorUserId: userId, orgId }),
     listDeals({ actorUserId: userId, orgId }),
+    listFeatureFlags({ actorUserId: userId, orgId }),
   ]);
+  const duplicates = flags.contact_dedupe ? await findDuplicateContacts({ actorUserId: userId, orgId }) : null;
 
   const open = pipeline.filter((d) => (OPEN_STAGES as readonly string[]).includes(d.stage));
   const closed = pipeline.filter((d) => !(OPEN_STAGES as readonly string[]).includes(d.stage));
@@ -129,6 +175,8 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
           </ul>
         </Card>
       )}
+
+      {duplicates && <DuplicatesCard orgId={orgId} groups={duplicates.groups} isManager={isManager} />}
 
       <Card title="Contacts">
         {contacts.length === 0 ? (

@@ -133,6 +133,15 @@ describe("Lead Finder scan as an agent task", () => {
   });
 
   it("a downgrade after the scan was queued stops it at execution time", async () => {
+    // Pin a legacy catalog where "growth" lacks Scout: the default catalog now includes it.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "growth", label: "Growth", features: ["core_agents"], limits: { seats: 10, tasks: 200, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 500 } },
+    ]);
+    const { resetPlanCatalogCache } = await import("../src/index");
+    resetPlanCatalogCache();
+    try {
     await scoutReady();
     const { taskId } = await requestScan({ actorUserId: "member", orgId });
     await operatorSetPlan(orgId, "growth", "downgraded");
@@ -142,6 +151,10 @@ describe("Lead Finder scan as an agent task", () => {
     expect(n.n).toBe(0);
     const denied = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT actor_type FROM audit_events WHERE action = 'scout.scan' AND outcome = 'denied'`)).rows);
     expect(denied).toEqual([{ actor_type: "agent" }]);
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
   });
 });
 
@@ -359,7 +372,19 @@ describe("analytics", () => {
   });
 
   it("is refused without Scout", async () => {
+    // Pin a legacy catalog where "growth" lacks Scout: the default catalog now includes it.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "growth", label: "Growth", features: ["core_agents"], limits: { seats: 10, tasks: 200, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+    ]);
+    const { resetPlanCatalogCache } = await import("../src/index");
+    resetPlanCatalogCache();
+    try {
     await operatorSetPlan(orgId, "growth", "test");
     await expectCode(scoutAnalytics({ actorUserId: "member", orgId }), "UPGRADE_REQUIRED");
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
   });
 });

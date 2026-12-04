@@ -8,9 +8,9 @@ Multi-tenant SaaS where small businesses hire AI employees (Lead Finder, Inbox, 
 
 ## Run it locally
 
-Needs Node 22+, pnpm 10, and PostgreSQL 16.
+Needs Node 22+, pnpm 10, and PostgreSQL 17.
 
-Docker: `docs/LOCAL_DEV.md`. `docker compose up -d` starts Postgres 16 and Redis on `127.0.0.1` only. The Postgres superuser password comes from `POSTGRES_PASSWORD` in an untracked `.env` (copy `.env.example`). The first boot runs `scripts/setup-local-db.sql`.
+Docker: `docs/LOCAL_DEV.md`. `docker compose up -d` starts Postgres 17 and Redis on `127.0.0.1` only. The Postgres superuser password comes from `POSTGRES_PASSWORD` in an untracked `.env` (copy `.env.example`). The first boot runs `scripts/setup-local-db.sql`.
 
 `pnpm bootstrap` then writes the env file (generated secrets), applies migrations, and verifies the app role. Point it at the Compose superuser, and add `--demo` for synthetic demo accounts. `pnpm setup` is pnpm's builtin and is not this script.
 

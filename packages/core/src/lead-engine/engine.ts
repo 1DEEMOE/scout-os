@@ -1,0 +1,667 @@
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import {
+  businessProfiles,
+  communicationPermissions,
+  intelligenceSources,
+  opportunities,
+  opportunityEvents,
+  prospects,
+  signalObservations,
+  suppressionList,
+  type Tx,
+} from "@wos/db";
+import { recordAudit } from "../audit";
+import { AppError } from "../errors";
+import { consumeQuota, requireFeature } from "../billing/plans";
+import { requireFlag } from "../features/flags";
+import { listOrgJson, readOrgJson, writeOrgJson } from "../features/memory";
+import { logger } from "../logger";
+import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
+import { agentsPaused } from "../org/pause";
+import { milesBetween, normCounty } from "../scout/geo";
+import { freshness } from "../scout/score";
+import { purgeExpiredProspects, settingsOf } from "../scout/service";
+import { engineCapStatus, takeEngineAllowance, type EngineCapStatus } from "./caps";
+import { resolvePack } from "./custom-packs";
+import { ingestEngineSignals } from "./ingest";
+import { scoreEngineMatch } from "./scoring";
+import { LEAD_SOURCES, leadSource } from "./sources";
+
+/**
+ * The Lead Engine core: configuration, scanning, source sync, territory
+ * demand and campaigns. Everything here is pack-generic — the industry rules
+ * live in ./packs and owner-built packs in ./custom-packs.ts — so adding an
+ * industry is data, not code.
+ *
+ * Interim persistence: engine config, monthly caps and campaigns live in
+ * memory_records until proposed migrations 0047/0048 are reviewed. Leads
+ * themselves are ordinary prospects/opportunities rows (the scout tables),
+ * so the pipeline, handoffs and retention rules keep working unchanged.
+ */
+
+type User = { actorUserId: string; orgId: string };
+
+// ---------- configuration ----------
+
+export const ENGINE_CONFIG_SCOPE = "lead-engine:config";
+
+export interface EngineConfig {
+  v: 1;
+  packId: string;
+  enabledSources: string[];
+  seasonality: boolean;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export const ENGINE_CONFIG_DEFAULTS = { packId: "roofing", enabledSources: ["storms"], seasonality: true } as const;
+
+async function engineConfigIn(tx: Tx): Promise<EngineConfig> {
+  const raw = await readOrgJson<Partial<EngineConfig>>(tx, ENGINE_CONFIG_SCOPE);
+  return {
+    v: 1,
+    packId: typeof raw?.packId === "string" ? raw.packId : ENGINE_CONFIG_DEFAULTS.packId,
+    enabledSources: Array.isArray(raw?.enabledSources) ? raw.enabledSources.filter((s): s is string => typeof s === "string") : [...ENGINE_CONFIG_DEFAULTS.enabledSources],
+    seasonality: raw?.seasonality !== false,
+    updatedBy: raw?.updatedBy ?? "system",
+    updatedAt: raw?.updatedAt ?? "",
+  };
+}
+
+export async function engineConfig(input: User): Promise<{ config: EngineConfig; caps: EngineCapStatus }> {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "lead_engine.config.read");
+    const caps = await engineCapStatus(tx, input.orgId);
+    return { config: await engineConfigIn(tx), caps };
+  });
+}
+
+export async function saveEngineConfig(input: User & { packId: string; enabledSources: string[]; seasonality: boolean }): Promise<EngineConfig> {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "lead_engine.config.save");
+    await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "lead_engine.config.save");
+    await requireFlag(tx, "lead_engine");
+    const packId = input.packId.trim();
+    if (packId.length < 1 || packId.length > 80) throw new AppError("VALIDATION", "Choose an industry pack.");
+    const pack = await resolvePack(tx, packId);
+    if (!pack) throw new AppError("VALIDATION", "That industry pack doesn't exist. Pick one from the list.");
+    const known = new Set(LEAD_SOURCES.map((s) => s.id));
+    const enabledSources = [...new Set(input.enabledSources)].filter((s) => known.has(s)).slice(0, 10);
+    const config: EngineConfig = {
+      v: 1,
+      packId: pack.id,
+      enabledSources,
+      seasonality: input.seasonality !== false,
+      updatedBy: input.actorUserId,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeOrgJson(tx, input.orgId, ENGINE_CONFIG_SCOPE, config, input.actorUserId);
+    await recordAudit(tx, {
+      tenantId: input.orgId,
+      actorType: "user",
+      actorId: input.actorUserId,
+      action: "lead_engine.config.save",
+      target: `lead_pack:${pack.id}`,
+      tier: 1,
+      outcome: "success",
+      metadata: { packId: pack.id, enabledSources, seasonality: config.seasonality },
+    });
+    return config;
+  });
+}
+
+// ---------- scan ----------
+
+export interface EngineScanResult {
+  examined: number;
+  created: number;
+  updated: number;
+  belowMinScore: number;
+  stoppedByQuota: boolean;
+  stoppedByCap: boolean;
+  purged: number;
+  reactivated: number;
+}
+
+const SOURCE_NAMES: Record<string, string> = {
+  noaa_spc_storm_reports: "NOAA SPC local storm report",
+  customer_import: "your imported list",
+  permits_feed: "public building permit feed",
+  pest_pressure_model: "seasonal pest-pressure model",
+  solar_fit_model: "solar-fit model",
+  broadband_gap_model: "broadband-gap model",
+  crm_contacts: "your CRM records",
+};
+
+/**
+ * Matches prospects in the reviewed service area against recent signals for
+ * the org's pack and scores them. Deterministic code; no model involved.
+ * Runs inside the caller's tenant transaction; the caller does the role,
+ * plan and flag checks.
+ */
+export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "agent" | "user" | "system"; id: string }, now = new Date()): Promise<EngineScanResult> {
+  const [profile] = await tx.select().from(businessProfiles);
+  if (!profile || profile.status !== "reviewed") throw new AppError("CONFLICT", "A person needs to review the business profile before the Lead Engine can scan.");
+  const config = await engineConfigIn(tx);
+  const pack = await resolvePack(tx, config.packId);
+  if (!pack) throw new AppError("CONFLICT", "Choose an industry pack in Lead Engine settings before scanning.");
+  const cfg = settingsOf(profile.settings);
+  const area = profile.serviceArea;
+  const purged = await purgeExpiredProspects(tx, tenantId, now);
+
+  const since = new Date(now.getTime() - cfg.lookbackDays * 86_400_000);
+  const signals = await tx
+    .select()
+    .from(signalObservations)
+    .where(and(sql`${signalObservations.eventAt} >= ${since}`, sql`${signalObservations.eventAt} <= ${now}`, inArray(signalObservations.kind, [...pack.signalKinds] as ["hail"])));
+  const states = new Set(area.states.map((s) => s.toUpperCase()));
+  const counties = new Set(area.counties.map((c) => `${c.state.toUpperCase()}|${normCounty(c.county)}`));
+  const inArea = (state: string | null, county: string | null) => !!state && (states.has(state) || counties.has(`${state}|${normCounty(county)}`));
+
+  const all = await tx.select().from(prospects);
+  const candidates = all.filter((p) => inArea(p.state, p.county));
+  const open = await tx.select({ id: opportunities.id, prospectId: opportunities.prospectId, stage: opportunities.stage }).from(opportunities).where(sql`${opportunities.stage} <> 'disqualified'`);
+  const openByProspect = new Map(open.map((o) => [o.prospectId, o]));
+  const disq = await tx.select({ id: opportunities.id, p: opportunities.prospectId }).from(opportunities).where(eq(opportunities.stage, "disqualified"));
+  const disqByProspect = new Map(disq.map((r) => [r.p, r.id]));
+  const emails = candidates.map((p) => p.email).filter((e): e is string => !!e);
+  const permitted = new Set(emails.length ? (await tx.select({ v: communicationPermissions.value }).from(communicationPermissions)
+    .where(and(eq(communicationPermissions.channel, "email"), isNull(communicationPermissions.revokedAt), inArray(communicationPermissions.value, emails)))).map((r) => r.v) : []);
+  const suppressed = new Set(emails.length ? (await tx.select({ v: suppressionList.value }).from(suppressionList).where(inArray(suppressionList.value, emails))).map((r) => r.v) : []);
+  const sourceKind = new Map((await tx.select({ id: intelligenceSources.id, kind: intelligenceSources.kind }).from(intelligenceSources)).map((s) => [s.id, s.kind]));
+
+  const result: EngineScanResult = { examined: candidates.length, created: 0, updated: 0, belowMinScore: 0, stoppedByQuota: false, stoppedByCap: false, purged, reactivated: 0 };
+  for (const p of candidates) {
+    if (disqByProspect.has(p.id) && !openByProspect.has(p.id)) continue; // a person ruled them out; don't resurface
+    const matches = signals.flatMap((s) => {
+      if (p.lat !== null && p.lon !== null && s.lat !== null && s.lon !== null) {
+        const d = milesBetween({ lat: p.lat, lon: p.lon }, { lat: s.lat, lon: s.lon });
+        return d <= cfg.radiusMiles ? [{ s, d }] : [];
+      }
+      // Signals with no county (state-wide model rows) match every prospect in the state.
+      const sameCounty = !s.county || normCounty(s.county) === normCounty(p.county);
+      return s.state === p.state && sameCounty ? [{ s, d: null as number | null }] : [];
+    });
+    if (!matches.length) continue;
+    const engaged = (p.email ? permitted.has(p.email) : false) || (openByProspect.get(p.id)?.stage ?? "prospect") !== "prospect";
+    const reliability = p.contactId ? ("crm_contact" as const) : p.lat !== null ? ("import_with_coordinates" as const) : ("import_county_only" as const);
+    const scored = matches
+      .map((m) => ({
+        ...m,
+        ...scoreEngineMatch(pack, {
+          signal: { kind: m.s.kind, magnitude: m.s.magnitude === null ? null : Number(m.s.magnitude), magnitudeUnit: m.s.magnitudeUnit, eventAt: m.s.eventAt },
+          distanceMiles: m.d,
+          reliability,
+          engaged,
+          now,
+        }),
+      }))
+      .sort((a, b) => b.score - a.score || +b.s.eventAt - +a.s.eventAt);
+    const best = scored[0]!;
+    if (best.score < cfg.minScore) {
+      result.belowMinScore++;
+      continue;
+    }
+    const sourceNameOf = (signalId: string) => {
+      const sourceRowKind = sourceKind.get(signals.find((s) => s.id === signalId)?.sourceId ?? "");
+      return (sourceRowKind && SOURCE_NAMES[sourceRowKind]) ?? "a connected source";
+    };
+    const evidence = scored.slice(0, 10).map((m) => ({
+      signalId: m.s.id,
+      kind: m.s.kind,
+      description: pack.describeSignal({ kind: m.s.kind, magnitude: m.s.magnitude === null ? null : Number(m.s.magnitude), magnitudeUnit: m.s.magnitudeUnit }),
+      place: m.s.county ? `${m.s.location}, ${m.s.county} County, ${m.s.state}` : `${m.s.location}, ${m.s.state}`,
+      distanceMiles: m.d === null ? null : Math.round(m.d * 10) / 10,
+      eventAt: m.s.eventAt.toISOString(),
+      source: sourceNameOf(m.s.id),
+      confidence: m.s.confidence,
+      demo: m.s.demo,
+    }));
+    const canEmail = !!p.email && permitted.has(p.email) && !suppressed.has(p.email);
+    const missing = [
+      "No information about the condition of any specific property (none is collected).",
+      ...(!p.email ? ["No email address."] : []),
+      ...(p.email && suppressed.has(p.email) ? ["On your do-not-contact list."] : []),
+      ...(p.email && !permitted.has(p.email) ? ["No recorded permission to contact them."] : []),
+      ...(best.d === null ? ["No exact location; matched by county or state."] : []),
+    ];
+    const srcKind = sourceKind.get(p.sourceId);
+    const explanation = {
+      whyIdentified: `${p.name} is in ${srcKind === "customer_import" ? "a list you imported" : "your records"}${p.sourceRow ? ` (row ${p.sourceRow})` : ""}, located in ${p.county ? `${p.county}, ` : ""}${p.state}, inside your reviewed service area.`,
+      whyRelevant: `${evidence[0]!.description[0]!.toUpperCase()}${evidence[0]!.description.slice(1)} was reported ${best.d === null ? "in your service area" : `${evidence[0]!.distanceMiles} ${evidence[0]!.distanceMiles === 1 ? "mile" : "miles"} away`}. ${pack.whyRelevant}`,
+      evidence,
+      missingInformation: missing,
+      recommendedAction: suppressed.has(p.email ?? "")
+        ? "Don't contact: they're on your do-not-contact list."
+        : canEmail
+          ? "Follow up on your existing conversation. Sending still needs approval."
+          : "Don't contact yet. There's no recorded permission. If they reach out, or you have an existing relationship, record it first.",
+      confidenceBasis: `Heuristic score from fixed rules, not a probability. ${pack.limitations}`,
+    };
+    const existing = openByProspect.get(p.id);
+    if (existing) {
+      await tx.update(opportunities).set({ score: best.score, scoreBreakdown: best.breakdown as unknown as Record<string, unknown>, explanation, signalIds: evidence.map((e) => e.signalId), updatedAt: now }).where(eq(opportunities.id, existing.id));
+      result.updated++;
+      continue;
+    }
+    // Reactivation: a past-customer signal re-opens a disqualified opportunity
+    // for a fresh look. The stage history records where it came from.
+    const disqId = disqByProspect.get(p.id);
+    if (disqId && scored.some((m) => (m.s.kind as string) === "reactivation")) {
+      await tx.update(opportunities).set({ stage: "prospect", score: best.score, scoreBreakdown: best.breakdown as unknown as Record<string, unknown>, explanation, signalIds: evidence.map((e) => e.signalId), updatedAt: now }).where(eq(opportunities.id, disqId));
+      await tx.insert(opportunityEvents).values({ tenantId, opportunityId: disqId, fromStage: "disqualified", toStage: "prospect", actorType: actor.type, actorId: actor.id, evidence: `Reactivated by a ${pack.label} signal; heuristic score ${best.score}.` });
+      disqByProspect.delete(p.id);
+      openByProspect.set(p.id, { id: disqId, prospectId: p.id, stage: "prospect" });
+      result.reactivated++;
+      continue;
+    }
+    // Brakes, in order: the plan's monthly lead cap, then the opportunity quota.
+    const granted = await takeEngineAllowance(tx, tenantId, "leads", 1, { type: actor.type === "agent" ? "system" : actor.type, id: actor.id }, now);
+    if (granted === 0) {
+      result.stoppedByCap = true;
+      break;
+    }
+    try {
+      await consumeQuota(tx, tenantId, "scout.opportunities", 1);
+    } catch (e) {
+      if (e instanceof AppError && e.code === "QUOTA_EXCEEDED") {
+        result.stoppedByQuota = true;
+        break;
+      }
+      throw e;
+    }
+    const [opp] = await tx.insert(opportunities).values({
+      tenantId,
+      prospectId: p.id,
+      // Widened by proposed 0046 to every pack id plus custom:* packs.
+      vertical: pack.id as "roofing",
+      stage: "prospect",
+      score: best.score,
+      scoreBreakdown: best.breakdown as unknown as Record<string, unknown>,
+      explanation,
+      signalIds: evidence.map((e) => e.signalId),
+      demo: p.demo,
+    }).returning({ id: opportunities.id });
+    await tx.insert(opportunityEvents).values({ tenantId, opportunityId: opp!.id, fromStage: null, toStage: "prospect", actorType: actor.type, actorId: actor.id, evidence: `Matched to ${evidence.length} ${pack.label} signal${evidence.length === 1 ? "" : "s"}; heuristic score ${best.score}.` });
+    result.created++;
+  }
+  await recordAudit(tx, { tenantId, actorType: actor.type, actorId: actor.id, action: "lead_engine.scan", tier: 1, outcome: "success", metadata: { ...result, packId: pack.id } });
+  logger.info({ tenantId, packId: pack.id, ...result }, "lead engine scan");
+  return result;
+}
+
+/** Role, plan and flag checks, then the scan. The UI and tRPC call this one. */
+export async function runEngineScan(input: User, now = new Date()): Promise<EngineScanResult> {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "lead_engine.scan");
+    await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "lead_engine.scan");
+    await requireFlag(tx, "lead_engine");
+    // The global pause switch stops the Lead Engine too.
+    if (await agentsPaused(tx, input.orgId)) throw new AppError("CONFLICT", "Agents are paused for this organization. Resume them in Settings to run the Lead Engine.");
+    return runEngineScanTx(tx, input.orgId, { type: "user", id: input.actorUserId }, now);
+  });
+}
+
+// ---------- source sync ----------
+
+export interface EngineSyncResult {
+  sourceId: string;
+  targets: number;
+  quiet: boolean;
+  added: number;
+  duplicates: number;
+  rejected: number;
+  capped?: boolean;
+  note?: string;
+}
+
+/**
+ * Pulls one source for the org's service area and ingests what's new. The
+ * fetch happens outside the tenant transaction (network never inside a tx);
+ * ingestion runs inside one, with the monthly signal cap as a brake — a
+ * capped sync is trimmed, not failed, and says so in `note`.
+ */
+export async function syncEngineSource(input: User & { sourceId: string }, now = new Date()): Promise<EngineSyncResult> {
+  const prep = await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "lead_engine.source.sync");
+    await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "lead_engine.source.sync");
+    await requireFlag(tx, "lead_engine");
+    const source = leadSource(input.sourceId);
+    if (!source) throw new AppError("VALIDATION", "Unknown signal source.");
+    if (source.flag) await requireFlag(tx, source.flag);
+    if (!source.isAvailable()) throw new AppError("CONFLICT", source.disabledReason() ?? "That source isn't set up yet.");
+    if (await agentsPaused(tx, input.orgId)) throw new AppError("CONFLICT", "Agents are paused for this organization. Resume them in Settings to sync sources.");
+    const [profile] = await tx.select().from(businessProfiles);
+    if (!profile || profile.status !== "reviewed") throw new AppError("CONFLICT", "A person needs to review the business profile before the Lead Engine can sync sources.");
+    return { source, area: profile.serviceArea };
+  });
+  const targets = prep.source.fetchTargets(prep.area);
+  if (!targets.length) return { sourceId: input.sourceId, targets: 0, quiet: true, added: 0, duplicates: 0, rejected: 0 };
+  // Reactivation pulls from the org's own records inside the tenant
+  // transaction, not from the network; every other source fetches outside it.
+  const fromOwnRecords = prep.source.id === "reactivation";
+  const batches: { target: (typeof targets)[number]; batch: Awaited<ReturnType<typeof prep.source.fetch>> }[] = [];
+  if (!fromOwnRecords) for (const target of targets) batches.push({ target, batch: await prep.source.fetch(target, now) });
+
+  return inOrg(input.orgId, async (tx) => {
+    if (fromOwnRecords) batches.push({ target: targets[0]!, batch: await reactivationBatch(tx, now) });
+    let added = 0;
+    let duplicates = 0;
+    let rejected = 0;
+    let capped = false;
+    for (const { target, batch } of batches) {
+      if (!batch.signals.length) {
+        rejected += batch.rejected.length;
+        continue; // quiet target: no source row clutter
+      }
+      const granted = await takeEngineAllowance(tx, input.orgId, "signals", batch.signals.length, { type: "user", id: input.actorUserId }, now);
+      if (granted === 0) {
+        capped = true;
+        break;
+      }
+      if (granted < batch.signals.length) capped = true;
+      const r = await ingestEngineSignals(tx, {
+        tenantId: input.orgId,
+        source: prep.source,
+        batch: { signals: batch.signals.slice(0, granted), rejected: batch.rejected },
+        sourceLabel: `${prep.source.label}: ${target.label} (auto)`,
+        actor: { type: "user", id: input.actorUserId },
+        action: "lead_engine.source.sync",
+      });
+      added += r.added;
+      duplicates += r.duplicates;
+      rejected += r.rejected.length;
+    }
+    return {
+      sourceId: input.sourceId,
+      targets: targets.length,
+      quiet: added === 0,
+      added,
+      duplicates,
+      rejected,
+      ...(capped ? { capped: true, note: "Signal cap reached for this month; some signals were skipped." } : {}),
+    };
+  });
+}
+
+/**
+ * Reactivation signals from the org's own records: one signal per
+ * state+county with at least one disqualified opportunity. The count is real
+ * arithmetic on real rows — nothing is invented. Monthly external refs make
+ * each month's re-sync a dedupe no-op.
+ */
+async function reactivationBatch(tx: Tx, now: Date) {
+  const rows = await tx
+    .select({ state: prospects.state, county: prospects.county, n: sql<number>`count(*)::int` })
+    .from(opportunities)
+    .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
+    .where(eq(opportunities.stage, "disqualified"))
+    .groupBy(prospects.state, prospects.county);
+  const month = now.toISOString().slice(0, 7);
+  return {
+    signals: rows
+      .filter((r) => !!r.state)
+      .map((r) => ({
+        kind: "reactivation" as const,
+        eventAt: now,
+        location: r.county ? `${r.county.replace(/ county$/i, "")} County, ${r.state}` : `${r.state} (state-wide)`,
+        county: r.county ?? "",
+        state: r.state!,
+        lat: null,
+        lon: null,
+        magnitude: null,
+        magnitudeUnit: null,
+        comments: `${r.n} past customer${r.n === 1 ? "" : "s"} due for a re-contact check`,
+        externalRef: `reactivation:${month}:${r.state}:${r.county ? normCounty(r.county) : "*"}`,
+      })),
+    rejected: [] as { ref: string; reason: string }[],
+  };
+}
+
+// ---------- territory demand ----------
+
+export interface DemandCell {
+  /** "TX|DALLAS", or "TX|*" for state-wide rows. */
+  key: string;
+  label: string;
+  leads: number;
+  signals: number;
+  /** 0–100: signal pressure × season × fit. */
+  demand: number;
+  top: { id: string; name: string; score: number }[];
+}
+
+/**
+ * "Demand Now" heat-map cells: open leads and recent pack signals grouped by
+ * state+county. Pure SQL + arithmetic, exported so campaign creation can
+ * reuse it inside the same transaction (no nested tenant transactions).
+ */
+export async function computeTerritoryDemand(tx: Tx, now = new Date()): Promise<DemandCell[]> {
+  const config = await engineConfigIn(tx);
+  const pack = await resolvePack(tx, config.packId);
+  if (!pack) return [];
+  const since = new Date(now.getTime() - 30 * 86_400_000);
+  const season = config.seasonality ? pack.seasonMultipliers[now.getMonth()] ?? 1 : 1;
+
+  const leadRows = await tx
+    .select({ id: opportunities.id, score: opportunities.score, name: prospects.name, state: prospects.state, county: prospects.county })
+    .from(opportunities)
+    .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
+    .where(sql`${opportunities.stage} <> 'disqualified'`);
+  const signalRows = await tx
+    .select({ kind: signalObservations.kind, magnitude: signalObservations.magnitude, magnitudeUnit: signalObservations.magnitudeUnit, eventAt: signalObservations.eventAt, state: signalObservations.state, county: signalObservations.county })
+    .from(signalObservations)
+    .where(and(sql`${signalObservations.eventAt} >= ${since}`, sql`${signalObservations.eventAt} <= ${now}`, inArray(signalObservations.kind, [...pack.signalKinds] as ["hail"])));
+
+  const keyOf = (state: string | null, county: string | null) => (state ? `${state.toUpperCase()}|${county ? normCounty(county) : "*"}` : null);
+  const cells = new Map<string, DemandCell & { pressureSum: number }>();
+  const cell = (key: string, state: string, county: string | null) => {
+    let c = cells.get(key);
+    if (!c) {
+      const label = county ? `${county.replace(/ county$/i, "")} County, ${state.toUpperCase()}` : `${state.toUpperCase()} (state-wide)`;
+      c = { key, label, leads: 0, signals: 0, demand: 0, top: [], pressureSum: 0 };
+      cells.set(key, c);
+    }
+    return c;
+  };
+  for (const s of signalRows) {
+    const key = keyOf(s.state, s.county || null);
+    if (!key) continue;
+    const c = cell(key, s.state!, s.county || null);
+    c.signals++;
+    const relevance = pack.signalRelevance({ kind: s.kind, magnitude: s.magnitude === null ? null : Number(s.magnitude), magnitudeUnit: s.magnitudeUnit });
+    c.pressureSum += (relevance.points / 30) * (freshness(s.eventAt, now).points / 20);
+  }
+  for (const l of leadRows) {
+    const key = keyOf(l.state, l.county);
+    if (!key) continue;
+    const c = cell(key, l.state!, l.county);
+    c.leads++;
+    c.top.push({ id: l.id, name: l.name, score: l.score });
+  }
+  return [...cells.values()]
+    .map((c) => {
+      const pressure = Math.min(1, c.pressureSum / 2);
+      const fit = 0.5 + 0.5 * Math.min(1, c.leads / 5);
+      const top = c.top.sort((a, b) => b.score - a.score).slice(0, 3);
+      return { key: c.key, label: c.label, leads: c.leads, signals: c.signals, demand: Math.min(100, Math.round(100 * pressure * season * fit)), top };
+    })
+    .sort((a, b) => b.demand - a.demand || b.leads - a.leads || a.key.localeCompare(b.key));
+}
+
+export async function getTerritoryDemand(input: User, now = new Date()): Promise<DemandCell[]> {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "lead_engine.territory.read");
+    await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "lead_engine.territory.read");
+    await requireFlag(tx, "lead_engine");
+    await requireFlag(tx, "territory_map");
+    return computeTerritoryDemand(tx, now);
+  });
+}
+
+// ---------- campaigns ----------
+
+export const CAMPAIGN_PREFIX = "lead-campaign:";
+/** A campaign snapshots at most this many leads (the top of the chosen cells). */
+export const CAMPAIGN_LEAD_SNAPSHOT = 20;
+export const MAILER_CSV_HEADER = ["name", "address", "city", "county", "state", "zip", "score", "stage", "why_this_lead"] as const;
+
+export interface CampaignRecord {
+  v: 1;
+  id: string;
+  name: string;
+  cells: string[];
+  leadIds: string[];
+  createdBy: string;
+  createdAt: string;
+}
+
+async function readCampaign(tx: Tx, campaignId: string): Promise<CampaignRecord> {
+  const rows = await listOrgJson<CampaignRecord>(tx, `${CAMPAIGN_PREFIX}${campaignId}`, 1);
+  const rec = rows.find((r) => r.scopeRef === `${CAMPAIGN_PREFIX}${campaignId}`)?.value;
+  if (!rec || rec.v !== 1 || rec.id !== campaignId) throw new AppError("NOT_FOUND", "Campaign not found.");
+  return rec;
+}
+
+async function campaignLeads(tx: Tx, rec: CampaignRecord) {
+  if (!rec.leadIds.length) return [];
+  const rows = await tx
+    .select({ o: opportunities, p: prospects })
+    .from(opportunities)
+    .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
+    .where(inArray(opportunities.id, rec.leadIds));
+  const order = new Map(rec.leadIds.map((id, i) => [id, i]));
+  return rows
+    .sort((a, b) => (order.get(a.o.id) ?? 0) - (order.get(b.o.id) ?? 0))
+    .map(({ o, p }) => ({
+      id: o.id,
+      name: p.name,
+      address: p.address,
+      city: p.city,
+      county: p.county,
+      state: p.state,
+      postalCode: p.postalCode,
+      score: o.score,
+      stage: o.stage,
+      why: ((o.explanation as { whyRelevant?: string } | null)?.whyRelevant ?? "").slice(0, 400),
+    }));
+}
+
+export async function createCampaign(input: User & { name: string; cells: string[] }, now = new Date()) {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "lead_engine.campaign.create");
+    await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "lead_engine.campaign.create");
+    await requireFlag(tx, "lead_engine");
+    await requireFlag(tx, "territory_map");
+    const name = input.name.trim();
+    if (name.length < 1 || name.length > 80) throw new AppError("VALIDATION", "Campaign name must be 1–80 characters.");
+    if (!Array.isArray(input.cells) || input.cells.length < 1 || input.cells.length > 50) throw new AppError("VALIDATION", "Pick 1–50 demand cells.");
+    const wanted = new Set(input.cells);
+    const cells = (await computeTerritoryDemand(tx, now)).filter((c) => wanted.has(c.key));
+    if (!cells.length) throw new AppError("VALIDATION", "None of those demand cells exist right now. Refresh the map.");
+    const leadIds = [...new Set(cells.flatMap((c) => c.top.map((t) => t.id)))].slice(0, CAMPAIGN_LEAD_SNAPSHOT);
+    if (!leadIds.length) throw new AppError("CONFLICT", "No leads in those cells yet. Run a scan first.");
+    const rec: CampaignRecord = { v: 1, id: randomUUID(), name, cells: cells.map((c) => c.key), leadIds, createdBy: input.actorUserId, createdAt: now.toISOString() };
+    await writeOrgJson(tx, input.orgId, `${CAMPAIGN_PREFIX}${rec.id}`, rec, input.actorUserId);
+    await recordAudit(tx, {
+      tenantId: input.orgId,
+      actorType: "user",
+      actorId: input.actorUserId,
+      action: "lead_engine.campaign.create",
+      target: `lead_campaign:${rec.id}`,
+      tier: 1,
+      outcome: "success",
+      metadata: { name, cells: rec.cells, leads: leadIds.length },
+    });
+    return { id: rec.id, name: rec.name, cells: rec.cells, leads: leadIds.length, createdAt: rec.createdAt };
+  });
+}
+
+export async function listCampaigns(input: User) {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "lead_engine.campaign.list");
+    const rows = await listOrgJson<CampaignRecord>(tx, CAMPAIGN_PREFIX);
+    return rows
+      .map(({ value }) => value)
+      .filter((v) => v?.v === 1)
+      .map((v) => ({ id: v.id, name: v.name, cells: v.cells, leads: v.leadIds.length, createdBy: v.createdBy, createdAt: v.createdAt }));
+  });
+}
+
+export async function campaignDetail(input: User & { campaignId: string }) {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "lead_engine.campaign.read");
+    const rec = await readCampaign(tx, input.campaignId);
+    return { campaign: { id: rec.id, name: rec.name, cells: rec.cells, createdBy: rec.createdBy, createdAt: rec.createdAt }, leads: await campaignLeads(tx, rec) };
+  });
+}
+
+/** The day's route list: the campaign leads in score order, with addresses. */
+export async function campaignRoute(input: User & { campaignId: string }) {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "lead_engine.campaign.route");
+    const rec = await readCampaign(tx, input.campaignId);
+    const leads = await campaignLeads(tx, rec);
+    return {
+      campaign: { id: rec.id, name: rec.name },
+      stops: leads.map((l, i) => ({ stop: i + 1, id: l.id, name: l.name, address: l.address, city: l.city, state: l.state, postalCode: l.postalCode, score: l.score })),
+    };
+  });
+}
+
+const csvField = (v: string | number | null) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+/** Mailer export for a print-and-send shop. Managers only; every export is audited. */
+export async function campaignMailerCsv(input: User & { campaignId: string }) {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "lead_engine.campaign.mailer");
+    const rec = await readCampaign(tx, input.campaignId);
+    const leads = await campaignLeads(tx, rec);
+    const lines = [MAILER_CSV_HEADER.map(csvField).join(",")];
+    for (const l of leads) lines.push([l.name, l.address, l.city, l.county, l.state, l.postalCode, l.score, l.stage, l.why].map(csvField).join(","));
+    await recordAudit(tx, {
+      tenantId: input.orgId,
+      actorType: "user",
+      actorId: input.actorUserId,
+      action: "lead_engine.campaign.mailer",
+      target: `lead_campaign:${rec.id}`,
+      tier: 1,
+      outcome: "success",
+      metadata: { rows: leads.length },
+    });
+    return { filename: `${rec.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-mailer.csv`, csv: lines.join("\n") };
+  });
+}
+
+// ---------- ROI ----------
+
+/**
+ * Honest ROI arithmetic: open pipeline × the average job value the org
+ * recorded, minus nothing (data sources are free/public; the recorded monthly
+ * data cost is reported, not hidden). Never a revenue promise.
+ */
+export async function engineRoi(input: User) {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "lead_engine.roi.read");
+    await requireFlag(tx, "lead_engine");
+    const [profile] = await tx.select({ settings: businessProfiles.settings }).from(businessProfiles);
+    const cfg = settingsOf(profile?.settings);
+    const averageJobValueCents = cfg.averageJobValueCents ?? 0;
+    const rows = await tx.select({ stage: opportunities.stage, score: opportunities.score }).from(opportunities);
+    const byStage: Record<string, number> = {};
+    for (const r of rows) byStage[r.stage] = (byStage[r.stage] ?? 0) + 1;
+    const openCount = rows.filter((r) => r.stage !== "disqualified").length;
+    const advanced = (byStage.engaged ?? 0) + (byStage.qualified ?? 0) + (byStage.opportunity ?? 0);
+    const estimatedPipelineCents = advanced * averageJobValueCents;
+    return {
+      opportunities: rows.length,
+      open: openCount,
+      byStage,
+      averageJobValueCents,
+      monthlyDataCostCents: cfg.monthlyDataCostCents ?? 0,
+      estimatedPipelineCents,
+      note: "Estimated pipeline is the count of engaged-or-further leads times your recorded average job value. It is not a forecast or a promise of revenue.",
+    };
+  });
+}

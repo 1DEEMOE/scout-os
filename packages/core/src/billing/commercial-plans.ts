@@ -16,6 +16,10 @@ export interface UsageCaps {
   voiceMinutes: number;
   smsSegments: number;
   aiActions: number;
+  /** Lead Engine monthly caps: signals ingested, leads created, AI intake calls. */
+  leadSignals: number;
+  leadLeads: number;
+  leadIntake: number;
 }
 
 export interface CommercialPlan {
@@ -34,35 +38,38 @@ export const COMMERCIAL_PLANS: readonly CommercialPlan[] = [
   {
     id: "starter",
     label: "Starter",
-    monthlyCents: 14900,
-    caps: { voiceMinutes: 60, smsSegments: 300, aiActions: 200 },
+    monthlyCents: 4900,
+    caps: { voiceMinutes: 60, smsSegments: 300, aiActions: 200, leadSignals: 500, leadLeads: 50, leadIntake: 200 },
     includes: [
       "A person approves messages and payments before they go out",
       "Audit log, with each business's data kept separate",
       "Jobs, estimates, and invoices",
       "Inbox drafts",
+      "Lead Engine with monthly lead caps, once the lead_engine flag is on",
     ],
   },
   {
     id: "growth",
     label: "Growth",
-    monthlyCents: 29900,
-    caps: { voiceMinutes: 250, smsSegments: 1500, aiActions: 1000 },
+    monthlyCents: 14900,
+    caps: { voiceMinutes: 250, smsSegments: 1500, aiActions: 1000, leadSignals: 2500, leadLeads: 250, leadIntake: 1000 },
     includes: [
       "Everything in Starter",
       "Routines, including the morning briefing",
       "Front desk booking link",
       "Speed-to-lead templates a person approves before they send",
+      "Higher Lead Engine monthly caps",
     ],
   },
   {
     id: "scout_pro",
     label: "Pro",
-    monthlyCents: 44900,
-    caps: { voiceMinutes: 600, smsSegments: 4000, aiActions: 3000 },
+    monthlyCents: 29900,
+    caps: { voiceMinutes: 600, smsSegments: 4000, aiActions: 3000, leadSignals: 10000, leadLeads: 1000, leadIntake: 3000 },
     includes: [
       "Everything in Growth",
       "Lead Finder for storm signals and prospects",
+      "The highest Lead Engine monthly caps",
     ],
   },
 ] as const;
@@ -77,8 +84,13 @@ export const OPERATOR_SWITCHED_FEATURES = [
   "A stored receipt for each outbound text, email, or call attempt",
   "A monthly results page you can export as HTML or PDF",
   "Hard monthly caps on voice minutes, text segments, and AI actions",
+  "Lead Engine: signal-based lead finding for any industry pack, with monthly volume caps",
+  "Territory demand map and one-click campaigns with mailer export",
 ] as const;
 
+// OWNER TODO: the 2026-12 repricing moved Growth's list price to $149/month,
+// which makes this founding offer ($149 for 12 months) no longer a discount.
+// Darian to decide: re-price the offer, retire it, or keep it as a rate lock.
 export const FOUNDING_OFFER = {
   id: "founding-growth-149",
   planId: "growth" as const,
@@ -122,7 +134,7 @@ export const PRICE_COMPARISONS: readonly PriceComparison[] = [
     name: "Salesforce",
     asOf: "2026-12-01",
     source: "https://www.salesforce.com/small-business/pricing/",
-    text: "As of 1 December 2026, Salesforce's small-business pricing page lists Starter Suite starting at $25 per user per month, before transaction fees. Five users at that list price is $125, which is less than Nodwright Starter. Nodwright is priced per business, not per user, and it is not that CRM.",
+    text: "As of 1 December 2026, Salesforce's small-business pricing page lists Starter Suite starting at $25 per user per month, before transaction fees. Five users at that list price is $125, which is more than Nodwright Starter at $49. Nodwright is priced per business, not per user, and it is not that CRM.",
   },
 ];
 

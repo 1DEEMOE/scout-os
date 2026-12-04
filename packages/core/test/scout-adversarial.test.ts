@@ -210,11 +210,22 @@ describe("roles", () => {
 
 describe("phase 9 checklist extras", () => {
   it("a starter plan cannot use Scout APIs even with a forged operator-looking plan string on the org row", async () => {
+    // Pin a legacy no-Scout catalog: the default catalog now includes "scout" on starter.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+    ]);
+    const { resetPlanCatalogCache } = await import("../src/index");
+    resetPlanCatalogCache();
+    try {
     await operatorSetPlan(A, "starter", "test");
     // Direct DB tamper: write a fake plan code that is not in the catalog.
     await withTenant(A, (tx) => tx.execute(sql`UPDATE organizations SET plan = 'scout_pro_forged'`));
     await expectCode(saveBusinessProfile({ actorUserId: "alice", orgId: A, profile: { vertical: "roofing", services: [], serviceArea: { states: ["TX"], counties: [], center: null } } }), "UPGRADE_REQUIRED");
     await expectCode(importProspects({ actorUserId: "alice", orgId: A, csv: "name,county,state\nA,Dallas,TX\n", label: "x", usageRights: "Our own customer records.", attest: true }), "UPGRADE_REQUIRED");
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
   });
 
   it("suppression blocks outreach even when a permission row also exists for the same email", async () => {

@@ -70,6 +70,17 @@ describe("feature flags", () => {
       proof_of_work: false,
       agent_booking: false,
       review_requests: false,
+      lead_assignment: false,
+      contact_dedupe: false,
+      deal_health: false,
+      // Lead Engine (any industry) — every source ships behind its own flag, all off.
+      lead_engine: false,
+      lead_src_permits: false,
+      lead_src_pest: false,
+      lead_src_solar: false,
+      lead_src_broadband: false,
+      lead_src_reactivation: false,
+      territory_map: false,
     });
     await setFeatureFlag({ actorUserId: "owner", orgId, flag: "proof_of_work", enabled: true });
     expect((await listFeatureFlags({ actorUserId: "owner", orgId })).proof_of_work).toBe(true);

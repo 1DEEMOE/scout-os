@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closePool } from "@wos/db";
-import { stopBoss } from "@wos/core";
+import { resetPlanCatalogCache, stopBoss } from "@wos/core";
 import { getAuth } from "../src/server/auth";
 import { appRouter, createCaller } from "../src/server/root";
 import { makeContext } from "../src/server/trpc";
@@ -22,12 +22,20 @@ const input = () => ({
 });
 
 beforeAll(async () => {
+  // Pin a legacy no-Scout starter: the default catalog now includes "scout" on every
+  // plan, so this entitlement probe pins the old shape to keep testing the refusal.
+  process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+    { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 1, "routine.runs": 62 } },
+  ]);
+  resetPlanCatalogCache();
   await resetDb();
   await seedUser("owner", "owner@example.test");
   orgId = (await createCaller(makeContext("owner")).org.create({ name: "Starter Co" })).orgId; // new orgs start on Starter
 });
 
 afterAll(async () => {
+  delete process.env.SCOUT_PLAN_CATALOG;
+  resetPlanCatalogCache();
   await stopBoss();
   await closePool();
 });

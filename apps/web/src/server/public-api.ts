@@ -11,12 +11,18 @@ import { NextResponse } from "next/server";
  * balancer). Set it to the number of proxies in front of the app (2 with
  * Cloudflare in front of Render). With 0, forwarded headers are ignored and
  * all callers share one bucket (safe, just coarse).
+ *
+ * X-Real-IP is deliberately NOT trusted: a proxy that appends X-Forwarded-For
+ * always overwrites it, so any X-Real-IP header that survives to here came
+ * from the caller — and callers can mint a new one per request to escape
+ * every IP-keyed bucket. An empty X-Forwarded-For chain means the same thing,
+ * so it also lands in the shared "unknown" bucket.
  */
 export function clientIp(headers: Headers): string {
   const hops = Number(process.env.WOS_TRUSTED_PROXY_HOPS ?? "1");
   if (!Number.isInteger(hops) || hops <= 0) return "unknown";
   const chain = (headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (chain.length === 0) return headers.get("x-real-ip")?.trim() || "unknown";
+  if (chain.length === 0) return "unknown";
   return chain[Math.max(0, chain.length - hops)]!;
 }
 

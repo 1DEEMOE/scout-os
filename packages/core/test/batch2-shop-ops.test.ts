@@ -98,10 +98,11 @@ describe("batch 2 plans and scores", () => {
   });
 
   it("publishes three prices, the founding seat, and dated comparisons", () => {
+    // Lead Engine pricing (milestone 5): $49 / $149 / $299.
     expect(COMMERCIAL_PLANS.map((p) => [p.id, p.label, p.monthlyCents])).toEqual([
-      ["starter", "Starter", 14900],
-      ["growth", "Growth", 29900],
-      ["scout_pro", "Pro", 44900],
+      ["starter", "Starter", 4900],
+      ["growth", "Growth", 14900],
+      ["scout_pro", "Pro", 29900],
     ]);
     expect(FOUNDING_OFFER).toMatchObject({ planId: "growth", monthlyCents: 14900, months: 12, seats: 10, chargesCard: false });
     expect(OPERATOR_SWITCHED_FEATURES.length).toBeGreaterThan(3);

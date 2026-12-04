@@ -164,6 +164,15 @@ afterAll(async () => {
 
 describe("Scout access", () => {
   it("is refused on plans without Scout, and to non-managers for writes, and to outsiders", async () => {
+    // Pin a legacy no-Scout catalog: the default catalog now includes "scout" on growth too.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "growth", label: "Growth", features: ["core_agents"], limits: { seats: 10, tasks: 200, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 500 } },
+    ]);
+    const { resetPlanCatalogCache } = await import("../src/index");
+    resetPlanCatalogCache();
+    try {
     await operatorSetPlan(orgId, "growth", "test");
     await expectCode(saveBusinessProfile({ actorUserId: "owner", orgId, profile: PROFILE }), "UPGRADE_REQUIRED");
     await expectCode(listOpportunities({ actorUserId: "owner", orgId }), "UPGRADE_REQUIRED");
@@ -172,6 +181,10 @@ describe("Scout access", () => {
     await expectCode(importProspects({ actorUserId: "member", orgId, csv: PROSPECTS, label: "x", usageRights: "our own list of customers", attest: true }), "FORBIDDEN");
     await expectCode(listOpportunities({ actorUserId: "outsider", orgId }), "NOT_FOUND");
     await expect(listOpportunities({ actorUserId: "member", orgId })).resolves.toEqual([]);
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
   });
 });
 
