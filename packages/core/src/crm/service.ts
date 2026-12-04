@@ -6,6 +6,7 @@ import { createTask } from "../engine/tasks";
 import { upsertConnection } from "../integrations/connections";
 import { getConversation } from "../inbox/service";
 import { ANY_ROLE, inOrg, MANAGERS, requireRole } from "../org/access";
+import { filterMergedOut } from "./dedupe";
 
 /** Stores a HubSpot private-app token, encrypted. Owners and admins only. */
 export async function connectHubSpot(input: { actorUserId: string; orgId: string; accessToken: string; label: string }) {
@@ -21,7 +22,10 @@ export async function connectHubSpot(input: { actorUserId: string; orgId: string
 export async function listContacts(input: { actorUserId: string; orgId: string }) {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "crm.list");
-    return tx.select().from(contacts).orderBy(desc(contacts.updatedAt)).limit(200);
+    const rows = await tx.select().from(contacts).orderBy(desc(contacts.updatedAt)).limit(200);
+    // Duplicate review: contacts merged into another one stay in the table but
+    // hide from list views while the flag is on (crm/dedupe.ts).
+    return filterMergedOut(tx, input.orgId, rows);
   });
 }
 

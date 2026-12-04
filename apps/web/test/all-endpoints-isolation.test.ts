@@ -119,6 +119,28 @@ const input = () => ({
   reviewUrl: "https://reviews.example/place",
   rating: 5,
   reviewId: NIL,
+  // feature batch 3 — lead engine
+  winnerId: NIL,
+  mergedId: NIL,
+  rules: [],
+  roundRobin: [],
+  fallback: "first_manager",
+  staleAfterDays: 7,
+  // lead engine (any industry)
+  packId: "roofing",
+  enabledSources: ["storms"],
+  seasonality: false,
+  sourceId: "storms",
+  cells: ["TX|DALLAS"],
+  campaignId: NIL,
+  signalKinds: ["hail"],
+  seasonMultipliers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  questions: ["Do you own the property?", "Is the timing right?", "Is it in our service area?"],
+  stages: ["new", "contacted", "qualified"],
+  smsTemplate: "Hi {name}, this is {business} checking in.",
+  whyRelevant: "probe pack relevance explanation",
+  limitations: "probe pack data limitations note",
+  summary: "probe summary",
 });
 
 beforeAll(async () => {

@@ -19,6 +19,9 @@ import { contacts, memoryRecords, organizationMembers, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { ANY_ROLE, inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
+import { isFlagOn } from "../features/flags";
+import { readDealHealthConfigTx, staleness } from "./health";
+import { applyAssignmentTx } from "./assignment";
 
 const REF_PREFIX = "deal:";
 const CONFIG_REF = "pipeline-config";
@@ -184,6 +187,40 @@ export async function readPipelineConfigTx(tx: Tx, tenantId: string): Promise<Pi
   return (rows[0] && parseConfig(rows[0].content)) || { v: 1, probabilityBps: { ...DEFAULT_CONFIG.probabilityBps } };
 }
 
+/**
+ * Re-points every deal attached to fromContactId to toContactId. Merge support
+ * (crm/dedupe.ts): goes through the pipeline's own putDeal rewrite convention
+ * and returns the exact moved ids so undo can reverse precisely.
+ */
+export async function reassignDealsContactTx(tx: Tx, tenantId: string, fromContactId: string, toContactId: string): Promise<string[]> {
+  const deals = await listDealsTx(tx, tenantId);
+  const moved: string[] = [];
+  for (const d of deals) {
+    if (d.contactId !== fromContactId) continue;
+    await putDeal(tx, { ...d, contactId: toContactId, updatedAt: new Date().toISOString() });
+    moved.push(d.id);
+  }
+  return moved;
+}
+
+/** Re-points specific deal ids back to a contact (merge undo). Deals that no longer exist are skipped, not thrown. */
+export async function reassignDealIdsTx(tx: Tx, tenantId: string, dealIds: string[], toContactId: string): Promise<number> {
+  let moved = 0;
+  for (const id of dealIds.slice(0, 40)) {
+    const rows = await tx
+      .select({ content: memoryRecords.content })
+      .from(memoryRecords)
+      .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, REF_PREFIX + id)))
+      .orderBy(desc(memoryRecords.createdAt))
+      .limit(1);
+    const deal = rows[0] ? parseDeal(rows[0].content) : null;
+    if (!deal || deal.contactId === toContactId) continue;
+    await putDeal(tx, { ...deal, contactId: toContactId, updatedAt: new Date().toISOString() });
+    moved++;
+  }
+  return moved;
+}
+
 /** Probability for a stage in basis points: org tuning for open stages, facts for closed ones. */
 export function probabilityFor(config: PipelineConfig, stage: DealStage): number {
   if (stage === "won") return DEFAULT_PROBABILITY_BPS.won;
@@ -199,6 +236,9 @@ export type DealView = DealRecord & {
   contactEmail: string | null;
   probabilityBps: number;
   weightedCents: number | null;
+  /** Present only when the deal_health flag is on: untouched-open-deal flagging (crm/health.ts). */
+  stale?: boolean;
+  staleDays?: number;
 };
 
 function toView(deal: DealRecord, config: PipelineConfig, contact?: { name: string; email: string | null } | null): DealView {
@@ -223,7 +263,8 @@ export async function listPipeline(input: { actorUserId: string; orgId: string; 
       const [c] = await tx.select({ id: contacts.id, name: contacts.name, email: contacts.email }).from(contacts).where(eq(contacts.id, id));
       if (c) names.set(c.id, { name: c.name, email: c.email });
     }
-    return deals.filter((d) => !input.stage || d.stage === input.stage).map((d) => toView(d, config, d.contactId ? names.get(d.contactId) : null));
+    const views = deals.filter((d) => !input.stage || d.stage === input.stage).map((d) => toView(d, config, d.contactId ? names.get(d.contactId) : null));
+    return decorateStaleness(tx, views);
   });
 }
 
@@ -237,7 +278,23 @@ export async function getDeal(input: { actorUserId: string; orgId: string; dealI
       const [c] = await tx.select({ name: contacts.name, email: contacts.email }).from(contacts).where(eq(contacts.id, deal.contactId));
       contact = c ?? null;
     }
-    return toView(deal, config, contact);
+    const [view] = await decorateStaleness(tx, [toView(deal, config, contact)]);
+    return view!;
+  });
+}
+
+/**
+ * Adds stale/staleDays to open-deal views, only while the deal_health flag is
+ * on. Computed on read (crm/health.ts) — there is no stored health column to
+ * drift out of sync.
+ */
+async function decorateStaleness(tx: Tx, views: DealView[]): Promise<DealView[]> {
+  if (!(await isFlagOn(tx, "deal_health"))) return views;
+  const health = await readDealHealthConfigTx(tx);
+  const now = new Date();
+  return views.map((v) => {
+    const s = staleness(now, v.updatedAt, (OPEN_STAGES as readonly string[]).includes(v.stage), health.staleAfterDays);
+    return { ...v, stale: s.stale, staleDays: s.staleDays };
   });
 }
 
@@ -345,15 +402,27 @@ export async function createDeal(input: {
     if (!(OPEN_STAGES as readonly string[]).includes(stage)) {
       throw new AppError("VALIDATION", "A new deal must start in an open stage");
     }
+    const contactId = await cleanContact(tx, input.contactId);
+    let ownerUserId = await cleanOwner(tx, input.orgId, input.ownerUserId);
+    // Lead assignment: no explicit owner means the contact's assigned owner
+    // carries the deal (assigning the contact first if the rules haven't run).
+    // Explicit owner always wins; flag off means no lookup at all.
+    if (ownerUserId === null && contactId !== null && (await isFlagOn(tx, "lead_assignment"))) {
+      const [c] = await tx.select({ email: contacts.email, source: contacts.source }).from(contacts).where(eq(contacts.id, contactId));
+      if (c) {
+        const applied = await applyAssignmentTx(tx, input.orgId, { id: contactId, email: c.email, source: c.source });
+        ownerUserId = applied?.ownerUserId ?? null;
+      }
+    }
     const deal = await insertDealTx(tx, {
       tenantId: input.orgId,
-      contactId: await cleanContact(tx, input.contactId),
+      contactId,
       name: cleanName(input.name),
       amountCents: cleanAmount(input.amountCents),
       stage,
       source: "manual",
       expectedClose: cleanExpectedClose(input.expectedClose),
-      ownerUserId: await cleanOwner(tx, input.orgId, input.ownerUserId),
+      ownerUserId,
       createdBy: input.actorUserId,
     });
     await recordAudit(tx, {

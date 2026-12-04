@@ -21,11 +21,13 @@ describe("clientIp", () => {
     expect(clientIp(h("1.1.1.1, 198.51.100.4, 172.16.0.1"))).toBe("198.51.100.4");
     expect(clientIp(h("198.51.100.4"))).toBe("198.51.100.4");
   });
-  it("falls back safely", () => {
-    expect(clientIp(h(undefined, "192.0.2.7"))).toBe("192.0.2.7");
+  it("falls back safely, and never trusts client-supplied X-Real-IP", () => {
+    // An attacker can mint a fresh X-Real-IP per request; it must not rotate buckets.
+    expect(clientIp(h(undefined, "192.0.2.7"))).toBe("unknown");
     expect(clientIp(h())).toBe("unknown");
     process.env.WOS_TRUSTED_PROXY_HOPS = "0";
     expect(clientIp(h("1.1.1.1, 2.2.2.2"))).toBe("unknown");
+    expect(clientIp(h(undefined, "192.0.2.7"))).toBe("unknown");
   });
 });
 

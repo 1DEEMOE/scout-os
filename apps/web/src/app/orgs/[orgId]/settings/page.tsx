@@ -39,6 +39,16 @@ export default async function SettingsPage({ params, searchParams }: { params: P
             ["proof_of_work", "Proof-of-work claim packets", "A zip of job photos with SHA-256 hashes, time, GPS, and auto glass or roofing fields."],
             ["agent_booking", "Bookable by AI agents", "A public service list, live availability, and booking requests on your front-desk link. Requests wait for a person unless you turn on auto-confirm."],
             ["review_requests", "Review requests and replies", "Ask every customer after a job is finished and paid. Reply drafts wait for you. Nothing is posted to Google."],
+            ["lead_assignment", "Lead assignment rules", "Route new contacts by source or email domain, then round-robin the rest. Web-form deals inherit the assigned owner. Runs only on contacts with no owner yet."],
+            ["contact_dedupe", "Contact duplicate review", "Show contacts that share an email or phone. Merging is reversible: deals move, nothing is deleted, and undo puts everything back."],
+            ["deal_health", "Stale deal flags", "Open deals that sit untouched get a stale flag on the sales board. You set how many days counts as stale (1–90)."],
+            ["lead_engine", "Lead Engine (any industry)", "Find leads from public signals for your industry pack — storms, permits, seasonal pressure and more. Scores explain themselves; nothing contacts anyone without approval. Monthly caps apply on every plan."],
+            ["lead_src_permits", "Lead source: building permits", "Watch a public building-permit feed for permits near your service area. Needs a feed URL set by your operator; stays off until then."],
+            ["lead_src_pest", "Lead source: seasonal pest pressure", "A seasonal model that flags when pest pressure climbs in your states. Computed here; no external data and nothing is fetched."],
+            ["lead_src_solar", "Lead source: solar fit", "County-level solar-fit scores from a public dataset your operator connects. Off until the data URL is set."],
+            ["lead_src_broadband", "Lead source: broadband gaps", "Counties with underserved broadband, from a public dataset your operator connects. Off until the data URL is set."],
+            ["lead_src_reactivation", "Lead source: past-customer reactivation", "Re-open ruled-out opportunities when a re-contact signal matches a past customer. Uses only your own CRM records."],
+            ["territory_map", "Territory map", "A county heat map of demand right now — signal pressure × season × your open leads — with one-click campaigns, route lists and mailer CSVs."],
           ] as const).map(([flag, label, detail]) => (
             <li key={flag} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
               <div>

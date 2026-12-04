@@ -27,6 +27,8 @@ import { bumpRate, getChannelByToken, hashIp } from "../front-desk/service";
 import { ANY_ROLE, inOrg, MANAGERS, requireRole } from "../org/access";
 import { insertDealTx, listDealsTx, OPEN_STAGES } from "./pipeline";
 import { LEAD_FORM_NOTE_PREFIX } from "./timeline";
+import { applyAssignmentTx } from "./assignment";
+import { isFlagOn } from "../features/flags";
 
 const REF_PREFIX = "leadform:";
 const CONFIG_REF = `${REF_PREFIX}config`;
@@ -248,6 +250,16 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
       contactId = row!.id;
     }
 
+    // Lead assignment: give the contact an owner from the routing rules
+    // (idempotent — a recorded owner is kept, so re-submits never steal a
+    // manual change). The created web-form deal inherits the same owner.
+    let ownerUserId: string | null = null;
+    if (await isFlagOn(tx, "lead_assignment")) {
+      const contactEmail = existing ? existing.email : email;
+      const applied = await applyAssignmentTx(tx, ch.tenantId, { id: contactId, email: contactEmail, source: "inbox" });
+      ownerUserId = applied?.ownerUserId ?? null;
+    }
+
     // One open web-form deal per contact per day: a double-submit (or a bot
     // under the rate cap) updates the note but doesn't stack deals.
     const cutoff = new Date(Date.now() - DEDUPE_WINDOW_MS).toISOString();
@@ -264,6 +276,7 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
         amountCents: null,
         stage: "lead",
         source: "web_form",
+        ownerUserId,
         createdBy: "lead-form",
       });
       dealCreated = true;
