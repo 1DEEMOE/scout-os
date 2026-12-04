@@ -4,21 +4,27 @@
 -- area-level public signals with no per-prospect link. None can carry a per-lead evidence timeline.
 --
 -- TRUST MODEL (enforced by the database):
---   app_user            request handlers. May INSERT unverified website-form events only (RLS policy + column grants).
---                       Cannot set verification fields, received_at, retention, processing state, or prospect links
---                       after insert; cannot supersede; cannot UPDATE or DELETE.
+--   app_user            request handlers. May INSERT unverified, UNLINKED website-form events only (RLS policy + column
+--                       grants). Cannot set verification fields, received_at, retention, processing state or any prospect
+--                       link; cannot supersede; cannot UPDATE or DELETE. A form submission is never attached to a prospect
+--                       by the handler that received it: a trusted path links it, and records the basis.
 --   wos_signal_ingest   trusted ingestion path (provider-signature checks, authenticated mailbox sync, signed
---                       webhooks, staff-confirmed events). INSERT only. Source/kind/verification-method combinations
+--                       webhooks, staff-confirmed events). INSERT only; may link at insert with a recorded basis. Source/kind/verification-method combinations
 --                       are fixed by table CHECKs, so even this role cannot mint an impossible event.
---   wos_signal_worker   trusted background processor. UPDATE only the processing columns and a one-time prospect link.
+--   wos_signal_worker   trusted background processor. UPDATE only the processing columns and a one-time prospect link (with
+--                       its basis). It cannot mark an event processed for a linked prospect unless the database shows
+--                       an intelligence evaluation of that prospect's opportunity at or after the event's receipt.
 --   All three roles are NOLOGIN and have no memberships. Deployment must create SEPARATE login principals that are
 --   members of exactly one of them, and must not hand those credentials to request handlers.
 -- received_at is assigned by the database (now()) and no role may supply or change it.
 -- Append-only: evidence columns can never change; corrections are NEW rows that supersede.
 -- Raw PII is not stored: unmatched events keep only contact_key_hmac (HMAC-SHA256 of the normalized email/phone under a
 -- server-side key) plus contact_key_version for rotation. Message bodies and call audio are never stored here.
--- Erasure/retention deletes are owner-only, require SET LOCAL app.signal_purge_reason, and are logged in
--- lead_signal_events_purge_log. The tenant-erasure executor must set that reason before deleting an organization.
+-- Erasure/retention deletes are owner-only and need SET LOCAL app.signal_purge_reason (a fixed list of codes) and
+-- app.signal_purge_actor (the accountable process or person). Each purged row is logged in the append-only
+-- lead_signal_events_purge_log (opaque ids and the reason only, no contact data, no event kind). Deleting an
+-- organization cascades through the same trigger, so tenant erasure cannot skip the logging; the erasure executor
+-- must set reason 'tenant_erasure' and an actor first, or the delete is refused.
 -- ROLE ASSUMPTION: the three roles must not exist, or must carry the marker comment this migration writes. Any other
 -- pre-existing role of that name aborts the migration, so rollback can restore the prior state exactly.
 -- Rollback: 0049_lead_signal_events.down.sql
@@ -45,6 +51,7 @@ CREATE TABLE lead_signal_events (
   tenant_id                    uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   prospect_id                  uuid,
   prospect_linked_at           timestamptz,
+  prospect_link_basis          text CHECK (prospect_link_basis IN ('verified_contact_match', 'form_token', 'staff_confirmed', 'inherited_supersession')),
   kind                         text NOT NULL CHECK (kind IN (
     'quote_request', 'estimate_request', 'contact_form', 'appointment_request',
     'inbound_call', 'missed_call', 'callback_after_missed',
@@ -88,6 +95,7 @@ CREATE TABLE lead_signal_events (
   CHECK ((contact_key_hmac IS NULL) = (contact_key_version IS NULL)),
   CHECK (supersedes_event_id IS NULL OR supersedes_event_id <> id),
   CHECK (kind <> 'retraction' OR supersedes_event_id IS NOT NULL),
+  CHECK (prospect_id IS NULL OR prospect_link_basis IS NOT NULL),
   -- Source contract: which verification method each source can ever carry.
   CHECK (
        (source_system IN ('web_form', 'front_desk') AND verification_method IN ('tenant_form_token', 'contact_confirmation'))
@@ -116,12 +124,22 @@ CREATE TABLE IF NOT EXISTS lead_signal_events_purge_log (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id  uuid NOT NULL,
   event_id   uuid NOT NULL,
-  kind       text NOT NULL,
   purged_by  text NOT NULL,
-  reason     text NOT NULL,
+  actor      text NOT NULL CHECK (length(actor) BETWEEN 3 AND 80),
+  reason     text NOT NULL CHECK (reason IN ('retention_expiry', 'tenant_erasure', 'subject_erasure', 'legal_hold_release', 'owner_correction')),
   purged_at  timestamptz NOT NULL DEFAULT now()
 );
 REVOKE ALL ON lead_signal_events_purge_log FROM PUBLIC;
+CREATE OR REPLACE FUNCTION lead_signal_purge_log_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  RAISE EXCEPTION 'lead_signal_events_purge_log is append-only' USING ERRCODE = 'insufficient_privilege';
+END $$;
+DROP TRIGGER IF EXISTS lead_signal_purge_log_guard_row ON lead_signal_events_purge_log;
+DROP TRIGGER IF EXISTS lead_signal_purge_log_guard_stmt ON lead_signal_events_purge_log;
+CREATE TRIGGER lead_signal_purge_log_guard_row BEFORE UPDATE OR DELETE ON lead_signal_events_purge_log FOR EACH ROW EXECUTE FUNCTION lead_signal_purge_log_guard();
+CREATE TRIGGER lead_signal_purge_log_guard_stmt BEFORE TRUNCATE ON lead_signal_events_purge_log FOR EACH STATEMENT EXECUTE FUNCTION lead_signal_purge_log_guard();
+ALTER TABLE lead_signal_events_purge_log ENABLE ALWAYS TRIGGER lead_signal_purge_log_guard_row;
+ALTER TABLE lead_signal_events_purge_log ENABLE ALWAYS TRIGGER lead_signal_purge_log_guard_stmt;
 
 -- INSERT: stamp the link time, make a superseding event inherit its target's lead, validate the supersession.
 CREATE FUNCTION lead_signal_events_insert_check() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
@@ -136,6 +154,7 @@ BEGIN
         RAISE EXCEPTION 'superseding event must concern the same lead' USING ERRCODE = 'integrity_constraint_violation';
       END IF;
       NEW.prospect_id := t.prospect_id;
+      NEW.prospect_link_basis := coalesce(NEW.prospect_link_basis, 'inherited_supersession');
     END IF;
     IF NEW.received_at < t.received_at THEN RAISE EXCEPTION 'superseding event cannot predate its target' USING ERRCODE = 'integrity_constraint_violation'; END IF;
   END IF;
@@ -163,6 +182,11 @@ BEGIN
     RAISE EXCEPTION 'lead_signal_events is append-only: evidence columns cannot change; add a superseding event instead' USING ERRCODE = 'integrity_constraint_violation';
   END IF;
 
+  IF NEW.prospect_link_basis IS DISTINCT FROM OLD.prospect_link_basis
+     AND NOT (OLD.prospect_link_basis IS NULL AND OLD.prospect_id IS NULL AND NEW.prospect_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'the basis of a lead association cannot change' USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+
   IF NEW.prospect_id IS DISTINCT FROM OLD.prospect_id THEN
     IF OLD.prospect_id IS NOT NULL THEN
       IF NEW.prospect_id IS NOT NULL OR pg_trigger_depth() <= 1 THEN
@@ -187,6 +211,18 @@ BEGIN
     OR (OLD.processing_status = 'failed' AND NEW.processing_status = 'received')) THEN
     RAISE EXCEPTION 'invalid processing transition % -> %', OLD.processing_status, NEW.processing_status USING ERRCODE = 'integrity_constraint_violation';
   END IF;
+  -- An event tied to a lead is only 'processed' when the database shows that the lead's opportunity was evaluated at or
+  -- after the event was received. The worker cannot claim processing that left no evaluation behind.
+  IF NEW.processing_status = 'processed' AND NEW.prospect_id IS NOT NULL
+     AND (OLD.processing_status <> 'processed' OR OLD.prospect_id IS NULL) THEN
+    IF NEW.intelligence_recalculated_at IS NULL OR NEW.intelligence_recalculated_at < NEW.received_at
+       OR NOT EXISTS (SELECT 1 FROM opportunities o
+                      WHERE o.tenant_id = NEW.tenant_id AND o.prospect_id = NEW.prospect_id
+                        AND nullif(o.explanation #>> '{intelligence,evaluatedAt}', '') IS NOT NULL
+                        AND (o.explanation #>> '{intelligence,evaluatedAt}')::timestamptz >= NEW.received_at) THEN
+      RAISE EXCEPTION 'cannot mark a linked event processed: no intelligence evaluation at or after its receipt' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+  END IF;
   IF NEW.intelligence_recalculated_at IS NOT NULL AND NEW.processing_status <> 'processed' THEN
     RAISE EXCEPTION 'intelligence cannot be marked recalculated before the event is processed' USING ERRCODE = 'integrity_constraint_violation';
   END IF;
@@ -201,13 +237,17 @@ CREATE TRIGGER lead_signal_events_guard BEFORE UPDATE ON lead_signal_events FOR 
 -- DELETE/TRUNCATE: owner path only, with a stated reason, always logged. Never truncate.
 CREATE FUNCTION lead_signal_events_no_delete() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE why text := nullif(current_setting('app.signal_purge_reason', true), '');
+        who text := nullif(current_setting('app.signal_purge_actor', true), '');
 BEGIN
   IF TG_OP = 'TRUNCATE' THEN RAISE EXCEPTION 'lead_signal_events cannot be truncated' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF current_user <> (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'lead_signal_events'::regclass) THEN
     RAISE EXCEPTION 'only the owner erasure/retention path may delete signal events' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF why IS NULL THEN RAISE EXCEPTION 'deleting signal events requires SET LOCAL app.signal_purge_reason' USING ERRCODE = 'integrity_constraint_violation'; END IF;
-  INSERT INTO lead_signal_events_purge_log (tenant_id, event_id, kind, purged_by, reason) VALUES (OLD.tenant_id, OLD.id, OLD.kind, session_user, why);
+  IF why IS NULL OR who IS NULL THEN RAISE EXCEPTION 'deleting signal events requires SET LOCAL app.signal_purge_reason and app.signal_purge_actor' USING ERRCODE = 'integrity_constraint_violation'; END IF;
+  IF why NOT IN ('retention_expiry', 'tenant_erasure', 'subject_erasure', 'legal_hold_release', 'owner_correction') THEN
+    RAISE EXCEPTION 'unknown purge reason %', why USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  INSERT INTO lead_signal_events_purge_log (tenant_id, event_id, purged_by, actor, reason) VALUES (OLD.tenant_id, OLD.id, session_user, who, why);
   RETURN OLD;
 END $$;
 CREATE TRIGGER lead_signal_events_no_delete BEFORE DELETE ON lead_signal_events FOR EACH ROW EXECUTE FUNCTION lead_signal_events_no_delete();
@@ -225,7 +265,7 @@ ALTER TABLE lead_signal_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY lead_signal_events_read ON lead_signal_events FOR SELECT USING (tenant_id = app_current_tenant());
 -- Request handlers: unverified website-form evidence only.
 CREATE POLICY lead_signal_events_insert_web ON lead_signal_events FOR INSERT TO app_user
-  WITH CHECK (tenant_id = app_current_tenant() AND source_system = 'web_form' AND verification_status = 'unverified'
+  WITH CHECK (tenant_id = app_current_tenant() AND source_system = 'web_form' AND verification_status = 'unverified' AND prospect_id IS NULL
               AND kind IN ('contact_form', 'quote_request', 'estimate_request', 'appointment_request'));
 CREATE POLICY lead_signal_events_insert_trusted ON lead_signal_events FOR INSERT TO wos_signal_ingest
   WITH CHECK (tenant_id = app_current_tenant());
@@ -238,12 +278,14 @@ CREATE POLICY lead_signal_events_purge ON lead_signal_events FOR DELETE USING (t
 REVOKE ALL ON lead_signal_events FROM PUBLIC;
 GRANT SELECT ON lead_signal_events TO app_user, wos_signal_ingest, wos_signal_worker;
 -- app_user: no received_at, no verification columns, no supersession, no processing, no retention.
-GRANT INSERT (tenant_id, prospect_id, kind, occurred_at, source_system, source_ref, external_event_id, idempotency_key,
+GRANT INSERT (tenant_id, kind, occurred_at, source_system, source_ref, external_event_id, idempotency_key,
               evidence_ref, evidence_summary, contact_channel, contact_key_hmac, contact_key_version, consent_context)
   ON lead_signal_events TO app_user;
-GRANT INSERT (tenant_id, prospect_id, kind, occurred_at, source_system, source_ref, external_event_id, idempotency_key,
+GRANT INSERT (tenant_id, prospect_id, prospect_link_basis, kind, occurred_at, source_system, source_ref, external_event_id, idempotency_key,
               verification_status, verification_method, verified_at,
               evidence_ref, evidence_summary, contact_channel, contact_key_hmac, contact_key_version, consent_context, supersedes_event_id)
   ON lead_signal_events TO wos_signal_ingest;
-GRANT UPDATE (processing_status, processed_at, processing_error, intelligence_recalculated_at, prospect_id) ON lead_signal_events TO wos_signal_worker;
+GRANT UPDATE (processing_status, processed_at, processing_error, intelligence_recalculated_at, prospect_id, prospect_link_basis) ON lead_signal_events TO wos_signal_worker;
+-- The worker reads only what the processed-guard needs from opportunities (RLS still confines it to the tenant).
+GRANT SELECT (tenant_id, prospect_id, explanation) ON opportunities TO wos_signal_worker;
 GRANT EXECUTE ON FUNCTION app_current_tenant() TO wos_signal_ingest, wos_signal_worker;

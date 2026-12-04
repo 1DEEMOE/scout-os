@@ -115,7 +115,7 @@ describe("proposed 0049 under real concurrency (disposable database)", () => {
       const [p1, p2] = [randomUUID(), randomUUID()];
       for (const [pid, k] of [[p1, "k1"], [p2, "k2"]] as const) await setup.query("INSERT INTO prospects (id, tenant_id, source_id, name, dedupe_key, retention_until) VALUES ($1, $2, $3, 'P', $4, now() + interval '30 days')", [pid, a, src, k]);
       const le = (await ingest[0]!.query(sms("acct-1", "SMLINK", "link-1"), [a])).rows[0].id as string;
-      r = await settled([worker[0]!.query("UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p1, le]), worker[1]!.query("UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p2, le])]);
+      r = await settled([worker[0]!.query("UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2", [p1, le]), worker[1]!.query("UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2", [p2, le])]);
       expect(ok(r)).toBe(1);
       const linkedTo = (await setup.query("SELECT prospect_id FROM lead_signal_events WHERE id = $1", [le])).rows[0].prospect_id as string;
       expect([p1, p2]).toContain(linkedTo);
@@ -127,7 +127,7 @@ describe("proposed 0049 under real concurrency (disposable database)", () => {
       await expect(otherApp.query(`INSERT INTO lead_signal_events (tenant_id, kind, occurred_at, source_system, external_event_id, idempotency_key, evidence_ref, evidence_summary, contact_channel, supersedes_event_id) VALUES ($1, 'contact_form', now(), 'web_form', 'x-app', 'x-app', 'r', 's', 'web', '${target}')`, [b])).rejects.toThrow(/permission denied/);
       const otherWorker = await open("wos_signal_worker", b);
       expect((await otherWorker.query("UPDATE lead_signal_events SET processing_status = 'failed' WHERE id = $1", [pe])).rowCount).toBe(0);
-      expect((await otherWorker.query("UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p1, le])).rowCount).toBe(0);
+      expect((await otherWorker.query("UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2", [p1, le])).rowCount).toBe(0);
       expect((await setup.query("SELECT count(*)::int n FROM lead_signal_events WHERE tenant_id = $1", [b])).rows[0].n).toBe(0);
     } finally {
       for (const c of clients) await c.end().catch(() => undefined);

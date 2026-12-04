@@ -86,7 +86,8 @@ describe("proposed 0049 lead_signal_events (rolled back, never applied)", () => 
       expect((await c.query("SELECT occurred_at < received_at - interval '39 days' AS old FROM lead_signal_events WHERE id = $1", [old])).rows[0]!.old).toBe(true);
 
       // ---- supersession ----
-      const linked = (await run(c, sms({ prospect_id: p1 }))).rows[0]!.id as string;
+      const linked = (await run(c, sms({ prospect_id: p1, prospect_link_basis: "verified_contact_match" }))).rows[0]!.id as string;
+      await fail(c, sms({ prospect_id: p1 }), /check/); // a link must record its basis
       const ret = (await run(c, staff({ supersedes_event_id: linked }))).rows[0]!.id as string;
       expect((await c.query("SELECT prospect_id FROM lead_signal_events WHERE id = $1", [ret])).rows[0]!.prospect_id).toBe(p1); // inherits the target's lead
       await fail(c, staff({ kind: "rejection", supersedes_event_id: linked }), /duplicate key|supersedes_once/);
@@ -126,6 +127,8 @@ describe("proposed 0049 lead_signal_events (rolled back, never applied)", () => 
       await fail(c, noRecv({ verified_at: NOW }), /permission denied/);
       await fail(c, noRecv({ retention_until: { sql: "now() + interval '9999 days'" } }), /permission denied/);
       await fail(c, noRecv({ supersedes_event_id: fid }), /permission denied/);
+      await fail(c, noRecv({ prospect_id: p1 }), /permission denied/); // a handler cannot attach a form to a prospect
+      await fail(c, noRecv({ prospect_link_basis: "form_token" }), /permission denied/);
       await fail(c, noRecv({ processing_status: "processed" }), /permission denied/);
       await fail(c, noRecv({ kind: "unsubscribe" }), /row-level security|check/); // not a web-form kind
       await fail(c, noRecv({ kind: "positive_response" }), /row-level security|check/);
@@ -175,18 +178,33 @@ describe("proposed 0049 lead_signal_events (rolled back, never applied)", () => 
       await expectPg(c, "UPDATE lead_signal_events SET processing_status = 'received', processed_at = NULL WHERE id = $1", [old], /invalid processing transition/); // processed is terminal
       await expectPg(c, "UPDATE lead_signal_events SET intelligence_recalculated_at = now() + interval '1 hour' WHERE id = $1", [old], /terminal/);
       // prospect link: set once, never cleared or moved
-      await c.query("UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p2, e1]);
+      await c.query("UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2", [p2, e1]);
+      // processed requires a real evaluation: no opportunity -> refused; stale evaluation -> refused; fresh -> allowed
+      const markProcessed = "UPDATE lead_signal_events SET processing_status = 'processed', processed_at = now(), intelligence_recalculated_at = now() WHERE id = $1";
+      await expectPg(c, markProcessed, [e1], /no intelligence evaluation/);
+      await c.query("RESET ROLE");
+      const opp = (await c.query("INSERT INTO opportunities (tenant_id, prospect_id, vertical, score, score_breakdown, explanation, signal_ids) VALUES ($1, $2, 'roofing', 50, '{}'::jsonb, $3::jsonb, ARRAY[gen_random_uuid()]) RETURNING id", [a, p2, JSON.stringify({ intelligence: { evaluatedAt: new Date(Date.now() - 864e5).toISOString() } })])).rows[0]!.id as string;
+      await c.query("SET LOCAL ROLE wos_signal_worker");
+      await c.query("SELECT set_config('app.tenant_id', $1, true)", [a]);
+      await expectPg(c, markProcessed, [e1], /no intelligence evaluation/); // evaluation predates the event
+      await expectPg(c, "UPDATE lead_signal_events SET processing_status = 'processed', processed_at = now() WHERE id = $1", [e1], /no intelligence evaluation/); // no recalculated_at
+      await c.query("RESET ROLE");
+      await c.query("UPDATE opportunities SET explanation = $1::jsonb WHERE id = $2", [JSON.stringify({ intelligence: { evaluatedAt: new Date(Date.now() + 1000).toISOString() } }), opp]);
+      await c.query("SET LOCAL ROLE wos_signal_worker");
+      await c.query("SELECT set_config('app.tenant_id', $1, true)", [a]);
+      await c.query(markProcessed, [e1]); // now a fresh evaluation exists
       await expectPg(c, "UPDATE lead_signal_events SET prospect_id = NULL WHERE id = $1", [e1], /permanent/);
-      await expectPg(c, "UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p1, e1], /permanent/);
+      await expectPg(c, "UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2", [p1, e1], /permanent/);
       // late association must stay consistent with supersession on both ends
       await c.query("RESET ROLE");
       const x = (await run(c, sms({ external_event_id: "X1", idempotency_key: "X1" }))).rows[0]!.id as string;
-      const r2 = (await run(c, staff({ supersedes_event_id: x, prospect_id: p1 }))).rows[0]!.id as string; // x had no lead yet; staff names p1
+      const r2 = (await run(c, staff({ supersedes_event_id: x, prospect_id: p1, prospect_link_basis: "staff_confirmed" }))).rows[0]!.id as string; // x had no lead yet; staff names p1
       expect(r2).toBeDefined();
       await c.query("SET LOCAL ROLE wos_signal_worker");
       await c.query("SELECT set_config('app.tenant_id', $1, true)", [a]);
-      await expectPg(c, "UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p2, x], /conflicts with a superseding/);
-      await c.query("UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p1, x]);
+      await expectPg(c, "UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2", [p2, x], /conflicts with a superseding/);
+      await expectPg(c, "UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p1, x], /check/); // link without a basis
+      await c.query("UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2", [p1, x]);
       // cross-tenant: a worker in tenant B sees and changes nothing of tenant A
       await c.query("SELECT set_config('app.tenant_id', $1, true)", [b]);
       expect((await c.query("UPDATE lead_signal_events SET processing_status = 'failed' WHERE id = $1", [e1])).rowCount).toBe(0);
@@ -198,23 +216,47 @@ describe("proposed 0049 lead_signal_events (rolled back, never applied)", () => 
       expect(cleared.rows[0]).toEqual({ prospect_id: null, was_linked: true });
       await c.query("SET LOCAL ROLE wos_signal_worker");
       await c.query("SELECT set_config('app.tenant_id', $1, true)", [a]);
-      await expectPg(c, "UPDATE lead_signal_events SET prospect_id = $1 WHERE id = $2", [p1, e1], /cannot be re-linked/);
+      await expectPg(c, "UPDATE lead_signal_events SET prospect_id = $1, prospect_link_basis = 'verified_contact_match' WHERE id = $2", [p1, e1], /cannot be re-linked/);
       await c.query("RESET ROLE");
 
-      // ---- controlled purge: owner only, reason required, logged; never truncate ----
+      // ---- controlled purge: owner only, validated reason + actor required, append-only log, no PII, erasure cannot bypass ----
+      for (const role of ["app_user", "wos_signal_ingest", "wos_signal_worker"]) {
+        await c.query(`SET LOCAL ROLE ${role}`);
+        await expectPg(c, "SELECT * FROM lead_signal_events_purge_log", [], /permission denied/);
+        await expectPg(c, "INSERT INTO lead_signal_events_purge_log (tenant_id, event_id, purged_by, actor, reason) VALUES ($1, $1, 'x', 'forged', 'retention_expiry')", [a], /permission denied/);
+        await c.query("RESET ROLE");
+      }
+      expect((await c.query("SELECT count(*)::int n FROM information_schema.columns WHERE table_name = 'lead_signal_events_purge_log' AND column_name IN ('kind', 'contact_key_hmac', 'evidence_summary', 'evidence_ref')")).rows[0]!.n).toBe(0);
       await expectPg(c, "DELETE FROM lead_signal_events WHERE id = $1", [fid], /requires SET LOCAL app.signal_purge_reason/);
+      await c.query("SET LOCAL app.signal_purge_reason = 'retention_expiry'");
+      await expectPg(c, "DELETE FROM lead_signal_events WHERE id = $1", [fid], /requires SET LOCAL app.signal_purge_reason and app.signal_purge_actor/); // actor missing
+      await c.query("SET LOCAL app.signal_purge_actor = 'retention-sweeper'");
+      await c.query("SET LOCAL app.signal_purge_reason = 'because I felt like it'");
+      await expectPg(c, "DELETE FROM lead_signal_events WHERE id = $1", [fid], /unknown purge reason/); // free text is refused
       await expectPg(c, "TRUNCATE lead_signal_events", [], /cannot be truncated/);
-      await c.query("SET LOCAL app.signal_purge_reason = 'retention sweep test'");
+      await c.query("SET LOCAL app.signal_purge_reason = 'retention_expiry'");
       await c.query("DELETE FROM lead_signal_events WHERE id = $1", [fid]);
-      const log = await c.query("SELECT kind, reason FROM lead_signal_events_purge_log WHERE event_id = $1", [fid]);
-      expect(log.rows).toEqual([{ kind: "contact_form", reason: "retention sweep test" }]);
-      await c.query("RESET app.signal_purge_reason");
+      const log = await c.query("SELECT actor, reason, purged_by FROM lead_signal_events_purge_log WHERE event_id = $1", [fid]);
+      expect(log.rows).toEqual([{ actor: "retention-sweeper", reason: "retention_expiry", purged_by: (await c.query("SELECT session_user u")).rows[0]!.u }]);
+      await expectPg(c, "UPDATE lead_signal_events_purge_log SET reason = 'owner_correction'", [], /append-only/);
+      await expectPg(c, "DELETE FROM lead_signal_events_purge_log", [], /append-only/);
+      await expectPg(c, "TRUNCATE lead_signal_events_purge_log", [], /append-only/);
+      // organization erasure cascades through the same trigger: refused without a reason, logged with one
+      await c.query("RESET app.signal_purge_reason"); await c.query("RESET app.signal_purge_actor");
+      await expectPg(c, "DELETE FROM organizations WHERE id = $1", [b], /requires SET LOCAL app.signal_purge_reason/);
+      await c.query("SET LOCAL app.signal_purge_reason = 'tenant_erasure'"); await c.query("SET LOCAL app.signal_purge_actor = 'erase-tenant'");
+      const bEvents = (await c.query("SELECT count(*)::int n FROM lead_signal_events WHERE tenant_id = $1", [b])).rows[0]!.n as number;
+      expect(bEvents).toBeGreaterThan(0);
+      await c.query("DELETE FROM organizations WHERE id = $1", [b]);
+      expect((await c.query("SELECT count(*)::int n FROM lead_signal_events_purge_log WHERE tenant_id = $1 AND reason = 'tenant_erasure'", [b])).rows[0]!.n).toBe(bEvents);
+      await c.query("RESET app.signal_purge_reason"); await c.query("RESET app.signal_purge_actor");
 
       // ---- rollback script: table and roles go, audit log stays ----
       for (const s of down) await c.query(s);
       expect((await c.query("SELECT to_regclass('lead_signal_events') AS t")).rows[0]!.t).toBeNull();
       expect((await c.query("SELECT count(*)::int n FROM pg_roles WHERE rolname IN ('wos_signal_ingest','wos_signal_worker')")).rows[0]!.n).toBe(0);
       expect((await c.query("SELECT to_regclass('lead_signal_events_purge_log') AS t")).rows[0]!.t).not.toBeNull();
+      await expectPg(c, "DELETE FROM lead_signal_events_purge_log", [], /append-only/); // the kept log is still protected after rollback
     } finally {
       await c.query("ROLLBACK");
       const after = await c.query("SELECT to_regclass('lead_signal_events') AS t, to_regclass('lead_signal_events_purge_log') AS l, (SELECT count(*) FROM pg_roles WHERE rolname LIKE 'wos_signal_%' OR rolname = 't_ingest_login') AS r");
