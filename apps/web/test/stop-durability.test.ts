@@ -95,6 +95,26 @@ describe("inbound STOP durability", () => {
     expect(after?.blockReason).toBe("stop");
   });
 
+  it("a STOP keyword arriving through lead ingest also cancels queued texts to that number", async () => {
+    const base = { actorUserId: "owner", orgId, source: "sms" as const, name: "Sam", phone: PHONE, purpose: "first_response" as const, inboundInitiated: true, smsFrom: LINE, businessName: "Northside Nails", now: new Date("2026-12-05T16:00:00.000Z") };
+    expect((await ingestLead({ ...base, externalKey: "qi1", customBody: "Custom reply" })).outcome).toBe("queued");
+    await ingestLead({ ...base, externalKey: "qi2", customBody: "STOP" });
+    expect((await withTenant(orgId, (t) => findLeadByExternalKey(t, "qi1")))?.outcome).toBe("blocked");
+  });
+
+  it("an UNCERTAIN provider outcome keeps the send claim (no automatic re-send); a definitive refusal releases it", async () => {
+    const claims = () => adminQuery<{ n: string }>("select count(*)::text n from webhook_events where provider = 'wos_sms'");
+    const lead = { actorUserId: "owner", orgId, source: "sms" as const, name: "Sam", phone: PHONE, purpose: "first_response" as const, inboundInitiated: true, smsFrom: LINE, businessName: "Northside Nails", now: new Date("2026-12-05T16:00:00.000Z") };
+    setSmsPortForTests({ mock: false, async send() { throw new Error("fetch timeout"); } });
+    const r = await ingestLead({ ...lead, externalKey: "u1" });
+    expect(r.blockReason).toBe("delivery_uncertain");
+    expect((await claims())[0]!.n).toBe("1");
+    setSmsPortForTests({ mock: false, async send() { throw new Error("twilio_send_failed:400:21211"); } });
+    const r2 = await ingestLead({ ...lead, externalKey: "u2", phone: "+13125550177" });
+    expect(r2.blockReason).toBe("provider_refused");
+    expect((await claims())[0]!.n).toBe("1");           // the refused claim was released; only the uncertain one remains
+  });
+
   it("failed STOP write also rolls back the queue cancellation (no partial state)", async () => {
     await ingestLead({ actorUserId: "owner", orgId, source: "sms", externalKey: "q2", name: "Sam", phone: PHONE, purpose: "first_response", inboundInitiated: true, smsFrom: LINE, customBody: "Custom reply", businessName: "Northside Nails", now: new Date("2026-12-05T16:00:00.000Z") });
     await breakStopWrites();

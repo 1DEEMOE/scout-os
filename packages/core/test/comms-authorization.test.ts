@@ -4,7 +4,7 @@ import {
   ConsoleMailSender, attestSmsRegistration, createOrg, inviteMember, quickstartBusiness, recordSmsConsent, resetMockSms, resetSmsPorts,
   sendPlatformMail, sendSmsGuarded, setMailSenderForTests, setSmsPortForTests, type SmsPort,
 } from "../src/index";
-import { AuthorizationInvalid, consumeAuthorization, fingerprintMessage, recipientKeyOf } from "../src/compliance/authorization";
+import { AuthorizationInvalid, consumeAuthorization, fingerprintMessage, issueAuthorization, recipientKeyOf } from "../src/compliance/authorization";
 import { DispatchUncertain, DuplicateDispatch, DispatchFailed, attemptKey, beginDispatch, effectiveState } from "../src/compliance/dispatch-state";
 import { preAuthorize } from "../src/compliance/gateway";
 import { SuppressedRecipient } from "../src/compliance/suppression-gate";
@@ -59,6 +59,14 @@ describe("authorization object", () => {
     expect(() => consumeAuthorization(a, e)).toThrow(AuthorizationInvalid);
     expect(() => consumeAuthorization(a, e)).toThrowError(/tenant_mismatch/);
   });
+  it("direct verification: wrong channel and changed suppression state version are rejected; unknown purposes cannot be issued", async () => {
+    const e = { tenantId: orgId, channel: "sms" as const, purpose: "customer_requested" as const, recipientKey: recipientKeyOf(orgId, "sms", CUSTOMER), messageFingerprint: fingerprintMessage({ to: CUSTOMER, body: "Hello there" }), stateVersion: "" };
+    const mk = (stateVersion = "v1") => issueAuthorization({ tenantId: orgId, channel: "sms", purpose: "customer_requested", recipientKey: e.recipientKey, messageFingerprint: e.messageFingerprint, stateVersion });
+    expect(() => consumeAuthorization(mk(), { ...e, stateVersion: "v1", channel: "email" as never })).toThrowError(/channel_mismatch/);
+    expect(() => consumeAuthorization(mk("v1"), { ...e, stateVersion: "v2" })).toThrowError(/state_changed/);
+    expect(() => consumeAuthorization(mk("v1"), { ...e, stateVersion: "v1" })).not.toThrow();
+    expect(() => issueAuthorization({ tenantId: orgId, channel: "sms", purpose: "transactional" as never, recipientKey: e.recipientKey, messageFingerprint: e.messageFingerprint, stateVersion: "v" })).toThrowError(/purpose_mismatch/);
+  });
   it("goes stale after two minutes", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const a = await pre();
@@ -99,6 +107,12 @@ describe("dispatch state machine", () => {
     expect(calls).toHaveLength(2);
     expect(await effectiveState(attemptKey(orgId, "sms", "f1"))).toBe("provider_accepted");
   });
+  it("racing beginDispatch calls on one attempt: exactly one wins", async () => {
+    const key = attemptKey(orgId, "sms", "race");
+    const out = await Promise.allSettled(Array.from({ length: 6 }, () => beginDispatch(key)));
+    expect(out.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+    expect(out.filter((o) => o.status === "rejected" && o.reason instanceof DuplicateDispatch)).toHaveLength(5);
+  });
   it("process death mid-send (a 'dispatching' row with nothing after it) reads as UNCERTAIN and blocks a resend", async () => {
     await beginDispatch(attemptKey(orgId, "sms", "crash"));
     expect(await effectiveState(attemptKey(orgId, "sms", "crash"))).toBe("uncertain");
@@ -111,6 +125,12 @@ describe("dispatch state machine", () => {
     const out = await Promise.all([run(), run(), run()]);
     expect(calls).toHaveLength(1);
     expect(out.filter((o) => o === "ok")).toHaveLength(1);
+  });
+  it("a STOPped number is refused BEFORE registration/quota checks (a blocked send consumes nothing and reports the opt-out)", async () => {
+    await ownerTx((t) => systemRecordSmsStop(t, orgId, CUSTOMER));
+    await attestSmsRegistration({ actorUserId: "owner", orgId, phone: LINE, status: "pending" });
+    await expect(send()).rejects.toBeInstanceOf(SuppressedRecipient);
+    expect(calls).toHaveLength(0);
   });
   it("a blocked send leaves a 'blocked' state and never reaches the provider", async () => {
     await ownerTx((t) => systemRecordSmsStop(t, orgId, CUSTOMER));

@@ -42,7 +42,7 @@ describe("a recorded STOP blocks the SMS chokepoint with every optional flag OFF
     expect(sent).toHaveLength(0);
   });
   it("a number that is NOT stopped still sends with the flags off (no legitimate behaviour removed)", async () => {
-    await tx((t) => recordSmsConsent({ actorUserId: "owner", orgId, phone: CUSTOMER, evidence: "form" }).then(() => undefined)).catch(() => undefined);
+    await tx((_t) => recordSmsConsent({ actorUserId: "owner", orgId, phone: CUSTOMER, evidence: "form" }).then(() => undefined)).catch(() => undefined);
     await recordSmsConsent({ actorUserId: "owner", orgId, phone: CUSTOMER, evidence: "checkbox on the booking form" });
     await tx((t) => sendSmsGuarded(t, orgId, LINE, { to: CUSTOMER, body: "Your appointment is tomorrow.", purpose: "customer_requested", idempotencyKey: "k3" }));
     expect(sent).toHaveLength(1);
