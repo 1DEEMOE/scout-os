@@ -68,7 +68,8 @@ async function withProductionDb(body: (env: { root: pg.Client; db: string; conn:
 }
 
 /** An ACL that holds nothing but the owner's own entry (the catalog shows it explicitly once any grant has been revoked). */
-const ownerOnly = (acl: string | null) => acl === null || acl === "{wos_owner=arwdDxt/wos_owner}";
+// PostgreSQL 17 added the MAINTAIN privilege (letter m) to the table privilege set: the owner's own full ACL is arwdDxt on 16 and arwdDxtm on 17. Both are owner-only.
+const ownerOnly = (acl: string | null) => acl === null || /^\{wos_owner=arwdDxtm?\/wos_owner\}$/.test(acl);
 const catalog = async (c: pg.Client) => {
   const q = async (t: string, p: unknown[] = []) => (await c.query(t, p)).rows;
   return {
@@ -123,7 +124,7 @@ describe("proposed 0049 production-equivalent execution (disposable database)", 
         expect(ownerOnly(logT.acl), "purge log: owner-only ACL, despite default privileges").toBe(true);
         expect(fresh.columnAcls.filter((r) => r.relname === "lead_signal_events_purge_log")).toEqual([]);
         // events: exactly SELECT for the three roles, nothing else, despite `GRANT ALL ... TO app_user, PUBLIC` as a default privilege
-        const aclSet = new Set((evT.acl as string).replace(/[{}]/g, "").split(","));
+        const aclSet = new Set((evT.acl as string).replace(/[{}]/g, "").split(",").map((x) => x.replace("=arwdDxtm/", "=arwdDxt/"))); // PG17 owner ACL adds MAINTAIN (m)
         expect(aclSet).toEqual(new Set(["wos_owner=arwdDxt/wos_owner", "app_user=r/wos_owner", "wos_signal_ingest=r/wos_owner", "wos_signal_worker=r/wos_owner"]));
         for (const r of fresh.columnAcls.filter((x) => x.relname === "lead_signal_events")) { // column ACLs: only the three roles; INSERT (a) for app/ingest, UPDATE (w) for the worker; never PUBLIC (empty grantee)
           for (const e of (r.acl as string).replace(/[{}]/g, "").split(",")) {

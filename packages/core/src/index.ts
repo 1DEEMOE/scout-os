@@ -259,3 +259,10 @@ export type { MonthlyReport } from "./reports/monthly";
 export * from "./lead-engine";
 export { releaseDispatchHold, dispatchHeld } from "./compliance/dispatch-hold";
 export { recordCommunicationConsent, revokeCommunicationConsent } from "./speed/service";
+
+export { loadSignalKeyrings, type SignalKeyrings } from "./signals/gateway/keyring-config";
+export { ingestTwilioSms, ingestTwilioSmsRequest, type SmsRequestInput, endpointHmacs, endpointHmacsForActivation, type GatewayResult, type SmsGatewayDeps, type SmsGatewayInput } from "./signals/gateway/twilio-sms";
+export { buildFormSignalRow, recordFormSignalTx, loadContactKeyring, type FormSignalInput } from "./signals/gateway/web-form";
+export { processSignalsOnce, type Handler as SignalHandler, type Outcome as SignalOutcome, type PassResult as SignalPassResult } from "./signals/gateway/processing";
+export { reconcileInboundSms, resolveUncertainDeliveries, releaseDispatchHoldVerified, type ProviderListingPort, type SuppressionPort, type ReconcileDeps, type ReconcileResult, type InboundItem } from "./signals/gateway/reconciliation";
+export { signalOpsSnapshot, type SignalOpsSnapshot, type Querier as SignalQuerier } from "./signals/gateway/ops";

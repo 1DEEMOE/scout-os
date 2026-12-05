@@ -36,7 +36,8 @@ export interface TwilioIntegration {
   expectedTo?: CanonicalContact | null;
   keyring: Keyring;
 }
-export interface TwilioEventOptions { receivedAt: Date; mode?: DeliveryMode }
+/** `kind` lets a caller that has ALREADY recognised an opt-out keyword record it as an unsubscribe instead of a generic inbound message. Nothing else is selectable. */
+export interface TwilioEventOptions { receivedAt: Date; mode?: DeliveryMode; kind?: "inbound_message" | "unsubscribe" }
 
 const ACCOUNT = /^AC[0-9a-f]{32}$/;
 function common(v: VerifiedTwilioRequest, i: TwilioIntegration) {
@@ -59,7 +60,7 @@ export function twilioSmsEvent(v: VerifiedTwilioRequest, i: TwilioIntegration, o
   if (!/^(SM|MM)[0-9a-f]{32}$/.test(sid)) return reject("invalid_identifier");
   if (v.params.SmsStatus !== undefined && v.params.SmsStatus !== "received") return reject("unsupported_kind"); // delivery receipts are not inbound messages
   const occurrence = resolveOccurrence({ mode: o.mode ?? "live", receivedAt: o.receivedAt, intentCapable: false }); // Twilio sends no timestamp
-  return buildVerifiedEvent({ tenantId: i.tenantId, sourceSystem: "twilio_sms", sourceRef: i.sourceRef, kind: "inbound_message", externalEventId: sid, proof: v, occurrence, evidenceRef: sid, contact: from ? { channel: "sms", contact: from } : null, keyring: i.keyring });
+  return buildVerifiedEvent({ tenantId: i.tenantId, sourceSystem: "twilio_sms", sourceRef: i.sourceRef, kind: o.kind === "unsubscribe" ? "unsubscribe" : "inbound_message", externalEventId: sid, proof: v, occurrence, evidenceRef: sid, contact: from ? { channel: "sms", contact: from } : null, keyring: i.keyring });
 }
 
 export function twilioVoiceEvent(v: VerifiedTwilioRequest, i: TwilioIntegration, o: TwilioEventOptions): SignalEvent {

@@ -17,7 +17,15 @@ export const SECURITY_HEADERS = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
 ];
 
+/**
+ * Render's builder reports the HOST's core count (47 in the failed deploys), so Next.js started 47 page-data workers inside a memory-limited build
+ * container and the build ended silently at "Collecting page data" with no error line. Bound the worker count explicitly (override with
+ * WOS_BUILD_CPUS). This changes build parallelism only; it has no runtime effect.
+ */
+const BUILD_CPUS = Math.max(1, Math.min(8, Number.parseInt(process.env.WOS_BUILD_CPUS ?? "2", 10) || 2));
+
 const config: NextConfig = {
+  experimental: { cpus: BUILD_CPUS },
   transpilePackages: ["@wos/core", "@wos/db"],
   serverExternalPackages: ["pg", "pino", "@opentelemetry/sdk-node"],
   poweredByHeader: false,

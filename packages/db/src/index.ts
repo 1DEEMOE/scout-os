@@ -3,3 +3,5 @@ export { withTenant, withTenantOutOfBand, withUser, withGlobal, withGlobalOutOfB
 export { closePool, getPool as getAuthPool } from "./client";
 export { QUEUES, PGBOSS_SCHEMA } from "./queues";
 export { adminQuery, adminUrl } from "./admin";
+export { createIngestStore, createWorkerStore, createReconcilerStore } from "./signal-ingest";
+export type { IngestStore, WorkerStore, ReconcilerStore, ResolvedEndpoint, EndpointVerdict, CounterOutcome, AcceptInput, AcceptResult, ClaimedWork, ReconcileRunInput } from "./signal-ingest";

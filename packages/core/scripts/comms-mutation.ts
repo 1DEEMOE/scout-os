@@ -45,7 +45,7 @@ export const MUTATIONS: Mutation[] = [
   M("O2", "STOP: write-ahead pending marker never written (claimed durable)", "speed/missed-call", ["    const writeAhead = await markPendingStop(ch.tenantId, phone).then(() => true, () => false);\n", "    const writeAhead = true;\n"]),
   M("O3a", "STOP via lead-ingest keyword: queued sends not cancelled", "speed/service", ['    await appendHistory(tx, tenantId, createdBy, "stop", phone, now, { via: "lead_ingest_keyword" });\n    await cancelQueuedForPhone(tx, tenantId, phone);\n', '    await appendHistory(tx, tenantId, createdBy, "stop", phone, now, { via: "lead_ingest_keyword" });\n']),
   M("O3b", "STOP via provider webhook: queued sends not cancelled", "speed/service", ['{ via: "twilio_webhook" });\n  await cancelQueuedForPhone(tx, tenantId, phone);\n', '{ via: "twilio_webhook" });\n']),
-  M("O4", "STOP route: failure returns 200 instead of 503", "../../../apps/web/src/app/api/front-desk/[token]/sms/route", ['status: 503, headers', 'status: 200, headers']),
+  M("O4", "STOP route: failure returns 200 instead of 503", "../../../apps/web/src/app/api/front-desk/[token]/sms/route", ['"opt-out not recorded", { status: 503', '"opt-out not recorded", { status: 200']),
   M("O5", "service: uncertain/duplicate dispatch releases the SMS claim", "speed/service", ["function keepsClaim(err: unknown): boolean { return err instanceof DispatchUncertain || err instanceof DuplicateDispatch; }", "function keepsClaim(err: unknown): boolean { return false; }"]),
   M("P1", "mail: unsubscribe header not required for commercial mail", "mail/dispatch", ['  if (COMMERCIAL.has(purpose) && !mail.headers?.["List-Unsubscribe"]) throw new MailBlocked("unsubscribe_required");\n', ""]),
   M("P2", "mail: platform relationship check removed", "mail/dispatch", ['  if (!(await relationshipHolds(purpose, to, ctx))) throw new MailBlocked("relationship_unverified");\n', ""]),
@@ -77,6 +77,9 @@ function run(): { failed: boolean; tail: string } {
 
 if (process.argv[1]?.endsWith("comms-mutation.ts")) {
   const filter = process.argv[2] ?? "";
+  const baseline = run(); // a kill only counts if the UNMUTATED tree passes the same test set
+  if (baseline.failed) { console.log(`BASELINE FAILED, results would be invalid: ${baseline.tail}`); process.exit(2); }
+  console.log("baseline passed");
   let survived = 0, killed = 0, equivalent = 0, skipped = 0;
   for (const m of MUTATIONS.filter((x) => x.id.includes(filter) || x.what.includes(filter))) {
     const file = path.join(ROOT, m.file);

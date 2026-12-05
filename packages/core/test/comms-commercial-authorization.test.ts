@@ -70,12 +70,12 @@ describe("commercial email authorization", () => {
     await expect(text("marketing", "+13125550188")).rejects.toThrow();            // an email consent never becomes an SMS consent
   });
   it("expired and revoked consent stop authorizing", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-05T16:00:00Z"));
-    await consent("marketing", { expiresAt: new Date("2026-12-05T18:00:00Z") });
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-06-01T16:00:00Z"));
+    await consent("marketing", { expiresAt: new Date("2027-06-01T18:00:00Z") });
     await mail("marketing");
-    vi.setSystemTime(new Date("2026-12-05T19:00:00Z"));
+    vi.setSystemTime(new Date("2027-06-01T19:00:00Z"));
     await expect(mail("marketing")).rejects.toMatchObject({ reason: "no_consent" });          // expired
-    vi.setSystemTime(new Date("2026-12-05T16:30:00Z"));
+    vi.setSystemTime(new Date("2027-06-01T16:30:00Z"));
     await consent("marketing"); await mail("marketing");
     await revokeCommunicationConsent({ actorUserId: "o1", orgId: org, channel: "email", contact: MAIL, purpose: "marketing" });
     await expect(mail("marketing")).rejects.toMatchObject({ reason: "no_consent" });          // revoked

@@ -63,7 +63,9 @@ export async function dispatchHeld(tenantId: string): Promise<string | null> {
  * Explicit reconciliation gate. The caller attests that the provider message log for the outage window was compared with the
  * suppression records and every STOP was recovered. Nothing else releases a hold (recovery of the database alone does not).
  */
-export async function releaseDispatchHold(scope: string, attestation: { reconciledBy: string; providerLogReviewedThrough: Date; note: string }): Promise<void> {
+export async function releaseDispatchHold(scope: string, attestation: { reconciledBy: string; providerLogReviewedThrough: Date; note: string }, via: "attested" | "verified_run" = "attested"): Promise<void> {
+  // Production setting: a caller-supplied note/timestamp must not prove reconciliation. Only releaseDispatchHoldVerified (database-recorded run) passes "verified_run".
+  if (via === "attested" && process.env.WOS_REQUIRE_VERIFIED_HOLD_RELEASE === "on") throw new Error("hold_release_requires_verified_reconciliation");
   if (!attestation.reconciledBy || attestation.note.trim().length < 10 || Number.isNaN(attestation.providerLogReviewedThrough.getTime())) throw new Error("hold_release_requires_reconciliation_attestation");
   await withGlobalOutOfBand((tx) => tx.delete(webhookEvents).where(and(eq(webhookEvents.provider, DISPATCH_HOLD_PROVIDER), eq(webhookEvents.eventId, holdId(scope)))));
   local.delete(scope);

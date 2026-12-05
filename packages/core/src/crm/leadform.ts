@@ -23,6 +23,8 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { contacts, frontDeskChannels, memoryRecords, withTenant, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
+import { buildFormSignalRow, loadContactKeyring, recordFormSignalTx } from "../signals/gateway/web-form";
+import { assertNoClientTrustClaims } from "../signals/verification/contracts";
 import { bumpRate, getChannelByToken, hashIp } from "../front-desk/service";
 import { ANY_ROLE, inOrg, MANAGERS, requireRole } from "../org/access";
 import { insertDealTx, listDealsTx, OPEN_STAGES } from "./pipeline";
@@ -179,7 +181,12 @@ export interface LeadSubmission {
   /** Honeypot: a human never fills this. */
   website?: string;
   sourceIp: string;
+  /** The raw client body, used ONLY to refuse trust claims when durable signal capture is on. */
+  clientClaims?: Record<string, unknown>;
 }
+
+/** Phase 3: durable, UNVERIFIED signal capture for website forms. Off unless WOS_SIGNAL_FORMS=on (the proposed 0049/0051 schema is not applied anywhere yet). */
+const signalFormsOn = () => process.env.WOS_SIGNAL_FORMS === "on";
 
 export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true }> {
   // Honeypot: bots that fill the hidden field get a plausible success and nothing is stored.
@@ -191,6 +198,10 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError("VALIDATION", "Invalid email");
   const local = email.split("@")[0] ?? "";
   if (local.length > 40) throw new AppError("VALIDATION", "Email looks invalid");
+
+  if (signalFormsOn()) {
+    try { assertNoClientTrustClaims(input.clientClaims); } catch { throw new AppError("VALIDATION", "Unsupported field in submission"); }
+  }
 
   const ch = await getChannelByToken(input.publicToken);
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Form not found");
@@ -248,6 +259,12 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
         .values({ tenantId: ch.tenantId, name, email, phone, company, source: "inbox" })
         .returning({ id: contacts.id });
       contactId = row!.id;
+    }
+
+    // Durable, unverified signal evidence in the SAME transaction (fail closed: no key material or no schema means the submission fails, it is not silently dropped).
+    if (signalFormsOn()) {
+      const { row } = buildFormSignalRow({ tenantId: ch.tenantId, formId: ch.id, email, clientClaims: input.clientClaims ?? {}, keyring: loadContactKeyring() });
+      await recordFormSignalTx(tx, row);
     }
 
     // Lead assignment: give the contact an owner from the routing rules
