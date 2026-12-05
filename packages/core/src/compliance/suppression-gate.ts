@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { memoryRecords, suppressionList, webhookEvents, withGlobalOutOfBand, type Tx } from "@wos/db";
+import { ledgerDecision, txLedgerPort } from "./ledger-adapter";
 import { normalizePhone } from "../speed/sms";
+import { normalizePhone as strictPhone } from "../signals/verification/normalize";
 
 /**
  * MANDATORY suppression gate (Phase 2). Not behind any feature flag: compliance receipts,
@@ -23,6 +25,40 @@ export async function lockRecipient(tx: Tx, tenantId: string, channelGroup: "pho
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`recipient:${tenantId}:${channelGroup}:${key}`}, 0))`);
 }
 
+/** Strict US-default canonical form, or null. Never throws. */
+export function strictCanonical(raw: string): string | null {
+  try { return strictPhone(raw, { defaultRegion: "US" }).value; } catch { return null; }
+}
+/** Every representation a stored legacy record might use for this number (strict canonical and the legacy loose form). */
+export function phoneForms(raw: string): Set<string> {
+  const f = new Set<string>(); const s = strictCanonical(raw); const l = normalizePhone(raw);
+  if (s) f.add(s); if (l) f.add(l);
+  return f;
+}
+/** The key two writers/readers must lock on: strict canonical when valid, else the loose form. */
+export const phoneLockKey = (raw: string): string | null => strictCanonical(raw) ?? normalizePhone(raw);
+export const START_SCOPE_PREFIX = "speed:start:";
+
+/**
+ * Legacy phone state with HISTORY. A STOP stays on record forever; a START lifts it only if it was recorded AFTER the
+ * latest STOP (by database insertion time; equal time fails closed). A STOP after a START suppresses again.
+ */
+export async function legacyPhoneSuppressed(tx: Tx, tenantId: string, rawPhone: string): Promise<boolean> {
+  const forms = phoneForms(rawPhone);
+  if (forms.size === 0) return true; // unparseable: fail closed
+  const rows = await tx.select({ scopeRef: memoryRecords.scopeRef, at: memoryRecords.createdAt }).from(memoryRecords)
+    .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), sql`(${memoryRecords.scopeRef} like ${STOP_SCOPE_PREFIX + "%"} or ${memoryRecords.scopeRef} like ${START_SCOPE_PREFIX + "%"})`));
+  const matches = (ref: string, prefix: string) => { const ph = ref.slice(prefix.length); return [...phoneForms(ph)].some((x) => forms.has(x)); };
+  let stopAt = -Infinity, startAt = -Infinity;
+  for (const r of rows) {
+    const t = r.at.getTime();
+    if (r.scopeRef.startsWith(STOP_SCOPE_PREFIX) && matches(r.scopeRef, STOP_SCOPE_PREFIX)) stopAt = Math.max(stopAt, t);
+    else if (r.scopeRef.startsWith(START_SCOPE_PREFIX) && matches(r.scopeRef, START_SCOPE_PREFIX)) startAt = Math.max(startAt, t);
+  }
+  if (stopAt === -Infinity) return false;
+  return !(startAt > stopAt);
+}
+
 export interface SuppressionCheck { normalized: string; stateVersion: string }
 const ver = (parts: unknown) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 export const foldEmail = (raw: string): string | null => {
@@ -36,20 +72,24 @@ export const foldEmail = (raw: string): string | null => {
  * Returns the normalized recipient and a state version; throws SuppressedRecipient otherwise.
  */
 export async function checkSuppression(tx: Tx, tenantId: string, channel: "sms" | "email", raw: string): Promise<SuppressionCheck> {
-  const normalized = channel === "sms" ? normalizePhone(raw) : foldEmail(raw);
+  // SMS and voice use ONE phone key. The recipient must parse under the STRICT Phase 1 rules (a number the legacy
+  // loose normalizer would accept but strict rejects, e.g. "312-555-0100 x23", is refused rather than guessed at).
+  // The strict canonical form is what is checked AND what is sent; stored legacy STOPs match on either form.
+  const normalized = channel === "sms" ? strictCanonical(raw) : foldEmail(raw);
   if (!normalized) throw new SuppressedRecipient("invalid_recipient");
   try {
+    let legacy = false;
     await lockRecipient(tx, tenantId, channel === "sms" ? "phone" : "email", normalized);
     if (channel === "sms") {
-      const rows = await tx.select({ scopeRef: memoryRecords.scopeRef }).from(memoryRecords)
-        .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), like(memoryRecords.scopeRef, `${STOP_SCOPE_PREFIX}%`)));
-      if (rows.some((r) => normalizePhone(r.scopeRef.slice(STOP_SCOPE_PREFIX.length)) === normalized)) throw new SuppressedRecipient("opted_out");
-      if (await hasPendingStop(tenantId, normalized)) throw new SuppressedRecipient("opted_out");
+      legacy = (await legacyPhoneSuppressed(tx, tenantId, raw)) || (await hasPendingStop(tenantId, normalized));
     } else {
       const hit = await tx.select({ v: suppressionList.value }).from(suppressionList)
         .where(and(eq(suppressionList.tenantId, tenantId), eq(suppressionList.channel, "email"), inArray(suppressionList.value, [normalized])));
-      if (hit.length) throw new SuppressedRecipient("opted_out");
+      legacy = hit.length > 0;
     }
+    // Dual-read with the proposed ledger (inert until adopted). Any suppression wins; conflicts and unreadable fail closed.
+    const d = await ledgerDecision(txLedgerPort(tx, tenantId), tenantId, channel, normalized, legacy);
+    if (d.blocked) throw new SuppressedRecipient(d.reason === "ledger_suppressed" || d.reason === "legacy_suppressed" ? "opted_out" : "suppression_unreadable");
   } catch (e) {
     if (e instanceof SuppressedRecipient) throw e;
     throw new SuppressedRecipient("suppression_unreadable");
@@ -65,7 +105,8 @@ export async function assertSmsNotSuppressed(tx: Tx, tenantId: string, to: strin
 export async function smsConsentOnRecord(tx: Tx, tenantId: string, phone: string): Promise<boolean> {
   const rows = await tx.select({ scopeRef: memoryRecords.scopeRef }).from(memoryRecords)
     .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), like(memoryRecords.scopeRef, "speed:consent:%")));
-  return rows.some((r) => normalizePhone(r.scopeRef.slice("speed:consent:".length)) === phone);
+  const target = phoneForms(phone);
+  return rows.some((r) => [...phoneForms(r.scopeRef.slice("speed:consent:".length))].some((x) => target.has(x)));
 }
 
 /**

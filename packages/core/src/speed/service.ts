@@ -1,6 +1,6 @@
 import { AuthorizationInvalid } from "../compliance/authorization";
 import { DispatchFailed, DispatchUncertain, DuplicateDispatch } from "../compliance/dispatch-state";
-import { SuppressedRecipient, lockRecipient } from "../compliance/suppression-gate";
+import { START_SCOPE_PREFIX, SuppressedRecipient, legacyPhoneSuppressed, lockRecipient, phoneLockKey } from "../compliance/suppression-gate";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { agents, approvalRequests, memoryRecords, suppressionList, tasks, type Tx } from "@wos/db";
@@ -167,9 +167,13 @@ function sendBlockReason(err: unknown): string | null {
   return null;
 }
 
-async function stopped(tx: Tx, phone: string): Promise<boolean> {
-  const rows = await allScoped(tx, "speed:stop:");
-  return rows.some((r) => r.scopeRef === `speed:stop:${phone}`);
+async function stopped(tx: Tx, tenantId: string, phone: string): Promise<boolean> {
+  return legacyPhoneSuppressed(tx, tenantId, phone);
+}
+
+/** Append-only history of opt-out / opt-in events (never replaced, never deleted by the app). */
+async function appendHistory(tx: Tx, tenantId: string, userId: string, kind: "stop" | "start", phone: string, now: Date, detail: Record<string, unknown> = {}) {
+  await tx.insert(memoryRecords).values({ tenantId, layer: "org", scopeRef: `speed:hist:${kind}:${phone}:${now.toISOString()}:${randomUUID().slice(0, 8)}`, content: JSON.stringify({ at: now.toISOString(), ...detail }), trust: "user", createdByUser: userId });
 }
 
 async function consented(tx: Tx, phone: string): Promise<boolean> {
@@ -183,7 +187,7 @@ export async function recordSmsConsent(input: Actor & { phone: string; evidence:
   if (input.evidence.trim().length < 8) throw new AppError("VALIDATION", "Say how they agreed to texts (at least a short note).");
   await inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, STAFF, "speed.sms.consent");
-    if (await stopped(tx, phone)) throw new AppError("CONFLICT", "That number asked us to stop. We won't text it.");
+    if (await stopped(tx, input.orgId, phone)) throw new AppError("CONFLICT", "That number asked us to stop. We won't text it.");
     await put(tx, input.orgId, input.actorUserId, `speed:consent:${phone}`, { at: new Date().toISOString(), evidence: input.evidence.trim().slice(0, 400) });
     await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "speed.sms.consent", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4) } });
   });
@@ -243,7 +247,7 @@ async function queueCustom(tx: Tx, tenantId: string, userId: string, lead: LeadR
 async function gate(tx: Tx, tenantId: string, lead: LeadRecord, channel: "email" | "sms", now: Date, opts?: { inboundInitiated?: boolean; smsFrom?: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (channel === "sms") {
     if (!lead.phone) return { ok: false, reason: "no_phone" };
-    if (await stopped(tx, lead.phone)) return { ok: false, reason: "stop" };
+    if (await stopped(tx, tenantId, lead.phone)) return { ok: false, reason: "stop" };
     if (!opts?.inboundInitiated && !(await consented(tx, lead.phone))) return { ok: false, reason: "no_consent" };
     if (!smsWindowOpen(now, lead.timezone)) return { ok: false, reason: "quiet_hours" };
     const reg = await smsRegistrationCheck(tx, tenantId, opts?.smsFrom);
@@ -316,7 +320,10 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
   }
   const phone = input.phone ? normalizePhone(input.phone) ?? "" : "";
   if (phone && isStopKeyword(input.customBody ?? "")) {
+    await lockRecipient(tx, tenantId, "phone", phoneLockKey(phone) ?? phone);
     await put(tx, tenantId, createdBy, `speed:stop:${phone}`, { at: now.toISOString() });
+    await appendHistory(tx, tenantId, createdBy, "stop", phone, now, { via: "lead_ingest_keyword" });
+    await cancelQueuedForPhone(tx, tenantId, phone);
     await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.sms.stop", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4) } });
     const stoppedLead: LeadRecord = {
       id: randomUUID(), source: input.source, externalKey: key, arrivedAt: now.toISOString(), name: (input.name ?? "").slice(0, 80),
@@ -511,8 +518,9 @@ export async function cancelQueuedForPhone(tx: Tx, tenantId: string, phone: stri
 export async function systemRecordSmsStop(tx: Tx, tenantId: string, phoneRaw: string, now = new Date()): Promise<void> {
   const phone = normalizePhone(phoneRaw);
   if (!phone) return;
-  await lockRecipient(tx, tenantId, "phone", phone);
+  await lockRecipient(tx, tenantId, "phone", phoneLockKey(phone) ?? phone);
   await put(tx, tenantId, "system:twilio", `speed:stop:${phone}`, { at: now.toISOString() });
+  await appendHistory(tx, tenantId, "system:twilio", "stop", phone, now, { via: "twilio_webhook" });
   await cancelQueuedForPhone(tx, tenantId, phone);
   await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.sms.stop", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4), via: "twilio_webhook" } });
 }
@@ -521,8 +529,10 @@ export async function systemRecordSmsStop(tx: Tx, tenantId: string, phoneRaw: st
 export async function systemRecordSmsStart(tx: Tx, tenantId: string, phoneRaw: string, now = new Date()): Promise<void> {
   const phone = normalizePhone(phoneRaw);
   if (!phone) return;
-  await lockRecipient(tx, tenantId, "phone", phone);
-  await tx.delete(memoryRecords).where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `speed:stop:${phone}`)));
+  await lockRecipient(tx, tenantId, "phone", phoneLockKey(phone) ?? phone);
+  // The STOP record is KEPT (history). A START lifts it only because this record is newer; see legacyPhoneSuppressed.
+  await put(tx, tenantId, "system:twilio", `${START_SCOPE_PREFIX}${phone}`, { at: now.toISOString(), evidence: "Texted START to the business line" });
+  await appendHistory(tx, tenantId, "system:twilio", "start", phone, now, { via: "twilio_webhook" });
   await put(tx, tenantId, "system:twilio", `speed:consent:${phone}`, { at: now.toISOString(), evidence: "Texted START to the business line" });
   await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.sms.start", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4), via: "twilio_webhook" } });
 }

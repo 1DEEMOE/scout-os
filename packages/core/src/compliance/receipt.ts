@@ -1,4 +1,4 @@
-import { SuppressedRecipient, checkSuppression } from "./suppression-gate";
+import { SuppressedRecipient, checkSuppression, legacyPhoneSuppressed } from "./suppression-gate";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { memoryRecords, suppressionList, withTenantOutOfBand, type Tx } from "@wos/db";
@@ -115,15 +115,8 @@ export function packLicenseOk(packId: string | null | undefined, jurisdiction: s
   return { ok: true, missing: null };
 }
 
-async function phoneOptedOut(tx: Tx, recipient: string): Promise<boolean> {
-  const phone = normalizePhone(recipient);
-  if (!phone) return true;
-  const [row] = await tx
-    .select({ scopeRef: memoryRecords.scopeRef })
-    .from(memoryRecords)
-    .where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `speed:stop:${phone}`)))
-    .limit(1);
-  return !!row;
+async function phoneOptedOut(tx: Tx, tenantId: string, recipient: string): Promise<boolean> {
+  return legacyPhoneSuppressed(tx, tenantId, recipient);
 }
 
 async function emailOptedOut(tx: Tx, recipient: string): Promise<boolean> {
@@ -181,7 +174,7 @@ export async function authorizeOutbound(
   }
   if (!flagOn(FLAGS.complianceReceipt)) return { enforced: false, allowed: true, reason: null, receipt: null };
   const now = intent.now ?? new Date();
-  const optedOut = intent.channel === "email" ? await emailOptedOut(tx, intent.recipient) : await phoneOptedOut(tx, intent.recipient);
+  const optedOut = intent.channel === "email" ? await emailOptedOut(tx, intent.recipient) : await phoneOptedOut(tx, tenantId, intent.recipient);
   const stored = intent.channel === "email" ? null : await storedPhoneConsent(tx, intent.recipient);
   const consent = stored ?? hintedConsent(intent);
   const quiet = quietFor(intent.channel, now, intent.timezone ?? "");

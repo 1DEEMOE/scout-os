@@ -1,3 +1,4 @@
+import { legacyPhoneSuppressed } from "../compliance/suppression-gate";
 import { MailBlocked, sendCustomerMail } from "../mail/dispatch";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -141,13 +142,8 @@ function statusOf(sms: ChannelOutcome, email: ChannelOutcome, clicked: boolean):
   return "blocked";
 }
 
-async function stopped(tx: Tx, phone: string): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: memoryRecords.id })
-    .from(memoryRecords)
-    .where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `speed:stop:${phone}`)))
-    .limit(1);
-  return !!row;
+async function stopped(tx: Tx, tenantId: string, phone: string): Promise<boolean> {
+  return legacyPhoneSuppressed(tx, tenantId, phone);
 }
 
 async function consented(tx: Tx, phone: string): Promise<boolean> {
@@ -175,7 +171,7 @@ async function sendChannels(tx: Tx, input: { orgId: string; target: CustomerTarg
     if (!phone) sms = { outcome: "skipped", reason: "no_phone" };
     else if (!reviewUrl) sms = { outcome: "blocked", reason: "no_review_url" };
     else if (!link) sms = { outcome: "blocked", reason: "app_origin_missing" };
-    else if (await stopped(tx, phone)) sms = { outcome: "blocked", reason: "stop" };
+    else if (await stopped(tx, input.orgId, phone)) sms = { outcome: "blocked", reason: "stop" };
     else if (!(await consented(tx, phone))) sms = { outcome: "blocked", reason: "no_consent" };
     else if (!smsWindowOpen(input.now, zone)) sms = { outcome: "blocked", reason: "quiet_hours" };
     else {

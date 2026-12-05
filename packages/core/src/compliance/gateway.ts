@@ -26,7 +26,8 @@ export interface GatewayRequest<T> {
   idempotencyKey?: string;
   /** Optional pre-issued authorization (e.g. prepared at approval time). It is re-verified here and cannot skip the recheck. */
   authorization?: CommunicationAuthorization;
-  send: () => Promise<T>;
+  /** Receives the NORMALIZED recipient: what was checked is exactly what is sent (SMS gets the strict E.164 form). */
+  send: (normalizedRecipient: string) => Promise<T>;
   /** True only for errors that prove the provider did NOT accept the message. Everything else is uncertain. */
   isDefinitiveRefusal?: (e: unknown) => boolean;
 }
@@ -56,7 +57,7 @@ export async function dispatchCommunication<T>(r: GatewayRequest<T>): Promise<T>
   await beginDispatch(key); // throws DuplicateDispatch when an attempt is in flight / accepted / uncertain
   let out: T;
   try {
-    out = await r.send();
+    out = await r.send(normalized);
   } catch (e) {
     if (r.isDefinitiveRefusal?.(e)) {
       await markFailed(key).catch(() => undefined);
