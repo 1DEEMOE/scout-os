@@ -1,10 +1,11 @@
 import type { Tx } from "@wos/db";
 import {
-  ALL_PURPOSES, COMMERCIAL_PURPOSES, AuthorizationInvalid, consumeAuthorization, fingerprintMessage, issueAuthorization, recipientKeyOf,
+  ALL_PURPOSES, COMMERCIAL_PURPOSES, CUSTOMER_DRIVEN_PURPOSES, AuthorizationInvalid, consumeAuthorization, fingerprintMessage, issueAuthorization, recipientKeyOf,
   type CommChannel, type CommPurpose, type CommunicationAuthorization,
 } from "./authorization";
+import { classifyProviderFailure } from "./provider-failure";
 import { DispatchFailed, DispatchUncertain, attemptKey, beginDispatch, markAccepted, markFailed, markUncertain, recordBlocked } from "./dispatch-state";
-import { SuppressedRecipient, checkSuppression, smsConsentOnRecord } from "./suppression-gate";
+import { SuppressedRecipient, checkSuppression, recordedConsent, relationshipOnRecord } from "./suppression-gate";
 import { logger } from "../logger";
 
 /**
@@ -45,7 +46,13 @@ export async function dispatchCommunication<T>(r: GatewayRequest<T>): Promise<T>
   let normalized: string, stateVersion: string;
   try {
     ({ normalized, stateVersion } = await checkSuppression(r.tx, r.tenantId, r.channel, r.recipient));
-    if (r.channel === "sms" && COMMERCIAL_PURPOSES.has(r.purpose) && !(await smsConsentOnRecord(r.tx, r.tenantId, normalized))) throw new SuppressedRecipient("no_consent");
+    {
+      const ch = r.channel;
+      if (COMMERCIAL_PURPOSES.has(r.purpose) && !(await recordedConsent(r.tx, r.tenantId, ch, normalized, r.purpose))) throw new SuppressedRecipient("no_consent");
+      // Email customer-driven mail needs a relationship on record. SMS customer-driven sends are initiated from an authenticated inbound
+      // provider event (inboundInitiated), where the relationship IS the event and is not yet a stored record: application-enforced (documented).
+      if (ch === "email" && CUSTOMER_DRIVEN_PURPOSES.has(r.purpose) && !(await relationshipOnRecord(r.tx, r.tenantId, ch, normalized))) throw new SuppressedRecipient("no_relationship");
+    }
   } catch (e) {
     await recordBlocked(key).catch(() => undefined);
     throw e;
@@ -59,13 +66,16 @@ export async function dispatchCommunication<T>(r: GatewayRequest<T>): Promise<T>
   try {
     out = await r.send(normalized);
   } catch (e) {
-    if (r.isDefinitiveRefusal?.(e)) {
+    // Classified from structural markers only; provider text is never copied (it can carry personal data or secrets).
+    const cls = classifyProviderFailure(e);
+    if (cls.acceptance === "no" && (r.isDefinitiveRefusal ? r.isDefinitiveRefusal(e) : true)) {
       await markFailed(key).catch(() => undefined);
-      throw new DispatchFailed(e instanceof Error ? e.message.slice(0, 120) : "refused");
+      logger.warn({ orgId: r.tenantId, channel: r.channel, purpose: r.purpose, kind: cls.kind }, "provider refused the message");
+      throw new DispatchFailed(cls.kind, cls);
     }
     await markUncertain(key).catch(() => undefined);
-    logger.warn({ orgId: r.tenantId, channel: r.channel, purpose: r.purpose }, "dispatch outcome uncertain; not retried");
-    throw new DispatchUncertain(e instanceof Error ? e.message.slice(0, 120) : "unknown");
+    logger.warn({ orgId: r.tenantId, channel: r.channel, purpose: r.purpose, kind: cls.kind }, "dispatch outcome uncertain; not retried");
+    throw new DispatchUncertain(cls.kind);
   }
   await markAccepted(key).catch((e) => logger.error({ err: e, orgId: r.tenantId }, "provider accepted but state write failed; attempt stays uncertain"));
   return out;

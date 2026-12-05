@@ -109,7 +109,6 @@ export async function sendSmsGuarded(
   if (flagOn(FLAGS.usageCaps)) await consumeCapped(tx, tenantId, "sms", smsSegmentCount(body), compliance?.senderId ?? "sms");
   return dispatchCommunication({
     tx, tenantId, channel: "sms", purpose, recipient: msg.to, message: { to: msg.to, body: msgIn.body }, idempotencyKey: msg.idempotencyKey, authorization,
-    isDefinitiveRefusal: (e) => e instanceof Error && /twilio_send_failed:4\d\d/.test(e.message),
     send: (to) => smsPortForSend(smsFrom).send({ ...msg, to, body, tenantId }),
   });
 }

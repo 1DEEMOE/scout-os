@@ -3,5 +3,8 @@
 SET LOCAL lock_timeout = '5s';
 DROP TABLE IF EXISTS communication_ledger;
 DROP FUNCTION IF EXISTS communication_ledger_guard();
-DROP FUNCTION IF EXISTS comm_effective_state(uuid, text, text[]);
+DROP FUNCTION IF EXISTS comm_record_authenticated_evidence(uuid, text, text, text, text, text, smallint, text, text, text);
+DROP FUNCTION IF EXISTS comm_effective_state(uuid, text, text[], text);
+DROP FUNCTION IF EXISTS comm_covers_purpose(text, text);
+DROP FUNCTION IF EXISTS comm_ledger_caller_is_owner();
 DROP FUNCTION IF EXISTS comm_ledger_text_clean(text);

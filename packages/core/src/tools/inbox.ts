@@ -1,4 +1,4 @@
-import { SuppressedRecipient, checkSuppression } from "../compliance/suppression-gate";
+import { SuppressedRecipient, checkSuppression, foldEmail } from "../compliance/suppression-gate";
 import { createHash } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -364,7 +364,8 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
       // provider call, so an opt-out cannot commit between this check and the send. Uncertain delivery for this tool
       // is handled by the integration bus (idempotent re-read) and reconcile() via findSent, not by a blind resend.
       const { externalId } = await withTenant(ctx.tenantId, async (tx) => {
-        for (const recipient of outboundRecipients(resolved)) {
+        // Deterministic lock order (sorted by the folded address) so two concurrent sends with the same recipients in different order cannot deadlock.
+        for (const recipient of [...outboundRecipients(resolved)].sort((x, y) => (foldEmail(x) ?? x).localeCompare(foldEmail(y) ?? y))) {
           try {
             await checkSuppression(tx, ctx.tenantId, "email", recipient);
           } catch (e) {

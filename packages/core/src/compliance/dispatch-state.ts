@@ -1,3 +1,4 @@
+import type { FailureClass } from "./provider-failure";
 import { createHash } from "node:crypto";
 import { and, eq, like } from "drizzle-orm";
 import { webhookEvents, withGlobalOutOfBand } from "@wos/db";
@@ -31,7 +32,7 @@ export const attemptKey = (tenantId: string, channel: string, idempotencyKey: st
 
 export class DuplicateDispatch extends Error { constructor(readonly state: DispatchState) { super(`Duplicate dispatch blocked (existing state: ${state})`); this.name = "DuplicateDispatch"; } }
 export class DispatchUncertain extends Error { constructor(readonly reason: string) { super(`Delivery uncertain: ${reason}. Not retried automatically.`); this.name = "DispatchUncertain"; } }
-export class DispatchFailed extends Error { constructor(readonly reason: string) { super(`Provider refused: ${reason}`); this.name = "DispatchFailed"; } }
+export class DispatchFailed extends Error { constructor(readonly reason: string, readonly classification?: FailureClass) { super(`Provider refused: ${reason}`); this.name = "DispatchFailed"; } }
 
 async function put(key: string, state: DispatchState): Promise<boolean> {
   const rows = await withGlobalOutOfBand((tx) => tx.insert(webhookEvents).values({ provider: DISPATCH_PROVIDER, eventId: `${key}:${state}`, eventType: `dispatch.${state}` }).onConflictDoNothing().returning({ e: webhookEvents.eventId }));

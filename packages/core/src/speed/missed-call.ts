@@ -3,6 +3,7 @@ import { recordAudit } from "../audit";
 import { logger } from "../logger";
 import { getChannelByToken } from "../front-desk/service";
 import { clearPendingStop, markPendingStop } from "../compliance/suppression-gate";
+import { engageDispatchHold, GLOBAL_HOLD } from "../compliance/dispatch-hold";
 import { isStopKeyword, normalizePhone } from "./sms";
 import { inboundSmsReceived, missedCallReceived, systemRecordSmsStop, type InboundSmsResult, type MissedCallResult } from "./service";
 
@@ -151,7 +152,19 @@ export interface TwilioSmsInput {
  * not retry a 5xx by default, so a pending-STOP marker also blocks sends until reconciliation.
  */
 export async function handleInboundSms(input: TwilioSmsInput): Promise<{ twiml: string; result: InboundSmsResult | null; accepted: boolean }> {
-  const ch = await getChannelByToken(input.publicToken);
+  let ch: Awaited<ReturnType<typeof getChannelByToken>>;
+  try {
+    ch = await getChannelByToken(input.publicToken);
+  } catch (err) {
+    // The tenant cannot be resolved (database unavailable). If this was an opt-out we cannot attribute it, so hold ALL dispatch
+    // (process-local, no I/O) until reconciled and refuse to acknowledge. A non-STOP message keeps the previous behaviour.
+    if (isStopKeyword(input.body)) {
+      engageDispatchHold(GLOBAL_HOLD, "stop_unattributed");
+      logger.error({ code: "stop_tenant_unresolved" }, "inbound STOP could not be attributed to a tenant");
+      return { twiml: EMPTY_TWIML, result: null, accepted: false };
+    }
+    throw err;
+  }
   if (!ch || ch.status !== "active") return { twiml: EMPTY_TWIML, result: null, accepted: true };
   if (!input.messageSid || input.messageSid.length > 64 || input.body.length > 1600) {
     return { twiml: EMPTY_TWIML, result: null, accepted: true };
@@ -162,14 +175,18 @@ export async function handleInboundSms(input: TwilioSmsInput): Promise<{ twiml: 
       logger.warn({ orgId: ch.tenantId }, "inbound STOP with unparseable sender; nothing to suppress");
       return { twiml: EMPTY_TWIML, result: null, accepted: true };
     }
+    // Write-ahead marker: if this process dies mid-STOP the marker is already durable and the number stays blocked.
+    const writeAhead = await markPendingStop(ch.tenantId, phone).then(() => true, () => false);
     try {
       // Own transaction: committed before we acknowledge. Idempotent (repeat STOP replaces the same record).
       await withTenant(ch.tenantId, (tx) => systemRecordSmsStop(tx, ch.tenantId, phone));
       await clearPendingStop(ch.tenantId, phone).catch(() => undefined);
       return { twiml: EMPTY_TWIML, result: { action: "stopped" }, accepted: true };
-    } catch (err) {
-      logger.error({ err, orgId: ch.tenantId }, "inbound STOP could not be durably recorded");
-      await markPendingStop(ch.tenantId, phone).catch((e) => logger.error({ err: e, orgId: ch.tenantId }, "pending-STOP marker also failed"));
+    } catch {
+      // No I/O before the latch: if neither the STOP nor its write-ahead marker could be written, the tenant is held (process-local now,
+      // database row as soon as it is reachable) until reconciled. If the marker is durable, the number-level marker is the gate.
+      if (!writeAhead) engageDispatchHold(ch.tenantId, "stop_unproven");
+      logger.error({ code: writeAhead ? "stop_write_failed_marker_held" : "stop_write_failed_dispatch_held", orgId: ch.tenantId }, "inbound STOP could not be durably recorded");
       return { twiml: EMPTY_TWIML, result: null, accepted: false };
     }
   }

@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closePool, suppressionList, withTenant } from "@wos/db";
-import { ConsoleMailSender, MailBlocked, createOrg, sendCustomerMail, sendPlatformMail, setMailSenderForTests } from "../src/index";
+import { closePool, contacts, suppressionList, withTenant } from "@wos/db";
+import { ConsoleMailSender, MailBlocked, createOrg, recordCommunicationConsent, sendCustomerMail, sendPlatformMail, setMailSenderForTests } from "../src/index";
 import { resetDb, seedUser } from "../../db/test/helpers";
 
 let a: string, b: string, box: ConsoleMailSender;
@@ -15,6 +15,7 @@ beforeEach(async () => {
 });
 afterAll(async () => { await closePool(); });
 const suppress = (org: string, v: string) => withTenant(org, (t) => t.insert(suppressionList).values({ tenantId: org, channel: "email", value: v, reason: "opt_out", addedBy: "test" }));
+const relate = (org: string, email: string) => withTenant(org, (t) => t.insert(contacts).values({ tenantId: org, name: "Known", email, source: "manual" }));
 const send = (org: string, to: string, purpose: Parameters<typeof sendCustomerMail>[2] = "customer_requested", headers?: Record<string, string>) =>
   withTenant(org, (t) => sendCustomerMail(t, org, purpose, { to, subject: "s", text: "t", ...(headers ? { headers } : {}) }));
 
@@ -32,6 +33,7 @@ describe("customer mail gateway (no feature flag involved)", () => {
   });
   it("is tenant-isolated: A's suppression does not block B, and B cannot see A's rows", async () => {
     await suppress(a, "pat@example.com");
+    await relate(b, "pat@example.com");
     await send(b, "pat@example.com");
     expect(box.sent).toHaveLength(1);
   });
@@ -43,6 +45,8 @@ describe("customer mail gateway (no feature flag involved)", () => {
   });
   it("commercial purposes need an unsubscribe header; a service purpose is not a marketing relabel", async () => {
     for (const p of ["marketing", "sales_followup", "review_request"] as const) await expect(send(a, "x@y.com", p)).rejects.toMatchObject({ reason: "unsubscribe_required" });
+    await expect(send(a, "x@y.com", "marketing", UNSUB)).rejects.toMatchObject({ reason: "no_consent" });   // an unsubscribe header is NOT consent
+    await recordCommunicationConsent({ actorUserId: "o1", orgId: a, channel: "email", contact: "x@y.com", purpose: "marketing", evidence: "ticked the box on the form" });
     await send(a, "x@y.com", "marketing", UNSUB);
     expect(box.sent).toHaveLength(1);
   });

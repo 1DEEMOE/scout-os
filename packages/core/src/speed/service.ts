@@ -1,6 +1,7 @@
 import { AuthorizationInvalid } from "../compliance/authorization";
 import { DispatchFailed, DispatchUncertain, DuplicateDispatch } from "../compliance/dispatch-state";
-import { START_SCOPE_PREFIX, SuppressedRecipient, legacyPhoneSuppressed, lockRecipient, phoneLockKey } from "../compliance/suppression-gate";
+import { START_SCOPE_PREFIX, SuppressedRecipient, checkSuppression, consentRef, foldEmail, legacyPhoneSuppressed, lockRecipient, phoneLockKey, type ConsentPurpose } from "../compliance/suppression-gate";
+import { normalizePhone as strictPhoneRaw } from "../signals/verification/normalize";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { agents, approvalRequests, memoryRecords, suppressionList, tasks, type Tx } from "@wos/db";
@@ -192,6 +193,35 @@ export async function recordSmsConsent(input: Actor & { phone: string; evidence:
     await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "speed.sms.consent", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4) } });
   });
 }
+
+/**
+ * Records a staff attestation that a person agreed to commercial messages on ONE channel for ONE purpose (or all_commercial). It is audited and
+ * purpose-specific; it can expire or be revoked; it never overrides an opt-out (a suppressed recipient is refused) and is not authenticated
+ * provider evidence. Email and SMS only.
+ */
+export async function recordCommunicationConsent(input: Actor & { channel: "email" | "sms"; contact: string; purpose: ConsentPurpose; evidence: string; expiresAt?: Date }): Promise<void> {
+  const contact = input.channel === "sms" ? strictPhone(input.contact) : foldEmail(input.contact);
+  if (!contact) throw new AppError("VALIDATION", "Enter a valid contact.");
+  if (input.evidence.trim().length < 8) throw new AppError("VALIDATION", "Say how they agreed (at least a short note).");
+  await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "comm.consent.record");
+    await checkSuppression(tx, input.orgId, input.channel, contact).catch((e) => { if (e instanceof SuppressedRecipient && (e.reason === "opted_out" || e.reason === "suppression_unreadable")) throw new AppError("CONFLICT", "That contact opted out. We cannot record consent for them."); throw e; });
+    await put(tx, input.orgId, input.actorUserId, consentRef(input.channel, contact, input.purpose), { at: new Date().toISOString(), evidence: input.evidence.trim().slice(0, 400), ...(input.expiresAt ? { expiresAt: input.expiresAt.toISOString() } : {}) });
+    await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "comm.consent.recorded", target: `${input.channel}:${input.purpose}`, tier: 1, outcome: "success", metadata: { channel: input.channel, purpose: input.purpose } });
+  });
+}
+
+export async function revokeCommunicationConsent(input: Actor & { channel: "email" | "sms"; contact: string; purpose: ConsentPurpose }): Promise<void> {
+  const contact = input.channel === "sms" ? strictPhone(input.contact) : foldEmail(input.contact);
+  if (!contact) throw new AppError("VALIDATION", "Enter a valid contact.");
+  await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "comm.consent.revoke");
+    await put(tx, input.orgId, input.actorUserId, consentRef(input.channel, contact, input.purpose), { at: new Date().toISOString(), revokedAt: new Date().toISOString(), evidence: "revoked" });
+    await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "comm.consent.revoked", target: `${input.channel}:${input.purpose}`, tier: 1, outcome: "success", metadata: { channel: input.channel, purpose: input.purpose } });
+  });
+}
+
+function strictPhone(raw: string): string { try { return strictPhoneRaw(raw, { defaultRegion: "US" }).value; } catch { return ""; } }
 
 async function ensureAgent(tx: Tx, tenantId: string): Promise<string> {
   const [existing] = await tx.select({ id: agents.id }).from(agents).limit(1);

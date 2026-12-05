@@ -13,22 +13,31 @@ export type LedgerScope = "channel_only" | "phone_sms_voice" | "all_channels";
 export type LedgerKind = "suppress" | "consent_granted" | "consent_revoked" | "consent_renewed";
 export type EffectiveState = "no_record" | "suppressed" | "revoked" | "consented";
 
+export type LedgerPurposeScope = "marketing" | "sales_followup" | "review_request" | "customer_requested" | "all_commercial" | "all";
 export interface LedgerEntry {
   seq: number; channel: LedgerChannel; scope: LedgerScope; kind: LedgerKind; independentEvidence: boolean; contactKey: string;
+  /** What a CONSENT covers. Absent means "all" (suppression entries are always all purposes). */
+  purposeScope?: LedgerPurposeScope;
 }
+
+/** Does a consent of `scope` cover the requested purpose? An undefined purpose means "any" (purpose-agnostic lookup). */
+export const coversPurpose = (scope: LedgerPurposeScope | undefined, purpose: string | undefined): boolean =>
+  purpose === undefined || scope === undefined || scope === "all" || scope === purpose ||
+  (scope === "all_commercial" && (purpose === "marketing" || purpose === "sales_followup" || purpose === "review_request"));
 
 const reaches = (e: LedgerEntry, channel: LedgerChannel): boolean =>
   e.channel === channel ||
   ((e.kind === "suppress" || e.kind === "consent_revoked") &&
     (e.scope === "all_channels" || (e.scope === "phone_sms_voice" && (e.channel === "sms" || e.channel === "voice") && (channel === "sms" || channel === "voice"))));
 
-export function effectiveState(entries: readonly LedgerEntry[], channel: LedgerChannel, keys: readonly string[]): EffectiveState {
+export function effectiveState(entries: readonly LedgerEntry[], channel: LedgerChannel, keys: readonly string[], purpose?: string): EffectiveState {
   const keySet = new Set(keys);
   let st: EffectiveState = "no_record";
   for (const e of [...entries].sort((a, b) => a.seq - b.seq)) {
     if (!keySet.has(e.contactKey) || !reaches(e, channel)) continue;
     if (e.kind === "suppress") st = "suppressed";
     else if (e.kind === "consent_revoked") st = "revoked";
+    else if (!coversPurpose(e.purposeScope, purpose)) continue; // consent for another purpose is not consent for this one
     else if (st === "suppressed" || st === "revoked") { if (e.independentEvidence) st = "consented"; }
     else st = "consented";
   }

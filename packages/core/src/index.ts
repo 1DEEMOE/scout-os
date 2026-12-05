@@ -257,3 +257,5 @@ export { registerReportTools, reportTools } from "./tools/report";
 export type { MonthlyReport } from "./reports/monthly";
 
 export * from "./lead-engine";
+export { releaseDispatchHold, dispatchHeld } from "./compliance/dispatch-hold";
+export { recordCommunicationConsent, revokeCommunicationConsent } from "./speed/service";

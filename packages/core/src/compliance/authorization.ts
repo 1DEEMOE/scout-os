@@ -18,6 +18,8 @@ export type CommPurpose =
   | "authentication" | "security_notification" | "account_invitation" | "administrative_report";
 
 /** Purposes that are commercial: they need channel-specific authorization and cannot be relabelled away. */
+/** Purposes that stay within a tenant relationship with the recipient (a stranger cannot be reached under these labels). */
+export const CUSTOMER_DRIVEN_PURPOSES: ReadonlySet<CommPurpose> = new Set(["customer_requested", "appointment_update", "service_notification"]);
 export const COMMERCIAL_PURPOSES: ReadonlySet<CommPurpose> = new Set(["marketing", "sales_followup", "review_request"]);
 export const ALL_PURPOSES: ReadonlySet<string> = new Set<CommPurpose>([
   "marketing", "sales_followup", "review_request", "customer_requested", "appointment_update", "service_notification",

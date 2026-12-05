@@ -49,12 +49,28 @@ export const MUTATIONS: Mutation[] = [
   M("O5", "service: uncertain/duplicate dispatch releases the SMS claim", "speed/service", ["function keepsClaim(err: unknown): boolean { return err instanceof DispatchUncertain || err instanceof DuplicateDispatch; }", "function keepsClaim(err: unknown): boolean { return false; }"]),
   M("P1", "mail: unsubscribe header not required for commercial mail", "mail/dispatch", ['  if (COMMERCIAL.has(purpose) && !mail.headers?.["List-Unsubscribe"]) throw new MailBlocked("unsubscribe_required");\n', ""]),
   M("P2", "mail: platform relationship check removed", "mail/dispatch", ['  if (!(await relationshipHolds(purpose, to, ctx))) throw new MailBlocked("relationship_unverified");\n', ""]),
+  M("H1", "outage: dispatch hold check removed from checkSuppression", "compliance/suppression-gate", ['    if (await dispatchHeld(tenantId)) throw new SuppressedRecipient("suppression_unreadable");\n', ""]),
+  M("H2", "outage: failed write-ahead marker treated as success (no hold when both writes fail)", "speed/missed-call", ["markPendingStop(ch.tenantId, phone).then(() => true, () => false)", "markPendingStop(ch.tenantId, phone).then(() => true, () => true)"]),
+  M("H3", "outage: tenant hold not engaged when STOP is unproven", "speed/missed-call", ['      if (!writeAhead) engageDispatchHold(ch.tenantId, "stop_unproven");', ""]),
+  M("H4", "outage: unattributable STOP does not engage the global hold", "speed/missed-call", ['      engageDispatchHold(GLOBAL_HOLD, "stop_unattributed");', ""]),
+  M("H5", "outage: hold release without a reconciliation attestation", "compliance/dispatch-hold", ['if (!attestation.reconciledBy || attestation.note.trim().length < 10 || Number.isNaN(attestation.providerLogReviewedThrough.getTime())) throw new Error("hold_release_requires_reconciliation_attestation");', ""]),
+  M("C1", "consent: revoked records still count", "compliance/suppression-gate", ["      if (c.revokedAt) return false;\n", ""]),
+  M("C2", "consent: expired records still count", "compliance/suppression-gate", ["      if (c.expiresAt && new Date(c.expiresAt).getTime() <= now.getTime()) return false;\n", ""]),
+  M("C3", "gateway: recorded consent not required for commercial purposes", "compliance/gateway", ["COMMERCIAL_PURPOSES.has(r.purpose) && !(await recordedConsent(r.tx, r.tenantId, ch, normalized, r.purpose))", "false"]),
+  M("C4", "gateway: relationship on record not required for customer-driven email", "compliance/gateway", ['ch === "email" && CUSTOMER_DRIVEN_PURPOSES.has(r.purpose) && !(await relationshipOnRecord(r.tx, r.tenantId, ch, normalized))', "false"]),
+  M("F1", "classifier: 429 not recognised as rate limited", "compliance/provider-failure", ["    if (http === 429) return", "    if (http === -1) return"]),
+  M("F2", "classifier: 5xx treated as a definitive refusal (blind retry of an uncertain send)", "compliance/provider-failure", ['return mk("provider_server_error", "unknown", false, false);', 'return mk("provider_server_error", "no", false, false);']),
+  M("F3", "classifier: timeout treated as a definitive refusal", "compliance/provider-failure", ['if (name === "AbortError" || name === "TimeoutError" || /timeout|timed out|ETIMEDOUT|aborted/i.test(msg)) return mk("timeout", "unknown", false, false);', 'if (name === "AbortError" || name === "TimeoutError" || /timeout|timed out|ETIMEDOUT|aborted/i.test(msg)) return mk("timeout", "no", false, false);']),
+  M("F4", "gateway: failures never recorded as uncertain", "compliance/gateway", ['cls.acceptance === "no" && (r.isDefinitiveRefusal ? r.isDefinitiveRefusal(e) : true)', "true"]),
+  M("O1", "inbox: recipients locked in caller order (deadlock risk)", "tools/inbox", [".sort((x, y) => (foldEmail(x) ?? x).localeCompare(foldEmail(y) ?? y))", ""]),
+  M("V1", "logger: third-party error text no longer withheld", "logger", ["SAFE_ERROR_NAMES.has(value.name) ?", "true ?"]),
+  M("V2", "logger: free text no longer withheld in emitted lines", "logger", ['return SAFE_TOKEN.test(value) ||', "return true ||"]),
   { ...M("P3", "mail: invalid recipient not refused (customer mail)", "mail/dispatch", ['  if (!foldEmail(mail.to)) throw new MailBlocked("invalid_recipient");\n', ""]), equivalent: "checkSuppression in the gateway rejects the same unparseable address with the same reason (invalid_recipient); the early check only avoids a lock" },
 ];
 
 function run(): { failed: boolean; tail: string } {
   try {
-    execFileSync("npx", ["vitest", "run", "packages/core/test/comms-", "packages/core/test/inbox.test.ts", "apps/web/test/stop-durability.test.ts", "--no-file-parallelism"], { cwd: ROOT, stdio: "pipe", timeout: 400_000 });
+    execFileSync("npx", ["vitest", "run", "packages/core/test/comms-", "packages/core/test/inbox.test.ts", "apps/web/test/stop-durability.test.ts", "apps/web/test/outage-protection.test.ts", "--no-file-parallelism"], { cwd: ROOT, stdio: "pipe", timeout: 400_000 });
     return { failed: false, tail: "" };
   } catch (e) { return { failed: true, tail: String((e as { stdout?: Buffer }).stdout ?? "").split("\n").filter((l) => /×|FAIL|error TS/.test(l)).slice(0, 2).join(" | ").slice(0, 160) }; }
 }

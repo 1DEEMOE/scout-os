@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, like, sql } from "drizzle-orm";
-import { memoryRecords, suppressionList, webhookEvents, withGlobalOutOfBand, type Tx } from "@wos/db";
+import { and, eq, inArray, like, or, sql } from "drizzle-orm";
+import { contacts, memoryRecords, suppressionList, webhookEvents, withGlobalOutOfBand, type Tx } from "@wos/db";
+import { dispatchHeld } from "./dispatch-hold";
 import { ledgerDecision, txLedgerPort } from "./ledger-adapter";
 import { normalizePhone } from "../speed/sms";
 import { normalizePhone as strictPhone } from "../signals/verification/normalize";
@@ -12,7 +13,7 @@ import { normalizePhone as strictPhone } from "../signals/verification/normalize
  * Fails CLOSED: an unparseable recipient, or any error reading the store, blocks the send.
  */
 export class SuppressedRecipient extends Error {
-  constructor(readonly reason: "opted_out" | "invalid_recipient" | "suppression_unreadable" | "no_consent") {
+  constructor(readonly reason: "opted_out" | "invalid_recipient" | "suppression_unreadable" | "no_consent" | "no_relationship") {
     super(`Communication blocked: ${reason}`);
     this.name = "SuppressedRecipient";
   }
@@ -79,6 +80,8 @@ export async function checkSuppression(tx: Tx, tenantId: string, channel: "sms" 
   if (!normalized) throw new SuppressedRecipient("invalid_recipient");
   try {
     let legacy = false;
+    // Recovery gate: an opt-out that could not be proven durable holds ALL dispatch for the tenant until reconciled.
+    if (await dispatchHeld(tenantId)) throw new SuppressedRecipient("suppression_unreadable");
     await lockRecipient(tx, tenantId, channel === "sms" ? "phone" : "email", normalized);
     if (channel === "sms") {
       legacy = (await legacyPhoneSuppressed(tx, tenantId, raw)) || (await hasPendingStop(tenantId, normalized));
@@ -126,4 +129,53 @@ export async function clearPendingStop(tenantId: string, phone: string): Promise
 export async function hasPendingStop(tenantId: string, phone: string): Promise<boolean> {
   const rows = await withGlobalOutOfBand((tx) => tx.select({ e: webhookEvents.eventId }).from(webhookEvents).where(and(eq(webhookEvents.provider, PENDING_STOP_PROVIDER), eq(webhookEvents.eventId, pendingStopId(tenantId, phone)))));
   return rows.length > 0;
+}
+
+/**
+ * RECORDED, PURPOSE-SPECIFIC CONSENT (all channels). Stored as `comm:consent:{channel}:{contact}:{purpose}` with {at, evidence, expiresAt?, revokedAt?}.
+ * A record counts only if it is not revoked and not expired, and only for the purpose it names (or all_commercial). Public contact data,
+ * lead scores, an unsubscribe header and customer status are NOT consent. Legacy SMS opt-ins (`speed:consent:`) count as all_commercial for SMS only
+ * (they carry no purpose; documented limitation). Application-recorded consent is a staff attestation (accountable, audited), not authenticated evidence.
+ */
+export const CONSENT_PREFIX = "comm:consent:";
+export type ConsentPurpose = "marketing" | "sales_followup" | "review_request" | "all_commercial";
+export const consentRef = (channel: "sms" | "email", contact: string, purpose: ConsentPurpose) => `${CONSENT_PREFIX}${channel}:${contact}:${purpose}`;
+
+export async function recordedConsent(tx: Tx, tenantId: string, channel: "sms" | "email", normalized: string, purpose: string, now: Date = new Date()): Promise<boolean> {
+  if (channel === "sms" && (await smsConsentOnRecord(tx, tenantId, normalized))) return true; // legacy opt-in: all commercial SMS purposes
+  const rows = await tx.select({ ref: memoryRecords.scopeRef, content: memoryRecords.content }).from(memoryRecords)
+    .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), like(memoryRecords.scopeRef, `${CONSENT_PREFIX}${channel}:%`)));
+  const wanted = new Set<string>([purpose, "all_commercial"]);
+  const forms = channel === "sms" ? phoneForms(normalized) : new Set([normalized]);
+  return rows.some((r) => {
+    const rest = r.ref.slice(`${CONSENT_PREFIX}${channel}:`.length);
+    const cut = rest.lastIndexOf(":");
+    const contact = rest.slice(0, cut), p = rest.slice(cut + 1);
+    if (!wanted.has(p)) return false;
+    const matches = channel === "sms" ? [...phoneForms(contact)].some((x) => forms.has(x)) : forms.has(contact);
+    if (!matches) return false;
+    try {
+      const c = JSON.parse(r.content) as { revokedAt?: string; expiresAt?: string };
+      if (c.revokedAt) return false;
+      if (c.expiresAt && new Date(c.expiresAt).getTime() <= now.getTime()) return false;
+      return true;
+    } catch { return false; }
+  });
+}
+
+/**
+ * RELATIONSHIP ON RECORD (customer-driven purposes). customer_requested / appointment_update / service_notification stay within a real tenant
+ * relationship: the recipient must appear in this tenant's own records (a CRM contact, a lead that contacted the business, a job, or a consent).
+ * A caller's purpose label alone never creates a relationship. Fails closed if the store cannot be read (the caller's catch maps it).
+ */
+export async function relationshipOnRecord(tx: Tx, tenantId: string, channel: "sms" | "email", normalized: string): Promise<boolean> {
+  const forms = channel === "sms" ? phoneForms(normalized) : new Set([normalized]);
+  const same = (v: string | null | undefined) => Boolean(v) && (channel === "sms" ? [...phoneForms(v!)].some((x) => forms.has(x)) : foldEmail(v!) === normalized);
+  const cs = await tx.select({ e: contacts.email, p: contacts.phone }).from(contacts).where(eq(contacts.tenantId, tenantId));
+  if (cs.some((c) => same(channel === "sms" ? c.p : c.e))) return true;
+  const rows = await tx.select({ content: memoryRecords.content }).from(memoryRecords)
+    .where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), or(like(memoryRecords.scopeRef, "speed:lead:%"), like(memoryRecords.scopeRef, "job:%"))));
+  return rows.some((r) => {
+    try { const c = JSON.parse(r.content) as { email?: string | null; phone?: string | null; customerEmail?: string | null; customerPhone?: string | null }; return same(channel === "sms" ? (c.phone ?? c.customerPhone) : (c.email ?? c.customerEmail)); } catch { return false; }
+  });
 }

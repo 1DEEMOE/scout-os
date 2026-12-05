@@ -23,8 +23,17 @@
 -- IDEMPOTENCY: UNIQUE (tenant_id, idempotency_key); writers use INSERT ... ON CONFLICT DO NOTHING (provider SID hash as the key).
 -- APPEND-ONLY: UPDATE is always rejected. DELETE is rejected unless app.comm_ledger_purge_reason is one of a fixed list AND the caller is
 --   the table owner (tenant erasure, retention expiry, reviewed subject erasure). Organization deletion cascades through the same trigger.
--- PRIVILEGES: app_user gets SELECT and a COLUMN-LIMITED INSERT (no seq, id, recorded_at, recorded_principal) under RLS that also forbids
---   source 'import_legacy'. Only the owner (migration/backfill/erasure principal) may write import_legacy rows or delete.
+-- EVIDENCE INTEGRITY (Phase 2 final closure): a caller-supplied boolean, source string or evidence reference NEVER establishes authenticated
+--   consent. Suppression is asymmetric: an unauthenticated writer may always ADD a suppression (the failure direction is safe: a false
+--   opt-out only blocks messages) but can never LIFT one. app_user's INSERT policy therefore forbids independent_evidence = true,
+--   consent_renewed, and the sources start_keyword / provider_webhook / import_legacy. Authenticated evidence enters ONLY through
+--   comm_record_authenticated_evidence(), a SECURITY DEFINER function executable only by the evidence-authentication principal
+--   (role comm_evidence_authenticator, provisioned by the bootstrap step, granted to the Phase 3 ingest service). Whether that
+--   principal actually verified a provider signature is a TRUSTED-SERVICE guarantee (Phase 3), not a database guarantee.
+--   evidence_ref of authenticated rows is unique per tenant (replayed provider events cannot create a second consent).
+--   Consent is purpose-scoped: comm_effective_state(..., p_purpose) ignores consent that does not cover the requested purpose.
+-- PRIVILEGES: app_user gets SELECT and a COLUMN-LIMITED INSERT (no seq, id, recorded_at, recorded_principal) under the RLS above.
+--   Only the owner (migration/backfill/erasure principal) may write import_legacy rows or delete.
 --   No UPDATE, no TRUNCATE, no DELETE for any non-owner. Separate ingest/send principals are a Phase 3 hardening step.
 -- Rollback: 0050_communication_ledger.down.sql (DATA LOSS: export first).
 SET LOCAL lock_timeout = '5s';
@@ -63,14 +72,20 @@ CREATE TABLE communication_ledger (
   CONSTRAINT comm_ledger_legacy_pair CHECK ((source = 'import_legacy') = (legacy_origin IS NOT NULL)),
   CONSTRAINT comm_ledger_suppress_all_purposes CHECK (entry_kind NOT IN ('suppress', 'consent_revoked') OR purpose_scope = 'all')
 );
+CREATE UNIQUE INDEX communication_ledger_evidence_once ON communication_ledger (tenant_id, evidence_ref) WHERE independent_evidence;
 CREATE INDEX communication_ledger_lookup ON communication_ledger (tenant_id, contact_key, channel, seq);
 CREATE INDEX communication_ledger_tenant_seq ON communication_ledger (tenant_id, seq);
 
-CREATE FUNCTION comm_effective_state(p_tenant uuid, p_channel text, p_keys text[]) RETURNS text LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
+CREATE FUNCTION comm_covers_purpose(p_scope text, p_purpose text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
+  SELECT p_purpose IS NULL OR p_scope = 'all' OR p_scope = p_purpose
+         OR (p_scope = 'all_commercial' AND p_purpose IN ('marketing', 'sales_followup', 'review_request'))
+$$;
+
+CREATE FUNCTION comm_effective_state(p_tenant uuid, p_channel text, p_keys text[], p_purpose text DEFAULT NULL) RETURNS text LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
 DECLARE r record; st text := 'no_record';
 BEGIN
   FOR r IN
-    SELECT entry_kind, independent_evidence FROM communication_ledger
+    SELECT entry_kind, independent_evidence, purpose_scope FROM communication_ledger
      WHERE tenant_id = p_tenant AND contact_key = ANY (p_keys)
        AND (
          channel = p_channel
@@ -80,6 +95,7 @@ BEGIN
   LOOP
     IF r.entry_kind = 'suppress' THEN st := 'suppressed';
     ELSIF r.entry_kind = 'consent_revoked' THEN st := 'revoked';
+    ELSIF NOT comm_covers_purpose(r.purpose_scope, p_purpose) THEN NULL;           -- consent for another purpose is not consent for this one
     ELSIF st IN ('suppressed', 'revoked') THEN
       IF r.independent_evidence THEN st := 'consented'; END IF;
     ELSE st := 'consented';
@@ -114,11 +130,44 @@ CREATE TRIGGER communication_ledger_guard_mod BEFORE UPDATE OR DELETE ON communi
 ALTER TABLE communication_ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE communication_ledger FORCE ROW LEVEL SECURITY;
 CREATE POLICY communication_ledger_read ON communication_ledger FOR SELECT USING (tenant_id = app_current_tenant());
-CREATE POLICY communication_ledger_insert ON communication_ledger FOR INSERT WITH CHECK (tenant_id = app_current_tenant() AND (source <> 'import_legacy' OR pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = 'communication_ledger'::regclass), 'USAGE')));
+CREATE FUNCTION comm_ledger_caller_is_owner() RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+  SELECT pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = 'communication_ledger'::regclass), 'USAGE')
+$$;
+-- Unauthenticated writers (app_user): suppression is always accepted; nothing that could lift one, and nothing claiming provider/subscriber authority.
+CREATE POLICY communication_ledger_insert ON communication_ledger FOR INSERT WITH CHECK (
+  tenant_id = app_current_tenant()
+  AND (comm_ledger_caller_is_owner()
+       OR (NOT independent_evidence AND entry_kind <> 'consent_renewed' AND source NOT IN ('import_legacy', 'provider_webhook', 'start_keyword'))));
 CREATE POLICY communication_ledger_purge ON communication_ledger FOR DELETE USING (tenant_id = app_current_tenant());
 
 REVOKE ALL ON communication_ledger FROM PUBLIC;
 GRANT SELECT ON communication_ledger TO app_user;
 GRANT INSERT (tenant_id, channel, scope, entry_kind, purpose_scope, contact_key, contact_key_version, source, independent_evidence, evidence_ref, evidence_summary, idempotency_key, legacy_origin) ON communication_ledger TO app_user;
-REVOKE ALL ON FUNCTION comm_effective_state(uuid, text, text[]) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION comm_effective_state(uuid, text, text[]) TO app_user;
+REVOKE ALL ON FUNCTION comm_effective_state(uuid, text, text[], text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION comm_effective_state(uuid, text, text[], text) TO app_user;
+
+-- The ONLY way authenticated (independent) evidence enters the ledger. SECURITY DEFINER: runs as the table owner so the INSERT policy accepts
+-- it; EXECUTE is granted only to the evidence-authentication principal. It validates shape; it cannot verify a provider signature (Phase 3 service).
+CREATE FUNCTION comm_record_authenticated_evidence(
+  p_tenant uuid, p_channel text, p_scope text, p_kind text, p_purpose text, p_contact_key text, p_key_version smallint,
+  p_source text, p_evidence_ref text, p_idempotency_key text
+) RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v_seq bigint;
+BEGIN
+  IF p_kind NOT IN ('consent_granted', 'consent_renewed') THEN RAISE EXCEPTION 'authenticated evidence can only grant consent' USING ERRCODE = 'check_violation'; END IF;
+  IF p_source NOT IN ('start_keyword', 'form_checkbox') OR p_evidence_ref IS NULL THEN RAISE EXCEPTION 'authenticated evidence needs a subscriber source and a reference' USING ERRCODE = 'check_violation'; END IF;
+  IF p_scope <> 'channel_only' THEN RAISE EXCEPTION 'consent is channel-specific' USING ERRCODE = 'check_violation'; END IF;
+  PERFORM set_config('app.tenant_id', p_tenant::text, true);
+  INSERT INTO communication_ledger (tenant_id, channel, scope, entry_kind, purpose_scope, contact_key, contact_key_version, source, independent_evidence, evidence_ref, idempotency_key)
+  VALUES (p_tenant, p_channel, p_scope, p_kind, p_purpose, p_contact_key, p_key_version, p_source, true, p_evidence_ref, p_idempotency_key)
+  ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING seq INTO v_seq;
+  RETURN v_seq;
+END $$;
+REVOKE ALL ON FUNCTION comm_record_authenticated_evidence(uuid, text, text, text, text, text, smallint, text, text, text) FROM PUBLIC;
+-- Bootstrap prerequisite (NOT created here: roles are cluster-wide). Granted only if the DBA has provisioned the principal.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'comm_evidence_authenticator') THEN
+    GRANT EXECUTE ON FUNCTION comm_record_authenticated_evidence(uuid, text, text, text, text, text, smallint, text, text, text) TO comm_evidence_authenticator;
+    GRANT EXECUTE ON FUNCTION comm_effective_state(uuid, text, text[], text) TO comm_evidence_authenticator;
+  END IF;
+END $$;

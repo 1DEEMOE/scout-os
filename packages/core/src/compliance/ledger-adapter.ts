@@ -23,7 +23,7 @@ export function setContactKeyring(r: Keyring | undefined): void { ring = r; }
 
 export interface LedgerPort {
   adopted(): Promise<boolean>;
-  state(channel: LedgerChannel, keys: string[]): Promise<EffectiveState>;
+  state(channel: LedgerChannel, keys: string[], purpose?: string): Promise<EffectiveState>;
 }
 
 export function txLedgerPort(tx: Tx, tenantId: string): LedgerPort {
@@ -32,8 +32,8 @@ export function txLedgerPort(tx: Tx, tenantId: string): LedgerPort {
       const r = await tx.execute(sql`select to_regclass('public.communication_ledger') is not null as ok`);
       return Boolean((r as unknown as { rows?: { ok: boolean }[] }).rows?.[0]?.ok ?? (r as unknown as { ok: boolean }[])[0]?.ok);
     },
-    async state(channel, keys) {
-      const r = await tx.execute(sql`select comm_effective_state(${tenantId}::uuid, ${channel}, ${keys}::text[]) as s`);
+    async state(channel, keys, purpose) {
+      const r = await tx.execute(sql`select comm_effective_state(${tenantId}::uuid, ${channel}, ${keys}::text[], ${purpose ?? null}::text) as s`);
       const row = (r as unknown as { rows?: { s: string }[] }).rows?.[0] ?? (r as unknown as { s: string }[])[0];
       return String(row?.s) as EffectiveState;
     },
@@ -60,13 +60,13 @@ export function writeKey(r: Keyring, tenantId: string, channel: LedgerChannel, c
 export type LedgerDecision = DualReadResult | { blocked: false; reason: "inert"; conflict: false };
 
 /** Dual-read decision. `canonical` is the already-normalized recipient (strict E.164, or folded email). */
-export async function ledgerDecision(port: LedgerPort, tenantId: string, channel: LedgerChannel, canonical: string, legacySuppressed: boolean): Promise<LedgerDecision> {
+export async function ledgerDecision(port: LedgerPort, tenantId: string, channel: LedgerChannel, canonical: string, legacySuppressed: boolean, purpose?: string): Promise<LedgerDecision> {
   let adopted: boolean;
   try { adopted = await port.adopted(); } catch { return { blocked: true, reason: "ledger_unreadable", conflict: false }; }
   if (!adopted) return legacySuppressed ? { blocked: true, reason: "legacy_suppressed", conflict: false } : { blocked: false, reason: "inert", conflict: false };
   try {
     if (!ring) return { blocked: true, reason: "ledger_unreadable", conflict: false };
-    return combineLegacyAndLedger(legacySuppressed, await port.state(channel, lookupKeys(ring, tenantId, channel, canonical)));
+    return combineLegacyAndLedger(legacySuppressed, await port.state(channel, lookupKeys(ring, tenantId, channel, canonical), purpose));
   } catch {
     return { blocked: true, reason: "ledger_unreadable", conflict: false };
   }

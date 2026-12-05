@@ -23,7 +23,7 @@ const CUSTOMER_PURPOSES: ReadonlySet<string> = new Set(["marketing", "sales_foll
 const PLATFORM_PURPOSES: ReadonlySet<string> = new Set(["authentication", "security_notification", "account_invitation", "administrative_report"]);
 
 export class MailBlocked extends Error {
-  constructor(readonly reason: "suppressed" | "invalid_recipient" | "unknown_purpose" | "unsubscribe_required" | "suppression_unreadable" | "relationship_unverified" | "marketing_content_in_platform_mail" | "delivery_uncertain" | "duplicate_dispatch" | "provider_refused" | "authorization_invalid") {
+  constructor(readonly reason: "suppressed" | "no_consent" | "no_relationship" | "invalid_recipient" | "unknown_purpose" | "unsubscribe_required" | "suppression_unreadable" | "relationship_unverified" | "marketing_content_in_platform_mail" | "delivery_uncertain" | "duplicate_dispatch" | "provider_refused" | "authorization_invalid") {
     super(`Email blocked: ${reason}`);
     this.name = "MailBlocked";
   }
@@ -31,7 +31,7 @@ export class MailBlocked extends Error {
 
 
 
-const REASONS: Record<SuppressedRecipient["reason"], MailBlocked["reason"]> = { opted_out: "suppressed", invalid_recipient: "invalid_recipient", suppression_unreadable: "suppression_unreadable", no_consent: "suppressed" };
+const REASONS: Record<SuppressedRecipient["reason"], MailBlocked["reason"]> = { opted_out: "suppressed", invalid_recipient: "invalid_recipient", suppression_unreadable: "suppression_unreadable", no_consent: "no_consent", no_relationship: "no_relationship" };
 
 export interface CustomerMailOptions { idempotencyKey?: string; authorization?: CommunicationAuthorization }
 
