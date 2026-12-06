@@ -57,6 +57,6 @@ export default defineConfig({
   },
   webServer: [
     { command: `npx next start -p ${port}`, url: `http://localhost:${port}/sign-in`, env, reuseExistingServer: false, timeout: 60_000 },
-    { command: "npx tsx worker.ts", env: { ...env, LOG_LEVEL: "info" }, wait: { stdout: /task worker started/ }, reuseExistingServer: false, timeout: 60_000 },
+    { command: "npx tsx worker.ts", env: { ...env, LOG_LEVEL: "info" }, wait: { stdout: /queue workers/ }, reuseExistingServer: false, timeout: 60_000 },
   ],
 });

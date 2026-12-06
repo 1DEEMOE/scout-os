@@ -7,13 +7,15 @@ import { statements } from "../../../packages/db/test/proposed-sql";
 
 /**
  * Seeds the Radar for the browser test. SYNTHETIC places in the current Overture shape; every name says "(synthetic)".
- * Applies PROPOSED 0056 to the DISPOSABLE e2e database only (never a real one). Idempotent for the schema.
+ * Applies PROPOSED 0056 and 0057 to the DISPOSABLE e2e database only (never a real one). Idempotent for the schema.
  */
 const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { intelOrgId: string; scoutOrgId: string };
 process.env.DATABASE_URL_OWNER = process.env.E2E_OWNER_DATABASE_URL ?? process.env.DATABASE_URL_OWNER ?? "postgres://wos_owner:owner_dev_pw@localhost:5432/wos_e2e";
 if (!/\/wos_e2e(\?|$)/.test(process.env.DATABASE_URL_OWNER)) throw new Error("refusing to apply a proposed migration anywhere but the disposable e2e database");
 const have = (await ownerQuery<{ ok: boolean }>("SELECT to_regclass('public.discovery_scans') IS NOT NULL AS ok"))[0]!.ok;
 if (!have) for (const s of statements("0056_discovery_persistence.sql")) await ownerQuery(s);
+const haveBudget = (await ownerQuery<{ ok: boolean }>("SELECT to_regclass('public.discovery_budgets') IS NOT NULL AS ok"))[0]!.ok;
+if (!haveBudget) for (const s of statements("0057_discovery_budget.sql")) await ownerQuery(s);
 
 const LABELS = new Set(["taxi_service", "courier_service", "car_dealer", "car_rental", "bakery"]);
 const mk = (id: string, name: string, cat: string, dx: number, dy = 0) => ({ id, names: { primary: `${name} (synthetic)` }, confidence: 0.82, lat: 33.76 + dy, lon: -84.38 + dx, basic_category: cat, taxonomy: { primary: cat, hierarchy: [cat] }, operating_status: "open", sources: [{ dataset: "Meta" }], phones: ["+1 404-555-0100"], addresses: [{ freeform: "100 Synthetic Way", locality: "Atlanta", region: "GA", postcode: "30303", country: "US" }] });
