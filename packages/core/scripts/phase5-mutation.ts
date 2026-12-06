@@ -84,9 +84,28 @@ export const MUTATIONS: Mutation[] = [
   M("P55", "SQL 0055: the original check is left in place (erasure of verified matches still fails)", S55, ["EXECUTE format('ALTER TABLE public.identity_resolution_decisions DROP CONSTRAINT %I', names[1]);", "NULL;"]),
   M("P56", "SQL 0052: identity erasure not bound to the named tenant (cross-tenant redaction)", S52, ["WHERE d.tenant_id = p_tenant AND (d.selected_prospect_id = p_prospect", "WHERE (d.selected_prospect_id = p_prospect"]),
   M("P57", "SQL 0052: identity erasure writes no audit row", S52, ["INSERT INTO identity_redaction_log (tenant_id, prospect_ref_hash, rows_redacted, reason) VALUES (p_tenant, encode(sha256(convert_to(p_prospect::text, 'UTF8')), 'hex'), n, p_reason);", ""]),
+  // ---- independent review findings F01-F03 (staging release gate 2) ----
+  M("P58", "cleanup keep-predicate: evidence_ref NULL is not guarded", "scripts/staging-remove-synthetic.mjs", ["COALESCE(t.evidence_ref, '') = 'SYNTHETIC-DEMO'", "t.evidence_ref = 'SYNTHETIC-DEMO'"]),
+  M("P59", "cleanup keep-predicate: source_ref NULL is not guarded", "scripts/staging-remove-synthetic.mjs", ["COALESCE(t.source_ref, '') = 'SYNTHETIC'", "t.source_ref = 'SYNTHETIC'"]),
+  M("P60", "cleanup keep-predicate: evidence_summary NULL is not guarded", "scripts/staging-remove-synthetic.mjs", ["COALESCE(t.evidence_summary, '') LIKE", "t.evidence_summary LIKE"]),
+  M("P61", "cleanup keep-predicate: prospect source NULL is not guarded", "scripts/staging-remove-synthetic.mjs", ["NOT (t.source_id IS NOT NULL AND t.source_id = ANY($2::uuid[]))", "NOT (t.source_id = ANY($2::uuid[]))"]),
+  M("P62", "cleanup keep-predicate: evaluation prospect NULL is not guarded", "scripts/staging-remove-synthetic.mjs", ["NOT (t.prospect_id IS NOT NULL AND t.prospect_id = ANY($2::uuid[]))", "NOT (t.prospect_id = ANY($2::uuid[]))"]),
+  M("P63", "cleanup integrity check compares counts only, not content", "scripts/staging-remove-synthetic.mjs", ["before[k].n !== after[k].n || before[k].h !== after[k].h", "before[k].n !== after[k].n"]),
+  M("P64", "healthz: a failed schema inspection is treated as healthy", "apps/web/src/app/api/healthz/route.ts", ["  } catch {\n    return Response.json({ ok: false }, { status: 503 });\n  }\n  if (schema.length)", "  } catch {\n    schema = [];\n  }\n  if (schema.length)"]),
+  M("P65", "readiness: extra EXECUTE privileges are tolerated", "packages/db/src/intelligence-readiness.ts", ["ok: extra.length === 0 && lacking.length === 0,", "ok: lacking.length === 0,"]),
+  M("P66", "readiness: missing EXECUTE privileges are tolerated", "packages/db/src/intelligence-readiness.ts", ["ok: extra.length === 0 && lacking.length === 0,", "ok: extra.length === 0,"]),
+  M("P67", "readiness: a leftover one-sided 0055 check is ignored", "packages/db/src/intelligence-readiness.ts", ["if (oldOne) return {", "if (false as boolean) return {"]),
+  M("P68", "readiness: weak row-level security is ignored", "packages/db/src/intelligence-readiness.ts", ["return { ok: weak.length === 0, detail: weak.length ? `row-level", "return { ok: true, detail: weak.length ? `row-level"]),
+  M("P69", "readiness: owner-only purge log access is ignored", "packages/db/src/intelligence-readiness.ts", ["return { ok: r.length === 0, detail: r.length ? `role can touch owner-only tables", "return { ok: true, detail: r.length ? `role can touch owner-only tables"]),
+  M("P70", "worker boundary: SMTP_URL is no longer forbidden on staging", "apps/web/src/server/worker-boundary.ts", ['"SMTP_URL", ', ""]),
+  M("P71", "worker boundary: the staging plan starts the task worker", "apps/web/src/server/worker-boundary.ts", ["const plan: WorkerPlan = { stagingBoundary: true, task: false,", "const plan: WorkerPlan = { stagingBoundary: true, task: true,"]),
+  M("P72", "worker boundary: mock mode is not required", "apps/web/src/server/worker-boundary.ts", ['if (env.WOS_MOCK_MODE !== "1") violations.push', 'if (false as boolean) violations.push']),
+  M("P73", "worker boundary: any database login is accepted as the signal worker", "apps/web/src/server/worker-boundary.ts", ["else if (!wu || !/signal_worker$/.test(wu)) violations.push", "else if (false as boolean) violations.push"]),
+  M("P74", "worker.ts: the task worker starts regardless of the plan", "apps/web/worker.ts", ["if (plan.task) await startTaskWorker(handleTaskRunJob);", "await startTaskWorker(handleTaskRunJob);"]),
+  M("P75", "worker.ts: a boundary violation does not stop the process", "apps/web/worker.ts", ["process.exit(78);", "logger.warn({}, \"continuing\");"]),
 ];
 
-const TESTS = ["packages/core/test/intelligence-", "packages/core/test/confirmation-service", "packages/db/test/p5-evaluation-sql", "packages/db/test/p5-pipeline-e2e", "packages/db/test/p5-contact-confirmation", "packages/db/test/p5-identity-erasure", "packages/db/test/p5-finder-service", "packages/core/test/scout-adversarial", "apps/web/test/scout-api"];
+const TESTS = ["packages/db/test/p5-readiness", "apps/web/test/worker-boundary", "apps/web/test/healthz-fail-closed", "packages/core/test/intelligence-", "packages/core/test/confirmation-service", "packages/db/test/p5-evaluation-sql", "packages/db/test/p5-pipeline-e2e", "packages/db/test/p5-contact-confirmation", "packages/db/test/p5-identity-erasure", "packages/db/test/p5-finder-service", "packages/core/test/scout-adversarial", "apps/web/test/scout-api"];
 function run(): { failed: boolean; tail: string } {
   try {
     execFileSync("npx", ["vitest", "run", ...TESTS, "--no-file-parallelism"], { cwd: ROOT, stdio: "pipe", timeout: 900_000 });
@@ -105,7 +124,9 @@ if (process.argv[1]?.endsWith("phase5-mutation.ts")) {
   if (baseline.failed) { console.log(`BASELINE FAILED, results would be invalid: ${baseline.tail}`); process.exit(2); }
   console.log("baseline passed");
   let survived = 0, killed = 0, equivalent = 0, skipped = 0;
-  for (const m of MUTATIONS.filter((x) => !filter || x.id === filter || x.what.includes(filter))) {
+  const range = /^P(\d+)-P(\d+)$/.exec(filter);   // e.g. P58-P75
+  const wanted = (x: Mutation) => { if (!filter) return true; if (range) { const n = Number(x.id.slice(1)); return n >= Number(range[1]) && n <= Number(range[2]); } return x.id === filter || x.what.includes(filter); };
+  for (const m of MUTATIONS.filter(wanted)) {
     const file = path.join(ROOT, m.file);
     const original = readFileSync(file, "utf8");
     let mutated = original, bad = false;

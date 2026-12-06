@@ -59,4 +59,4 @@ Reviewer focus: the two erasure functions (`identity_redact_subject`, `intellige
 
 ## 7. Executed tests (this commit; results recorded honestly)
 
-See `final-verification.md` for the run log and exact counts (PG16 full suite 2111 tests; PG17 phase 3-5 suites 74 tests; mutation 55/57 and 51/55 killed with the rest equivalent, none survived).
+See `final-verification.md` for the run log and exact counts (PG16 full suite 2129 tests; PG17 phase 3-5 suites 84 tests; mutation phase 5 73/75 killed with 2 equivalent, phase 4 51/55 killed with the rest equivalent, none survived). Review findings F01-F05 are closed in the new section at the end of that file, with `erasure-retention.md` and `worker-capability-inventory.md` as the supporting analyses.

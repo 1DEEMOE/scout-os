@@ -45,8 +45,23 @@ try {
   for (const p of prospects) console.log("  - " + p.name);
   if (!apply) { await c.query("ROLLBACK"); await c.end(); console.log("dry run only. Re-run with --apply to remove."); process.exit(0); }
 
-  const keepProspects = await n("SELECT count(*)::int n FROM prospects WHERE tenant_id = $1 AND NOT (source_id = ANY($2::uuid[]))", [ORG_ID, srcs.length ? srcs : []]);
-  const keepEvents = await n(`SELECT count(*)::int n FROM lead_signal_events WHERE tenant_id = $1 AND NOT (evidence_ref = 'SYNTHETIC-DEMO' AND source_ref = 'SYNTHETIC' AND evidence_summary LIKE 'SYNTHETIC DEMO EVENT%')`, [ORG_ID]);
+  // Preservation is proven by CONTENT, not just counts: a fingerprint (row count + md5 of every row's full JSON, ordered by id) of everything that
+  // must survive is taken before and compared after. Predicates are NULL-safe (SQL three-valued logic): a legitimate row whose source_id, evidence_ref,
+  // source_ref, evidence_summary or prospect_id is NULL makes a bare NOT (x = ...) evaluate to NULL and silently drop out of the comparison, so every
+  // nullable comparison is guarded with IS NOT NULL / COALESCE before it is negated.
+  const fp = async (table, keepWhere, params) => (await q(`SELECT count(*)::int n, coalesce(md5(string_agg(to_jsonb(t)::text, '|' ORDER BY t.id)), '') h FROM ${table} t WHERE t.tenant_id = $1 AND (${keepWhere})`, [ORG_ID, ...params]))[0];
+  const srcIds = srcs.length ? srcs : [];
+  const evKeep = "NOT (COALESCE(t.evidence_ref, '') = 'SYNTHETIC-DEMO' AND COALESCE(t.source_ref, '') = 'SYNTHETIC' AND COALESCE(t.evidence_summary, '') LIKE 'SYNTHETIC DEMO EVENT%')";
+  const prKeep = "NOT (t.source_id IS NOT NULL AND t.source_id = ANY($2::uuid[]))";
+  const synthProspectIds = prospects.map((x) => x.id);
+  const evalKeep = "NOT (t.prospect_id IS NOT NULL AND t.prospect_id = ANY($2::uuid[]))";
+  const before = {
+    prospects: await fp("prospects", prKeep, [srcIds]),
+    events: await fp("lead_signal_events", evKeep, []),
+    evaluations: await fp("intelligence_evaluations", evalKeep, [synthProspectIds]),
+    profile: seedIcp ? { n: 0, h: "" } : await fp("business_profiles", "true", []),
+    otherSources: await fp("intelligence_sources", "NOT (t.id = ANY($2::uuid[]))", [srcIds]),
+  };
 
   // 1. events: owner purge path, reason recorded in the append-only purge log (provenance and processing rows cascade)
   await c.query("SELECT set_config('app.signal_purge_reason', 'owner_correction', true)");
@@ -64,11 +79,20 @@ try {
   if (srcs.length) await c.query("DELETE FROM intelligence_sources s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[]) AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.tenant_id = s.tenant_id AND p.source_id = s.id)", [ORG_ID, srcs]);
   if (seedIcp) await c.query("DELETE FROM business_profiles WHERE tenant_id = $1 AND reviewed_by = 'staging-seed' AND updated_by = 'staging-seed' AND settings->'icp'->>'reviewedBy' = 'staging-seed (synthetic demo ICP)'", [ORG_ID]);
 
-  // 3. prove nothing legitimate was touched, and nothing synthetic remains
-  const afterProspects = await n("SELECT count(*)::int n FROM prospects WHERE tenant_id = $1", [ORG_ID]);
-  const afterEvents = await n("SELECT count(*)::int n FROM lead_signal_events WHERE tenant_id = $1", [ORG_ID]);
-  const leftover = await n("SELECT count(*)::int n FROM prospects WHERE tenant_id = $1 AND name LIKE 'SYNTHETIC%'", [ORG_ID]);
-  if (afterProspects !== keepProspects || afterEvents !== keepEvents || leftover !== 0) await fail(`verification mismatch (prospects ${afterProspects}/${keepProspects}, events ${afterEvents}/${keepEvents}, leftover synthetic ${leftover})`);
+  // 3. prove nothing legitimate was touched (content fingerprints), and nothing synthetic remains (by the seed's own markers, never by name alone)
+  const after = {
+    prospects: await fp("prospects", prKeep, [srcIds]),
+    events: await fp("lead_signal_events", evKeep, []),
+    evaluations: await fp("intelligence_evaluations", evalKeep, [synthProspectIds]),
+    profile: seedIcp ? { n: 0, h: "" } : await fp("business_profiles", "true", []),
+    otherSources: await fp("intelligence_sources", "NOT (t.id = ANY($2::uuid[]))", [srcIds]),
+  };
+  const changed = Object.keys(before).filter((k) => before[k].n !== after[k].n || before[k].h !== after[k].h);
+  const leftoverProspects = srcs.length ? await n("SELECT count(*)::int n FROM prospects WHERE tenant_id = $1 AND source_id = ANY($2::uuid[])", [ORG_ID, srcs]) : 0;
+  const leftoverEvents = await n(`SELECT count(*)::int n FROM lead_signal_events WHERE ${evWhere}`, [ORG_ID]);
+  const leftoverEvals = synthProspectIds.length ? await n("SELECT count(*)::int n FROM intelligence_evaluations WHERE tenant_id = $1 AND prospect_id = ANY($2::uuid[])", [ORG_ID, synthProspectIds]) : 0;
+  const afterProspects = after.prospects.n, afterEvents = after.events.n;
+  if (changed.length || leftoverProspects || leftoverEvents || leftoverEvals) await fail(`integrity mismatch (changed non-synthetic content: ${changed.join(", ") || "none"}; leftover synthetic prospects ${leftoverProspects}, events ${leftoverEvents}, evaluations ${leftoverEvals})`);
   await c.query("COMMIT");
   console.log(`removed. Remaining non-synthetic prospects: ${afterProspects}; events: ${afterEvents}. Audit traces of the removal remain by design (identity_redaction_log, lead_signal_events_purge_log).`);
 } catch (e) { await c.query("ROLLBACK").catch(() => {}); await c.end(); console.error("ABORTED, nothing changed: " + (e?.message ?? e)); process.exit(3); }

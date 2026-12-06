@@ -1,7 +1,9 @@
 # Nodwright private staging: ONE sequential owner checklist
 
 Scope: private staging only. Not a production approval. Branch `release/nodwright-staging-rc1`. Synthetic data only.
-**Nothing below has been done yet on Render or on your machine. Start at Step 0; there are no completed steps to skip.**
+**Already done (do NOT repeat): Blueprint `scout-os` automatic sync was turned OFF by me on 2026-12-06 (verified afterwards: autoSync false, status paused, no plan created, no deploy triggered, last sync unchanged; it affects only nodwright-web, nodwright-worker, nodwright-db and group nodwright-shared; the older scout-os-web and scout-os-worker are not in it).**
+**Everything else below is still to do. Start at Step 0.**
+**Release commit:** the exact commit is the one I report in my "ready" reply and gate G1 verifies it against the branch head and the commit Render deploys. A committed file cannot contain its own hash, so this file does not try to; compare `git rev-parse HEAD` on your machine with the SHA in my message.
 Rule for every step: you never paste a password, key or database URL into the chat. Values are generated or copied between your own terminal and the Render dashboard. If a step fails, paste only the last 10 lines of terminal output (they contain no secrets) or describe what you see.
 "Claude" = I do it with my authorized Render tools. "You" = needs your hands.
 
@@ -11,7 +13,10 @@ G2 **Staging gate is on**: web env has `WOS_STAGING_GATE=on` and `WOS_STAGING_GA
 G3 database access list does NOT contain `0.0.0.0/0` (your /32 may remain only until Step 9).
 G4 `nodwright-worker` is suspended.
 G5 web env names present: DATABASE_URL, WOS_MOCK_MODE, WOS_REQUIRE_EMAIL_VERIFICATION, APP_ORIGIN, WOS_STAGING_GATE, WOS_STAGING_GATE_USER, WOS_STAGING_GATE_PASSWORD. Absent: DATABASE_URL_OWNER, DATABASE_URL_ADMIN, ANTHROPIC_API_KEY, STRIPE_*, GOOGLE_*, SMTP_URL.
-G6 Blueprint last sync unchanged and no push to `main` (see "Blueprint auto-sync").
+G6 Blueprint still paused (autoSync false), last sync unchanged, and no push to `main`.
+G7 worker boundary: `nodwright-worker` env names include WOS_STAGING_WORKER, WOS_MOCK_MODE, SIGNAL_WORKER_DATABASE_URL, WOS_SIGNAL_WORKER, WOS_INTELLIGENCE_WORKER and NONE of: DATABASE_URL_OWNER, DATABASE_URL_ADMIN, SIGNAL_INGEST_DATABASE_URL, SIGNAL_RECONCILER_DATABASE_URL, ANTHROPIC_API_KEY, SMTP_URL, POSTMARK_SERVER_TOKEN, TWILIO_*, GOOGLE_CLIENT_*, STRIPE_*. The worker refuses to start otherwise (exit 78) and, even when it starts, runs only the signal and evaluation loops (see `worker-capability-inventory.md`).
+G8 readiness: `scripts/staging-readiness.ts` reports READY for the app and worker logins (Step 5b). Public `/api/healthz` alone is never accepted as proof the intelligence engine works.
+G9 `WOS_ALLOW_PUBLIC_RELAXED_MODE` is absent from every staging service.
 
 ## Why a password gate and not an IP allow-list
 Render's Inbound IP Restrictions for web services need a Scale or Enterprise workspace (per Render docs; the plan is not visible to my tools). Databases support IP rules on every plan, so those are used. For the website, a built-in staging gate (HTTP Basic password) covers every page, API and static file, fails closed, and costs nothing. If your workspace turns out to be Scale/Enterprise, you may additionally add IP rules under nodwright-web -> Settings -> Networking -> Inbound IP Rules; the gate stays on either way.
@@ -34,7 +39,7 @@ Expected: `0`. The init script also refuses a non-empty database (tested), so a 
 
 ## Step 4. Initialize (you; passwords are generated locally and never printed)
     ADMIN_URL='<External Database URL>' scripts/staging-db-init.sh
-Expected output, in order: `[1/5] restricted roles ...`, `[2/5] accepted migrations 0001-0029 ...`, `[3/5] PROPOSED 0049-0055 ...` listing 0049_lead_signal_events, 0050_communication_ledger, 0051_signal_ingestion_foundation, 0052_identity_resolution, 0053_intelligence_evaluation, 0054_contact_confirmation, 0055_identity_erasure_verified_decisions, 0055_identity_erasure_verified_decisions, `[4/5] signal login roles`, `[5/5] verification` with `tables=83`, `rls_forced=75`, `app_user_can_bypass_rls=f`, then `OK. Connection strings written to ~/.nodwright-staging/render-env.txt`.
+Expected output, in order: `[1/5] restricted roles ...`, `[2/5] accepted migrations 0001-0029 ...`, `[3/5] PROPOSED 0049-0055 ...` listing 0049_lead_signal_events, 0050_communication_ledger, 0051_signal_ingestion_foundation, 0052_identity_resolution, 0053_intelligence_evaluation, 0054_contact_confirmation, 0055_identity_erasure_verified_decisions, `[4/5] signal login roles`, `[5/5] verification` with `tables=83`, `rls_forced=75`, `app_user_can_bypass_rls=f`, then `OK. Connection strings written to ~/.nodwright-staging/render-env.txt`.
 Refusals you may see (all change nothing): database not named `nodwright`; database not empty.
 Files created: `~/.nodwright-staging/secrets.env` and `render-env.txt` (mode 600). Never commit or paste them in chat.
 If the script stops part-way, send me the last 10 lines (they contain no secrets) and do not re-run: see Rollback L3.
@@ -47,6 +52,12 @@ Expected: forced 75 (of 83 tables).
     select has_table_privilege('app_user','lead_signal_events','DELETE') d, has_table_privilege('app_user','intelligence_evaluations','UPDATE') u;
 Expected: `f | f`.
 
+## Step 5b. Restricted readiness check (you; URLs stay in your terminal, nothing is pasted in chat)
+    . ~/.nodwright-staging/secrets.env
+    export APP_DATABASE_URL="postgres://app_user:${APP_PW}@<External host>/nodwright" WORKER_DATABASE_URL="postgres://nodwright_signal_worker:${WORKER_PW}@<External host>/nodwright"
+    npx tsx scripts/staging-readiness.ts
+Expected: `== app login (app_user): READY`, `== worker login (nodwright_signal_worker): READY`, every line `PASS`, last line `READY: every supplied login holds exactly its expected privileges and 0049-0055 are in place.` Failure: any `FAIL` line means stop; send me only the `FAIL` lines. Rollback: none needed (read-only).
+
 ## Step 6. Render service settings (you). Do NOT change plans, the Blueprint, or older scout-os services
 Web `nodwright-web`:
 1. Settings -> Build & Deploy -> **Branch** = `release/nodwright-staging-rc1`. (If locked: tell me. Fallback would be a new paid service: needs your separate approval.)
@@ -54,18 +65,18 @@ Web `nodwright-web`:
        umask 077; mkdir -p ~/.nodwright-staging; openssl rand -base64 24 | tr -d '/+=' > ~/.nodwright-staging/gate-password.txt; cat ~/.nodwright-staging/gate-password.txt
    Expected: one line of about 32 characters. Needs at least 16. Keep it in your password manager.
 3. nodwright-web -> Environment -> add `WOS_STAGING_GATE` = `on`, `WOS_STAGING_GATE_USER` = `owner`, `WOS_STAGING_GATE_PASSWORD` = (paste from the file, mark secret), plus `DATABASE_URL` (value from `render-env.txt`, secret), `WOS_MOCK_MODE` = `1`, `WOS_REQUIRE_EMAIL_VERIFICATION` = `0`, `APP_ORIGIN` = `https://nodwright-web.onrender.com`. Save **without** deploying. Failure: if any value is missing the site answers 503 after deploy (by design). Rollback: delete the variable. (I can set the three non-secret values for you if you say so; the secret you paste yourself.)
-Worker `nodwright-worker`: Branch = `release/nodwright-staging-rc1`; Environment -> `DATABASE_URL` (same value), `WOS_MOCK_MODE` = `1`. **Leave suspended.**
+Worker `nodwright-worker`: Branch = `release/nodwright-staging-rc1`; Environment -> `WOS_STAGING_WORKER` = `on`, `WOS_MOCK_MODE` = `1`. Do NOT set `DATABASE_URL`, owner or admin URLs. **Leave suspended.** (The worker's only database credential is `SIGNAL_WORKER_DATABASE_URL`, added at Step 8 after the web app is verified.)
 Do not add: any provider key, SMTP, Stripe, Google, owner or admin database URL.
 
 ## Step 7. Say "ready"
-I run gates G1-G6, then trigger exactly ONE web deploy, read the real build log (watching for the 512 MB out-of-memory risk at "Collecting page data"), check `/api/healthz`, and run the browser verification list on the real URL. If the build runs out of memory I stop and ask before any plan change.
+I run gates G1-G9, then trigger exactly ONE web deploy, read the real build log (watching for the 512 MB out-of-memory risk at "Collecting page data"), check `/api/healthz`, and run the browser verification list on the real URL. If the build runs out of memory I stop and ask before any plan change.
 
 ## Step 8. Synthetic demo data (after sign-up, you)
-1. Open the staging URL from an allowed IP, create your account and organization (copy the org id from the address bar: `/orgs/<ORG_ID>/...`).
+1. Open the staging URL (your browser asks for the gate user `owner` and the gate password: you type it, I never do), create your account and organization (copy the org id from the address bar: `/orgs/<ORG_ID>/...`).
 2. Run:
        SYNTHETIC_OK=yes ORG_ID=<ORG_ID> OWNER_DATABASE_URL='<owner url from secrets>' INGEST_DATABASE_URL='<ingest url>' node scripts/staging-seed-synthetic.mjs
    (the owner URL and the ingest login are in `~/.nodwright-staging/`; build them with the External host.) Expected: `seeded 4 synthetic prospects and 3 synthetic events.`
-3. Tell me. I resume the worker and add `SIGNAL_WORKER_DATABASE_URL`, `WOS_SIGNAL_WORKER=on`, `WOS_INTELLIGENCE_WORKER=on` (G1-G5 still hold; outbound stays off because no provider exists), then verify Lead Finder, ICP, scoring and evidence.
+3. Tell me. Before resuming the worker I verify gates G7 and G8. You add `SIGNAL_WORKER_DATABASE_URL` (the `nodwright_signal_worker` URL, internal host, from `render-env.txt`) to `nodwright-worker` yourself (it is a secret); I then set `WOS_SIGNAL_WORKER=on` and `WOS_INTELLIGENCE_WORKER=on`, resume the worker, read its start-up log (it must print the capability plan with task, inboxSync and routines all false) and verify Lead Finder, ICP, scoring and evidence. If the worker exits with code 78 it started nothing: send me the log lines (they name variables, never values).
 
 ## Step 9. Close database access (you)
 Databases -> nodwright-db -> Access Control: delete your /32. Only the internal URL remains.
@@ -75,16 +86,17 @@ Databases -> nodwright-db -> Access Control: delete your /32. Only the internal 
     SYNTHETIC_OK=yes ORG_ID=<ORG_ID> OWNER_DATABASE_URL='<owner url>' node scripts/staging-remove-synthetic.mjs --apply
 It matches only rows carrying the seed's markers, runs in one transaction, and rolls back if a non-synthetic prospect or event count would change. Tested locally with a non-synthetic control prospect (it survived). Audit traces (`lead_signal_events_purge_log`, `identity_redaction_log`) remain by design. Erasure of verified-match identity decisions now works (migration 0055); the script aborts and rolls back everything if any erasure step fails.
 
-## Blueprint auto-sync (the Blueprint is untouched)
-Facts read from Render: Blueprint `scout-os` has autoSync ON for branch `main`, manages nodwright-web, nodwright-worker, nodwright-db and group `nodwright-shared`; both services currently point at `main`.
-- A sync is triggered by a push to `main` (or a manual sync). I will not push to `main` and you should not merge during the staging window. All work goes to the release branch, which the Blueprint does not watch.
-- Service-level env vars override group values, so `WOS_MOCK_MODE=1` / `WOS_REQUIRE_EMAIL_VERIFICATION=0` set on the service are not changed by the group defaults. Variables marked `sync: false` (DATABASE_URL) are not overwritten.
-- NOT verifiable in advance: whether a Blueprint sync would reset a dashboard-changed branch. Gate G1/G6 re-check the branch and last-sync time before the deploy, so a reset would be caught, not assumed away.
-- Stronger guard (needs ONE explicit authorization from you; not made): turn off "Automatically sync" on Blueprint `scout-os` (Render dashboard -> Blueprints -> scout-os -> Settings, or I do it with update_blueprint autoSync=false). Affects only nodwright-web, nodwright-worker, nodwright-db and group nodwright-shared. Consequence: later render.yaml changes on `main` need a manual sync. Cost: $0. Rollback: turn it back on. Without your authorization the protection is "no pushes or merges to `main`, and gates G1/G6 re-check before deploy".
+## Blueprint auto-sync (already paused by me; nothing for you to do)
+Done 2026-12-06 with your authorization, after I confirmed the affected list: Blueprint `scout-os` now has autoSync OFF (status `paused`, no plan, no deploy, last sync unchanged). It manages only nodwright-web, nodwright-worker, nodwright-db and group `nodwright-shared`; `scout-os-web` and `scout-os-worker` are not in it and were not touched.
+- Consequence: later changes to `render.yaml` on `main` need a manual sync. Cost $0. Undo: Render dashboard -> Blueprints -> scout-os -> Settings -> turn "Automatically sync" back on.
+- I still will not push or merge to `main`. Gate G6 re-reads the Blueprint and the service branches before the deploy.
+- Service-level env vars override group values; variables marked `sync: false` (DATABASE_URL) are never overwritten.
 
 ## Rollback (all staging-only)
 L1 stop: suspend `nodwright-web` and `nodwright-worker` (I can do this). Set branches back to `main` (you).
 L2 remove only the proposed layer (rehearsed: `phase5-release-rehearsal.sh updownup`, fingerprint equal): as `wos_owner`, apply in this order `0055_identity_erasure_verified_decisions.down.sql`, `0054_contact_confirmation.down.sql`, `0053_intelligence_evaluation.down.sql`, `0052_identity_resolution.down.sql`, `0051_signal_ingestion_foundation.down.sql`, `0050_communication_ledger.down.sql`, `0049_lead_signal_events.down.sql` (all in `packages/db/proposed/`). Intelligence and identity data are discarded.
+**L2 stops being possible once an erasure of a verified identity exists.** `0055_identity_erasure_verified_decisions.down.sql` deliberately REFUSES to run while any redacted verified-match decision exists, because restoring the original rule would require un-scrubbing erased records. This includes the synthetic-data removal. In that state L2 cannot be completed; the remaining option is L3. L2 is only for a staging database where nothing has been erased yet.
+**L3 is destructive and needs your explicit typed authorization in chat: `APPROVE STAGING RESET`** (never implied by "rollback", "undo" or "ready"). I never run it on Render myself: you run it, after reading it.
 L3 reset the whole staging database (NOT rehearsed on Render; plain SQL, review first): as the admin user, `DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS pgboss CASCADE; CREATE SCHEMA public;` then drop the five login roles and the two signal roles, then delete `~/.nodwright-staging/`. Safe only because staging holds no real data.
 No production database, key or service is touched by any step.
 

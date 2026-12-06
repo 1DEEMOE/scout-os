@@ -257,4 +257,97 @@ describe("synthetic demo data: seed then remove, through the real scripts", () =
       expect(await snap()).toEqual(before2);
     });
   }, 300_000);
+
+  // ---- F01 (independent review): NULL-safe preservation, mixed data, content (not count) preservation, rollback on integrity mismatch ----
+  it("F01: lookalikes and mixed data survive with identical CONTENT: partial markers, a legitimate prospect named SYNTHETIC..., other sources and events", async () => {
+    await withP3Scratch(async (e) => {
+      const { env, snap } = await seeded(e);
+      const ing = await e.login("ingest", e.tenantA);
+      // legitimate events that carry ONE seed marker each (never all three), plus an ordinary one
+      const lookA = await event(ing, e, hex(), { ref: "SYNTHETIC-DEMO", summary: "Inbound message received" });              // marker in evidence_ref only
+      const lookB = await event(ing, e, hex(), { ref: "REAL-1", summary: "SYNTHETIC DEMO EVENT (but a real provider ref)" }); // marker in summary only
+      const plain = await event(ing, e, hex(), { ref: "REAL-2" });
+      await ing.end();
+      // legitimate prospect whose NAME starts with SYNTHETIC, in a real source, plus an extra legitimate source with a prospect
+      const real = await source(e, "Real CRM import 2");
+      const named = await prospect(e, real, "SYNTHETIC Industries Ltd");
+      const other = await prospect(e, real, "Another Real Customer");
+      const keepEvents = [lookA, lookB, plain];
+      const content = async () => (await e.owner.query(`SELECT
+        (SELECT md5(string_agg(to_jsonb(p)::text, '|' ORDER BY p.id)) FROM prospects p WHERE p.id = ANY($1::uuid[])) prospects,
+        (SELECT md5(string_agg(to_jsonb(v)::text, '|' ORDER BY v.id)) FROM lead_signal_events v WHERE v.id = ANY($2::uuid[])) events,
+        (SELECT md5(string_agg(to_jsonb(s)::text, '|' ORDER BY s.id)) FROM intelligence_sources s WHERE s.id = $3) source`, [[named, other], keepEvents, real])).rows[0];
+      const before = await content(), beforeSnap = await snap();
+      const applied = run(env, "--apply");
+      expect(applied.status, applied.stderr + applied.stdout).toBe(0);
+      expect(await content()).toEqual(before);                                    // full row content identical, not just counts
+      const after = await snap();
+      expect(after).toMatchObject({ syn_events: 1, prospects: beforeSnap.prospects - 4 });   // syn_events counts the lookalike (evidence_ref only), which correctly survives
+      expect(after.syn_prospects).toBe(1);                                         // "SYNTHETIC Industries Ltd" was NOT removed
+      for (const k of ["control_decision", "control_prospect", "icp"] as const) expect(after[k], k).toEqual(beforeSnap[k]);
+    });
+  }, 300_000);
+
+  it("F01: any integrity mismatch rolls back the WHOLE removal, including a silent change to a legitimate row", async () => {
+    await withP3Scratch(async (e) => {
+      const { env, snap, ctl } = await seeded(e);
+      const before = await snap();
+      // simulate a side effect that rewrites a legitimate prospect when a synthetic one is deleted
+      await e.owner.query("CREATE FUNCTION t_touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN UPDATE prospects SET name = 'Control Customer ' WHERE id = '" + ctl + "'; RETURN OLD; END $$");
+      await e.owner.query("CREATE TRIGGER t_touch AFTER DELETE ON prospects FOR EACH ROW WHEN (OLD.name LIKE 'SYNTHETIC%') EXECUTE FUNCTION t_touch()");
+      const r = run(env, "--apply");
+      expect(r.status).toBe(3); expect(r.stderr).toContain("integrity mismatch"); expect(r.stderr).toContain("prospects");
+      expect(await snap()).toEqual(before);                                        // events, decisions, evaluations, logs: all as before
+    });
+  }, 300_000);
+
+  it("F01: the script's own keep-predicates are NULL-safe (they treat NULL as 'not synthetic'), unlike a bare NOT (x = ...)", async () => {
+    await withP3Scratch(async (e) => {
+      const src = (await import("node:fs")).readFileSync(SCRIPT("staging-remove-synthetic.mjs"), "utf8");
+      const grab = (name: string): string => { const m = new RegExp(`const ${name} = "([^"]+)"`).exec(src); expect(m, name).toBeTruthy(); return m![1] as string; };
+      const evKeep = grab("evKeep") as string, prKeep = grab("prKeep") as string, evalKeep = grab("evalKeep") as string;
+      const ev = await e.owner.query(`SELECT t.k, ${evKeep} AS keep FROM (VALUES (1, NULL::text, NULL::text, NULL::text), (2, 'SYNTHETIC-DEMO', NULL, 'SYNTHETIC DEMO EVENT x'), (3, 'SYNTHETIC-DEMO', 'SYNTHETIC', 'SYNTHETIC DEMO EVENT x'), (4, NULL, 'SYNTHETIC', NULL), (5, NULL, 'SYNTHETIC', 'SYNTHETIC DEMO EVENT x'), (6, 'SYNTHETIC-DEMO', 'SYNTHETIC', NULL)) t(k, evidence_ref, source_ref, evidence_summary) ORDER BY t.k`);
+      expect(ev.rows.map((r) => r.keep)).toEqual([true, true, false, true, true, true]);       // only the fully-marked row is excluded; NULLs are kept
+      const naive = await e.owner.query("SELECT NOT (NULL::uuid = ANY(ARRAY[gen_random_uuid()])) AS v");
+      expect(naive.rows[0].v).toBeNull();                                          // the hazard the review described: bare NOT over NULL is NULL
+      const id = randomUUID();
+      const pr = await e.owner.query(`SELECT ${prKeep.replace("$2", "$1")} AS keep FROM (VALUES (1, NULL::uuid), (2, $2::uuid)) t(k, source_id) ORDER BY t.k`, [[id], id]);
+      expect(pr.rows.map((r) => r.keep)).toEqual([true, false]);
+      const ee = await e.owner.query(`SELECT ${evalKeep.replace("$2", "$1")} AS keep FROM (VALUES (1, NULL::uuid), (2, $2::uuid), (3, gen_random_uuid())) t(k, prospect_id) ORDER BY t.k`, [[id], id]);
+      expect(ee.rows.map((r) => r.keep)).toEqual([true, false, true]);
+    });
+  }, 300_000);
+
+  // ---- F05 (independent review): what survives complete subject erasure? Measured, not argued. ----
+  it("F05: after removal, NO table anywhere in the schema still holds an erased prospect's id, name or contact-key hash, except the documented retention list", async () => {
+    await withP3Scratch(async (e) => {
+      const { env } = await seeded(e);
+      const prospects = (await e.owner.query("SELECT id, name FROM prospects WHERE name LIKE 'SYNTHETIC %' AND name <> 'SYNTHETIC Industries Ltd'")).rows as { id: string; name: string }[];
+      expect(prospects.length).toBe(4);
+      const hmacs = (await e.owner.query("SELECT DISTINCT key_hmac FROM identity_contact_keys WHERE prospect_id = ANY($1::uuid[])", [prospects.map((p) => p.id)])).rows.map((r) => r.key_hmac as string);
+      const eventHmacs = (await e.owner.query("SELECT DISTINCT contact_key_hmac h FROM lead_signal_events WHERE evidence_ref = 'SYNTHETIC-DEMO' AND contact_key_hmac IS NOT NULL")).rows.map((r) => r.h as string);
+      const needles = [...prospects.map((p) => ["prospect id", p.id] as const), ...prospects.map((p) => ["prospect name", p.name] as const), ...[...new Set([...hmacs, ...eventHmacs])].map((h) => ["contact-key hash", h] as const)];
+      expect(needles.length).toBeGreaterThanOrEqual(9);
+      const scan = async () => {
+        const tables = (await e.owner.query("SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','p') ORDER BY 1")).rows.map((r) => r.relname as string);
+        const hits: Record<string, string[]> = {};
+        for (const t of tables) for (const [kind, v] of needles) {
+          const n = (await e.owner.query(`SELECT count(*)::int n FROM "${t}" x WHERE x::text LIKE '%' || $1 || '%'`, [v])).rows[0].n as number;
+          if (n) (hits[t] ??= []).push(`${kind}:${n}`);
+        }
+        return hits;
+      };
+      const present = await scan();
+      expect(Object.keys(present).length).toBeGreaterThan(3);                       // sanity: the scanner does see the data before removal
+      const applied = run(env, "--apply");
+      expect(applied.status, applied.stderr + applied.stdout).toBe(0);
+      const residual = await scan();
+      // The ONLY places allowed to keep anything: none for ids and names. Contact-key hashes may remain solely in the suppression/consent ledger
+      // (communication_ledger, retained deliberately so opt-outs survive erasure); this fixture records none, so the measured residual is empty.
+      const allowed = new Set(["communication_ledger"]);
+      const unexpected = Object.entries(residual).filter(([t]) => !allowed.has(t));
+      expect(unexpected, JSON.stringify(unexpected)).toEqual([]);
+      for (const [t, h] of Object.entries(residual)) for (const x of h) expect(x.startsWith("contact-key hash"), `${t}: ${x}`).toBe(true);
+    });
+  }, 300_000);
 });
