@@ -225,4 +225,20 @@ describe("0053 evaluation ledger, queue and fenced commit (restricted logins, di
       await Promise.all([w1.end(), w2.end(), w3.end()]);
     });
   });
+
+  it("defense in depth: with a mistaken UPDATE grant and the marker on, an ordinary role still cannot redact; every new SECURITY DEFINER function has a pinned path, non-superuser owner and no PUBLIC execute", async () => {
+    await withP3Scratch(async (e) => {
+      const { p1 } = await setup(e);
+      const w = await e.login("worker"); await request(e, p1); const [c] = await claim(w); await commit(w, e, p1, c!.lease_token); await w.end();
+      await e.owner.query("GRANT UPDATE ON intelligence_evaluations TO app_user");
+      const app = await e.login("app", e.tenantA); await app.query("SET wos.intelligence_redaction = 'on'");
+      await expectPg(app, "UPDATE intelligence_evaluations SET redacted_at = now(), prospect_id = NULL, input_snapshot = '{}', explanation = '{}', included_evidence = '[]', excluded_evidence = '[]'", [], /append-only/);
+      await app.end();
+      expect((await e.owner.query("SELECT redacted_at FROM intelligence_evaluations")).rows[0].redacted_at).toBeNull();
+      const fns = (await e.owner.query(`SELECT p.proname, p.proconfig, r.rolsuper, has_function_privilege('public', p.oid, 'EXECUTE') AS pub FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
+        WHERE p.prosecdef AND p.proname LIKE 'intelligence\\_%' OR p.proname = 'identity_decisions_request_eval'`)).rows;
+      expect(fns.length).toBeGreaterThanOrEqual(7);
+      for (const f of fns) { expect(JSON.stringify(f.proconfig), f.proname).toMatch(/search_path=pg_catalog, public/); expect(f.rolsuper, f.proname).toBe(false); expect(f.pub, f.proname).toBe(false); }
+    });
+  });
 });
