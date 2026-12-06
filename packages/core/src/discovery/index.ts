@@ -12,3 +12,4 @@ export { buildSamRequest, redactKey, parseSamResponse, noticeKind, evaluateNotic
 export { persistScan, strategyHash, loadDismissed, recordOutcome, ScanInProgressError, type SqlDb, type PersistInput, type PersistOutcome, type OwnerAction } from "./persist";
 export { loadRadar, shapeItem, describeScan, type RadarState, type RadarItem, type RadarEmptyState, type RadarScanLine, type RadarCoverage } from "./radar";
 export { getRadar, radarAct, MONTHLY_RESEARCH_LIMIT, RESEARCH_BUDGET_USD, RESEARCH_VERSION, type RadarActionName } from "./radar-service";
+export { researchBusiness, runResearchTask, guardedFetch, checkUrlShape, isPublicIp, parseRobots, extractPage, extractFacts, quoteInPages, DEFAULT_LIMITS, RESEARCH_UA, type ResearchResult, type Deps as ResearchDeps, type Limits as ResearchLimits } from "./research";
