@@ -5,6 +5,7 @@ import {
   revokeCommunicationConsent, sendCustomerMail, sendSmsGuarded, setMailSenderForTests, setSmsPortForTests, type SmsPort,
 } from "../src/index";
 import { resetDb, seedUser } from "../../db/test/helpers";
+import { TestClock, HOUR } from "./support/test-clock";
 
 /** Purpose-specific commercial authorization (conservative development policy; not legal certification). */
 const LINE = "+15559876543", PHONE = "+13125550100", MAIL = "ada@example.com", UNSUB = { "List-Unsubscribe": "<https://x.test/u>" };
@@ -70,12 +71,12 @@ describe("commercial email authorization", () => {
     await expect(text("marketing", "+13125550188")).rejects.toThrow();            // an email consent never becomes an SMS consent
   });
   it("expired and revoked consent stop authorizing", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-06-01T16:00:00Z"));
-    await consent("marketing", { expiresAt: new Date("2027-06-01T18:00:00Z") });
+    const clock = new TestClock().install();
+    await consent("marketing", { expiresAt: clock.at(2 * HOUR) });
     await mail("marketing");
-    vi.setSystemTime(new Date("2027-06-01T19:00:00Z"));
+    clock.set(3 * HOUR);
     await expect(mail("marketing")).rejects.toMatchObject({ reason: "no_consent" });          // expired
-    vi.setSystemTime(new Date("2027-06-01T16:30:00Z"));
+    clock.set(0.5 * HOUR);
     await consent("marketing"); await mail("marketing");
     await revokeCommunicationConsent({ actorUserId: "o1", orgId: org, channel: "email", contact: MAIL, purpose: "marketing" });
     await expect(mail("marketing")).rejects.toMatchObject({ reason: "no_consent" });          // revoked

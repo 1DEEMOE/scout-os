@@ -9,6 +9,7 @@ import { __forgetLocalHoldsForTests, engageDispatchHold } from "../../../package
 import { markPendingStop } from "../../../packages/core/src/compliance/suppression-gate";
 import { adminQuery, resetDb, seedUser } from "../../../packages/db/test/helpers";
 import { POST as smsPost } from "../src/app/api/front-desk/[token]/sms/route";
+import { TestClock } from "../../../packages/core/test/support/test-clock";
 
 /**
  * Database-outage protection for opt-outs. Real PostgreSQL, real route handler, injected faults (triggers; and a real server stop for
@@ -37,7 +38,7 @@ const ATTEST = { reconciledBy: "ops@example.test", providerLogReviewedThrough: n
 beforeEach(async () => {
   __forgetLocalHoldsForTests();
   await resetDb(); await heal().catch(() => undefined);
-  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-06-01T16:00:00.000Z"));
+  new TestClock().install();
   sent = []; setSmsPortForTests(livePort); process.env.TWILIO_AUTH_TOKEN = AUTH;
   await seedUser("owner", "owner@example.test");
   orgId = (await createOrg({ actorUserId: "owner", name: "Northside Nails" })).orgId;
@@ -95,7 +96,7 @@ describe("outage scenarios", () => {
     await breakPrimary(); await breakMarker();
     await smsPost(req(stop("SM4")), ctx());
     await heal();
-    const lead = await ingestLead({ actorUserId: "owner", orgId, source: "sms", externalKey: "qq1", name: "Sam", phone: OTHER, purpose: "first_response", inboundInitiated: true, smsFrom: LINE, businessName: "Northside Nails", now: new Date("2027-06-01T16:00:00.000Z") });
+    const lead = await ingestLead({ actorUserId: "owner", orgId, source: "sms", externalKey: "qq1", name: "Sam", phone: OTHER, purpose: "first_response", inboundInitiated: true, smsFrom: LINE, businessName: "Northside Nails", now: new Date() });
     expect(lead.outcome).toBe("blocked");
     expect(sent).toHaveLength(0);
     expect((await withTenant(orgId, (t) => findLeadByExternalKey(t, "qq1")))?.outcome).toBe("blocked");

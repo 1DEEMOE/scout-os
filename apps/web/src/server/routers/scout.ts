@@ -1,11 +1,13 @@
 import { z } from "zod";
 import {
   addSuppression,
+  decideIdentityCase,
   disqualifyOpportunity,
   getBusinessProfile,
   getOpportunity,
   importProspects,
   listContactRules,
+  listIdentityReviewCases,
   listOpportunities,
   listSignals,
   listSources,
@@ -29,6 +31,8 @@ const text = (max: number) => z.string().max(max);
 const MAX_CSV = 2_000_000;
 
 export const scoutRouter = router({
+  identityCases: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listIdentityReviewCases({ actorUserId: ctx.userId, ...input })),
+  decideIdentity: protectedProcedure.input(z.object({ orgId, caseId: id, decision: text(20), prospectId: id.optional(), reason: text(500) })).mutation(({ ctx, input }) => decideIdentityCase({ actorUserId: ctx.userId, orgId: input.orgId, input: { caseId: input.caseId, decision: input.decision, prospectId: input.prospectId ?? null, reason: input.reason } })),
   profile: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getBusinessProfile({ actorUserId: ctx.userId, ...input })),
   saveProfile: protectedProcedure.input(z.object({ orgId, profile: z.unknown() })).mutation(({ ctx, input }) => saveBusinessProfile({ actorUserId: ctx.userId, ...input })),
   reviewProfile: protectedProcedure.input(z.object({ orgId })).mutation(({ ctx, input }) => reviewBusinessProfile({ actorUserId: ctx.userId, ...input })),

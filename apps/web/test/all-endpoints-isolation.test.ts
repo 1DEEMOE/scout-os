@@ -45,6 +45,7 @@ const input = () => ({
   paused: true,
   spec: { kind: "sales", displayName: "x", instructions: "x", tools: [] },
   opportunityId: NIL,
+  caseId: NIL,
   csv: "name\nprobe",
   reportDay: "2026-11-01",
   usageRights: "probe probe probe",

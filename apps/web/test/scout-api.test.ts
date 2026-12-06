@@ -16,7 +16,7 @@ const ALWAYS_ALLOWED = new Set(["scout.suppress", "scout.contactRules"]);
 let orgId: string;
 
 const input = () => ({
-  orgId, opportunityId: NIL, csv: "name,county,state\nA,Dallas,TX\n", reportDay: "2026-11-01", label: "probe", usageRights: "Our own customer records.",
+  orgId, opportunityId: NIL, caseId: NIL, decision: "leave_unresolved", csv: "name,county,state\nA,Dallas,TX\n", reportDay: "2026-11-01", label: "probe", usageRights: "Our own customer records.",
   attest: true, evidence: "probe evidence", reason: "opt_out", basis: "existing_customer", answers: {}, email: "probe@example.test",
   profile: { vertical: "roofing", services: [], serviceArea: { states: ["TX"], counties: [], center: null } },
 });
@@ -44,7 +44,7 @@ const scoutProcedures = Object.keys(appRouter._def.procedures).filter((p) => p.s
 
 describe("Scout API on a plan without Scout", () => {
   it("covers every Scout procedure", () => {
-    expect(scoutProcedures.length).toBe(19);
+    expect(scoutProcedures.length).toBe(21);
   });
 
   it.each(scoutProcedures.filter((p) => !ALWAYS_ALLOWED.has(p)))("%s is refused with PAYMENT_REQUIRED", async (path) => {

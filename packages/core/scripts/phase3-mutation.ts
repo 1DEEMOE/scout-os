@@ -47,7 +47,7 @@ export const MUTATIONS: Mutation[] = [
   M("R7", "hold release: attested (caller note) release still allowed in production mode", "packages/core/src/compliance/dispatch-hold.ts", ['via === "attested" && process.env.WOS_REQUIRE_VERIFIED_HOLD_RELEASE === "on"', "false"]),
   M("R8", "reconciliation: unresolved uncertain deliveries recorded as accepted", `${GW}/reconciliation.ts`, ['if (r.state === "accepted" && r.providerRef) {', 'if (r.state !== "not_accepted") {']),
   // ---- processing / route / runtime ----
-  M("W1", "processing: unstable failure codes stored verbatim", `${GW}/processing.ts`, ['if (outcome.kind !== "completed" && !CODE.test(outcome.code))', "if (false as boolean)"]),
+  M("W1", "processing: unstable failure codes stored verbatim", `${GW}/processing.ts`, ['if ((outcome.kind === "retry" || outcome.kind === "parked") && !CODE.test(outcome.code))', "if (false as boolean)"]),
   M("W2", "processing: a lost lease is counted as success", `${GW}/processing.ts`, ["catch { out.leaseLost++; }", "catch { out.completed++; }"]),
   M("W3", "processing: handler exceptions parked instead of retried", `${GW}/processing.ts`, ['outcome = { kind: "retry", code: "handler_error", delaySeconds: 60 };', 'outcome = { kind: "parked", code: "handler_error" };']),
   M("X1", "route: failed durable acceptance still acknowledged", "apps/web/src/app/api/front-desk/[token]/sms/route.ts", ["    if (!decision.ack) {", "    if (false as boolean) {"]),

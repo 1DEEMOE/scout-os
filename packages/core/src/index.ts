@@ -266,3 +266,7 @@ export { buildFormSignalRow, recordFormSignalTx, loadContactKeyring, type FormSi
 export { processSignalsOnce, type Handler as SignalHandler, type Outcome as SignalOutcome, type PassResult as SignalPassResult } from "./signals/gateway/processing";
 export { reconcileInboundSms, resolveUncertainDeliveries, releaseDispatchHoldVerified, type ProviderListingPort, type SuppressionPort, type ReconcileDeps, type ReconcileResult, type InboundItem } from "./signals/gateway/reconciliation";
 export { signalOpsSnapshot, type SignalOpsSnapshot, type Querier as SignalQuerier } from "./signals/gateway/ops";
+export { resolveIdentity, mayAssociate, RULE_VERSION as IDENTITY_RULE_VERSION, VERIFIED_BASES, type CandidateRel, type EventFacts, type Resolution as IdentityResolution, type IdentityOutcome, type ConflictReason as IdentityConflictReason, type Suppression as IdentitySuppression } from "./identity/resolver";
+export { associateOpportunity, type OpportunityFacts, type OpportunityAssociation, type OpportunityDisposition } from "./identity/opportunity";
+export { createIdentityHandler, COMMITTED as IDENTITY_COMMITTED, type IdentityWorkerDeps } from "./identity/worker";
+export { listIdentityReviewCases, decideIdentityCase, type ReviewCase, type ReviewCandidate, type ReviewList } from "./identity/review-service";

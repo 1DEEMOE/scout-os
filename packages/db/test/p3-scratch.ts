@@ -22,7 +22,7 @@ export async function expectPg(c: pg.Client, sqlText: string, params: unknown[],
 }
 export async function applyFile(c: pg.Client, file: string): Promise<string | undefined> {
   await c.query("BEGIN");
-  try { for (const s of statements(file)) await c.query(s); await c.query("COMMIT"); return undefined; } catch (e) { await c.query("ROLLBACK"); return (e as Error).message; }
+  let cur = ""; try { for (const s of statements(file)) { cur = s; await c.query(s); } await c.query("COMMIT"); return undefined; } catch (e) { await c.query("ROLLBACK"); return `${(e as Error).message} [in: ${cur.slice(0, 160).replace(/\s+/g, " ")}]`; }
 }
 
 export interface P3Env {
