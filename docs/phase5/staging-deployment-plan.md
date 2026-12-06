@@ -23,6 +23,8 @@ Fresh build (83 tables) then queries: every new table has FORCE RLS except `lead
 ## 4. PostgreSQL 17 test failures [U]
 Only the 2 `backup-script` tests fail on PG17, because no PG17 `pg_dump` exists on this host (Ubuntu 24.04 ships 16; `postgresql-client-17` is not in its repo). Trusted routes need a download, so they need your approval (A6): the official PGDG apt repository with the signing-key fingerprint checked against postgresql.org's published value, or the official `postgres:17` image pulled by digest. Until then the failures stay open.
 
+Result of A6 attempt: the sandbox egress proxy refused `www.postgresql.org` (HTTP 403 on CONNECT), so the PGDG key and repo are unreachable from here; I did not try other routes. The PG17 backup check must be run by you (steps in `trusted-backup-restore.md`) or from an environment with that access. [U]
+
 ## 5. Staging design (isolated, no new paid resources)
 Reuse the existing, still-unused `nodwright-web`, `nodwright-worker`, `nodwright-db` (already created, same plans). Leave `scout-os-*` untouched. Staging posture:
 - `WOS_MOCK_MODE=1` (no live providers), `WOS_REQUIRE_EMAIL_VERIFICATION=0`, no SMTP/Stripe/Google/Anthropic keys.
