@@ -24,6 +24,7 @@ const input = () => ({
   entityId: NIL,
   eventId: NIL,
   windowDays: 90,
+  patch: {},
   action: "research",
   strategy: {},
   businessName: "probe",

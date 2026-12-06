@@ -11,7 +11,8 @@ export { proposeStrategy, summarizeStrategy, validateAiProposal, reviewStrategy,
 export { buildSamRequest, redactKey, parseSamResponse, noticeKind, evaluateNotice, reconcileNotices, fetchAllNotices, contentHash, parseDeadline, DEFAULT_PTYPES, SAM_HOST, type SamNotice, type SamProfile, type SamOpportunity, type SamQuery, type NoticeEvent, type HttpFn, type FetchOutcome, type FetchPlan, type Verdict } from "./sam-gov";
 export { persistScan, strategyHash, loadDismissed, recordOutcome, ScanInProgressError, type SqlDb, type PersistInput, type PersistOutcome, type OwnerAction } from "./persist";
 export { loadRadar, shapeItem, describeScan, type RadarState, type RadarItem, type RadarEmptyState, type RadarScanLine, type RadarCoverage } from "./radar";
-export { getRadar, radarAct, RESEARCH_BUDGET_USD, type RadarActionName } from "./radar-service";
+export { getRadar, radarAct, type RadarActionName } from "./radar-service";
+export { enqueueResearch, RESEARCH_BUDGET_USD, type EnqueueResult } from "./research-enqueue";
 export { researchVersionFor, RESEARCH_STALE_DAYS, type ResearchView, type ResearchState } from "./radar";
 export { researchBusiness, runResearchTask, claimResearchTask, cancelResearchTask, isPermanentFailure, MAX_ATTEMPTS, type Claim, type RunOutcome, guardedFetch, checkUrlShape, isPublicIp, parseRobots, extractPage, extractFacts, quoteInPages, DEFAULT_LIMITS, RESEARCH_UA, type ResearchResult, type Deps as ResearchDeps, type Limits as ResearchLimits } from "./research";
 export { createProductionDeps, FETCH_TIMEOUT_MS, MIN_HOST_INTERVAL_MS, type FetcherOptions } from "./research-fetch";
@@ -25,3 +26,5 @@ export { getBudget, updateBudget, grantBudgetOverride } from "./budget-service";
 
 export { attribute, rate, loadRevenueReport, outcomeProblem, effective, money, loadEvents, loadPolicy, DEFAULT_POLICY, OWNER_KINDS, ATTRIBUTION_WINDOW_DAYS, MIN_SAMPLE, type RevenueReport, type Group, type Rate } from "./outcomes";
 export { getRevenueReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy, listOutcomeEntries, type OutcomeEntry } from "./outcome-service";
+export { nextRun, loadSchedule, saveSchedule, pauseSchedule, resumeSchedule, runDueSchedule, detectScanChanges, detectEvidenceChanges, buildDailySummary, healthOf, HOSTED_ACTIVATION, DETECTABLE_CHANGES, UNAVAILABLE_CHANGES, LEASE_MINUTES, MAX_ATTEMPTS_PER_SLOT, AUTO_PAUSE_AFTER, type Schedule, type SchedulePatch, type ScanSource, type ScheduleRunOutcome, type DailySummary, type Frequency, type Health } from "./continuous";
+export { getContinuous, updateContinuous, setContinuousPaused, getDailySummary, type ContinuousView } from "./continuous-service";
