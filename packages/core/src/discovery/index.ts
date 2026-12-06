@@ -24,4 +24,4 @@ export { loadBudget, reserveBudget, DENIAL_TEXT, type BudgetView, type BudgetLim
 export { getBudget, updateBudget, grantBudgetOverride } from "./budget-service";
 
 export { attribute, rate, loadRevenueReport, outcomeProblem, effective, money, loadEvents, loadPolicy, DEFAULT_POLICY, OWNER_KINDS, ATTRIBUTION_WINDOW_DAYS, MIN_SAMPLE, type RevenueReport, type Group, type Rate } from "./outcomes";
-export { getRevenueReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy } from "./outcome-service";
+export { getRevenueReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy, listOutcomeEntries, type OutcomeEntry } from "./outcome-service";

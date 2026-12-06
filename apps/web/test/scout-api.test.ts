@@ -45,7 +45,7 @@ const scoutProcedures = Object.keys(appRouter._def.procedures).filter((p) => p.s
 
 describe("Scout API on a plan without Scout", () => {
   it("covers every Scout procedure", () => {
-    expect(scoutProcedures.length).toBe(32);
+    expect(scoutProcedures.length).toBe(34);
   });
 
   it.each(scoutProcedures.filter((p) => !ALWAYS_ALLOWED.has(p)))("%s is refused with PAYMENT_REQUIRED", async (path) => {

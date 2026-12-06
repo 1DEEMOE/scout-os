@@ -13,6 +13,8 @@ const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.js
 process.env.DATABASE_URL_OWNER = process.env.E2E_OWNER_DATABASE_URL ?? process.env.DATABASE_URL_OWNER ?? "postgres://wos_owner:owner_dev_pw@localhost:5432/wos_e2e";
 if (!/\/wos_e2e(\?|$)/.test(process.env.DATABASE_URL_OWNER)) throw new Error("refusing to apply a proposed migration anywhere but the disposable e2e database");
 const have = (await ownerQuery<{ ok: boolean }>("SELECT to_regclass('public.discovery_scans') IS NOT NULL AS ok"))[0]!.ok;
+const current = (await ownerQuery<{ ok: boolean }>("SELECT to_regclass('public.discovery_attribution_policies') IS NOT NULL AS ok"))[0]!.ok;
+if (have && !current) throw new Error("the disposable e2e database has an older 0056. Reset it: sudo -u postgres psql -d wos_e2e -f e2e/reset-discovery.sql");
 if (!have) for (const s of statements("0056_discovery_persistence.sql")) await ownerQuery(s);
 const haveBudget = (await ownerQuery<{ ok: boolean }>("SELECT to_regclass('public.discovery_budgets') IS NOT NULL AS ok"))[0]!.ok;
 if (!haveBudget) for (const s of statements("0057_discovery_budget.sql")) await ownerQuery(s);

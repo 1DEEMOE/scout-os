@@ -1,9 +1,10 @@
-import { getRadar, planSummary, type RadarItem, type RadarState } from "@wos/core";
+import { getRadar, listOutcomeEntries, planSummary, type RadarItem, type RadarState } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
 import { Badge, Card, Empty, PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { ImportPanel } from "./import-panel";
+import { OutcomePanel } from "./outcome-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function RadarPage({ params }: { params: Promise<{ orgId: s
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
   const radar: RadarState = await getRadar({ actorUserId: userId, orgId });
   const canAct = org.role !== "viewer";
+  const entries = canAct ? await listOutcomeEntries({ actorUserId: userId, orgId }) : [];
   const items = radar.items.filter((i) => i.ownerState !== "dismissed");
   return (
     <div>
@@ -57,7 +59,7 @@ export default async function RadarPage({ params }: { params: Promise<{ orgId: s
             {radar.counts.byCategory.map((c) => <Badge key={c.label}>{c.label}: {c.count}</Badge>)}
           </section>
           <ul className="grid gap-4" aria-label="Businesses found">
-            {items.map((i) => <Item key={i.id} item={i} orgId={orgId} canAct={canAct} />)}
+            {items.map((i) => <Item key={i.id} item={i} orgId={orgId} canAct={canAct} entries={entries.filter((e) => e.entityId === i.id)} />)}
           </ul>
         </>
       )}
@@ -110,7 +112,7 @@ function ResearchFindings({ r }: { r: RadarItem["research"] }) {
   );
 }
 
-function Item({ item: i, orgId, canAct }: { item: RadarItem; orgId: string; canAct: boolean }) {
+function Item({ item: i, orgId, canAct, entries }: { item: RadarItem; orgId: string; canAct: boolean; entries: Awaited<ReturnType<typeof listOutcomeEntries>> }) {
   return (
     <li className="rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-raised)] sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -149,6 +151,7 @@ function Item({ item: i, orgId, canAct }: { item: RadarItem; orgId: string; canA
           ))}
         </div>
       )}
+      {canAct && <OutcomePanel orgId={orgId} entityId={i.id} name={i.name} entries={entries} />}
     </li>
   );
 }

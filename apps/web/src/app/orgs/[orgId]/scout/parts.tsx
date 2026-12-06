@@ -125,10 +125,11 @@ export function UpgradeNotice({ orgId, planLabel }: { orgId: string; planLabel: 
   );
 }
 
-export function ScoutTabs({ orgId, active, role }: { orgId: string; active: "feed" | "radar" | "signals" | "setup" | "contacts" | "territory" | "onboarding" | "identity" | "intelligence"; role: string }) {
+export function ScoutTabs({ orgId, active, role }: { orgId: string; active: "feed" | "radar" | "results" | "signals" | "setup" | "contacts" | "territory" | "onboarding" | "identity" | "intelligence"; role: string }) {
   // Contact rules are staff-only (viewers get a 404), so viewers don't get the tab.
   const items: [typeof active, string, string][] = [
     ["radar", "Radar", "/radar"],
+    ["results", "Results", "/results"],
     ["feed", "Opportunities", ""],
     ["territory", "Territory", "/territory"],
     ["signals", "Storm reports", "/signals"],
