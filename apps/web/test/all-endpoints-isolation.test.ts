@@ -22,6 +22,7 @@ const input = () => ({
   taskId: NIL,
   prospectId: NIL,
   entityId: NIL,
+  kind: "customer_acquired",
   action: "research",
   strategy: {},
   businessName: "probe",
