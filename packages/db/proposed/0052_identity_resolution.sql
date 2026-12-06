@@ -114,7 +114,10 @@ BEGIN
     RETURN OLD;
   END IF;
   -- The ONLY permitted change is audited redaction of subject references, performed by identity_redact_subject (transaction-local marker).
+  -- The marker is a transaction-local flag set by identity_redact_subject; a session setting must never authorize on its own, so the change
+  -- must also run as the OWNER of that function (a SECURITY DEFINER body executes as its owner; no restricted login ever does).
   IF current_setting('wos.identity_redaction', true) = 'on'
+     AND current_user = (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid = to_regprocedure('public.identity_redact_subject(uuid,uuid,text)'))
      AND NEW.redacted_at IS NOT NULL AND OLD.redacted_at IS NULL AND NEW.selected_prospect_id IS NULL AND NEW.selected_key_id IS NULL
      AND NEW.candidate_refs = '[]'::jsonb AND NEW.ownership_context = '[]'::jsonb AND NEW.opportunity_ref IS NULL
      AND (to_jsonb(NEW) - 'selected_prospect_id' - 'selected_key_id' - 'candidate_refs' - 'ownership_context' - 'opportunity_ref' - 'redacted_at' - 'reason'

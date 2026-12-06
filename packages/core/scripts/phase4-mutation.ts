@@ -74,9 +74,13 @@ export const MUTATIONS: Mutation[] = [
   M("V4", "review service: a contact-confirmed web form shown as provider-verified", REV, ['&& row.source_system !== "web_form"', ""]),
   M("V5", "review service: not-installed schema attempts the decision anyway", REV, ['if (!(await installed(tx))) throw new AppError("CONFLICT"', 'if (false as boolean) throw new AppError("CONFLICT"']),
   { ...M("V6", "review service: decision API open to non-managers", REV, ['MANAGERS, "identity.review.decide"', 'STAFF, "identity.review.decide"']), equivalent: "defense in depth: identity_review_decide re-checks owner/admin membership in the database and refuses a member (tested through applyDecision as u_member); the service-level role gate adds the denied-action audit entry and a uniform NOT_FOUND for non-members" },
+  // ---- Phase 5 §4 closure ----
+  M("S25", "SQL: redaction marker alone (session setting) authorizes a ledger change", SQL, ["     AND current_user = (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid = to_regprocedure('public.identity_redact_subject(uuid,uuid,text)'))\n", ""]),
+  M("V7", "review service: Scout entitlement check removed from the decision path", REV, ['    await requireFeature(tx, i.orgId, "scout", { type: "user", id: i.actorUserId }, "identity.review.decide");\n', ""]),
+  M("V8", "review service: Scout entitlement check removed from the case list", REV, ['    await requireFeature(tx, i.orgId, "scout", { type: "user", id: i.actorUserId }, "identity.review.list");   // same plan gate as every other Scout surface\n', ""]),
 ];
 
-const TESTS = ["packages/db/test/p4-", "packages/core/test/identity-resolver"];
+const TESTS = ["packages/db/test/p4-", "packages/db/test/p5-security", "packages/core/test/identity-resolver", "apps/web/test/scout-api"];
 function run(): { failed: boolean; tail: string } {
   try {
     execFileSync("npx", ["vitest", "run", ...TESTS, "--no-file-parallelism"], { cwd: ROOT, stdio: "pipe", timeout: 600_000 });
