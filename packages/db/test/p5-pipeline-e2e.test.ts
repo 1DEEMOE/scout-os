@@ -1,5 +1,4 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { createIdentityHandler, processSignalsOnce, runEvaluationPass, currentRecommendation, requestFromJson } from "../../core/src/index";
 import { createEvalStore, createIdentityStore, createWorkerStore } from "../src/index";
@@ -42,7 +41,7 @@ async function fixture(e: P3Env) {
 async function pipeline(e: P3Env) {
   const ws = createWorkerStore(workerUrl(e))!, is = createIdentityStore(workerUrl(e))!, es = createEvalStore(workerUrl(e))!;
   const id = await processSignalsOnce(ws, createIdentityHandler({ store: is, observeSuppression: async () => "none" }), { workerId: "id-1", limit: 50 });
-  let ev = await runEvaluationPass({ store: es, workerId: "ev-1", now: NOW, limit: 50 });
+  const ev = await runEvaluationPass({ store: es, workerId: "ev-1", now: NOW, limit: 50 });
   await ws.close(); await is.close(); await es.close();
   return { id, ev };
 }

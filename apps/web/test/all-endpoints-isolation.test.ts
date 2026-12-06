@@ -20,6 +20,7 @@ let orgA: string;
 const input = () => ({
   orgId: orgA,
   taskId: NIL,
+  prospectId: NIL,
   invitationId: NIL,
   connectionId: NIL,
   userId: "mallory",

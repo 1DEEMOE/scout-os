@@ -15,7 +15,7 @@ export default async function LeadIntelligenceDetail({ params }: { params: Promi
   if (!ID.test(prospectId)) notFound();
   const { userId, org } = await orgContext(orgId);
   if (org.role === "viewer") notFound();
-  let d: Awaited<ReturnType<typeof evaluationDetail>> | null = null;
+  let d: Awaited<ReturnType<typeof evaluationDetail>>;
   try { d = await evaluationDetail({ actorUserId: userId, orgId, prospectId }); } catch { return <div><PageTitle>Lead intelligence</PageTitle><ScoutTabs orgId={orgId} active="intelligence" role={org.role} /><Empty>We couldn&apos;t load this lead just now. Nothing was changed.</Empty></div>; }
   if (!d.ready) return <div><PageTitle>Lead intelligence</PageTitle><ScoutTabs orgId={orgId} active="intelligence" role={org.role} /><Empty>Lead intelligence is not turned on for this workspace yet.</Empty></div>;
   if (!d.found) notFound();
