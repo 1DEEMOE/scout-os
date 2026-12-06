@@ -34,4 +34,27 @@ The API returns only the latest version, so amendments are detected by storing a
 - Per-tenant request and cost budgets; one scheduled refresh per profile per day; incremental by `postedFrom`.
 - Contacts in `pointOfContact` are government officials listed for the notice; they are not consent to marketing and are not used for outreach in this wave.
 
+## Reconciliation, 2026-12-06 (docs re-read; supersedes earlier wording)
+My earlier report said "the API key never appears in URLs". That was wrong as a statement about the request itself: the official contract puts the key in the **`api_key` query parameter** and documents **no header option**, so the request URL handed to the HTTP layer necessarily contains it. What the code actually guarantees (tested): the key is never returned in a result, problem list, error, or redacted URL; `redactKey` scrubs `api_key=` strings and bare key text; the connector refuses to run without a usable key. What the code cannot guarantee: the app's HTTP layer, proxies and platform logs must not log request URLs. That is a deployment requirement, listed under owner decisions.
+
+| Contract point | What the docs say | What the code does | Status |
+|---|---|---|---|
+| Auth | `api_key` query param, required; no header documented | query param only; no header auth invented | [V-doc] |
+| Path | `https://api.sam.gov/opportunities/v2/search`; examples use `/prod/...` | first form; `SAM_PATH` constant | [U] confirm live |
+| `limit` | max 1000, default 1 | always sent, 1 to 1000 | [V-doc] |
+| `offset` | "page index" (unclear if page or record offset) | sends a page index; detects a page that repeats the previous page and stops as partial | [U] confirm live |
+| `ptype` | one letter each; docs conflict on lists | **one value per request** | [V-doc] conservative |
+| `ncode` | max 6 digits | **one code per request** | [V-doc] conservative |
+| `typeOfSetAside` | one value only | one value | [V-doc] |
+| Dates | `MM/dd/yyyy`, at most 1 year | enforced | [V-doc] |
+| Response fields | `opportunitiesData`, `totalRecords`, per-record fields incl. `typeOfSetAside`, `setAsideCode`, `typeOfSetAsideDescription`, `responseDeadLine`, `active` "Yes"/"No" | all parsed; a description with no code gives `eligibility_unconfirmed`, never a guess | [V-doc], not checked against a real response [U] |
+| Deadline format | not specified | ISO with offset parsed as-is; date-only read as start of day UTC (no claim of extra time); unparseable = unknown | [U] |
+| Errors | 200, 400, 404 "no data found", 500; 401/403 listed without text; messages for bad/missing key, bad dates, limit | any non-200 is a failure; 404 on page 0 is reported failed with a note that it cannot be told from a wrong path; 404 on a later page ends results | [U] |
+| Rate limits | role-based daily limits, no numbers, no 429 documented | per-run request budget (default 20); no retry loops | [U] |
+| Amendments | only the latest active version returned; versions in SAM Data Services | amendment = changed content hash on a known noticeId | [V-doc] |
+| Cancellation | `status` filter lists cancelled/deleted ("Coming Soon"); response representation not documented | never claims "cancelled"; reports `no_longer_returned` only when the whole window was fetched | [U] |
+| Archived | `active` "No" means archived; archived notices update weekly | verdict `closed` | [V-doc] |
+
+**Live use stays off** until (1) the owner stores a key server-side, and (2) one real response is recorded and the [U] rows above are settled against it. Synthetic fixtures prove the code's logic; they do not prove the real response shape.
+
 ## Status: designed. Not implemented, not tested, no key, **[B] on the owner's key**.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSamRequest, redactKey, parseSamResponse, noticeKind, evaluateNotice, reconcileNotices, fetchAllNotices, contentHash, type SamNotice, type SamProfile } from "../src/discovery";
+import { parseDeadline, buildSamRequest, redactKey, parseSamResponse, noticeKind, evaluateNotice, reconcileNotices, fetchAllNotices, contentHash, type SamNotice, type SamProfile } from "../src/discovery";
 
 // [M] Fixtures are SYNTHETIC, shaped from a summary of the SAM.gov Opportunities docs. Not recorded real responses [U].
 const KEY = "SYNTHETIC-KEY-0123456789";
@@ -12,14 +12,14 @@ const P: SamProfile = { naics: ["811122"], states: ["GA"], declaredSetAsides: ["
 describe("request building", () => {
   it("disabled without a key; never builds a URL", () => { expect(buildSamRequest(q, undefined)).toMatchObject({ ok: false }); expect(buildSamRequest(q, "")).toMatchObject({ ok: false }); expect(buildSamRequest(q, "short")).toMatchObject({ ok: false }); });
   it("builds the documented parameters and a redacted twin that never contains the key", () => {
-    const r = buildSamRequest({ ...q, naics: ["811122"], state: "GA", limit: 50, page: 2 }, KEY); if (!r.ok) throw new Error(r.error);
+    const r = buildSamRequest({ ...q, naics: "811122", state: "GA", limit: 50, page: 2 }, KEY); if (!r.ok) throw new Error(r.error);
     const u = new URL(r.url); expect(u.host).toBe("api.sam.gov"); expect(u.pathname).toBe("/opportunities/v2/search");
-    expect(u.searchParams.get("postedFrom")).toBe("11/01/2026"); expect(u.searchParams.get("postedTo")).toBe("12/06/2026"); expect(u.searchParams.get("ptype")).toBe("o,k");
+    expect(u.searchParams.get("postedFrom")).toBe("11/01/2026"); expect(u.searchParams.get("postedTo")).toBe("12/06/2026"); expect(u.searchParams.get("ptype")).toBe("o"); expect(u.searchParams.get("api_key")).toBe(KEY); // [docs] key is a query parameter; no header option is documented
     expect(u.searchParams.get("ncode")).toBe("811122"); expect(u.searchParams.get("limit")).toBe("50"); expect(u.searchParams.get("offset")).toBe("2");
     expect(r.redactedUrl).not.toContain(KEY); expect(r.redactedUrl).toContain("api_key=REDACTED");
   });
   it("rejects bad input", () => {
-    for (const bad of [{ ...q, postedTo: new Date("2025-01-01") }, { postedFrom: new Date("2024-01-01"), postedTo: new Date("2026-01-01") }, { ...q, limit: 5000 }, { ...q, page: -1 }, { ...q, naics: ["81;DROP"] }, { ...q, state: "Georgia" }, { ...q, ptypes: ["zz" as never] }, { ...q, ptypes: [] }])
+    for (const bad of [{ ...q, postedTo: new Date("2025-01-01") }, { postedFrom: new Date("2024-01-01"), postedTo: new Date("2026-01-01") }, { ...q, limit: 5000 }, { ...q, page: -1 }, { ...q, naics: "81;DROP" }, { ...q, state: "Georgia" }, { ...q, ptype: "zz" as never }])
       expect(buildSamRequest(bad, KEY).ok).toBe(false);
   });
   it("redactKey scrubs query strings and bare keys", () => { expect(redactKey(`GET https://x/?api_key=${KEY}&a=1 failed ${KEY}`, KEY)).not.toContain(KEY); });
@@ -70,14 +70,45 @@ describe("amendments, closure and disappearance", () => {
   });
 });
 
-describe("fetchAllNotices", () => {
-  const page = (n: number, total: number) => ({ status: 200, json: { totalRecords: total, opportunitiesData: Array.from({ length: n }, (_, i) => raw({ noticeId: `n${Math.random()}${i}` })) } });
-  it("disabled without key and makes no HTTP call", async () => { let c = 0; const r = await fetchAllNotices(q, undefined, async () => { c++; return page(0, 0); }); expect(r.status).toBe("disabled"); expect(c).toBe(0); });
-  it("paginates to completion", async () => { const seen: string[] = []; const r = await fetchAllNotices({ ...q, limit: 2 }, KEY, async (u) => { seen.push(new URL(u).searchParams.get("offset")!); return seen.length < 3 ? page(2, 5) : page(1, 5); }); expect(r).toMatchObject({ status: "succeeded", pages: 3 }); expect(r.notices).toHaveLength(5); expect(seen).toEqual(["0", "1", "2"]); });
-  it("a mid-way failure is partial, a first-page failure is failed; the key never appears in problems", async () => {
-    let n = 0; const mid = await fetchAllNotices({ ...q, limit: 2 }, KEY, async () => { if (n++ === 0) return page(2, 9); throw new Error(`boom api_key=${KEY}`); }); expect(mid.status).toBe("partial"); expect(JSON.stringify(mid)).not.toContain(KEY);
-    const first = await fetchAllNotices(q, KEY, async () => ({ status: 429, json: {} })); expect(first.status).toBe("failed"); expect(JSON.stringify(first)).not.toContain(KEY);
-    expect((await fetchAllNotices(q, KEY, async () => ({ status: 200, json: { weird: true } }))).status).toBe("failed");
+describe("fetchAllNotices (one value per request, request budget, honest failures)", () => {
+  let uid = 0; const page = (n: number, total: number) => ({ status: 200, json: { totalRecords: total, opportunitiesData: Array.from({ length: n }, () => raw({ noticeId: `n${uid++}` })) } });
+  const plan = { ...q, limit: 2, ptypes: ["o" as const] };
+  it("disabled without key and makes no HTTP call", async () => { let c = 0; const r = await fetchAllNotices(plan, undefined, async () => { c++; return page(0, 0); }); expect(r.status).toBe("disabled"); expect(c).toBe(0); });
+  it("sends exactly one notice type and one NAICS code per request, never a list", async () => {
+    const urls: URL[] = []; await fetchAllNotices({ ...plan, ptypes: ["o", "k"], naics: ["811122", "561720"] }, KEY, async (u) => { urls.push(new URL(u)); return page(0, 0); });
+    expect(urls.map((u) => `${u.searchParams.get("ptype")}/${u.searchParams.get("ncode")}`)).toEqual(["o/811122", "o/561720", "k/811122", "k/561720"]);
+    for (const u of urls) { expect(u.searchParams.get("ptype")).not.toContain(","); expect(u.searchParams.get("ncode")).not.toContain(","); }
   });
-  it("stops at the page budget and says results are incomplete", async () => { const r = await fetchAllNotices({ ...q, limit: 1 }, KEY, async () => page(1, 1000), { maxPages: 3 }); expect(r.status).toBe("partial"); expect(r.pages).toBe(3); expect(r.problems.join()).toContain("page budget"); });
+  it("paginates, de-duplicates by noticeId, and succeeds", async () => {
+    const seen: string[] = []; const r = await fetchAllNotices(plan, KEY, async (u) => { seen.push(new URL(u).searchParams.get("offset")!); return seen.length < 3 ? page(2, 5) : page(1, 5); });
+    expect(r).toMatchObject({ status: "succeeded", pages: 3, requests: 3 }); expect(r.notices).toHaveLength(5); expect(seen).toEqual(["0", "1", "2"]);
+    const dup = await fetchAllNotices({ ...plan, ptypes: ["o" as const, "k" as const] }, KEY, async () => ({ status: 200, json: { totalRecords: 1, opportunitiesData: [raw({ noticeId: "same" })] } })); expect(dup.notices).toHaveLength(1);
+  });
+  it("detects pagination that does not advance (offset is not a page index) and stops as partial", async () => {
+    const r = await fetchAllNotices(plan, KEY, async () => ({ status: 200, json: { totalRecords: 9, opportunitiesData: [raw({ noticeId: "a" }), raw({ noticeId: "b" })] } }));
+    expect(r.status).toBe("partial"); expect(r.requests).toBe(2); expect(r.problems.join()).toContain("did not advance");
+  });
+  it("404 on the first page is failed with an honest note; 404 on a later page is the end of results", async () => {
+    const first = await fetchAllNotices(plan, KEY, async () => ({ status: 404, json: {} })); expect(first.status).toBe("failed"); expect(first.problems.join()).toContain("wrong path");
+    let n = 0; const later = await fetchAllNotices(plan, KEY, async () => (n++ === 0 ? page(2, 9) : { status: 404, json: {} })); expect(later.status).toBe("succeeded"); expect(later.notices).toHaveLength(2);
+  });
+  it("a mid-way failure is partial, a first failure is failed; the key never appears anywhere in the outcome", async () => {
+    let n = 0; const mid = await fetchAllNotices(plan, KEY, async () => { if (n++ === 0) return page(2, 9); throw new Error(`boom api_key=${KEY}`); }); expect(mid.status).toBe("partial"); expect(JSON.stringify(mid)).not.toContain(KEY);
+    for (const status of [400, 401, 403, 429, 500]) { const f = await fetchAllNotices(plan, KEY, async () => ({ status, json: { message: `An invalid api_key was supplied ${KEY}` } })); expect(f.status).toBe("failed"); expect(JSON.stringify(f)).not.toContain(KEY); }
+    expect((await fetchAllNotices(plan, KEY, async () => ({ status: 200, json: { weird: true } }))).status).toBe("failed");
+  });
+  it("stops at the request budget and says results are incomplete", async () => { const r = await fetchAllNotices({ ...plan, limit: 1 }, KEY, async () => page(1, 1000), { maxRequests: 3 }); expect(r.status).toBe("partial"); expect(r.requests).toBe(3); expect(r.problems.join()).toContain("request budget"); });
+});
+
+describe("documented fields the first version ignored", () => {
+  it("reads set-aside from typeOfSetAside or setAsideCode; a description with no code is eligibility_unconfirmed, never guessed", () => {
+    expect(notice({ typeOfSetAside: undefined, setAsideCode: "SBA" }).setAside).toBe("SBA");
+    const d = evaluateNotice(notice({ typeOfSetAside: undefined, setAsideCode: undefined, typeOfSetAsideDescription: "Total Small Business Set-Aside (FAR 19.5)" }), P, NOW);
+    expect(d.eligibility).toBe("unknown"); expect(d.verdict).toBe("eligibility_unconfirmed");
+    expect(evaluateNotice(notice({ typeOfSetAsideDescription: "No set aside used" }), P, NOW).verdict).toBe("actionable");
+  });
+  it("date-only deadlines are read conservatively (start of day UTC); unparseable is unknown", () => {
+    expect(parseDeadline("2026-12-20")?.toISOString()).toBe("2026-12-20T00:00:00.000Z"); expect(parseDeadline("garbage")).toBeNull(); expect(parseDeadline(null)).toBeNull();
+    expect(evaluateNotice(notice({ responseDeadLine: "2026-12-06" }), P, NOW).verdict).toBe("expired"); // no more time than the notice may allow
+  });
 });
