@@ -123,21 +123,33 @@ CREATE TABLE discovery_research_tasks (
 );
 
 -- Append-only outcome and owner-action events. Connects what the owner did and what happened to the source, strategy and evidence. Per-tenant only; nothing here is read across tenants.
+-- Nothing is ever edited or deleted: a mistake is fixed by a later 'outcome_corrected' event that points at the earlier one, a refund is its own event, and money is split into booked / invoiced / collected / refunded.
+-- source: 'manual' = the owner typed it. 'payment_confirmed' is reserved for a future restricted payment-reconciliation role; the app role cannot write it, so a manual entry can never pass as a confirmed payment.
 CREATE TABLE discovery_outcome_events (
-  id            uuid NOT NULL DEFAULT gen_random_uuid(),
-  tenant_id     uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-  entity_id     uuid NOT NULL,
-  kind          text NOT NULL CHECK (kind IN ('saved', 'dismissed', 'monitoring', 'research_requested', 'opportunity_accepted', 'opportunity_rejected', 'action_accepted', 'action_rejected', 'research_completed',
-                                              'authorized_contact', 'response_received', 'quote_requested', 'appointment_booked', 'customer_acquired', 'revenue_collected', 'repeat_business')),
-  actor_id      text NOT NULL CHECK (length(actor_id) BETWEEN 1 AND 200),
-  amount_cents  bigint CHECK (amount_cents >= 0),
-  note          text CHECK (length(note) <= 500),
-  occurred_at   timestamptz NOT NULL DEFAULT now(),
+  id               uuid NOT NULL DEFAULT gen_random_uuid(),
+  tenant_id        uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  entity_id        uuid NOT NULL,
+  kind             text NOT NULL CHECK (kind IN ('saved', 'dismissed', 'monitoring', 'research_requested', 'opportunity_accepted', 'opportunity_rejected', 'action_accepted', 'action_rejected', 'research_completed',
+                                                 'authorized_contact', 'response_received', 'quote_requested', 'appointment_booked', 'existing_relationship', 'customer_reported_source', 'customer_acquired',
+                                                 'revenue_booked', 'revenue_invoiced', 'revenue_collected', 'refund_issued', 'repeat_business', 'outcome_corrected')),
+  actor_id         text NOT NULL CHECK (length(actor_id) BETWEEN 1 AND 200),
+  amount_cents     bigint CHECK (amount_cents > 0),
+  note             text CHECK (length(note) <= 500),
+  source           text NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'payment_confirmed')),
+  external_ref     text CHECK (length(external_ref) BETWEEN 1 AND 200),
+  idempotency_key  text CHECK (length(idempotency_key) BETWEEN 1 AND 100),
+  corrects_event_id uuid,
+  occurred_at      timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (id),
   UNIQUE (tenant_id, id),
   FOREIGN KEY (tenant_id, entity_id) REFERENCES discovered_entities (tenant_id, id) ON DELETE CASCADE,
-  CHECK ((kind IN ('revenue_collected', 'repeat_business')) = (amount_cents IS NOT NULL))
+  FOREIGN KEY (tenant_id, corrects_event_id) REFERENCES discovery_outcome_events (tenant_id, id) ON DELETE CASCADE,
+  CHECK ((kind IN ('revenue_booked', 'revenue_invoiced', 'revenue_collected', 'refund_issued', 'repeat_business')) = (amount_cents IS NOT NULL)),
+  CHECK ((kind = 'outcome_corrected') = (corrects_event_id IS NOT NULL)),
+  CHECK (source = 'manual' OR external_ref IS NOT NULL)
 );
+CREATE UNIQUE INDEX discovery_outcome_idem_idx ON discovery_outcome_events (tenant_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE UNIQUE INDEX discovery_outcome_ref_idx ON discovery_outcome_events (tenant_id, source, external_ref) WHERE external_ref IS NOT NULL;
 CREATE INDEX discovery_outcome_events_entity_idx ON discovery_outcome_events (tenant_id, entity_id, occurred_at DESC);
 CREATE FUNCTION discovery_outcome_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -145,6 +157,27 @@ BEGIN
   RAISE EXCEPTION 'outcome events are append-only' USING ERRCODE = 'integrity_constraint_violation';
 END $$;
 CREATE TRIGGER discovery_outcome_guard BEFORE UPDATE OR DELETE ON discovery_outcome_events FOR EACH ROW EXECUTE FUNCTION discovery_outcome_guard();
+
+CREATE FUNCTION discovery_outcome_source_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF NEW.source = 'payment_confirmed' AND pg_has_role(session_user, 'app_user', 'member') THEN
+    RAISE EXCEPTION 'confirmed payment events are written only by the payment reconciliation role' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER discovery_outcome_source_guard BEFORE INSERT ON discovery_outcome_events FOR EACH ROW EXECUTE FUNCTION discovery_outcome_source_guard();
+
+-- Attribution policy versions per workspace. Append-only: a change adds a version, and the report states which version produced each number. No row means the built-in default (version 0: 180 days).
+CREATE TABLE discovery_attribution_policies (
+  tenant_id   uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  version     int NOT NULL CHECK (version >= 1),
+  window_days int NOT NULL CHECK (window_days BETWEEN 7 AND 730),
+  reason      text NOT NULL CHECK (length(reason) BETWEEN 5 AND 300),
+  created_by  text NOT NULL CHECK (length(created_by) BETWEEN 1 AND 200),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, version)
+);
+CREATE TRIGGER discovery_policy_guard BEFORE UPDATE OR DELETE ON discovery_attribution_policies FOR EACH ROW EXECUTE FUNCTION discovery_outcome_guard();
 
 -- A finished scan is history: its outcome cannot be rewritten.
 CREATE FUNCTION discovery_scan_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
@@ -160,14 +193,15 @@ CREATE TRIGGER discovery_scan_guard BEFORE UPDATE ON discovery_scans FOR EACH RO
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['discovery_scans', 'discovered_entities', 'discovery_checkpoints', 'discovery_research_tasks', 'discovery_outcome_events'] LOOP
+  FOREACH t IN ARRAY ARRAY['discovery_scans', 'discovered_entities', 'discovery_checkpoints', 'discovery_research_tasks', 'discovery_outcome_events', 'discovery_attribution_policies'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY %I ON %I USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant())', t || '_tenant', t);
   END LOOP;
 END $$;
 
-REVOKE ALL ON discovery_scans, discovered_entities, discovery_checkpoints, discovery_research_tasks, discovery_outcome_events FROM PUBLIC;
+REVOKE ALL ON discovery_scans, discovered_entities, discovery_checkpoints, discovery_research_tasks, discovery_outcome_events, discovery_attribution_policies FROM PUBLIC;
+GRANT SELECT, INSERT ON discovery_attribution_policies TO app_user;
 GRANT SELECT, INSERT ON discovery_outcome_events TO app_user;   -- append-only; rows leave only by cascade when an entity or tenant is erased
 -- Exact grants. Scans: insert, read, finish (column-limited update), delete for retention/erasure. Entities: insert, read, link a prospect, delete for erasure/retention. Checkpoints: upsert, no delete.
 GRANT SELECT, INSERT, DELETE ON discovery_scans TO app_user;

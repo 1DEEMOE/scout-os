@@ -7,6 +7,7 @@ DO $$ BEGIN
 EXCEPTION WHEN check_violation THEN
   RAISE EXCEPTION '0056 rollback refused: discovery sources exist and deleting them would cascade-delete prospects';
 END $$;
-DROP TABLE IF EXISTS discovery_outcome_events, discovery_research_tasks, discovered_entities, discovery_checkpoints, discovery_scans CASCADE;
+DROP TABLE IF EXISTS discovery_attribution_policies, discovery_outcome_events, discovery_research_tasks, discovered_entities, discovery_checkpoints, discovery_scans CASCADE;
 DROP FUNCTION IF EXISTS discovery_scan_guard();
+DROP FUNCTION IF EXISTS discovery_outcome_source_guard();
 DROP FUNCTION IF EXISTS discovery_outcome_guard();

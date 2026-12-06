@@ -5,7 +5,7 @@ import {
   disqualifyOpportunity,
   getRadar,
   radarAct,
-  importDiscoveryScan, getRevenueReport, recordOutcomeEvent,
+  importDiscoveryScan, getRevenueReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy,
   getBusinessProfile,
   getOpportunity,
   importProspects,
@@ -72,6 +72,8 @@ export const scoutRouter = router({
   radarAct: protectedProcedure.input(z.object({ orgId, entityId: id, action: text(30) })).mutation(({ ctx, input }) => radarAct({ actorUserId: ctx.userId, ...input })),
   importScan: protectedProcedure.input(z.object({ orgId, strategy: z.unknown(), businessName: text(120), scanResultJson: z.string().max(25_000_000), provenanceJson: z.string().max(200_000) })).mutation(({ ctx, input }) => importDiscoveryScan({ actorUserId: ctx.userId, ...input })),
   revenueReport: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getRevenueReport({ actorUserId: ctx.userId, orgId: input.orgId })),
-  recordOutcome: protectedProcedure.input(z.object({ orgId, entityId: z.uuid(), kind: z.string().max(40), amountUsd: z.number().optional(), note: z.string().max(500).optional() })).mutation(({ ctx, input }) => recordOutcomeEvent({ actorUserId: ctx.userId, ...input })),
+  recordOutcome: protectedProcedure.input(z.object({ orgId, entityId: z.uuid(), kind: z.string().max(40), amountUsd: z.number().optional(), note: z.string().max(500).optional(), idempotencyKey: z.string().max(100).optional() })).mutation(({ ctx, input }) => recordOutcomeEvent({ actorUserId: ctx.userId, ...input })),
+  correctOutcome: protectedProcedure.input(z.object({ orgId, eventId: z.uuid(), reason: z.string().max(500) })).mutation(({ ctx, input }) => correctOutcomeEvent({ actorUserId: ctx.userId, ...input })),
+  setAttributionPolicy: protectedProcedure.input(z.object({ orgId, windowDays: z.number().int(), reason: z.string().max(300) })).mutation(({ ctx, input }) => setAttributionPolicy({ actorUserId: ctx.userId, ...input })),
   analytics: protectedProcedure.input(z.object({ orgId, days: z.coerce.number().int().optional() })).query(({ ctx, input }) => scoutAnalytics({ actorUserId: ctx.userId, ...input })),
 });

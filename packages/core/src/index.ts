@@ -280,4 +280,4 @@ export * from "./intelligence/finder-service";
 export * from "./intelligence/shadow";
 
 export { getIcp, saveIcp, IcpFormInput } from "./intelligence/icp-service";
-export { getRadar, radarAct, importDiscoveryScan, getRevenueReport, recordOutcomeEvent, type RevenueReport, type RadarState, type RadarItem, type RadarActionName } from "./discovery";
+export { getRadar, radarAct, importDiscoveryScan, getRevenueReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy, type RevenueReport, type RadarState, type RadarItem, type RadarActionName } from "./discovery";
