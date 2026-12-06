@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
 import { Badge, Card, Empty, PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
+import { ImportPanel } from "./import-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,12 @@ export default async function RadarPage({ params }: { params: Promise<{ orgId: s
           </Card>
         )}
       </div>
+      {canAct && (
+        <details className="mt-8 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+          <summary className="cursor-pointer text-base font-medium">Load results from a file (for testing discovery)</summary>
+          <div className="mt-4"><ImportPanel orgId={orgId} /></div>
+        </details>
+      )}
     </div>
   );
 }
