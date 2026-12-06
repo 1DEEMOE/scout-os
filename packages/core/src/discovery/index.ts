@@ -16,3 +16,5 @@ export { researchBusiness, runResearchTask, claimResearchTask, cancelResearchTas
 export { createProductionDeps, FETCH_TIMEOUT_MS, MIN_HOST_INTERVAL_MS, type FetcherOptions } from "./research-fetch";
 export { validateImport, MAX_IMPORT_BYTES, MAX_IMPORT_CANDIDATES, type ImportValidation, type ImportReport } from "./import";
 export { importScan, importDiscoveryScan, type ImportOutcome } from "./import-service";
+export { assessGap, gapFromNotice, isDemandSentence, packFor, GAP_PACKS, type GapAssessment, type GapSignal, type GapPack, type Topic } from "./gap";
+export { recommendNextAction, type NbaAction, type NbaContext, type NbaResult } from "./nba";

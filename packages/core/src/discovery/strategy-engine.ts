@@ -195,7 +195,7 @@ export function strategyToProfile(s: AcquisitionStrategy, businessName: string):
 /** Short plain-English snapshot stored with each scan and shown on the Radar. No taxonomy jargon beyond the label map the Radar needs to name categories. */
 export function summarizeStrategy(s: AcquisitionStrategy): Record<string, unknown> {
   return {
-    business: s.understanding, model: s.model, reviewedBy: s.reviewedBy,
+    business: s.understanding, model: s.model, industryId: s.industryId, reviewedBy: s.reviewedBy,
     territory: s.territory ? `${s.territory.radiusMiles} miles around ${s.territory.center.lat.toFixed(3)}, ${s.territory.center.lon.toFixed(3)}` : null,
     looksFor: s.categories.filter((c) => c.enabled).map((c) => c.label), notCovered: s.categories.filter((c) => !c.enabled).map((c) => ({ label: c.label, why: c.status === "unavailable" ? "no matching category exists in the data source" : c.status === "needs_taxonomy" ? "not checked against the data source yet" : "switched off by the owner" })),
     categories: s.categories.filter((c) => c.source === "overture_places" && c.enabled).map((c) => ({ label: c.label, labels: c.validatedLabels })),

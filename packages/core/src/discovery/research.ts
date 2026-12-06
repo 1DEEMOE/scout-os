@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import type { SqlDb } from "./persist";
+import { assessGap, genericPack, isDemandSentence, packFor, type GapAssessment, type GapPack } from "./gap";
+import { detectInjection, entityAssociation, findContradictions, isHedged, isNegated, pageFreshness, publishedAtFrom, sentenceFreshness, stripHidden } from "./research-trust";
 
 /**
  * Opportunity Research Engine (pure core; network, DNS, cache and model are injected).
@@ -51,9 +53,9 @@ export interface Deps {
   /** Optional model. It receives verified quotes only and returns claims that are validated against the pages again. */
   summarize?: (input: { business: string; strategy: string; facts: Fact[] }) => Promise<{ interpretations: { text: string; basedOn: string[] }[]; costUsd: number }>;
 }
-export interface Page { url: string; fetchedAt: string; title: string | null; text: string; links: string[]; injectionSuspected: boolean }
+export interface Page { url: string; fetchedAt: string; title: string | null; text: string; links: string[]; injectionSuspected: boolean; publishedAt: string | null; hiddenRemoved: number }
 export interface FetchNote { url: string; outcome: "fetched" | "cached" | "blocked_ssrf" | "blocked_robots" | "not_html" | "too_large" | "http_error" | "off_site" | "failed" | "redirect_loop"; detail?: string }
-const INJECTION = /(ignore (all |any |the )?(previous|prior|above) (instructions|prompts?)|disregard (the )?(system|previous)|you are now|system prompt|as an ai (language )?model|assistant:|<\|im_start\|>|BEGIN (SYSTEM|INSTRUCTIONS)|reveal (your|the) (prompt|instructions)|send (an )?email to|call this (url|number)|forward (this|all))/i;
+const injected = (t: string) => detectInjection(t).suspected;
 
 export function parseRobots(text: string, ua = RESEARCH_UA): (path: string) => boolean {
   const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = []; let cur: (typeof groups)[number] | null = null; let lastWasAgent = false;
@@ -68,13 +70,14 @@ export function parseRobots(text: string, ua = RESEARCH_UA): (path: string) => b
     return best ? best.allow : true; };
 }
 
-export function extractPage(html: string, base: URL, fetchedAt: string): Page {
-  const clean = html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|template|svg)[\s\S]*?<\/\1>/gi, " ");
+export function extractPage(html: string, base: URL, fetchedAt: string, headers: Record<string, string> = {}): Page {
+  const hid = stripHidden(html); const publishedAt = publishedAtFrom(html, headers, new Date(fetchedAt));
+  const clean = hid.html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|template|svg)[\s\S]*?<\/\1>/gi, " ");
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(clean)?.[1]?.replace(/\s+/g, " ").trim().slice(0, 200) || null;
   const links: string[] = []; for (const m of clean.matchAll(/<a\s[^>]*href\s*=\s*["']([^"'#]+)["']/gi)) { try { const u = new URL(m[1]!, base); if (u.protocol === "https:") links.push(u.toString()); } catch { /* ignore */ } if (links.length >= 200) break; }
   const decode = (s: string) => s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-  const text = decode(clean.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 60_000);
-  return { url: base.toString(), fetchedAt, title, text, links, injectionSuspected: INJECTION.test(text) || INJECTION.test(title ?? "") };
+  const text = decode(clean.replace(/<head[\s\S]*?<\/head>/i, " ").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 60_000);
+  return { url: base.toString(), fetchedAt, title, text, links, injectionSuspected: injected(text) || injected(title ?? "") || injected(html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")), publishedAt, hiddenRemoved: hid.removed };
 }
 
 /** Fetches ONE page of the business's own site under every guard. Never throws. */
@@ -93,83 +96,103 @@ export async function guardedFetch(rawUrl: string, home: URL, deps: Deps, limits
     if (res.status !== 200) { notes.push({ url: current, outcome: "http_error", detail: `HTTP ${res.status}` }); deps.cache?.set(key, { at: now.getTime(), page: null }); return null; }
     if (res.bytes > limits.maxBytesPerPage) { notes.push({ url: current, outcome: "too_large" }); deps.cache?.set(key, { at: now.getTime(), page: null }); return null; }
     if (!/^text\/html|^application\/xhtml/i.test(res.headers["content-type"] ?? "")) { notes.push({ url: current, outcome: "not_html" }); deps.cache?.set(key, { at: now.getTime(), page: null }); return null; }
-    const page = extractPage(res.body, shape.url, now.toISOString()); deps.cache?.set(key, { at: now.getTime(), page }); notes.push({ url: current, outcome: "fetched" }); return page;
+    const page = extractPage(res.body, shape.url, now.toISOString(), res.headers); deps.cache?.set(key, { at: now.getTime(), page }); notes.push({ url: current, outcome: "fetched" }); return page;
   }
   notes.push({ url: rawUrl, outcome: "redirect_loop" }); return null;
 }
 
 // ---------- facts, interpretations, contacts
-export interface Fact { id: string; claim: string; quote: string; url: string; retrievedAt: string }
+/**
+ * Evidence classes: "observed" = the page itself shows it (a title, a phone number printed on it); "source_reported" = the business claims it about itself.
+ * "verified" would need an INDEPENDENT second source; this engine reads one publisher (the business), so verified is always false here and says why.
+ */
+export interface Fact {
+  id: string; claim: string; quote: string; url: string; retrievedAt: string;
+  topic: string; evidenceClass: "observed" | "source_reported"; verified: false; verifiedNote: string; source: "own_website";
+  publishedAt: string | null; freshness: "current" | "stale" | "unknown"; entity: "confirmed" | "probable" | "unconfirmed"; hedged: boolean; negated: boolean; usable: boolean;
+}
 export interface Interpretation { text: string; basedOn: string[]; kind: "interpretation" }
 export interface ContactChannel { type: "phone" | "email"; value: string; url: string; state: "discovered"; note: string }
 export interface ResearchResult {
   status: "done" | "partial" | "failed" | "skipped_budget"; summary: string; facts: Fact[]; interpretations: Interpretation[]; unknowns: string[]; contacts: ContactChannel[];
   pages: { url: string; title: string | null }[]; notes: FetchNote[]; flags: string[]; costUsd: { measured: number; basis: "model usage reported by the provider; fetches cost nothing measured here" }; nextAction: string; rejectedClaims: number;
+  gap?: GapAssessment; contradictions?: { quote: string; url: string }[]; duplicatesDropped?: number; industry?: string;
 }
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
-export const quoteInPages = (quote: string, pages: Page[]) => { const q = norm(quote); return q.length >= 8 && pages.some((p) => norm(p.text).includes(q)); };
-
-/** Keyword evidence only: a sentence is a FACT because it appears on the page, and it is tied to a strategy topic by a plain keyword match. */
-const TOPICS: { id: string; words: RegExp; claim: string }[] = [
-  { id: "fleet", words: /\bfleets?\b/i, claim: "The site mentions fleets" }, { id: "commercial", words: /\bcommercial\b/i, claim: "The site mentions commercial customers or services" },
-  { id: "dealership", words: /\bdealership|dealer\b/i, claim: "The site mentions dealerships" }, { id: "rental", words: /\brental|rent a car\b/i, claim: "The site mentions rentals" },
-  { id: "delivery", words: /\bdelivery|courier|logistics\b/i, claim: "The site mentions delivery or logistics" }, { id: "service", words: /\b(repair|maintenance|service)\b/i, claim: "The site mentions repair or maintenance" },
-  { id: "locations", words: /\b(\d+|several|multiple) locations\b/i, claim: "The site mentions multiple locations" },
-];
+export const quoteInPages = (quote: string, pages: Page[]) => { const q = norm(quote); return q.length >= 8 && pages.some((p) => norm(p.text).includes(q) || (p.title !== null && norm(p.title) === q)); };
 function sentences(text: string): string[] { return text.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter((s) => s.length >= 20 && s.length <= 300); }
+const VERIFIED_NOTE = "Single publisher (the business itself); no independent source has confirmed this.";
+export interface FactContext { business: string; locality: string | null; now: Date; pack: GapPack }
 
-export function extractFacts(pages: Page[]): { facts: Fact[]; contacts: ContactChannel[] } {
-  const facts: Fact[] = []; const contacts: ContactChannel[] = []; const seenQuote = new Set<string>(); const seenContact = new Set<string>(); let n = 0;
+export function extractFacts(pages: Page[], ctx: FactContext = { business: "", locality: null, now: new Date(), pack: genericPack }): { facts: Fact[]; contacts: ContactChannel[]; duplicates: number; contradictions: { quote: string; url: string }[] } {
+  const facts: Fact[] = []; const contacts: ContactChannel[] = []; const seenQuote = new Set<string>(); const seenContact = new Set<string>(); let n = 0; let duplicates = 0; const all: { text: string; url: string }[] = [];
   for (const p of pages) {
     if (p.injectionSuspected) continue; // never mined, never shown to a model
-    if (p.title) { const q = p.title.slice(0, 200); if (!seenQuote.has(q)) { seenQuote.add(q); facts.push({ id: `f${++n}`, claim: "Page title", quote: q, url: p.url, retrievedAt: p.fetchedAt }); } }
-    for (const s of sentences(p.text)) for (const t of TOPICS) if (t.words.test(s) && !seenQuote.has(s) && facts.length < 25) { seenQuote.add(s); facts.push({ id: `f${++n}`, claim: t.claim, quote: s, url: p.url, retrievedAt: p.fetchedAt }); break; }
-    for (const m of p.text.matchAll(/(?<![\d])(?:\+?1[\s.-]?)?\(?(\d{3})\)?[\s.-](\d{3})[\s.-](\d{4})(?!\d)/g)) { const v = `+1-${m[1]}-${m[2]}-${m[3]}`; if (!seenContact.has(v) && contacts.length < 5) { seenContact.add(v); contacts.push({ type: "phone", value: v, url: p.url, state: "discovered", note: "Found on the business's own site. Finding it is not permission to contact." }); } }
-    for (const m of p.text.matchAll(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g)) { const v = m[0].toLowerCase(); if (!seenContact.has(v) && contacts.length < 5) { seenContact.add(v); contacts.push({ type: "email", value: v, url: p.url, state: "discovered", note: "Found on the business's own site. Finding it is not permission to contact." }); } }
+    const entity = ctx.business ? entityAssociation(p.text, p.title, ctx.business, ctx.locality) : "probable"; const pf = pageFreshness(p.publishedAt, ctx.now);
+    const push = (claim: string, quote: string, topic: string, cls: Fact["evidenceClass"]) => {
+      const key = `${topic}|${norm(quote).replace(/[^a-z0-9 ]/g, "").slice(0, 80)}`; if (seenQuote.has(key)) { duplicates++; return; } seenQuote.add(key);
+      const sf = sentenceFreshness(quote, ctx.now); const freshness = sf !== "unknown" ? sf : pf; const hedged = isHedged(quote), negated = isNegated(quote);
+      facts.push({ id: `f${++n}`, claim, quote, url: p.url, retrievedAt: p.fetchedAt, topic, evidenceClass: cls, verified: false, verifiedNote: VERIFIED_NOTE, source: "own_website", publishedAt: p.publishedAt, freshness, entity, hedged, negated, usable: entity !== "unconfirmed" && !hedged && !negated && freshness !== "stale" });
+    };
+    if (p.title) push("Page title", p.title.slice(0, 200), "title", "observed");
+    for (const sn of sentences(p.text)) {
+      all.push({ text: sn, url: p.url });
+      if (facts.length >= 30) continue;
+      if (isDemandSentence(ctx.pack, sn)) { push("The site publishes a call for vendors for this service", sn, "demand_signal", "source_reported"); continue; }
+      let hits = 0; for (const t of ctx.pack.topics) if (t.words.test(sn) && hits < 2) { push(t.claim, sn, t.id, "source_reported"); hits++; }
+    }
+    if (entity !== "unconfirmed") {
+      for (const m of p.text.matchAll(/(?<![\d])(?:\+?1[\s.-]?)?\(?(\d{3})\)?[\s.-](\d{3})[\s.-](\d{4})(?!\d)/g)) { const v = `+1-${m[1]}-${m[2]}-${m[3]}`; if (!seenContact.has(v) && contacts.length < 5) { seenContact.add(v); contacts.push({ type: "phone", value: v, url: p.url, state: "discovered", note: "Found on the business's own site. Finding it is not permission to contact." }); } }
+      for (const m of p.text.matchAll(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g)) { const v = m[0].toLowerCase(); if (!seenContact.has(v) && contacts.length < 5) { seenContact.add(v); contacts.push({ type: "email", value: v, url: p.url, state: "discovered", note: "Found on the business's own site. Finding it is not permission to contact." }); } }
+    }
   }
-  return { facts, contacts };
+  return { facts, contacts, duplicates, contradictions: findContradictions(all) };
 }
 
-/** Rule-based interpretations from verified facts only. Always "may", always cites facts. */
-export function ruleInterpretations(facts: Fact[]): Interpretation[] {
-  const by = (c: string) => facts.filter((f) => f.claim.includes(c)).map((f) => f.id); const out: Interpretation[] = [];
-  const add = (ids: string[], text: string) => { if (ids.length) out.push({ text, basedOn: ids.slice(0, 3), kind: "interpretation" }); };
-  add(by("fleets"), "Because its own site mentions fleets, this business may operate vehicles, which could involve glass work. The site does not say how many or who handles it today.");
-  add(by("dealerships"), "Because its own site mentions dealerships, it may handle used or trade-in vehicles. This is not a sign it is looking for a new glass vendor.");
-  add(by("multiple locations"), "It may operate from more than one location, which could matter for a mobile service. The number and places are not confirmed.");
-  add(by("commercial"), "It describes commercial work, so it may fit your wish for business customers. That is a match on description only.");
-  return out;
+/** Rule-based interpretations from USABLE facts only (confirmed or probable entity, not hedged, not negated, not stale). Always "may", always cites facts. */
+export function ruleInterpretations(facts: Fact[], pack: GapPack = genericPack): Interpretation[] {
+  const a = assessGap(pack, facts); return a.potentialRelevance.map((p) => ({ text: p.text, basedOn: p.factIds, kind: "interpretation" as const }));
 }
 
-export async function researchBusiness(input: { business: string; website: string | null; strategy: string }, deps: Deps, limits: Limits = DEFAULT_LIMITS): Promise<ResearchResult> {
-  const notes: FetchNote[] = []; const empty = (status: ResearchResult["status"], summary: string, nextAction: string, flags: string[] = []): ResearchResult => ({ status, summary, facts: [], interpretations: [], unknowns: ["What the business does", "Whether it needs your service", "Who decides", "Fleet or location counts"], contacts: [], pages: [], notes, flags, costUsd: { measured: 0, basis: "model usage reported by the provider; fetches cost nothing measured here" }, nextAction, rejectedClaims: 0 });
+export interface ResearchInput { business: string; website: string | null; strategy: string; locality?: string | null; industry?: string | null }
+export async function researchBusiness(input: ResearchInput, deps: Deps, limits: Limits = DEFAULT_LIMITS): Promise<ResearchResult> {
+  const pack = packFor(input.industry); const now = (deps.now ?? (() => new Date()))();
+  const notes: FetchNote[] = []; const empty = (status: ResearchResult["status"], summary: string, nextAction: string, flags: string[] = []): ResearchResult => ({ status, summary, facts: [], interpretations: [], unknowns: ["What the business does", "Whether it needs your service", "Who decides", "Fleet or location counts"], contacts: [], pages: [], notes, flags, costUsd: { measured: 0, basis: "model usage reported by the provider; fetches cost nothing measured here" }, nextAction, rejectedClaims: 0, industry: pack.id });
   if (!input.website) return empty("failed", "No website is listed for this business, so there is nothing official to read.", "Add a website yourself, or leave it as a name and address only.");
   const home = checkUrlShape(/^https?:\/\//i.test(input.website) ? input.website.replace(/^http:\/\//i, "https://") : `https://${input.website}`);
   if (!home.ok) return empty("failed", `The listed website cannot be read safely (${home.reason}).`, "Check the website address.", ["unsafe_website"]);
   let robots: ((p: string) => boolean) | undefined;
   const rb = await guardedFetchRaw(new URL("/robots.txt", home.url).toString(), home.url, deps, limits, notes); if (rb !== null) robots = parseRobots(rb);
   const pages: Page[] = []; const first = await guardedFetch(home.url.toString(), home.url, deps, limits, notes, robots); if (first) pages.push(first);
-  if (first) { const want = first.links.filter((l) => { try { const u = new URL(l); return sameSite(u, home.url) && /about|service|fleet|commercial|contact|solutions/i.test(u.pathname) && u.pathname !== home.url.pathname; } catch { return false; } });
+  if (first) { const want = first.links.filter((l) => { try { const u = new URL(l); return sameSite(u, home.url) && /about|service|fleet|commercial|contact|solutions|vendor|supplier|procurement/i.test(u.pathname) && u.pathname !== home.url.pathname; } catch { return false; } });
     for (const l of [...new Set(want)].slice(0, limits.maxPages - 1)) { const p = await guardedFetch(l, home.url, deps, limits, notes, robots); if (p) pages.push(p); } }
   const flags = pages.filter((p) => p.injectionSuspected).map((p) => `page_contains_instructions_to_a_model: ${p.url} (excluded)`);
+  for (const p of pages) if (p.hiddenRemoved > 0) flags.push(`hidden_text_removed: ${p.hiddenRemoved} hidden element(s) on ${p.url} were ignored`);
   if (pages.length === 0) return empty("failed", "The business's website could not be read (blocked, unavailable or not allowed).", "Try again later, or research it by hand.", flags);
-  const { facts, contacts } = extractFacts(pages); let interpretations = ruleInterpretations(facts); let cost = 0; let rejected = 0;
-  if (deps.summarize && facts.length > 0) {
+  const { facts, contacts, duplicates, contradictions } = extractFacts(pages, { business: input.business, locality: input.locality ?? null, now, pack });
+  if (facts.some((f) => f.entity === "unconfirmed")) flags.push("entity_unconfirmed: some pages do not clearly belong to this business");
+  if (contradictions.length) flags.push("contradicting_evidence: the site suggests the business closed, moved or changed hands");
+  let interpretations = contradictions.length ? [] : ruleInterpretations(facts, pack); let cost = 0; let rejected = 0;
+  const usable = facts.filter((f) => f.usable);
+  if (deps.summarize && usable.length > 0 && !contradictions.length) {
     try {
-      const m = await deps.summarize({ business: input.business, strategy: input.strategy, facts }); cost = m.costUsd;
+      // Restricted context: verified quotes only. No ids, tenant data, secrets, tools or raw pages are ever passed to a model.
+      const m = await deps.summarize({ business: input.business, strategy: input.strategy, facts: usable }); cost = m.costUsd;
       if (cost > limits.maxUsd) return { ...empty("skipped_budget", "Research stopped because the cost limit for one business was reached.", "Raise the research limit or research it by hand.", flags), costUsd: { measured: cost, basis: "model usage reported by the provider; fetches cost nothing measured here" } };
-      const ids = new Set(facts.map((f) => f.id)); const ok = m.interpretations.filter((i) => i.basedOn.length > 0 && i.basedOn.every((b) => ids.has(b)) && i.text.length <= 400 && !/\b(needs?|must|is buying|will buy|has \d+ (vehicles|trucks|cars)|revenue of)\b/i.test(i.text));
+      const ids = new Set(usable.map((f) => f.id)); const ok = m.interpretations.filter((i) => i.basedOn.length > 0 && i.basedOn.every((b) => ids.has(b)) && i.text.length <= 400 && /\bmay\b|\bcould\b|\bmight\b/i.test(i.text) && !/\b(needs?|must|is buying|will buy|has \d+ (vehicles|trucks|cars)|revenue of|currently uses|existing vendor|contract with)\b/i.test(i.text));
       rejected = m.interpretations.length - ok.length; interpretations = [...interpretations, ...ok.map((i) => ({ ...i, kind: "interpretation" as const }))];
     } catch { flags.push("model_summary_failed: rule-based findings only"); }
   }
   // Provenance gate: nothing leaves without a quote found verbatim in the fetched pages.
   const verified = facts.filter((f) => quoteInPages(f.quote, pages)); rejected += facts.length - verified.length;
   const vids = new Set(verified.map((f) => f.id)); const interp = interpretations.filter((i) => i.basedOn.every((b) => vids.has(b)));
-  const summary = verified.length === 0 ? "The website was read, but nothing on it matched what your plan looks for." : `Read ${pages.length} ${pages.length === 1 ? "page" : "pages"} of the business's own website and found ${verified.length} statement${verified.length === 1 ? "" : "s"} relevant to your plan. Each is quoted with its page.`;
-  return { status: flags.some((f) => f.startsWith("page_contains")) ? "partial" : "done", summary, facts: verified, interpretations: interp,
-    unknowns: ["Whether it needs your service", "Who makes the buying decision", "How many vehicles or locations it has (unless quoted above)", "Whether it may be contacted"],
-    contacts, pages: pages.map((p) => ({ url: p.url, title: p.title })), notes, flags, costUsd: { measured: cost, basis: "model usage reported by the provider; fetches cost nothing measured here" }, rejectedClaims: rejected,
-    nextAction: contacts.length ? "Decide whether to approach them. Contact details were found, but nothing may be sent until you have permission." : "Decide whether to keep or drop it. No contact details were found on the site." };
+  const gap = assessGap(pack, verified);
+  const useful = verified.filter((f) => f.topic !== "title").length; const bad = flags.some((f) => f.startsWith("page_contains") || f.startsWith("contradicting") || f.startsWith("entity_unconfirmed"));
+  const summary = contradictions.length ? "The website was read, but something on it suggests this business may have closed, moved or changed hands. Check before relying on anything below."
+    : useful === 0 ? "The website was read, but nothing on it matched what your plan looks for." : `Read ${pages.length} ${pages.length === 1 ? "page" : "pages"} of the business's own website and found ${useful} statement${useful === 1 ? "" : "s"} relevant to your plan. Each is quoted with its page, and each is the business's own claim.`;
+  return { status: bad ? "partial" : "done", summary, facts: verified, interpretations: interp, gap, contradictions, duplicatesDropped: duplicates, industry: pack.id,
+    unknowns: gap.unknowns, contacts, pages: pages.map((p) => ({ url: p.url, title: p.title })), notes, flags, costUsd: { measured: cost, basis: "model usage reported by the provider; fetches cost nothing measured here" }, rejectedClaims: rejected,
+    nextAction: contradictions.length ? "Check whether the business still operates before doing anything else." : contacts.length ? "Decide whether to approach them. Contact details were found, but nothing may be sent until you have permission." : "Decide whether to keep or drop it. No contact details were found on the site." };
 }
 async function guardedFetchRaw(url: string, home: URL, deps: Deps, limits: Limits, notes: FetchNote[]): Promise<string | null> {
   const shape = checkUrlShape(url); if (!shape.ok || !sameSite(shape.url, home)) return null;
@@ -177,7 +200,7 @@ async function guardedFetchRaw(url: string, home: URL, deps: Deps, limits: Limit
   if (hit && now - hit.at < limits.cacheTtlMs) return hit.page ? hit.page.text : null;
   try { const addrs = await deps.resolve(shape.url.hostname); if (!addrs.length || !addrs.every(deps.allowAddress ?? isPublicIp)) { notes.push({ url, outcome: "blocked_ssrf" }); return null; }
     const r = await deps.http(url, { maxBytes: 100_000, userAgent: RESEARCH_UA }); const body = r.status === 200 && r.bytes <= 100_000 ? r.body : null;
-    deps.cache?.set(key, { at: now, page: body === null ? null : { url, fetchedAt: new Date(now).toISOString(), title: null, text: body, links: [], injectionSuspected: false } }); return body; } catch { return null; }
+    deps.cache?.set(key, { at: now, page: body === null ? null : { url, fetchedAt: new Date(now).toISOString(), title: null, text: body, links: [], injectionSuspected: false, publishedAt: null, hiddenRemoved: 0 } }); return body; } catch { return null; }
 }
 
 // ---------- queue (tenant-scoped db). Claims carry a fencing token; every write re-checks it, so a stale, cancelled or erased task can never be written to.
@@ -200,14 +223,14 @@ export type RunOutcome = { ran: false } | { ran: true; outcome: "done" | "failed
 export const isPermanentFailure = (r: ResearchResult) => r.status === "failed" && (r.flags.includes("unsafe_website") || r.summary.startsWith("No website is listed"));
 
 /** Runs one claimed task. `now` for the fence is the database clock. A fenced write returns outcome "fenced" and changes nothing. */
-export async function runResearchTask(db: SqlDb, deps: Deps, opts: { taskId?: string; limits?: Limits; strategyText?: string; claim?: Claim } = {}): Promise<RunOutcome> {
+export async function runResearchTask(db: SqlDb, deps: Deps, opts: { taskId?: string; limits?: Limits; strategyText?: string; industry?: string | null; claim?: Claim } = {}): Promise<RunOutcome> {
   const c = opts.claim ?? (await claimResearchTask(db, opts.taskId)); if (!c) return { ran: false };
   const limits = opts.limits ?? DEFAULT_LIMITS;
-  const ent = (await db.query("SELECT name, evidence FROM discovered_entities WHERE id = $1", [c.entityId])).rows[0];
+  const ent = (await db.query("SELECT e.name, e.evidence, p.city, sc.strategy_summary ->> 'industryId' AS industry FROM discovered_entities e JOIN discovery_scans sc ON sc.tenant_id = e.tenant_id AND sc.id = e.scan_id LEFT JOIN prospects p ON p.tenant_id = e.tenant_id AND p.id = e.prospect_id WHERE e.id = $1", [c.entityId])).rows[0];
   if (!ent) return { ran: true, outcome: "fenced", costUsd: 0 }; // entity erased while claimed
   const website = typeof (ent.evidence as { website?: unknown } | undefined)?.website === "string" ? (ent.evidence as { website: string }).website : null;
   let res: ResearchResult;
-  try { res = await researchBusiness({ business: String(ent.name ?? ""), website, strategy: opts.strategyText ?? "" }, deps, { ...limits, maxUsd: Math.min(limits.maxUsd, c.budgetUsd) }); }
+  try { res = await researchBusiness({ business: String(ent.name ?? ""), website, strategy: opts.strategyText ?? "", locality: typeof ent.city === "string" ? ent.city : null, industry: opts.industry ?? (typeof ent.industry === "string" ? ent.industry : null) }, deps, { ...limits, maxUsd: Math.min(limits.maxUsd, c.budgetUsd) }); }
   catch { res = { status: "failed", summary: "Research stopped unexpectedly.", facts: [], interpretations: [], unknowns: [], contacts: [], pages: [], notes: [], flags: ["worker_error"], costUsd: { measured: 0, basis: "model usage reported by the provider; fetches cost nothing measured here" }, nextAction: "Try again later.", rejectedClaims: 0 }; }
   const cost = res.costUsd.measured;
   const write = async (sql: string, params: unknown[]) => ((await db.query(sql, [c.id, c.token, ...params])).rowCount ?? 0) === 1;
