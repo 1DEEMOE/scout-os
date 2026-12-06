@@ -13,3 +13,4 @@ export { persistScan, strategyHash, loadDismissed, recordOutcome, ScanInProgress
 export { loadRadar, shapeItem, describeScan, type RadarState, type RadarItem, type RadarEmptyState, type RadarScanLine, type RadarCoverage } from "./radar";
 export { getRadar, radarAct, MONTHLY_RESEARCH_LIMIT, RESEARCH_BUDGET_USD, RESEARCH_VERSION, type RadarActionName } from "./radar-service";
 export { researchBusiness, runResearchTask, claimResearchTask, cancelResearchTask, isPermanentFailure, MAX_ATTEMPTS, type Claim, type RunOutcome, guardedFetch, checkUrlShape, isPublicIp, parseRobots, extractPage, extractFacts, quoteInPages, DEFAULT_LIMITS, RESEARCH_UA, type ResearchResult, type Deps as ResearchDeps, type Limits as ResearchLimits } from "./research";
+export { createProductionDeps, FETCH_TIMEOUT_MS, MIN_HOST_INTERVAL_MS, type FetcherOptions } from "./research-fetch";

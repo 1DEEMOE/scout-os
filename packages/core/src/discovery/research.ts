@@ -44,6 +44,8 @@ export interface Deps {
   resolve: (host: string) => Promise<string[]>;
   /** One request, NO automatic redirects. Must itself cap the body at maxBytes. */
   http: (url: string, o: { maxBytes: number; userAgent: string }) => Promise<HttpResponse>;
+  /** Address policy. Default is isPublicIp. Only test code ever overrides it. */
+  allowAddress?: (ip: string) => boolean;
   now?: () => Date;
   cache?: Map<string, { at: number; page: Page | null }>;
   /** Optional model. It receives verified quotes only and returns claims that are validated against the pages again. */
@@ -85,7 +87,7 @@ export async function guardedFetch(rawUrl: string, home: URL, deps: Deps, limits
     if (!sameSite(shape.url, home)) { notes.push({ url: current, outcome: "off_site", detail: "only the business's own website is read" }); return null; }
     if (robots && !robots(shape.url.pathname)) { notes.push({ url: current, outcome: "blocked_robots" }); return null; }
     let addrs: string[]; try { addrs = await deps.resolve(shape.url.hostname); } catch { notes.push({ url: current, outcome: "failed", detail: "DNS lookup failed" }); return null; }
-    if (addrs.length === 0 || !addrs.every(isPublicIp)) { notes.push({ url: current, outcome: "blocked_ssrf", detail: "resolves to a non-public address" }); return null; }
+    if (addrs.length === 0 || !addrs.every(deps.allowAddress ?? isPublicIp)) { notes.push({ url: current, outcome: "blocked_ssrf", detail: "resolves to a non-public address" }); return null; }
     let res: HttpResponse; try { res = await deps.http(current, { maxBytes: limits.maxBytesPerPage, userAgent: RESEARCH_UA }); } catch { notes.push({ url: current, outcome: "failed", detail: "request failed" }); return null; }
     if ([301, 302, 303, 307, 308].includes(res.status)) { const loc = res.headers.location; if (!loc) { notes.push({ url: current, outcome: "failed", detail: "redirect without location" }); return null; } try { current = new URL(loc, current).toString(); } catch { return null; } continue; }
     if (res.status !== 200) { notes.push({ url: current, outcome: "http_error", detail: `HTTP ${res.status}` }); deps.cache?.set(key, { at: now.getTime(), page: null }); return null; }
@@ -173,7 +175,7 @@ async function guardedFetchRaw(url: string, home: URL, deps: Deps, limits: Limit
   const shape = checkUrlShape(url); if (!shape.ok || !sameSite(shape.url, home)) return null;
   const key = createHash("sha256").update(url).digest("hex"); const now = (deps.now ?? (() => new Date()))().getTime(); const hit = deps.cache?.get(key);
   if (hit && now - hit.at < limits.cacheTtlMs) return hit.page ? hit.page.text : null;
-  try { const addrs = await deps.resolve(shape.url.hostname); if (!addrs.length || !addrs.every(isPublicIp)) { notes.push({ url, outcome: "blocked_ssrf" }); return null; }
+  try { const addrs = await deps.resolve(shape.url.hostname); if (!addrs.length || !addrs.every(deps.allowAddress ?? isPublicIp)) { notes.push({ url, outcome: "blocked_ssrf" }); return null; }
     const r = await deps.http(url, { maxBytes: 100_000, userAgent: RESEARCH_UA }); const body = r.status === 200 && r.bytes <= 100_000 ? r.body : null;
     deps.cache?.set(key, { at: now, page: body === null ? null : { url, fetchedAt: new Date(now).toISOString(), title: null, text: body, links: [], injectionSuspected: false } }); return body; } catch { return null; }
 }
