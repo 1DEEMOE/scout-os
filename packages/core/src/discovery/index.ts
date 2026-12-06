@@ -19,3 +19,4 @@ export { validateImport, MAX_IMPORT_BYTES, MAX_IMPORT_CANDIDATES, type ImportVal
 export { importScan, importDiscoveryScan, type ImportOutcome } from "./import-service";
 export { assessGap, gapFromNotice, isDemandSentence, packFor, GAP_PACKS, type GapAssessment, type GapSignal, type GapPack, type Topic } from "./gap";
 export { recommendNextAction, type NbaAction, type NbaContext, type NbaResult } from "./nba";
+export { loadCostReport, researchSpend, wouldExceedCeiling, MONTHLY_RESEARCH_CEILING_USD, type CostReport, type Metric } from "./cost";

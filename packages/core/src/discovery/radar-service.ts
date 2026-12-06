@@ -4,6 +4,7 @@ import { recordAudit } from "../audit";
 import { requireFeature } from "../billing/plans";
 import { AppError } from "../errors";
 import { ANY_ROLE, inOrg, requireRole, STAFF } from "../org/access";
+import { researchSpend, wouldExceedCeiling } from "./cost";
 import { loadRadar, researchVersionFor, type RadarState } from "./radar";
 import { recordOutcome, type SqlDb } from "./persist";
 
@@ -38,7 +39,7 @@ export async function radarAct(input: User & { entityId: string; action: string 
     let research: "queued" | "skipped_budget" | "already_requested" | undefined;
     if (action.data === "research_requested") {
       const used = Number((await q.query("SELECT count(*)::int n FROM discovery_research_tasks WHERE created_at >= date_trunc('month', now())")).rows[0]!.n);
-      const status = used >= MONTHLY_RESEARCH_LIMIT ? "skipped_budget" : "queued";
+      const status = used >= MONTHLY_RESEARCH_LIMIT || wouldExceedCeiling(await researchSpend(q), RESEARCH_BUDGET_USD) ? "skipped_budget" : "queued";
       const ins = await q.query("INSERT INTO discovery_research_tasks (tenant_id, entity_id, research_version, budget_usd_cap, status) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4) ON CONFLICT (tenant_id, entity_id, research_version) DO NOTHING", [id.data, researchVersionFor(), RESEARCH_BUDGET_USD, status]);
       research = (ins.rowCount ?? 0) === 0 ? "already_requested" : status;
     }
