@@ -47,3 +47,11 @@ Can (authorized Render tools): read services/deploys/logs/env-var **names**, set
 
 ## 6. Synthetic demo data (needs your yes)
 `scripts/staging-seed-synthetic.mjs` inserts four clearly labelled SYNTHETIC prospects and three SYNTHETIC events into the org you create at sign-up, so the engine has something to score. The events are not from any provider; the script says so in every row and refuses to run without `SYNTHETIC_OK=yes`. No real person, phone number or customer is involved.
+
+## Staging gate variables (web service)
+| Name | Value | Notes |
+|---|---|---|
+| WOS_STAGING_GATE | `on` | enables the HTTP Basic gate on every route, API and static file; `/api/healthz` (GET/HEAD) stays open for Render |
+| WOS_STAGING_GATE_USER | `owner` (default) | |
+| WOS_STAGING_GATE_PASSWORD | owner-generated, at least 16 characters, secret | never committed or pasted in chat; if shorter or missing while the gate is on, the app answers 503 (fail closed) |
+| WOS_ALLOW_PUBLIC_RELAXED_MODE | unset | with mock mode or email verification off and no gate, production answers 503 unless this is `yes`. Do not set on staging. |

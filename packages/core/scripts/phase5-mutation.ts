@@ -13,7 +13,7 @@ type Edit = [string, string];
 interface Mutation { id: string; what: string; file: string; edits: Edit[]; equivalent?: string }
 const M = (id: string, what: string, file: string, ...edits: Edit[]): Mutation => ({ id, what, file, edits });
 const ENG = "packages/core/src/intelligence/evaluate.ts", LEG = "packages/core/src/lead-engine/intelligence.ts", WRK = "packages/core/src/intelligence/worker.ts", FND = "packages/core/src/intelligence/finder-service.ts", ICP = "packages/core/src/intelligence/icp.ts";
-const S53 = "packages/db/proposed/0053_intelligence_evaluation.sql", S54 = "packages/db/proposed/0054_contact_confirmation.sql", CNF = "packages/core/src/identity/confirmation.ts";
+const S52 = "packages/db/proposed/0052_identity_resolution.sql", S55 = "packages/db/proposed/0055_identity_erasure_verified_decisions.sql", S53 = "packages/db/proposed/0053_intelligence_evaluation.sql", S54 = "packages/db/proposed/0054_contact_confirmation.sql", CNF = "packages/core/src/identity/confirmation.ts";
 
 export const MUTATIONS: Mutation[] = [
   // ---- engine: truthfulness of intent ----
@@ -78,9 +78,15 @@ export const MUTATIONS: Mutation[] = [
   M("P50", "SQL 0054: challenge token hash readable by the ordinary role", S54, ["GRANT SELECT (id, tenant_id, prospect_id, channel, purpose, issued_at,", "GRANT SELECT (token_hash, id, tenant_id, prospect_id, channel, purpose, issued_at,"]),
   M("P51", "service: malformed tokens reach the database", CNF, ["if (!TOKEN_RE.test(token)) return { status: \"invalid\" };", ""]),
   M("P52", "service: the raw token is stored instead of its hash", CNF, ["tokenHash: hashToken(token), ttlSeconds: ttl", "tokenHash: token, ttlSeconds: ttl"]),
+  // ---- 0055 identity erasure (finding F-0052-1) and the erasure function in 0052 ----
+  M("P53", "SQL 0055: a LIVE verified decision may lose its prospect/key (original rule dropped)", S55, ["(redacted_at IS NULL AND (outcome <> 'verified_match' OR (selected_prospect_id IS NOT NULL AND selected_key_id IS NOT NULL)))", "(redacted_at IS NULL)"]),
+  M("P54", "SQL 0055: a redacted decision need not be fully scrubbed (erased subject could stay on the row)", S55, ["(redacted_at IS NOT NULL AND selected_prospect_id IS NULL AND selected_key_id IS NULL AND candidate_refs = '[]'::jsonb AND ownership_context = '[]'::jsonb AND opportunity_ref IS NULL)", "(redacted_at IS NOT NULL)"]),
+  M("P55", "SQL 0055: the original check is left in place (erasure of verified matches still fails)", S55, ["EXECUTE format('ALTER TABLE public.identity_resolution_decisions DROP CONSTRAINT %I', names[1]);", "NULL;"]),
+  M("P56", "SQL 0052: identity erasure not bound to the named tenant (cross-tenant redaction)", S52, ["WHERE d.tenant_id = p_tenant AND (d.selected_prospect_id = p_prospect", "WHERE (d.selected_prospect_id = p_prospect"]),
+  M("P57", "SQL 0052: identity erasure writes no audit row", S52, ["INSERT INTO identity_redaction_log (tenant_id, prospect_ref_hash, rows_redacted, reason) VALUES (p_tenant, encode(sha256(convert_to(p_prospect::text, 'UTF8')), 'hex'), n, p_reason);", ""]),
 ];
 
-const TESTS = ["packages/core/test/intelligence-", "packages/core/test/confirmation-service", "packages/db/test/p5-evaluation-sql", "packages/db/test/p5-pipeline-e2e", "packages/db/test/p5-contact-confirmation", "packages/db/test/p5-finder-service", "packages/core/test/scout-adversarial", "apps/web/test/scout-api"];
+const TESTS = ["packages/core/test/intelligence-", "packages/core/test/confirmation-service", "packages/db/test/p5-evaluation-sql", "packages/db/test/p5-pipeline-e2e", "packages/db/test/p5-contact-confirmation", "packages/db/test/p5-identity-erasure", "packages/db/test/p5-finder-service", "packages/core/test/scout-adversarial", "apps/web/test/scout-api"];
 function run(): { failed: boolean; tail: string } {
   try {
     execFileSync("npx", ["vitest", "run", ...TESTS, "--no-file-parallelism"], { cwd: ROOT, stdio: "pipe", timeout: 900_000 });

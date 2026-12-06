@@ -10,7 +10,7 @@
 //  * Aborts (and rolls back) if the synthetic source holds a prospect that is not named "SYNTHETIC...", or if counts of non-synthetic
 //    prospects/events differ before and after.
 //  * Does NOT weaken any guard. The append-only ledgers are erased through the schema's own audited paths: intelligence_redact_subject and
-//    identity_redact_subject (owner-only; scrubbed audit rows and an identity_redaction_log row remain by design) and the owner purge path for
+//    identity_redact_subject (owner-only, needs proposed 0055; scrubbed audit rows and an identity_redaction_log row remain by design) and the owner purge path for
 //    signal events with reason 'owner_correction' (recorded in lead_signal_events_purge_log). So "removed" means no demo content remains;
 //    audit traces that a removal happened do remain.
 //  * The ICP the seed inserted is removed only if the business profile is still exactly as the seed left it (reviewed_by "staging-seed").
@@ -53,19 +53,11 @@ try {
   await c.query(`DELETE FROM lead_signal_events WHERE ${evWhere}`, [ORG_ID]);
   await c.query("SELECT set_config('app.signal_purge_reason', '', true)");
   // 2. audited redaction of evaluations and identity references, then the prospects (attributes, keys and queue rows cascade)
-  const identityNotRedacted = [];
   for (const p of prospects) {
     await c.query("SELECT intelligence_redact_subject($1::uuid, $2::uuid, 'synthetic demo data removal')", [ORG_ID, p.id]);
-    // KNOWN DEFECT in proposed 0052 (docs/phase5/findings-0052-redaction.md): redacting a subject that has a verified_match decision
-    // violates identity_resolution_decisions_check, so the audited identity erasure fails closed. Tolerate exactly that failure here:
-    // the affected decision rows keep only the uuid of a deleted SYNTHETIC prospect (no personal data) and are counted in the report.
-    await c.query("SAVEPOINT idr");
-    try { await c.query("SELECT identity_redact_subject($1::uuid, $2::uuid, 'synthetic demo data removal')", [ORG_ID, p.id]); await c.query("RELEASE SAVEPOINT idr"); }
-    catch (e) {
-      await c.query("ROLLBACK TO SAVEPOINT idr");
-      if (!String(e?.message).includes("identity_resolution_decisions_check")) throw e;
-      identityNotRedacted.push(p.name);
-    }
+    // Requires proposed 0055 (identity erasure for verified matches). If it is missing this fails and the WHOLE transaction rolls back:
+    // the script never leaves residual identifiers behind silently and never works around a guard.
+    await c.query("SELECT identity_redact_subject($1::uuid, $2::uuid, 'synthetic demo data removal')", [ORG_ID, p.id]);
     await c.query("SELECT set_config('app.tenant_id', $1, true)", [ORG_ID]);
   }
   if (prospects.length) await c.query("DELETE FROM prospects WHERE tenant_id = $1 AND id = ANY($2::uuid[])", [ORG_ID, prospects.map((p) => p.id)]);
@@ -79,6 +71,5 @@ try {
   if (afterProspects !== keepProspects || afterEvents !== keepEvents || leftover !== 0) await fail(`verification mismatch (prospects ${afterProspects}/${keepProspects}, events ${afterEvents}/${keepEvents}, leftover synthetic ${leftover})`);
   await c.query("COMMIT");
   console.log(`removed. Remaining non-synthetic prospects: ${afterProspects}; events: ${afterEvents}. Audit traces of the removal remain by design (identity_redaction_log, lead_signal_events_purge_log).`);
-  if (identityNotRedacted.length) console.log(`NOTE: identity decision rows for ${identityNotRedacted.length} prospect(s) could not be redacted (known 0052 defect) and still carry a synthetic prospect uuid only: ${identityNotRedacted.join("; ")}`);
 } catch (e) { await c.query("ROLLBACK").catch(() => {}); await c.end(); console.error("ABORTED, nothing changed: " + (e?.message ?? e)); process.exit(3); }
 await c.end();

@@ -35,3 +35,6 @@ Honest limit: the PG17 rehearsal used a PG16 client and the embedded PG17 server
 
 ## Verification after an owner-run apply
 `select count(*) from pg_class where relforcerowsecurity` must equal the rehearsal number for the same sequence (75 for 0049..0054 on the accepted base); run `scripts/phase4-fingerprint.sql` on a restored copy and diff.
+
+## 0055 addendum (2026-12-06)
+Chain is now 0049 -> 0050 -> 0051 -> 0052 -> 0053 -> 0054 -> 0055. Rollback order: 0055, 0054, 0053, 0052, 0051, 0050, 0049 (`packages/db/proposed/*.down.sql`). Rehearsal on a fresh PG17.12 cluster: fresh OK (83 tables, 75 RLS-forced); upgrade OK (fingerprint equals fresh except `row_counts`, expected); up/down/up OK (fingerprint identical to fresh, 13 checks). Still the author's rehearsal, not independent acceptance.

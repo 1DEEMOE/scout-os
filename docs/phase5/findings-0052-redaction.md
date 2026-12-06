@@ -32,3 +32,8 @@ Relax only the one check, for redacted rows, keeping every other constraint:
 
 ## Process note
 My earlier focused security review of 0050-0054 reported "no new defect". This finding shows that review did not exercise erasure for verified subjects. It also reinforces that the review of record must be independent, not mine.
+
+## Resolution (2026-12-06): corrected by additive migration 0055 — PENDING INDEPENDENT ACCEPTANCE
+Root cause: CHECK `outcome <> 'verified_match' OR (selected_prospect_id IS NOT NULL AND selected_key_id IS NOT NULL)` forbade the NULLs erasure must write.
+Fix: `0055_identity_erasure_verified_decisions.sql` replaces it with a two-sided CHECK: live rows keep the original rule; redacted rows must be fully scrubbed. 0052 is unchanged. Not a weakening for live data. Down migration refuses if redacted verified_match rows exist.
+Evidence: `packages/db/test/p5-identity-erasure.test.ts` (verified/unverified/ambiguous/conflicting/unmatched subjects, historical relationships, suppression and replay kept, repeated erasure, unauthorized and cross-tenant attempts, rollback, one-way, control customer preserved) run through real restricted login roles; mutants P53–P57 all killed. This is the author's evidence, not independent acceptance.
