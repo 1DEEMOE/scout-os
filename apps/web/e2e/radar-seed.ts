@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { closePool, withTenant } from "@wos/db";
+import { persistScan, planDiscovery, proposeStrategy, recordOutcome, reviewStrategy, runScan, strategyToProfile, summarizeStrategy } from "../../../packages/core/src/discovery";
+import { ownerQuery } from "../../../packages/db/test/helpers";
+import { statements } from "../../../packages/db/test/proposed-sql";
+
+/**
+ * Seeds the Radar for the browser test. SYNTHETIC places in the current Overture shape; every name says "(synthetic)".
+ * Applies PROPOSED 0056 to the DISPOSABLE e2e database only (never a real one). Idempotent for the schema.
+ */
+const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { intelOrgId: string; scoutOrgId: string };
+process.env.DATABASE_URL_OWNER = process.env.E2E_OWNER_DATABASE_URL ?? process.env.DATABASE_URL_OWNER ?? "postgres://wos_owner:owner_dev_pw@localhost:5432/wos_e2e";
+if (!/\/wos_e2e(\?|$)/.test(process.env.DATABASE_URL_OWNER)) throw new Error("refusing to apply a proposed migration anywhere but the disposable e2e database");
+const have = (await ownerQuery<{ ok: boolean }>("SELECT to_regclass('public.discovery_scans') IS NOT NULL AS ok"))[0]!.ok;
+if (!have) for (const s of statements("0056_discovery_persistence.sql")) await ownerQuery(s);
+
+const LABELS = new Set(["taxi_service", "courier_service", "car_dealer", "car_rental", "bakery"]);
+const mk = (id: string, name: string, cat: string, dx: number, dy = 0) => ({ id, names: { primary: `${name} (synthetic)` }, confidence: 0.82, lat: 33.76 + dy, lon: -84.38 + dx, basic_category: cat, taxonomy: { primary: cat, hierarchy: [cat] }, operating_status: "open", sources: [{ dataset: "Meta" }], phones: ["+1 404-555-0100"], addresses: [{ freeform: "100 Synthetic Way", locality: "Atlanta", region: "GA", postcode: "30303", country: "US" }] });
+const R1 = [mk("s1", "Peachtree Cab Co", "taxi_service", 0), mk("s2", "Midtown Courier Group", "courier_service", 0.02), mk("s3", "Metro Auto Sales", "car_dealer", 0.03), mk("s4", "Fulton Car Rental", "car_rental", 0.05), mk("s5", "Sweet Corner Bakery", "bakery", 0.06)];
+const R2 = [...R1, mk("s6", "Buckhead Limo Services", "taxi_service", 0.07, 0.01)];
+const strat = proposeStrategy({ description: "I own a mobile windshield replacement company in Atlanta. I want more commercial customers.", territory: { center: { lat: 33.749, lon: -84.388 }, radiusMiles: 20 }, taxonomy: { labels: LABELS, source: "official_csv", release: "2026-10-21.0" } });
+const rev = reviewStrategy(strat, { reviewedBy: "Dee" }, LABELS); if (!rev.ok) throw new Error(rev.errors.join());
+const prof = strategyToProfile(rev.strategy, "Ascend Auto Glass (synthetic)"); if (!prof.ok) throw new Error(prof.errors.join());
+const plan = planDiscovery(prof.profile); if (!plan.ok) throw new Error(plan.errors.join());
+const run = (rows: unknown[], release: string, t: string) => runScan(rows, plan.plan, { release, now: () => new Date(t), officialTaxonomy: { source: "official_csv", taxonomyRelease: "2026-10-21.0", labels: LABELS, redirects: new Map() } });
+const summary = { ...summarizeStrategy(rev.strategy), business: "Mobile auto glass (synthetic example)" };
+
+async function source(orgId: string) {
+  return withTenant(orgId, async (tx) => (await tx.raw.query("INSERT INTO intelligence_sources (tenant_id, kind, label, usage_rights, created_by) VALUES (current_setting('app.tenant_id')::uuid, 'overture_places', 'Overture Maps places (synthetic seed)', 'Synthetic e2e data', 'e2e') RETURNING id")).rows[0].id as string);
+}
+const base = (sourceId: string) => ({ sourceId, strategy: rev.strategy, strategySummary: summary, reviewedBy: "Dee", scopeKey: "metro:atl", retentionDays: 365 });
+
+// intel org: two successful scans (the second adds one new business), one saved, one dismissed
+{
+  const sid = await source(seed.intelOrgId);
+  await withTenant(seed.intelOrgId, async (tx) => {
+    await persistScan(tx.raw, { ...base(sid), idempotencyKey: "e2e:scan:1", result: run(R1, "2026-11-18.0", "2026-12-01T12:00:00Z"), now: () => new Date("2026-12-01T12:00:00Z") });
+    await persistScan(tx.raw, { ...base(sid), idempotencyKey: "e2e:scan:2", result: run(R2, "2026-12-17.0", "2026-12-17T12:00:00Z"), now: () => new Date("2026-12-17T12:00:00Z") });
+    const ents = (await tx.raw.query("SELECT e.id, e.name FROM discovered_entities e JOIN discovery_scans s ON s.id = e.scan_id WHERE s.idempotency_key = 'e2e:scan:2' AND e.decision = 'accepted'")).rows as { id: string; name: string }[];
+    await recordOutcome(tx.raw, ents.find((e) => e.name.startsWith("Midtown"))!.id, "saved", "e2e");
+    await recordOutcome(tx.raw, ents.find((e) => e.name.startsWith("Fulton"))!.id, "dismissed", "e2e");
+  });
+}
+// scout org: one good scan, then the latest scan fails
+{
+  const sid = await source(seed.scoutOrgId);
+  await withTenant(seed.scoutOrgId, async (tx) => {
+    await persistScan(tx.raw, { ...base(sid), idempotencyKey: "e2e:scan:1", result: run(R1, "2026-11-18.0", "2026-12-01T12:00:00Z"), now: () => new Date("2026-12-01T12:00:00Z") });
+    await persistScan(tx.raw, { ...base(sid), idempotencyKey: "e2e:scan:2", result: runScan([], plan.plan, { release: "2026-12-17.0", sourceError: "unreachable", now: () => new Date("2026-12-17T12:00:00Z") }), now: () => new Date("2026-12-17T12:00:00Z") });
+  });
+}
+await closePool();
+console.log("radar seeded");

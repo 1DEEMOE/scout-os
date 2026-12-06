@@ -3,6 +3,8 @@ import {
   addSuppression,
   decideIdentityCase,
   disqualifyOpportunity,
+  getRadar,
+  radarAct,
   getBusinessProfile,
   getOpportunity,
   importProspects,
@@ -65,5 +67,7 @@ export const scoutRouter = router({
   recordPermission: protectedProcedure.input(z.object({ orgId, email: text(254), basis: text(40), evidence: text(2000) })).mutation(({ ctx, input }) => recordPermission({ actorUserId: ctx.userId, ...input })),
   revokePermission: protectedProcedure.input(z.object({ orgId, email: text(254) })).mutation(({ ctx, input }) => revokePermission({ actorUserId: ctx.userId, ...input })),
   suppress: protectedProcedure.input(z.object({ orgId, email: text(254), reason: text(40) })).mutation(({ ctx, input }) => addSuppression({ actorUserId: ctx.userId, ...input })),
+  radar: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getRadar({ actorUserId: ctx.userId, ...input })),
+  radarAct: protectedProcedure.input(z.object({ orgId, entityId: id, action: text(30) })).mutation(({ ctx, input }) => radarAct({ actorUserId: ctx.userId, ...input })),
   analytics: protectedProcedure.input(z.object({ orgId, days: z.coerce.number().int().optional() })).query(({ ctx, input }) => scoutAnalytics({ actorUserId: ctx.userId, ...input })),
 });

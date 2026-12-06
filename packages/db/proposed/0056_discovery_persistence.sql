@@ -1,6 +1,6 @@
 -- 0056 (PROPOSED, NOT APPLIED, ADDITIVE): durable discovery. Depends ONLY on the applied 0011 scout schema (intelligence_sources, prospects, organizations, app_current_tenant()).
 -- Reuses: prospects (a discovered business becomes a prospect; no second CRM), intelligence_sources (provenance/rights), RLS pattern of 0011.
--- Adds four tables: discovery_scans (history, versions, costs, status), discovered_entities (decision ledger incl. rejections, provenance, evidence), discovery_checkpoints (incremental scans),
+-- Adds five tables (a fifth, append-only discovery_outcome_events, records owner actions and acquisition outcomes for the moat): discovery_scans (history, versions, costs, status), discovered_entities (decision ledger incl. rejections, provenance, evidence), discovery_checkpoints (incremental scans),
 -- discovery_research_tasks (bounded research state). Widens intelligence_sources.kind. Does not touch opportunities.vertical (0046 does) nor 0053 attributes (evaluation integration reads them when 0053 lands).
 -- Rollback: 0056_discovery_persistence.down.sql (refuses when discovery sources exist, because deleting them would cascade-delete prospects).
 DO $$ BEGIN
@@ -28,6 +28,7 @@ CREATE TABLE discovery_scans (
   taxonomy_version   text CHECK (length(taxonomy_version) <= 60),
   attribution        text CHECK (length(attribution) <= 1000),
   bounds             jsonb NOT NULL DEFAULT '{}' CHECK (pg_column_size(bounds) <= 2048),
+  strategy_summary   jsonb NOT NULL DEFAULT '{}' CHECK (pg_column_size(strategy_summary) <= 8192),   -- plain-English snapshot of the reviewed strategy this scan ran, for the Radar
   download_bytes     bigint CHECK (download_bytes >= 0),
   extract_ms         integer CHECK (extract_ms >= 0),
   scan_ms            integer CHECK (scan_ms >= 0),
@@ -119,6 +120,30 @@ CREATE TABLE discovery_research_tasks (
   CHECK (status <> 'running' OR lease_until IS NOT NULL)
 );
 
+-- Append-only outcome and owner-action events. Connects what the owner did and what happened to the source, strategy and evidence. Per-tenant only; nothing here is read across tenants.
+CREATE TABLE discovery_outcome_events (
+  id            uuid NOT NULL DEFAULT gen_random_uuid(),
+  tenant_id     uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  entity_id     uuid NOT NULL,
+  kind          text NOT NULL CHECK (kind IN ('saved', 'dismissed', 'monitoring', 'research_requested', 'opportunity_accepted', 'opportunity_rejected', 'research_completed',
+                                              'authorized_contact', 'response_received', 'quote_requested', 'appointment_booked', 'customer_acquired', 'revenue_collected', 'repeat_business')),
+  actor_id      text NOT NULL CHECK (length(actor_id) BETWEEN 1 AND 200),
+  amount_cents  bigint CHECK (amount_cents >= 0),
+  note          text CHECK (length(note) <= 500),
+  occurred_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (id),
+  UNIQUE (tenant_id, id),
+  FOREIGN KEY (tenant_id, entity_id) REFERENCES discovered_entities (tenant_id, id) ON DELETE CASCADE,
+  CHECK ((kind = 'revenue_collected') = (amount_cents IS NOT NULL))
+);
+CREATE INDEX discovery_outcome_events_entity_idx ON discovery_outcome_events (tenant_id, entity_id, occurred_at DESC);
+CREATE FUNCTION discovery_outcome_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND pg_trigger_depth() > 1 THEN RETURN OLD; END IF;   -- cascade from an erased entity or tenant
+  RAISE EXCEPTION 'outcome events are append-only' USING ERRCODE = 'integrity_constraint_violation';
+END $$;
+CREATE TRIGGER discovery_outcome_guard BEFORE UPDATE OR DELETE ON discovery_outcome_events FOR EACH ROW EXECUTE FUNCTION discovery_outcome_guard();
+
 -- A finished scan is history: its outcome cannot be rewritten.
 CREATE FUNCTION discovery_scan_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -133,14 +158,15 @@ CREATE TRIGGER discovery_scan_guard BEFORE UPDATE ON discovery_scans FOR EACH RO
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['discovery_scans', 'discovered_entities', 'discovery_checkpoints', 'discovery_research_tasks'] LOOP
+  FOREACH t IN ARRAY ARRAY['discovery_scans', 'discovered_entities', 'discovery_checkpoints', 'discovery_research_tasks', 'discovery_outcome_events'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY %I ON %I USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant())', t || '_tenant', t);
   END LOOP;
 END $$;
 
-REVOKE ALL ON discovery_scans, discovered_entities, discovery_checkpoints, discovery_research_tasks FROM PUBLIC;
+REVOKE ALL ON discovery_scans, discovered_entities, discovery_checkpoints, discovery_research_tasks, discovery_outcome_events FROM PUBLIC;
+GRANT SELECT, INSERT ON discovery_outcome_events TO app_user;   -- append-only; rows leave only by cascade when an entity or tenant is erased
 -- Exact grants. Scans: insert, read, finish (column-limited update), delete for retention/erasure. Entities: insert, read, link a prospect, delete for erasure/retention. Checkpoints: upsert, no delete.
 GRANT SELECT, INSERT, DELETE ON discovery_scans TO app_user;
 GRANT UPDATE (status, conditions, dataset_release, schema_version, taxonomy_version, attribution, download_bytes, extract_ms, scan_ms, rows_read, rows_rejected, rows_duplicate, unknown_providers, candidates, cost_usd_measured, cost_usd_estimated, finished_at) ON discovery_scans TO app_user;
