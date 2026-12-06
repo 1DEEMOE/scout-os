@@ -75,6 +75,12 @@ export default async function ResultsPage({ params }: { params: Promise<{ orgId:
       <section aria-labelledby="groups" className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
         <h2 id="groups" className="text-xl font-semibold">What is working so far</h2>
         <p className="mt-1 text-base text-muted">{r.learning.note}</p>
+        <div className="mt-3" role="group" aria-label="Things worth a look">
+          <h3 className="font-medium">Things worth a look</h3>
+          {r.observations.length === 0 ? <p className="mt-1 text-base text-muted">Nothing stands out yet. A group is mentioned only when at least 30 businesses and 5 outcomes back it and its rate is at least twice, or at most half, the overall rate.</p> : (
+            <ul className="mt-1 grid gap-3">{r.observations.map((o) => <li key={o.id} className="rounded-md border border-line p-3 text-base"><p>{o.statement}</p><p className="mt-1 text-sm text-muted">{o.reviewHint}</p><details className="mt-1 text-sm"><summary className="min-h-11 cursor-pointer">Why this is not proof</summary><ul className="mt-1 grid gap-1 text-muted">{o.caveats.map((c) => <li key={c}>{c}</li>)}</ul></details></li>)}</ul>
+          )}
+        </div>
         {([["By business type", r.groups.byCategory], ["By where we found them", r.groups.bySource]] as const).map(([label, rows]) => rows.length > 0 && (
           <div key={label} role="region" aria-label={label} tabIndex={0} className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-base"><caption className="mb-1 text-left font-medium">{label}</caption>

@@ -1,3 +1,4 @@
+import { observe, type Observation } from "./observations";
 import type { SqlDb } from "./persist";
 import { loadBudget } from "./budget";
 
@@ -77,6 +78,7 @@ export interface RevenueReport {
   contributionProfit: { usd: null; note: string };
   groups: { byCategory: Group[]; byIndustry: Group[]; bySource: Group[] };
   learning: { ready: boolean; note: string };
+  observations: Observation[];
 }
 
 type EntRow = { id: string; category: string | null; src: string | null; industry: string | null };
@@ -131,6 +133,7 @@ export async function loadRevenueReport(db: SqlDb): Promise<RevenueReport> {
   const cpa = assistedCount > 0 && known > 0 ? known / assistedCount : null;
   const limitedRoi = netAll > 0 && known > 0 ? (netAll - known) / known : null;
   const sampleOk = ents.length >= MIN_SAMPLE;
+  const grp = { byCategory: groups(ents, (e) => e.category, researched, has, outcome), byIndustry: groups(ents, (e) => e.industry, researched, has, outcome), bySource: groups(ents, (e) => e.src, researched, has, outcome) };
   return {
     basis: "Computed from events recorded in this workspace. Nothing here is predicted. Money is what was recorded, split into booked, invoiced, collected and refunded. Entries you typed are labelled manual; none is confirmed against a payment system.",
     policy: { ...policy, note: policy.version === 0 ? "Built-in default policy. A starting point, not a proven standard. You can change the window; every change is kept as a new version." : `Your policy version ${policy.version}.` },
@@ -142,7 +145,8 @@ export async function loadRevenueReport(db: SqlDb): Promise<RevenueReport> {
     costPerAcquiredCustomer: { usd: cpa, label: cpa === null ? "withheld" : "limited_estimate", note: cpa === null ? "Needs at least one credited customer and some measured cost." : `Limited estimate: measured costs only, divided by customers with a recorded interaction before the sale. Excludes ${missing.join(", ")}.` },
     roi: { definitive: null, limitedEstimate: limitedRoi, note: limitedRoi === null ? "Not shown: needs collected revenue and measured cost." : `Limited estimate only: (net collected - measured costs) / measured costs. It leaves out ${missing.join(", ")}, counts sales Nodwright may not have caused, and ignores the cost of doing the work. Do not read it as a definitive return.` },
     contributionProfit: { usd: null, note: "Withheld: contribution profit needs the cost of delivering each job, which is not recorded." },
-    groups: { byCategory: groups(ents, (e) => e.category, researched, has, outcome), byIndustry: groups(ents, (e) => e.industry, researched, has, outcome), bySource: groups(ents, (e) => e.src, researched, has, outcome) },
+    groups: grp,
+    observations: observe(grp),
     learning: { ready: sampleOk, note: sampleOk ? "There are enough businesses to compare groups. Rates stay preliminary: no significance test is run, groups used different strategies, and outcomes are incomplete. Nothing is learned automatically and no setting changes because of these numbers." : `Only ${ents.length} businesses so far. Nothing is learned automatically.` },
   };
 }
