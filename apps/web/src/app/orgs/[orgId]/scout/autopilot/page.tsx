@@ -1,7 +1,9 @@
-import { getContinuous, getDailySummary, planSummary } from "@wos/core";
+import { getAutopilot, getContinuous, getDailySummary, planSummary } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { Badge, Card, Empty, PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
+import { ControlCenter } from "./control-center";
+import { Drafts } from "./drafts";
 import { ScheduleForm } from "./schedule-form";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,8 @@ export default async function AutopilotPage({ params }: { params: Promise<{ orgI
   const plan = await planSummary({ actorUserId: userId, orgId });
   const title = <PageTitle sub="What Nodwright is set up to do for you, what it did, and why. It never contacts anyone.">Autopilot</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
-  const [c, d] = await Promise.all([getContinuous({ actorUserId: userId, orgId }), getDailySummary({ actorUserId: userId, orgId })]);
+  const [c, d, ap] = await Promise.all([getContinuous({ actorUserId: userId, orgId }), getDailySummary({ actorUserId: userId, orgId }), getAutopilot({ actorUserId: userId, orgId })]);
+  const canWork = org.role !== "viewer";
   const canControl = org.role === "owner" || org.role === "admin";
   return (
     <div>
@@ -37,6 +40,18 @@ export default async function AutopilotPage({ params }: { params: Promise<{ orgI
         )}
         <p className="mt-3 text-sm text-muted">{d.notifications.text}</p>
       </section>
+
+      <div className="mb-4 grid gap-4">
+        <Card title="What Autopilot may do">
+          <ControlCenter orgId={orgId} settings={ap.settings} controls={ap.controls} categories={ap.categories} discoveryOn={ap.discoveryScheduleOn} liveSending={ap.liveSending} canControl={canControl} canWork={canWork} />
+        </Card>
+        <Card title="Drafts to review"><Drafts orgId={orgId} drafts={ap.drafts} businesses={ap.businesses} canWork={canWork} /></Card>
+        <Card title="What Autopilot did, and why">
+          {ap.events.length === 0 ? <Empty>Nothing has been attempted yet. Every attempt, including ones that were blocked, will be listed here with the reason.</Empty> : (
+            <ol className="grid gap-2">{ap.events.map((x) => <li key={x.at + x.action + (x.business ?? "")} className="text-base"><div className="flex flex-wrap items-center gap-2"><strong>{x.business ?? "Settings"}</strong><Badge tone={x.outcome === "performed" ? "accent" : x.outcome === "blocked" ? "danger" : "muted"}>{x.outcome === "performed" ? "Done" : x.outcome === "blocked" ? "Blocked" : "Skipped"}</Badge><span className="text-sm text-muted">{when(x.at)}</span></div><p className="text-muted">{x.reason}</p></li>)}</ol>
+          )}
+        </Card>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Scheduled discovery">
