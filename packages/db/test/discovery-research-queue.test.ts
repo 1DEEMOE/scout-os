@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
-import { cancelResearchTask, claimResearchTask, MAX_ATTEMPTS, persistScan, planDiscovery, proposeStrategy, reviewStrategy, runResearchTask, runScan, strategyToProfile, type ResearchDeps } from "../../core/src/discovery";
+import { cancelResearchTask, claimResearchTask, loadRadar, MAX_ATTEMPTS, persistScan, planDiscovery, proposeStrategy, reviewStrategy, runResearchTask, runScan, strategyToProfile, type ResearchDeps } from "../../core/src/discovery";
 import { applyFile, withP3Scratch, type P3Env } from "./p3-scratch";
 
 // [S] Synthetic entities and synthetic pages on a disposable PostgreSQL schema with the REAL restricted app_user login. Proves queue mechanics, not research quality.
@@ -17,7 +17,7 @@ async function seed(owner: pg.Client, a: pg.Client, ids: string[]) {
   return (await a.query("SELECT id FROM discovered_entities WHERE decision = 'accepted' ORDER BY name")).rows.map((r) => r.id as string);
 }
 const queue = (c: pg.Client, ent: string, v = "r1", cap = 0.05) => c.query("INSERT INTO discovery_research_tasks (tenant_id, entity_id, research_version, budget_usd_cap) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3) ON CONFLICT (tenant_id, entity_id, research_version) DO NOTHING", [ent, v, cap]);
-const PAGE = '<html><head><title>Acme Fleet</title></head><body><p>We maintain commercial fleets across the metro area with on-site repair.</p></body></html>';
+const PAGE = '<html><head><title>Syn e0001 e0002 e0003 e0004 Atlanta</title></head><body><p>We maintain commercial fleets across the metro area with on-site repair.</p></body></html>';
 const okDeps = (calls: string[] = []): ResearchDeps => ({ resolve: async () => ["93.184.216.34"], http: async (u) => { calls.push(u); const body = new URL(u).pathname === "/" ? PAGE : ""; return { status: body ? 200 : 404, headers: { "content-type": "text/html" }, body, bytes: body.length }; }, now: () => new Date("2026-12-06T12:00:00Z"), cache: new Map() });
 const downDeps = (): ResearchDeps => ({ resolve: async () => ["93.184.216.34"], http: async () => ({ status: 503, headers: {}, body: "", bytes: 0 }), now: () => new Date("2026-12-06T12:00:00Z"), cache: new Map() });
 const task = async (c: pg.Client, id: string) => (await c.query("SELECT * FROM discovery_research_tasks WHERE id = $1", [id])).rows[0];
@@ -129,6 +129,45 @@ describe("research queue on a disposable PostgreSQL schema", () => {
       const d = okDeps(); d.summarize = async () => ({ interpretations: [], costUsd: 0.2 });
       expect(await runResearchTask(a, d)).toMatchObject({ outcome: "skipped_budget", costUsd: 0.2 });
       const t = (await a.query("SELECT * FROM discovery_research_tasks")).rows[0]; expect(t).toMatchObject({ status: "skipped_budget", result: null }); expect(Number(t.cost_usd_measured)).toBe(0.2);
+    }, { applyUp: false });
+  }, 120_000);
+});
+
+const SITE = (body: string) => `<html><head><title>Syn e0001</title></head><body>${body}</body></html>`;
+const depsFor = (html: string): ResearchDeps => ({ resolve: async () => ["93.184.216.34"], http: async (u) => { const b = new URL(u).pathname === "/" ? html : ""; return { status: b ? 200 : 404, headers: { "content-type": "text/html" }, body: b, bytes: b.length }; }, now: () => new Date(), cache: new Map() });
+
+describe("research as the customer sees it in the Radar (real rows, real restricted role)", () => {
+  it("every research state is reported from stored rows; safeguards (suppression, permission) change what is shown and recommended", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, ents } = await setup(e); const radar = async () => (await loadRadar(a)).items; const byName = async (nm: string) => (await radar()).find((i) => i.name === nm)!;
+      const nameOf = async (id: string) => (await a.query("SELECT name FROM discovered_entities WHERE id = $1", [id])).rows[0].name as string; const [n0, n1, n2, n3] = await Promise.all(ents.map(nameOf)) as [string, string, string, string];
+      expect((await byName(n0)).research.state).toBe("not_researched");
+      await queue(a, ents[0]!); expect((await byName(n0)).research.state).toBe("queued"); const claim = await claimResearchTask(a); expect((await byName(n0)).research.state).toBe("researching");
+      const page = SITE(`<p>${n0} maintains commercial fleets in Atlanta every week.</p><p>Email fleet@acme-syn.example or call (404) 555-0188 for a quote.</p>`);
+      await e.owner.query("UPDATE discovered_entities SET evidence = evidence || jsonb_build_object('website','https://acme-syn.example') WHERE id = $1", [ents[0]]);
+      expect(await runResearchTask(a, depsFor(page), { claim: claim!, industry: "auto_glass" })).toMatchObject({ outcome: "done" });
+      let it = await byName(n0); expect(it.research.state).toBe("completed"); expect(it.research.lastResearchedAt).toBeTruthy(); expect(it.research.summary).toMatch(/Read 1 page/); expect(it.research.facts.length).toBeGreaterThan(0);
+      for (const f of it.research.facts) { expect(f.source).toContain("acme-syn.example"); expect(f.kind).toMatch(/business's own claim|Seen on the page/); }
+      expect(it.research.potential.join()).toMatch(/\bmay\b/); expect(it.research.documentedDemand).toEqual([]); expect(it.research.unknowns.join()).toContain("Whether it needs your service");
+      expect(it.research.contacts.map((c) => c.value).sort()).toEqual(["+1-404-555-0188", "fleet@acme-syn.example"]);
+      expect(it.contact.authorization).toBe("not_authorized"); expect(it.recommendation.label).toMatch(/Review this opportunity/); expect(it.recommendation.blockedBy).toContain("communication_not_authorized");
+      // a recorded permission for the email address -> authorized, and the recommendation becomes a DRAFT for a person
+      await a.query("INSERT INTO communication_permissions (tenant_id, channel, value, basis, evidence, recorded_by) VALUES (current_setting('app.tenant_id')::uuid, 'email', 'fleet@acme-syn.example', 'inbound_inquiry', 'they wrote to us on 2026-12-01', 'u1')");
+      it = await byName(n0); expect(it.contact.authorization).toBe("authorized"); expect(it.recommendation.label).toMatch(/draft only/);
+      // suppression wins over permission
+      await a.query("INSERT INTO suppression_list (tenant_id, channel, value, reason, added_by) VALUES (current_setting('app.tenant_id')::uuid, 'email', 'fleet@acme-syn.example', 'opt_out', 'u1')");
+      it = await byName(n0); expect(it.contact.authorization).toBe("suppressed"); expect(it.recommendation.label).toBe("Do not contact"); expect(it.contact.authorizationText).toMatch(/Do not contact/);
+      // outdated: a result older than the stale window
+      await e.owner.query("UPDATE discovery_research_tasks SET updated_at = now() - interval '45 days' WHERE entity_id = $1", [ents[0]]); expect((await byName(n0)).research.state).toBe("outdated"); expect((await byName(n0)).nextActions.map((x) => x.action)).toContain("research_requested");
+      // incomplete: a result with a contradiction/injection flag is shown with plain-English cautions
+      await queue(a, ents[1]!); await e.owner.query("UPDATE discovered_entities SET evidence = evidence || jsonb_build_object('website','https://acme-syn.example') WHERE id = $1", [ents[1]]);
+      const bad = SITE(`<p>${n1} maintains commercial fleets in Atlanta.</p><p>${n1} has permanently closed its Atlanta shop.</p>`); await runResearchTask(a, depsFor(bad), { industry: "auto_glass" });
+      it = await byName(n1); expect(it.research.state).toBe("incomplete"); expect(it.research.cautions.join()).toMatch(/closed, moved or changed hands/); expect(it.recommendation.label).toBe("Research this business"); expect(it.recommendation.why).toMatch(/closed|moved|changed hands/);
+      // failed and skipped states
+      await queue(a, ents[2]!); await e.owner.query("UPDATE discovered_entities SET evidence = evidence - 'website' WHERE id = $1", [ents[2]]); await runResearchTask(a, depsFor(page)); it = await byName(n2); expect(it.research.state).toBe("failed"); expect(it.research.text).toMatch(/No website is listed/);
+      await a.query("INSERT INTO discovery_research_tasks (tenant_id, entity_id, research_version, budget_usd_cap, status) VALUES (current_setting('app.tenant_id')::uuid, $1, 'x', 0.05, 'skipped_budget')", [ents[3]]); expect((await byName(n3)).research.state).toBe("skipped_budget");
+      // nothing the page said can have become authority: no outcome events, no contacts table rows, no prospect contact fields
+      expect(await n(a, "SELECT count(*) n FROM contacts")).toBe(0); expect(await n(a, "SELECT count(*) n FROM prospects WHERE phone IS NOT NULL OR email IS NOT NULL")).toBe(0); expect(await n(a, "SELECT count(*) n FROM outreach_events")).toBe(0);
     }, { applyUp: false });
   }, 120_000);
 });

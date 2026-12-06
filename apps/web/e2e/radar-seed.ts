@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { closePool, withTenant } from "@wos/db";
-import { persistScan, planDiscovery, proposeStrategy, recordOutcome, reviewStrategy, runScan, strategyToProfile, summarizeStrategy } from "../../../packages/core/src/discovery";
+import { persistScan, planDiscovery, researchBusiness, proposeStrategy, recordOutcome, reviewStrategy, runScan, strategyToProfile, summarizeStrategy } from "../../../packages/core/src/discovery";
 import { ownerQuery } from "../../../packages/db/test/helpers";
 import { statements } from "../../../packages/db/test/proposed-sql";
 
@@ -40,6 +40,16 @@ const base = (sourceId: string) => ({ sourceId, strategy: rev.strategy, strategy
     const ents = (await tx.raw.query("SELECT e.id, e.name FROM discovered_entities e JOIN discovery_scans s ON s.id = e.scan_id WHERE s.idempotency_key = 'e2e:scan:2' AND e.decision = 'accepted'")).rows as { id: string; name: string }[];
     await recordOutcome(tx.raw, ents.find((e) => e.name.startsWith("Midtown"))!.id, "saved", "e2e");
     await recordOutcome(tx.raw, ents.find((e) => e.name.startsWith("Fulton"))!.id, "dismissed", "e2e");
+    // Research states, all SYNTHETIC: one completed (real engine over a fake synthetic page), one incomplete (page says the shop closed), one queued, one failed.
+    const page = (body: string, title: string) => `<html><head><title>${title}</title></head><body>${body}</body></html>`;
+    const fake = (html: string) => ({ resolve: async () => ["93.184.216.34"], now: () => new Date(), http: async (u: string) => { const b = new URL(u).pathname === "/" ? html : ""; return { status: b ? 200 : 404, headers: { "content-type": "text/html" }, body: b, bytes: b.length }; } });
+    const put = async (entityId: string, status: string, result: unknown, note: string | null) => tx.raw.query("INSERT INTO discovery_research_tasks (tenant_id, entity_id, research_version, budget_usd_cap, status, result, failure_note, attempts) VALUES (current_setting('app.tenant_id')::uuid, $1, 'r2-e2e', 0.05, $2, $3::jsonb, $4, 1) ON CONFLICT DO NOTHING", [entityId, status, result === null ? null : JSON.stringify(result), note]);
+    const id = (n: string) => ents.find((e) => e.name.startsWith(n))!.id;
+    const done = await researchBusiness({ business: "Metro Auto Sales (synthetic)", website: "https://metro-auto.example", strategy: "mobile auto glass", locality: "Atlanta", industry: "auto_glass" }, fake(page("<p>Metro Auto Sales (synthetic) is a dealership group serving commercial fleet customers across Atlanta.</p><p>We are seeking qualified vendors for windshield replacement at our Atlanta dealerships.</p><p>Call (404) 555-0142 or email fleet@metro-auto.example.</p>", "Metro Auto Sales (synthetic) | Atlanta")));
+    await put(id("Metro"), "done", { ...done, entityId: id("Metro") }, null);
+    const bad = await researchBusiness({ business: "Peachtree Cab Co (synthetic)", website: "https://peachtree-cab.example", strategy: "x", locality: "Atlanta", industry: "auto_glass" }, fake(page("<p>Peachtree Cab Co (synthetic) runs a commercial taxi fleet in Atlanta.</p><p>Peachtree Cab Co (synthetic) has permanently closed its Atlanta office.</p>", "Peachtree Cab Co (synthetic) Atlanta")));
+    await put(id("Peachtree"), "done", { ...bad, entityId: id("Peachtree") }, null);
+    await tx.raw.query("INSERT INTO discovery_research_tasks (tenant_id, entity_id, research_version, budget_usd_cap, status) VALUES (current_setting('app.tenant_id')::uuid, $1, 'r2-e2e', 0.05, 'queued') ON CONFLICT DO NOTHING", [id("Buckhead")]);
   });
 }
 // scout org: one good scan, then the latest scan fails

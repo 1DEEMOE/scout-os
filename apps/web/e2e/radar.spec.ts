@@ -44,7 +44,13 @@ test.describe("Live Opportunity Radar (synthetic seed data; proves the page repo
     // nothing may claim consent, intent or outreach
     const body = await page.locator("main, body").first().innerText();
     expect(body).not.toMatch(/hot lead|ready to buy|buying signal|(?<!not )authorized to contact|message sent|live scan|scanning\.\.\./i);
-    await expect(page.getByText("not authorized to contact", { exact: false }).first()).toBeVisible();   // contact status is visible on every card, not hidden in a fold
+    await expect(page.getByText("Not authorized. No permission is recorded.").first()).toBeVisible();   // permission status is visible on every card, not hidden in a fold
+    await expect(page.getByText("Suggested next step:").first()).toBeVisible();
+    const metro = page.getByRole("listitem").filter({ hasText: "Metro Auto Sales (synthetic)" }); const peach = page.getByRole("listitem").filter({ hasText: "Peachtree Cab Co (synthetic)" });
+    await expect(metro.getByText("Research is complete.")).toBeVisible(); await expect(metro.getByText("A source says they are looking for this service")).toBeVisible(); await expect(metro.getByText("Could be relevant, not confirmed")).toBeVisible();
+    await expect(metro.getByText("The business's own claim").first()).toBeVisible(); await expect(metro.getByText("Contact details found")).toBeVisible();
+    await expect(peach.getByText("Be careful with this one")).toBeVisible(); await expect(peach.getByText("closed, moved or changed hands").first()).toBeVisible(); await expect(peach.getByText("Research found only part of the picture", { exact: false }).first()).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "Buckhead Limo Services (synthetic)" }).getByText("Research is waiting to start.")).toBeVisible();
     await page.getByText("Evidence and what we do not know").first().click();
     await expect(page.getByText("Still unknown:").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Start a scan" })).toBeDisabled();         // honest: no hosted data connection yet
@@ -57,8 +63,8 @@ test.describe("Live Opportunity Radar (synthetic seed data; proves the page repo
     await expect(card.getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("listitem").filter({ hasText: "Metro Auto Sales (synthetic)" }).getByText("Saved", { exact: true })).toBeVisible();
-    await page.getByRole("listitem").filter({ hasText: "Peachtree Cab Co (synthetic)" }).getByRole("button", { name: "Research this business" }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: "Peachtree Cab Co (synthetic)" }).getByText("Research is waiting to start.")).toBeAttached();
+    await page.getByRole("listitem").filter({ hasText: "Midtown Courier Group (synthetic)" }).getByRole("button", { name: "Research this business" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: "Midtown Courier Group (synthetic)" }).getByText("Research is waiting to start.")).toBeAttached();
     await page.getByRole("listitem").filter({ hasText: "Midtown Courier Group (synthetic)" }).getByRole("button", { name: "Not relevant" }).click();
     await expect(page.getByText("Midtown Courier Group (synthetic)")).toHaveCount(0);
 

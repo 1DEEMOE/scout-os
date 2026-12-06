@@ -84,6 +84,25 @@ export default async function RadarPage({ params }: { params: Promise<{ orgId: s
   );
 }
 
+function ResearchFindings({ r }: { r: RadarItem["research"] }) {
+  if (r.summary === null) return null;
+  return (
+    <details className="mt-3" open={r.state === "completed" || r.state === "incomplete"}>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-base font-medium text-accent">What the research found</summary>
+      <div className="mt-2 grid gap-3 text-base">
+        <p>{r.summary}</p>
+        {r.cautions.length > 0 && <div role="note" className="rounded-[var(--radius-card)] border border-line p-3"><p className="font-medium">Be careful with this one</p><ul className="ml-5 list-disc">{r.cautions.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+        {r.documentedDemand.length > 0 && <div><p className="font-medium">A source says they are looking for this service</p><ul className="ml-5 list-disc">{r.documentedDemand.map((d) => <li key={d.text}>{d.text}{d.source ? <> (<a className="text-accent underline" href={d.source} rel="noopener noreferrer">source</a>)</> : null}</li>)}</ul></div>}
+        {r.potential.length > 0 && <div><p className="font-medium">Could be relevant, not confirmed</p><ul className="ml-5 list-disc">{r.potential.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+        {r.facts.length > 0 && <div><p className="font-medium">What the business says on its own website</p><ul className="grid gap-2">{r.facts.map((f) => <li key={f.text} className="border-l-2 border-line pl-3"><q>{f.text}</q><span className="block text-muted">{f.kind} · {f.freshness} · <a className="text-accent underline" href={f.source} rel="noopener noreferrer">page</a></span></li>)}</ul></div>}
+        {r.contacts.length > 0 && <div><p className="font-medium">Contact details found</p><ul className="ml-5 list-disc">{r.contacts.map((c) => <li key={c.value}>{c.value} <span className="text-muted">({c.type})</span></li>)}</ul><p className="text-muted">{r.contacts[0]!.note}</p></div>}
+        {r.nextStep && <p><span className="text-muted">Research suggests: </span>{r.nextStep}</p>}
+        {r.cost && <p className="text-muted">{r.cost}</p>}
+      </div>
+    </details>
+  );
+}
+
 function Item({ item: i, orgId, canAct }: { item: RadarItem; orgId: string; canAct: boolean }) {
   return (
     <li className="rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-raised)] sm:p-6">
@@ -103,8 +122,11 @@ function Item({ item: i, orgId, canAct }: { item: RadarItem; orgId: string; canA
       <dl className="mt-3 grid gap-1 text-base">
         <div><dt className="inline text-muted">Signs of interest: </dt><dd className="inline">{i.interest}</dd></div>
         <div><dt className="inline text-muted">Contact: </dt><dd className="inline">{i.contact.text}</dd></div>
-        <div><dt className="inline text-muted">Research: </dt><dd className="inline">{i.research.text}</dd></div>
+        <div><dt className="inline text-muted">Permission to contact: </dt><dd className="inline">{i.contact.authorizationText}</dd></div>
+        <div><dt className="inline text-muted">Research: </dt><dd className="inline">{i.research.text}{i.research.lastResearchedAt ? ` Last researched ${new Date(i.research.lastResearchedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.` : ""}</dd></div>
+        <div><dt className="inline text-muted">Suggested next step: </dt><dd className="inline font-medium">{i.recommendation.label}</dd><dd className="text-muted">{i.recommendation.why}</dd></div>
       </dl>
+      <ResearchFindings r={i.research} />
       <details className="mt-3">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-base font-medium text-accent">Evidence and what we do not know</summary>
         <div className="mt-2 grid gap-3 text-base">

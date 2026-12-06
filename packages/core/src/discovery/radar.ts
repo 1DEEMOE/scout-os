@@ -1,4 +1,10 @@
+import { recommendNextAction, type NbaContext } from "./nba";
 import type { SqlDb } from "./persist";
+
+/** Research version = engine version + month, so a business can be re-researched once a month and each task is idempotent within its month. */
+export const RESEARCH_ENGINE = "r2";
+export const researchVersionFor = (d = new Date()) => `${RESEARCH_ENGINE}-${d.toISOString().slice(0, 7)}`;
+export const RESEARCH_STALE_DAYS = 30;
 
 /**
  * Live Opportunity Radar read model. Everything here is derived from stored rows: nothing is invented, animated or estimated.
@@ -9,12 +15,19 @@ import type { SqlDb } from "./persist";
 export type RadarEmptyState = "storage_off" | "no_scan_yet" | "scan_failed_no_results" | "scan_ok_none_found" | "scan_running" | null;
 export interface RadarScanLine { id: string; status: "running" | "succeeded" | "partial" | "failed"; startedAt: string; finishedAt: string | null; release: string | null; headline: string; detail: string; candidates: number; rowsRead: number; durationMs: number | null; conditions: string[] }
 export type OwnerState = "new" | "saved" | "monitoring" | "dismissed";
-export type ResearchState = "not_started" | "queued" | "running" | "done" | "failed" | "skipped_budget";
+export type ResearchState = "not_researched" | "queued" | "researching" | "completed" | "incomplete" | "failed" | "outdated" | "skipped_budget";
+export interface ResearchView {
+  state: ResearchState; text: string; lastResearchedAt: string | null; summary: string | null;
+  facts: { text: string; source: string; kind: string; freshness: string; usable: boolean }[];
+  documentedDemand: { text: string; source: string | null }[]; potential: string[]; unknowns: string[];
+  contacts: { type: string; value: string; note: string }[]; cautions: string[]; nextStep: string | null; cost: string | null;
+}
 export interface RadarItem {
   id: string; name: string; place: string; category: string; categoryLabel: string; distanceMiles: number | null; isNew: boolean; ownerState: OwnerState;
   whyItMatters: string; relevance: string; interest: string;
   evidence: { source: string; release: string | null; license: string | null; likelihoodNote: string }[]; unknowns: string[];
-  research: { state: ResearchState; text: string }; contact: { state: "none" | "discovered"; text: string };
+  research: ResearchView; contact: { state: "none" | "discovered"; text: string; authorization: "not_authorized" | "authorized" | "suppressed"; authorizationText: string };
+  recommendation: { label: string; why: string; blockedBy: string[] };
   nextActions: { action: "research_requested" | "saved" | "dismissed" | "monitoring"; label: string; why: string }[];
 }
 export interface RadarCoverage { name: string; status: "ready" | "needs_setup" | "off"; text: string; lastSuccessAt: string | null; release: string | null }
@@ -44,19 +57,52 @@ export function describeScan(s: { id: string; status: RadarScanLine["status"]; s
   return { id: s.id, status: s.status, startedAt: iso(s.started_at)!, finishedAt: iso(s.finished_at), release: s.dataset_release, headline, detail: why, candidates: s.candidates, rowsRead: s.rows_read, durationMs: dur, conditions: s.conditions };
 }
 
-interface EntityRow { id: string; name: string; category: string | null; dedupe_key: string; existence_confidence: string | null; licenses: string[]; evidence: Record<string, unknown>; city: string | null; state: string | null; owner_kind: string | null; task_status: string | null; task_result: Record<string, unknown> | null; prev_seen: boolean }
+interface EntityRow { id: string; name: string; category: string | null; dedupe_key: string; existence_confidence: string | null; licenses: string[]; evidence: Record<string, unknown>; city: string | null; state: string | null; owner_kind: string | null; task_status: string | null; task_result: Record<string, unknown> | null; task_updated: Date | string | null; task_stale: boolean | null; task_note: string | null; prev_seen: boolean }
+export interface Safeguards { suppressedEmails: ReadonlySet<string>; permittedEmails: ReadonlySet<string> }
 
-export function shapeItem(e: EntityRow, release: string | null, categoryLabels: Map<string, string>, hasPrevious: boolean): RadarItem {
+const RESEARCH_TEXT: Record<ResearchState, string> = { not_researched: "Not researched yet.", queued: "Research is waiting to start.", researching: "Research is in progress.", completed: "Research is complete.", incomplete: "Research found only part of the picture. Read the cautions below.", failed: "Research did not finish. You can try again.", outdated: "This research is more than a month old. Refresh it before relying on it.", skipped_budget: "Research was skipped because this month's research limit was reached." };
+const FLAG_TEXT: [RegExp, string][] = [[/^page_contains_instructions/, "One page tried to give instructions to an automated reader, so it was ignored."], [/^entity_unconfirmed/, "Some pages may not belong to this business."], [/^contradicting_evidence/, "The site suggests the business may have closed, moved or changed hands."], [/^hidden_text_removed/, "Hidden text on a page was ignored."], [/^model_summary_failed/, "The automatic summary was unavailable; only rule-based findings are shown."]];
+const kindText = (c: unknown) => (c === "observed" ? "Seen on the page" : "The business's own claim");
+type ResultShape = { status?: string; summary?: string; facts?: { quote: string; url: string; evidenceClass: string; freshness: string; usable: boolean; topic: string }[]; gap?: { documentedDemand?: { text: string; sourceUrl?: string }[]; potentialRelevance?: { text: string }[]; unknowns?: string[] }; contacts?: { type: string; value: string; note: string }[]; flags?: string[]; nextAction?: string; costUsd?: { measured?: number } };
+function shapeResearch(e: EntityRow): ResearchView {
+  const base = (state: ResearchState, extra: Partial<ResearchView> = {}): ResearchView => ({ state, text: RESEARCH_TEXT[state], lastResearchedAt: null, summary: null, facts: [], documentedDemand: [], potential: [], unknowns: [], contacts: [], cautions: [], nextStep: null, cost: null, ...extra });
+  const st = e.task_status;
+  if (st === "queued") return base("queued"); if (st === "running") return base("researching"); if (st === "failed") return base("failed", { text: e.task_note ? `Research did not finish: ${e.task_note.slice(0, 160)}` : RESEARCH_TEXT.failed });
+  if (st === "skipped_budget") return base("skipped_budget"); if (st !== "done" || !e.task_result) return base("not_researched");
+  const r = e.task_result as unknown as ResultShape; const at = e.task_updated ? new Date(e.task_updated).toISOString() : null;
+  const cautions = (r.flags ?? []).map((f) => FLAG_TEXT.find(([re]) => re.test(f))?.[1]).filter((x): x is string => !!x);
+  const state: ResearchState = e.task_stale ? "outdated" : r.status === "partial" ? "incomplete" : "completed";
+  const seenQ = new Set<string>(); const facts = (r.facts ?? []).filter((f) => f.topic !== "title" && !seenQ.has(f.quote) && seenQ.add(f.quote)).slice(0, 6).map((f) => ({ text: String(f.quote).slice(0, 300), source: f.url, kind: kindText(f.evidenceClass), freshness: f.freshness === "stale" ? "Looks out of date" : f.freshness === "current" ? "Recent" : "Date not shown", usable: !!f.usable }));
+  return base(state, { lastResearchedAt: at, summary: typeof r.summary === "string" ? r.summary.slice(0, 600) : null, facts, documentedDemand: (r.gap?.documentedDemand ?? []).slice(0, 3).map((d) => ({ text: d.text.slice(0, 400), source: d.sourceUrl ?? null })), potential: (r.gap?.potentialRelevance ?? []).slice(0, 4).map((p) => p.text.slice(0, 300)),
+    unknowns: (r.gap?.unknowns ?? []).slice(0, 6), contacts: (r.contacts ?? []).slice(0, 4).map((c) => ({ type: c.type, value: c.value, note: c.note })), cautions, nextStep: typeof r.nextAction === "string" ? r.nextAction.slice(0, 300) : null,
+    cost: typeof r.costUsd?.measured === "number" ? `Measured cost: $${r.costUsd.measured.toFixed(4)}` : null, text: state === "outdated" ? RESEARCH_TEXT.outdated : state === "incomplete" ? RESEARCH_TEXT.incomplete : RESEARCH_TEXT.completed });
+}
+function contactFor(hasListing: boolean, r: ResearchView, g: Safeguards): RadarItem["contact"] {
+  const emails = r.contacts.filter((c) => c.type === "email").map((c) => c.value.toLowerCase()); const suppressed = emails.some((x) => g.suppressedEmails.has(x)); const permitted = !suppressed && emails.length > 0 && emails.every((x) => g.permittedEmails.has(x));
+  const any = hasListing || r.contacts.length > 0;
+  if (suppressed) return { state: "discovered", text: "Contact details were found, but one address is on your do-not-contact list.", authorization: "suppressed", authorizationText: "Do not contact." };
+  if (permitted) return { state: "discovered", text: "An email address is on file with a recorded permission. Nothing has been sent from here.", authorization: "authorized", authorizationText: "A permission is recorded for the email address. Phone numbers are not checked here." };
+  return any ? { state: "discovered", text: "A public phone number, email or website was found. Finding it is not permission to contact, and nothing has been sent.", authorization: "not_authorized", authorizationText: "Not authorized. No permission is recorded." } : { state: "none", text: "No public contact details found. Nothing has been sent.", authorization: "not_authorized", authorizationText: "Not authorized. No permission is recorded." };
+}
+function recommend(e: EntityRow, r: ResearchView, model: NbaContext["model"], g: Safeguards, owner: OwnerState): RadarItem["recommendation"] {
+  const c = contactFor(false, r, g); const researchMap: Record<ResearchState, NbaContext["research"]> = { not_researched: "not_researched", queued: "queued", researching: "researching", completed: "completed", incomplete: "incomplete", failed: "failed", outdated: "outdated", skipped_budget: "not_researched" };
+  const res = r.cautions.some((x) => /closed, moved/.test(x));
+  const n = recommendNextAction({ model, category: "potential_commercial_account", documentedDemand: r.documentedDemand.length > 0, potentialRelevance: r.potential.length > 0, contradiction: res, research: researchMap[r.state], contactKnown: r.contacts.length > 0,
+    communication: c.authorization === "authorized" ? "authorized" : "not_authorized", suppressed: c.authorization === "suppressed", owner: owner === "new" ? "none" : owner });
+  void e; return { label: n.label, why: n.why, blockedBy: n.blockedBy };
+}
+
+export function shapeItem(e: EntityRow, release: string | null, categoryLabels: Map<string, string>, hasPrevious: boolean, guard: Safeguards = { suppressedEmails: new Set(), permittedEmails: new Set() }, model: NbaContext["model"] = "commercial_account"): RadarItem {
   const ev = (e.evidence ?? {}) as { evidence?: { matchedLabel?: string; datasets?: string[]; license?: string; sourceConfidence?: number | null }[]; distanceMiles?: number; whyThisMatters?: string; unknowns?: string[]; listingPhone?: string | null; website?: string | null };
   const first = ev.evidence?.[0]; const label = first?.matchedLabel ?? e.category ?? "business"; const catLabel = categoryLabels.get(label) ?? humanize(label);
   const conf = e.existence_confidence === null ? null : Number(e.existence_confidence);
   const ownerState: OwnerState = e.owner_kind === "dismissed" ? "dismissed" : e.owner_kind === "monitoring" ? "monitoring" : e.owner_kind === "saved" ? "saved" : "new";
-  const rs = (e.task_status ?? "not_started") as ResearchState;
-  const researchText: Record<ResearchState, string> = { not_started: "Not researched yet.", queued: "Research is waiting to start.", running: "Research is in progress.", done: "Research is complete.", failed: "Research did not finish. You can try again.", skipped_budget: "Research was skipped because this month's research limit was reached." };
+  const research = shapeResearch(e);
+  const rs = research.state;
   const hasPhone = !!ev.listingPhone || !!ev.website;
   const actions: RadarItem["nextActions"] = [];
   if (ownerState !== "dismissed") {
-    if (rs === "not_started" || rs === "failed") actions.push({ action: "research_requested", label: "Research this business", why: "Find out what it does and whether it fits, with sources, before you decide." });
+    if (rs === "not_researched" || rs === "failed" || rs === "outdated" || rs === "skipped_budget") actions.push({ action: "research_requested", label: "Research this business", why: "Find out what it does and whether it fits, with sources, before you decide." });
     if (ownerState === "new") actions.push({ action: "saved", label: "Save", why: "Keep it on your list." });
     if (ownerState !== "monitoring") actions.push({ action: "monitoring", label: "Watch it", why: "Tell us to flag changes to this business in later scans." });
     actions.push({ action: "dismissed", label: "Not relevant", why: "Hide it and skip it in future scans." });
@@ -67,8 +113,8 @@ export function shapeItem(e: EntityRow, release: string | null, categoryLabels: 
     relevance: `Matches the "${catLabel}" type in your plan. This is a match on business type, not a sign this business needs your service.`, interest: "No signs of interest. A public listing cannot show that a business wants to buy.",
     evidence: [{ source: "Overture Maps public places data", release, license: first?.license ?? e.licenses[0] ?? null, likelihoodNote: conf === null ? "The data source gives no estimate of whether this place still exists." : `The data source rates the chance this place exists at ${Math.round(conf * 100)}%. That is about the listing existing, not about fit.` }],
     unknowns: ev.unknowns?.length ? ev.unknowns : ["Whether they need your service", "Who makes the buying decision", "How many vehicles or locations they have"],
-    research: { state: rs, text: rs === "done" && e.task_result && typeof (e.task_result as { summary?: unknown }).summary === "string" ? String((e.task_result as { summary: string }).summary).slice(0, 600) : researchText[rs] ?? researchText.not_started },
-    contact: hasPhone ? { state: "discovered", text: "A public phone number or website was found. You are not authorized to contact them from here, and nothing has been sent." } : { state: "none", text: "No public contact details found. Nothing has been sent." },
+    research,
+    contact: contactFor(hasPhone, research, guard), recommendation: recommend(e, research, model, guard, ownerState),
     nextActions: actions,
   };
 }
@@ -90,11 +136,20 @@ export async function loadRadar(db: SqlDb, opts: { categoryLabels?: Map<string, 
          (SELECT o.kind FROM discovery_outcome_events o WHERE o.tenant_id = e.tenant_id AND o.entity_id = e.id AND o.kind IN ('saved','dismissed','monitoring') ORDER BY o.occurred_at DESC, o.id DESC LIMIT 1) AS owner_kind,
          (SELECT t.status FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id ORDER BY t.created_at DESC LIMIT 1) AS task_status,
          (SELECT t.result FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id AND t.status = 'done' ORDER BY t.created_at DESC LIMIT 1) AS task_result,
+         (SELECT t.updated_at FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id AND t.status = 'done' ORDER BY t.created_at DESC LIMIT 1) AS task_updated,
+         (SELECT t.updated_at < now() - make_interval(days => $4) FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id AND t.status = 'done' ORDER BY t.created_at DESC LIMIT 1) AS task_stale,
+         (SELECT t.failure_note FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id ORDER BY t.created_at DESC LIMIT 1) AS task_note,
          ($2::uuid IS NOT NULL AND EXISTS (SELECT 1 FROM discovered_entities q WHERE q.scan_id = $2::uuid AND q.dedupe_key = e.dedupe_key AND q.decision = 'accepted')) AS prev_seen
        FROM discovered_entities e LEFT JOIN prospects p ON p.tenant_id = e.tenant_id AND p.id = e.prospect_id
-       WHERE e.scan_id = $1 AND e.decision = 'accepted' ORDER BY e.name LIMIT $3`, [succ.id, prevSucc?.id ?? null, opts.limit ?? 200])).rows as unknown as EntityRow[];
+       WHERE e.scan_id = $1 AND e.decision = 'accepted' ORDER BY e.name LIMIT $3`, [succ.id, prevSucc?.id ?? null, opts.limit ?? 200, RESEARCH_STALE_DAYS])).rows as unknown as EntityRow[];
+    const emails = [...new Set(rows.flatMap((r) => ((r.task_result as { contacts?: { type: string; value: string }[] } | null)?.contacts ?? []).filter((c) => c.type === "email").map((c) => c.value.toLowerCase())))];
+    const guard: Safeguards = emails.length === 0 ? { suppressedEmails: new Set(), permittedEmails: new Set() } : {
+      suppressedEmails: new Set((await db.query("SELECT value FROM suppression_list WHERE channel = 'email' AND value = ANY($1::text[])", [emails])).rows.map((x) => String(x.value))),
+      permittedEmails: new Set((await db.query("SELECT value FROM communication_permissions WHERE channel = 'email' AND revoked_at IS NULL AND value = ANY($1::text[])", [emails])).rows.map((x) => String(x.value))) };
+    const modelName = typeof (out.strategy as { model?: unknown } | null)?.model === "string" ? String((out.strategy as { model: string }).model) : "commercial_account";
+    const model: NbaContext["model"] = modelName === "contract" || modelName === "appointment_retention" ? modelName : "commercial_account";
     const labels = opts.categoryLabels ?? labelMapFrom(out.strategy);
-    out.items = rows.map((r) => shapeItem(r, succ.dataset_release as string | null, labels, !!prevSucc))
+    out.items = rows.map((r) => shapeItem(r, succ.dataset_release as string | null, labels, !!prevSucc, guard, model))
       .sort((a, b) => Number(b.isNew) - Number(a.isNew) || (a.distanceMiles ?? 1e9) - (b.distanceMiles ?? 1e9) || a.name.localeCompare(b.name));
     const visible = out.items.filter((i) => i.ownerState !== "dismissed"); const by = new Map<string, number>();
     for (const i of visible) by.set(i.categoryLabel, (by.get(i.categoryLabel) ?? 0) + 1);

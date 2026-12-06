@@ -69,7 +69,7 @@ describe("evidence assessment", () => {
   });
   it("contradicting evidence (closed, moved, acquired) suppresses interpretations and says so", async () => {
     const r = await run(deps({ "/": page("<p>Peachtree Fleet Services maintains commercial fleets in Atlanta.</p><p>Peachtree Fleet Services has permanently closed its Atlanta shop.</p>") }));
-    expect(r.contradictions?.length).toBe(1); expect(r.interpretations).toEqual([]); expect(r.flags.join()).toContain("contradicting_evidence"); expect(r.summary).toMatch(/closed, moved or changed hands/); expect(r.nextAction).toMatch(/still operates/); expect(r.status).toBe("partial");
+    expect(r.contradictions?.length).toBe(1); expect(r.interpretations).toEqual([]); expect(r.gap!.potentialRelevance).toEqual([]); expect(r.gap!.documentedDemand).toEqual([]); expect(r.flags.join()).toContain("contradicting_evidence"); expect(r.summary).toMatch(/closed, moved or changed hands/); expect(r.nextAction).toMatch(/still operates/); expect(r.status).toBe("partial");
   });
   it("duplicate evidence is collapsed and counted", async () => {
     const r = await run(deps({ "/": page("<p>Peachtree Fleet Services maintains commercial fleets in Atlanta.</p><p>Peachtree Fleet Services maintains commercial fleets in Atlanta.</p><p>PEACHTREE FLEET SERVICES MAINTAINS COMMERCIAL FLEETS IN ATLANTA.</p>") }));

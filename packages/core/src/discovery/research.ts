@@ -186,7 +186,7 @@ export async function researchBusiness(input: ResearchInput, deps: Deps, limits:
   // Provenance gate: nothing leaves without a quote found verbatim in the fetched pages.
   const verified = facts.filter((f) => quoteInPages(f.quote, pages)); rejected += facts.length - verified.length;
   const vids = new Set(verified.map((f) => f.id)); const interp = interpretations.filter((i) => i.basedOn.every((b) => vids.has(b)));
-  const gap = assessGap(pack, verified);
+  const gap = assessGap(pack, contradictions.length ? verified.map((f) => ({ ...f, usable: false })) : verified);
   const useful = verified.filter((f) => f.topic !== "title").length; const bad = flags.some((f) => f.startsWith("page_contains") || f.startsWith("contradicting") || f.startsWith("entity_unconfirmed"));
   const summary = contradictions.length ? "The website was read, but something on it suggests this business may have closed, moved or changed hands. Check before relying on anything below."
     : useful === 0 ? "The website was read, but nothing on it matched what your plan looks for." : `Read ${pages.length} ${pages.length === 1 ? "page" : "pages"} of the business's own website and found ${useful} statement${useful === 1 ? "" : "s"} relevant to your plan. Each is quoted with its page, and each is the business's own claim.`;
