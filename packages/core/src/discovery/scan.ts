@@ -1,8 +1,8 @@
 import { normalizePlace } from "./places";
 import { dedupeKey, resolveDuplicates } from "./resolve";
 import { withinRadius, type DiscoveryPlan } from "./plan";
-import { matchPlace, observedRegistry, resolveTargets, type TaxonomyRegistry } from "./taxonomy";
-import type { CategorySchema, DiscoveredPlace, DiscoveryCandidate, RejectedRecord, RejectReason, ScanCounters, ScanResult, SchemaDiagnostics } from "./types";
+import { classifyTargets, matchPlace, observedRegistry, resolveTargets, type TaxonomyRegistry } from "./taxonomy";
+import type { CategorySchema, DiscoveredPlace, ScanCondition, DiscoveryCandidate, RejectedRecord, RejectReason, ScanCounters, ScanResult, SchemaDiagnostics } from "./types";
 
 const MAX_ROWS = 5_000_000;
 export const MAX_REJECTED_PER_REASON = 25;
@@ -14,6 +14,7 @@ export interface ScanOptions {
   /** rows the reader could not parse before reaching us */ readerErrors?: number;
   /** the official taxonomy for a stated release, when the owner supplied the file */ officialTaxonomy?: TaxonomyRegistry;
   /** accept the removed `categories` field (older releases only); default false */ allowLegacySchema?: boolean;
+  /** the source could not be read at all (network, access, tool failure). Distinct from an empty extract. */ sourceError?: string;
 }
 const inc = (m: Record<string, number>, k: string) => { m[k] = (m[k] ?? 0) + 1; };
 
@@ -24,7 +25,8 @@ const inc = (m: Record<string, number>, k: string) => { m[k] = (m[k] ?? 0) + 1; 
  */
 export function runScan(rows: Iterable<unknown>, plan: DiscoveryPlan, opts: ScanOptions): ScanResult {
   const startedAt = opts.now().toISOString();
-  const c = emptyCounters(); const problems: string[] = []; const warnings: string[] = [];
+  const c = emptyCounters(); const problems: string[] = []; const warnings: string[] = []; const conditions: ScanCondition[] = []; const cond = (x: ScanCondition) => { if (!conditions.includes(x)) conditions.push(x); };
+  let hardFail = false; let softPartial = false;
   const rejected: RejectedRecord[] = []; const perReason: Partial<Record<RejectReason, number>> = {};
   const reject = (reason: RejectReason, id: string | null, name: string | null, detail: string | null = null) => {
     const n = (perReason[reason] ?? 0) + 1; perReason[reason] = n;
@@ -55,23 +57,31 @@ export function runScan(rows: Iterable<unknown>, plan: DiscoveryPlan, opts: Scan
   if (places.length >= 5) {
     const share = c.rowsWithCategoryInfo / places.length;
     if (share < 0.5) {
-      const sch = diag.rowsByCategorySchema;
+      const sch = diag.rowsByCategorySchema; hardFail = true; cond("unsupported_schema");
       problems.push(sch.legacy_categories > sch.none
         ? `source schema incompatible: ${sch.legacy_categories} of ${places.length} rows use the removed legacy "categories" field (removed from Overture Places as of the September 2026 release); use a current release or allowLegacySchema`
         : `source schema incompatible: only ${c.rowsWithCategoryInfo} of ${places.length} rows carry basic_category or taxonomy; the provider schema may have changed`);
     }
   }
-  if (c.rowsRead >= MIN_ROWS_FOR_SHARE_CHECKS && c.unlicensed / c.rowsRead > 0.5) problems.push(`more than half of the rows (${c.unlicensed}) have a source dataset that is not in the licence table: ${Object.keys(diag.unlicensedDatasets).slice(0, 5).join(", ")}`);
+  if (c.rowsRead >= MIN_ROWS_FOR_SHARE_CHECKS && c.unlicensed / c.rowsRead > 0.5) { hardFail = true; problems.push(`more than half of the rows (${c.unlicensed}) have a source dataset that is not in the licence table: ${Object.keys(diag.unlicensedDatasets).slice(0, 5).join(", ")}`); }
   else if (c.unlicensed > 0 && c.unlicensed / Math.max(1, c.rowsRead) > 0.05) warnings.push(`${c.unlicensed} rows were dropped because their source dataset is not in the licence table: ${Object.keys(diag.unlicensedDatasets).slice(0, 5).join(", ")}`);
 
   // Taxonomy: owner-chosen exact labels must exist in this data.
   const registry = observedRegistry(places);
   const known = new Set<string>(registry.labels); opts.officialTaxonomy?.labels.forEach((l) => known.add(l));
-  const t = resolveTargets(plan.targetCategories, known, opts.officialTaxonomy, opts.release);
-  diag.targetLabelsNotFound = t.unknown.map((u) => u.label); diag.taxonomyNotes.push(...t.notes, ...t.redirected.map((r) => `deprecated label ${r.from} mapped to ${r.to}`));
-  for (const u of t.unknown) warnings.push(`target category "${u.label}" does not exist in this data${u.suggestions.length ? `; similar: ${u.suggestions.join(", ")}` : ""}`);
-  if (places.length > 0 && t.resolved.length === 0 && problems.length === 0) problems.push("none of the target categories exist in this extract, so an empty result would be meaningless; check the labels against the category histogram");
-  const targets = new Set(t.resolved);
+  const t = classifyTargets(plan.targetCategories, registry.labels, opts.officialTaxonomy, opts.release);
+  diag.targetLabelsNotFound = [...t.invalid, ...t.unverifiable].map((u) => u.label); diag.taxonomyNotes.push(...t.notes, ...t.redirected.map((r) => `deprecated label ${r.from} mapped to ${r.to}`));
+  const assess = places.length > 0; // with no rows there is nothing to assess labels against
+  for (const u of assess ? t.invalid : []) warnings.push(`target category "${u.label}" is not in the official taxonomy${u.suggestions.length ? `; similar: ${u.suggestions.join(", ")}` : ""}`);
+  for (const u of assess ? t.unverifiable : []) warnings.push(`target category "${u.label}" does not appear in this data and no official taxonomy was supplied to say whether it is a real label${u.suggestions.length ? `; similar: ${u.suggestions.join(", ")}` : ""}`);
+  for (const l of assess ? t.validNoLocal : []) warnings.push(`target category "${l}" is valid but no business in this extract carries it`);
+  if (assess && t.invalid.length) cond("invalid_taxonomy_mapping");
+  if (assess && t.unverifiable.length) cond("unverifiable_category");
+  if (places.length > 0 && t.observedInData.length === 0 && t.validNoLocal.length === 0) {
+    if (t.invalid.length > 0) { hardFail = true; problems.push("none of the target categories are in the taxonomy: the strategy mapping is wrong, so an empty result would be meaningless"); }
+    else if (t.unverifiable.length > 0) { softPartial = true; problems.push("none of the target categories appear in this data and no official taxonomy was supplied, so this empty result cannot be told apart from a wrong label; supply the taxonomy or choose labels from the category list"); }
+  } else if (places.length > 0 && t.observedInData.length === 0 && t.validNoLocal.length > 0 && t.invalid.length === 0) cond("valid_category_no_local_businesses");
+  const targets = new Set(t.matchable);
   const ex = resolveTargets(plan.excludeCategories, known, opts.officialTaxonomy, opts.release);
   for (const u of ex.unknown) warnings.push(`exclusion "${u.label}" does not exist in this data`);
   const excludes = new Set(ex.resolved);
@@ -116,8 +126,9 @@ export function runScan(rows: Iterable<unknown>, plan: DiscoveryPlan, opts: Scan
   candidates.sort((a, b) => a.distanceMiles - b.distanceMiles || a.name.localeCompare(b.name));
   c.emitted = candidates.length;
 
-  let status: ScanResult["status"] = problems.length ? "failed" : "succeeded";
-  if (c.rowsRead === 0) { status = "failed"; problems.push("no rows were read; an empty input is not a successful scan"); }
+  let status: ScanResult["status"] = hardFail ? "failed" : softPartial ? "partial" : "succeeded";
+  if (opts.sourceError) { status = "failed"; cond("source_outage"); problems.push(`source unavailable: ${opts.sourceError}`); }
+  else if (c.rowsRead === 0) { status = "failed"; cond("empty_extract"); problems.push("no rows were read; an empty input is not a successful scan"); }
   else if (status !== "failed") {
     const bad = c.malformed + (opts.readerErrors ?? 0); const frac = bad / (c.rowsRead + (opts.readerErrors ?? 0));
     if (frac > 0.5) { status = "failed"; problems.push(`more than half of the rows could not be read (${bad})`); }
@@ -125,6 +136,6 @@ export function runScan(rows: Iterable<unknown>, plan: DiscoveryPlan, opts: Scan
   }
   if (truncated) { if (status === "succeeded") status = "partial"; problems.push(`stopped at ${MAX_ROWS} rows`); }
   if (status === "failed") { candidates.length = 0; c.emitted = 0; } // a failed scan reports no results
-  return { status, problems, warnings, noOpportunitiesFound: status === "succeeded" && c.emitted === 0, counters: c, diagnostics: diag, candidates, rejected, release: opts.release, startedAt, finishedAt: opts.now().toISOString() };
+  return { status, problems, warnings, conditions, noOpportunitiesFound: status === "succeeded" && c.emitted === 0, counters: c, diagnostics: diag, candidates, rejected, release: opts.release, startedAt, finishedAt: opts.now().toISOString() };
 }
 export type { CategorySchema };

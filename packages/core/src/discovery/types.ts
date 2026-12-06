@@ -85,6 +85,16 @@ export type RejectReason = "closed" | "out_of_area" | "below_confidence" | "excl
 export interface RejectedRecord { reason: RejectReason; sourceRecordId: string | null; name: string | null; detail: string | null }
 
 export type ScanStatus = "succeeded" | "partial" | "failed";
+/**
+ * Distinct explanations a scan can carry. They are different things and must never be collapsed:
+ *  invalid_taxonomy_mapping: a chosen label is not in the taxonomy (our mapping is wrong: a failure)
+ *  valid_category_no_local_businesses: the label is real but nothing local carries it (a legitimate empty result)
+ *  unverifiable_category: no official taxonomy supplied and the label is absent from the data, so we cannot tell which of the two it is
+ *  source_outage: the source could not be read (not the same as an empty source)
+ *  empty_extract: the source answered with zero rows
+ *  unsupported_schema: rows are not in a schema this code supports
+ */
+export type ScanCondition = "invalid_taxonomy_mapping" | "valid_category_no_local_businesses" | "unverifiable_category" | "source_outage" | "empty_extract" | "unsupported_schema";
 export interface ScanCounters {
   rowsRead: number; malformed: number; unlicensed: number; closed: number; outOfArea: number; noCategoryMatch: number;
   excluded: number; belowConfidence: number; duplicates: number; rememberedRejections: number; emitted: number;
@@ -106,6 +116,7 @@ export interface ScanResult {
   /** Plain-English reasons for a non-success status. Empty when succeeded. */
   problems: string[];
   warnings: string[];
+  conditions: ScanCondition[];
   /** True when the scan ran correctly and found nothing: reported as such, never as a failure or as success with results. */
   noOpportunitiesFound: boolean;
   counters: ScanCounters;

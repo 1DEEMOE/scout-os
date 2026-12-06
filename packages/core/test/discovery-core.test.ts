@@ -185,10 +185,40 @@ describe("runScan", () => {
     const nocat = runScan(many(30, () => ({ taxonomy: undefined, basic_category: undefined })), plan(fleetP), opts); expect(nocat.status).toBe("failed"); expect(nocat.problems.join()).toContain("schema incompatible");
     expect(runScan(legacy, plan(fleetP), { ...opts, allowLegacySchema: true }).problems.join()).not.toContain("schema incompatible");
   });
-  it("FAILS when none of the owner's target labels exist in the data, with suggestions; warns when only some do", () => {
-    const r = runScan(many(10), plan({ ...fleetP, targetCategories: ["taxi_cab_company"] }), opts);
-    expect(r.status).toBe("failed"); expect(r.problems.join()).toContain("none of the target categories"); expect(r.diagnostics.targetLabelsNotFound).toEqual(["taxi_cab_company"]); expect(r.warnings.join()).toContain("taxi_service");
+  it("warns, without failing, when only some target labels are unverifiable", () => {
     const some = runScan(many(10), plan({ ...fleetP, targetCategories: ["taxi_service", "nope_label"] }), opts); expect(some.status).toBe("succeeded"); expect(some.warnings.join()).toContain("nope_label");
+    expect(some.warnings.join()).toContain("no official taxonomy was supplied");
+  });
+});
+
+describe("distinct scan conditions: each is a different thing and is reported as such", () => {
+  const official = (labels: string[]) => ({ source: "official_csv" as const, taxonomyRelease: "2026-11-18.0", labels: new Set(labels), redirects: new Map<string, string>() });
+  it("invalid taxonomy mapping: the label is in no taxonomy, so the scan FAILS with suggestions", () => {
+    const r = runScan(many(10), plan({ ...fleetP, targetCategories: ["taxi_cab_company"] }), { ...opts, officialTaxonomy: official(["taxi_service", "limo_service"]) });
+    expect(r.status).toBe("failed"); expect(r.conditions).toEqual(["invalid_taxonomy_mapping"]); expect(r.warnings.join()).toContain("taxi_service"); expect(r.candidates).toHaveLength(0);
+  });
+  it("valid category with no local businesses is a legitimate SUCCESS with an empty result, not a failure", () => {
+    const r = runScan(many(10), plan({ ...fleetP, targetCategories: ["limo_service"] }), { ...opts, officialTaxonomy: official(["taxi_service", "limo_service"]) });
+    expect(r.status).toBe("succeeded"); expect(r.noOpportunitiesFound).toBe(true); expect(r.conditions).toEqual(["valid_category_no_local_businesses"]); expect(r.warnings.join()).toContain("valid but no business");
+  });
+  it("unverifiable category: absent from data and no official taxonomy, so it is PARTIAL (cannot tell wrong from empty)", () => {
+    const r = runScan(many(10), plan({ ...fleetP, targetCategories: ["taxi_cab_company"] }), opts);
+    expect(r.status).toBe("partial"); expect(r.conditions).toEqual(["unverifiable_category"]); expect(r.noOpportunitiesFound).toBe(false); expect(r.warnings.join()).toContain("taxi_service");
+  });
+  it("source outage is not an empty extract", () => {
+    const r = runScan([], plan(fleetP), { ...opts, sourceError: "HTTP 503 from the dataset host" });
+    expect(r.status).toBe("failed"); expect(r.conditions).toEqual(["source_outage"]); expect(r.problems.join()).toContain("503");
+  });
+  it("empty extract is not a source outage", () => {
+    const r = runScan([], plan(fleetP), opts); expect(r.status).toBe("failed"); expect(r.conditions).toEqual(["empty_extract"]);
+  });
+  it("unsupported schema is its own condition", () => {
+    const r = runScan(many(30, () => ({ taxonomy: undefined, basic_category: undefined, categories: { primary: "taxi_service" } })), plan(fleetP), opts);
+    expect(r.status).toBe("failed"); expect(r.conditions).toContain("unsupported_schema");
+  });
+  it("a deprecated label is mapped to its replacement and still matches", () => {
+    const off = { ...official(["taxi_service"]), redirects: new Map([["old_cab", "taxi_service"]]) };
+    const r = runScan(many(5), plan({ ...fleetP, targetCategories: ["old_cab"] }), { ...opts, officialTaxonomy: off }); expect(r.status).toBe("succeeded"); expect(r.candidates).toHaveLength(5); expect(r.diagnostics.taxonomyNotes.join()).toContain("deprecated label old_cab");
   });
   it("FAILS when most rows come from datasets the licence table does not know; reports which", () => {
     const r = runScan(many(30, () => ({ sources: [{ property: "", dataset: "BrandNewProvider" }] })), plan(fleetP), opts);

@@ -88,3 +88,29 @@ export function matchPlace(p: DiscoveredPlace, targets: ReadonlySet<string>): { 
   if (p.basicCategory && targets.has(p.basicCategory)) return { label: p.basicCategory, via: "hierarchy" };
   return null;
 }
+
+export interface TargetClassification {
+  /** labels to match against places (valid or observed) */ matchable: string[];
+  observedInData: string[];
+  /** in the official taxonomy but no place here carries them */ validNoLocal: string[];
+  /** in neither the official taxonomy nor the data, with an official taxonomy supplied: our mapping is wrong */ invalid: { label: string; suggestions: string[] }[];
+  /** absent from the data and no official taxonomy to say whether they are real */ unverifiable: { label: string; suggestions: string[] }[];
+  redirected: { from: string; to: string }[];
+  notes: string[];
+}
+/** Separates "wrong label" from "right label, no local businesses" from "cannot tell". Never guesses. */
+export function classifyTargets(wanted: readonly string[], observed: ReadonlySet<string>, official?: TaxonomyRegistry, dataRelease?: string): TargetClassification {
+  const out: TargetClassification = { matchable: [], observedInData: [], validNoLocal: [], invalid: [], unverifiable: [], redirected: [], notes: [] };
+  const universe = new Set<string>(observed); official?.labels.forEach((l) => universe.add(l));
+  for (const w of wanted) {
+    let label = w; const to = official?.redirects.get(w);
+    if (to) { out.redirected.push({ from: w, to }); label = to; }
+    const inObs = observed.has(label), inOff = official ? official.labels.has(label) : false;
+    if (inObs) { if (!out.observedInData.includes(label)) out.observedInData.push(label); if (!out.matchable.includes(label)) out.matchable.push(label); if (official && !inOff) out.notes.push(`"${label}" appears in the data but not in taxonomy ${official.taxonomyRelease ?? "file"}`); }
+    else if (inOff) { if (!out.validNoLocal.includes(label)) out.validNoLocal.push(label); if (!out.matchable.includes(label)) out.matchable.push(label); }
+    else if (official) out.invalid.push({ label: w, suggestions: suggestLabels(w, universe) });
+    else out.unverifiable.push({ label: w, suggestions: suggestLabels(w, universe) });
+  }
+  if (official?.taxonomyRelease && dataRelease && official.taxonomyRelease !== dataRelease) out.notes.push(`taxonomy release ${official.taxonomyRelease} differs from data release ${dataRelease}`);
+  return out;
+}
