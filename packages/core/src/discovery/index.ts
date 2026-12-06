@@ -14,3 +14,5 @@ export { loadRadar, shapeItem, describeScan, type RadarState, type RadarItem, ty
 export { getRadar, radarAct, MONTHLY_RESEARCH_LIMIT, RESEARCH_BUDGET_USD, RESEARCH_VERSION, type RadarActionName } from "./radar-service";
 export { researchBusiness, runResearchTask, claimResearchTask, cancelResearchTask, isPermanentFailure, MAX_ATTEMPTS, type Claim, type RunOutcome, guardedFetch, checkUrlShape, isPublicIp, parseRobots, extractPage, extractFacts, quoteInPages, DEFAULT_LIMITS, RESEARCH_UA, type ResearchResult, type Deps as ResearchDeps, type Limits as ResearchLimits } from "./research";
 export { createProductionDeps, FETCH_TIMEOUT_MS, MIN_HOST_INTERVAL_MS, type FetcherOptions } from "./research-fetch";
+export { validateImport, MAX_IMPORT_BYTES, MAX_IMPORT_CANDIDATES, type ImportValidation, type ImportReport } from "./import";
+export { importScan, importDiscoveryScan, type ImportOutcome } from "./import-service";
