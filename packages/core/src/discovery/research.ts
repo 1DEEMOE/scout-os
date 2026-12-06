@@ -178,15 +178,45 @@ async function guardedFetchRaw(url: string, home: URL, deps: Deps, limits: Limit
     deps.cache?.set(key, { at: now, page: body === null ? null : { url, fetchedAt: new Date(now).toISOString(), title: null, text: body, links: [], injectionSuspected: false } }); return body; } catch { return null; }
 }
 
-// ---------- queue runner (tenant-scoped db; claims with a lease; writes only through granted columns)
-export async function runResearchTask(db: SqlDb, taskId: string, deps: Deps, limits: Limits = DEFAULT_LIMITS, strategyText = ""): Promise<{ ran: boolean; status?: string }> {
-  const claimed = await db.query("UPDATE discovery_research_tasks SET status = 'running', attempts = attempts + 1, lease_until = now() + interval '5 minutes', updated_at = now() WHERE id = $1 AND status = 'queued' AND attempts < 3 RETURNING entity_id, budget_usd_cap", [taskId]);
-  const t = claimed.rows[0]; if (!t) return { ran: false };
-  const ent = (await db.query("SELECT name, evidence FROM discovered_entities WHERE id = $1", [t.entity_id])).rows[0];
-  const website = typeof (ent?.evidence as { website?: unknown } | undefined)?.website === "string" ? ((ent!.evidence as { website: string }).website) : null;
-  const res = await researchBusiness({ business: String(ent?.name ?? ""), website, strategy: strategyText }, deps, { ...limits, maxUsd: Math.min(limits.maxUsd, Number(t.budget_usd_cap)) });
-  const status = res.status === "failed" ? "failed" : res.status === "skipped_budget" ? "skipped_budget" : "done";
-  if (status === "done") await db.query("UPDATE discovery_research_tasks SET status = 'done', result = $2::jsonb, cost_usd_measured = $3, lease_until = NULL, updated_at = now() WHERE id = $1", [taskId, JSON.stringify(res), res.costUsd.measured]);
-  else await db.query("UPDATE discovery_research_tasks SET status = $2, cost_usd_measured = $3, lease_until = NULL, updated_at = now() WHERE id = $1", [taskId, status, res.costUsd.measured]);
-  return { ran: true, status };
+// ---------- queue (tenant-scoped db). Claims carry a fencing token; every write re-checks it, so a stale, cancelled or erased task can never be written to.
+export const MAX_ATTEMPTS = 3; export const LEASE_MINUTES = 5;
+export interface Claim { id: string; entityId: string; token: string; budgetUsd: number; attempt: number }
+/** Claims the oldest queued task, or one whose lease expired. Safe under concurrent workers (FOR UPDATE SKIP LOCKED). Tasks out of attempts are failed, not retried forever. */
+export async function claimResearchTask(db: SqlDb, taskId?: string): Promise<Claim | null> {
+  await db.query("UPDATE discovery_research_tasks SET status = 'failed', failure_note = 'gave up after repeated interrupted attempts', lease_until = NULL, lease_token = NULL, updated_at = now() WHERE status = 'running' AND lease_until < now() AND attempts >= $1", [MAX_ATTEMPTS]);
+  const r = await db.query(
+    `UPDATE discovery_research_tasks SET status = 'running', attempts = attempts + 1, lease_token = gen_random_uuid(), lease_until = now() + make_interval(mins => $2), updated_at = now()
+      WHERE id = (SELECT id FROM discovery_research_tasks WHERE (status = 'queued' OR (status = 'running' AND lease_until < now())) AND attempts < $1 AND ($3::uuid IS NULL OR id = $3) ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+      RETURNING id, entity_id, lease_token, budget_usd_cap, attempts`, [MAX_ATTEMPTS, LEASE_MINUTES, taskId ?? null]);
+  const t = r.rows[0]; return t ? { id: String(t.id), entityId: String(t.entity_id), token: String(t.lease_token), budgetUsd: Number(t.budget_usd_cap), attempt: Number(t.attempts) } : null;
+}
+const FENCE = "id = $1 AND lease_token = $2 AND status = 'running' AND lease_until >= now()";
+export async function cancelResearchTask(db: SqlDb, taskId: string): Promise<boolean> {
+  return ((await db.query("UPDATE discovery_research_tasks SET status = 'cancelled', lease_until = NULL, lease_token = NULL, updated_at = now() WHERE id = $1 AND status IN ('queued', 'running')", [taskId])).rowCount ?? 0) === 1;
+}
+export type RunOutcome = { ran: false } | { ran: true; outcome: "done" | "failed" | "retry" | "skipped_budget" | "fenced"; costUsd: number };
+export const isPermanentFailure = (r: ResearchResult) => r.status === "failed" && (r.flags.includes("unsafe_website") || r.summary.startsWith("No website is listed"));
+
+/** Runs one claimed task. `now` for the fence is the database clock. A fenced write returns outcome "fenced" and changes nothing. */
+export async function runResearchTask(db: SqlDb, deps: Deps, opts: { taskId?: string; limits?: Limits; strategyText?: string; claim?: Claim } = {}): Promise<RunOutcome> {
+  const c = opts.claim ?? (await claimResearchTask(db, opts.taskId)); if (!c) return { ran: false };
+  const limits = opts.limits ?? DEFAULT_LIMITS;
+  const ent = (await db.query("SELECT name, evidence FROM discovered_entities WHERE id = $1", [c.entityId])).rows[0];
+  if (!ent) return { ran: true, outcome: "fenced", costUsd: 0 }; // entity erased while claimed
+  const website = typeof (ent.evidence as { website?: unknown } | undefined)?.website === "string" ? (ent.evidence as { website: string }).website : null;
+  let res: ResearchResult;
+  try { res = await researchBusiness({ business: String(ent.name ?? ""), website, strategy: opts.strategyText ?? "" }, deps, { ...limits, maxUsd: Math.min(limits.maxUsd, c.budgetUsd) }); }
+  catch { res = { status: "failed", summary: "Research stopped unexpectedly.", facts: [], interpretations: [], unknowns: [], contacts: [], pages: [], notes: [], flags: ["worker_error"], costUsd: { measured: 0, basis: "model usage reported by the provider; fetches cost nothing measured here" }, nextAction: "Try again later.", rejectedClaims: 0 }; }
+  const cost = res.costUsd.measured;
+  const write = async (sql: string, params: unknown[]) => ((await db.query(sql, [c.id, c.token, ...params])).rowCount ?? 0) === 1;
+  if (res.status === "skipped_budget") return { ran: true, outcome: (await write(`UPDATE discovery_research_tasks SET status = 'skipped_budget', cost_usd_measured = $3, lease_until = NULL, lease_token = NULL, updated_at = now() WHERE ${FENCE}`, [cost])) ? "skipped_budget" : "fenced", costUsd: cost };
+  if (res.status === "failed") {
+    const permanent = isPermanentFailure(res) || c.attempt >= MAX_ATTEMPTS; const note = res.summary.slice(0, 300);
+    const ok = permanent ? await write(`UPDATE discovery_research_tasks SET status = 'failed', failure_note = $4, cost_usd_measured = $3, lease_until = NULL, lease_token = NULL, updated_at = now() WHERE ${FENCE}`, [cost, note])
+      : await write(`UPDATE discovery_research_tasks SET status = 'queued', failure_note = $4, cost_usd_measured = COALESCE(cost_usd_measured, 0) + $3, lease_until = NULL, lease_token = NULL, updated_at = now() WHERE ${FENCE}`, [cost, note]);
+    return { ran: true, outcome: !ok ? "fenced" : permanent ? "failed" : "retry", costUsd: cost };
+  }
+  const stored = { ...res, entityId: c.entityId, taskId: c.id };
+  const ok = await write(`UPDATE discovery_research_tasks SET status = 'done', result = $4::jsonb, cost_usd_measured = $3, failure_note = NULL, lease_until = NULL, lease_token = NULL, updated_at = now() WHERE ${FENCE}`, [cost, JSON.stringify(stored)]);
+  return { ran: true, outcome: ok ? "done" : "fenced", costUsd: cost };
 }

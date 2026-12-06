@@ -104,11 +104,13 @@ CREATE TABLE discovery_research_tasks (
   tenant_id          uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   entity_id          uuid NOT NULL,
   research_version   text NOT NULL CHECK (research_version ~ '^[A-Za-z0-9:_./-]{1,60}$'),
-  status             text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed', 'skipped_budget')),
+  status             text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed', 'skipped_budget', 'cancelled')),
   attempts           integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 10),
   budget_usd_cap     numeric(12,6) NOT NULL CHECK (budget_usd_cap >= 0),
   cost_usd_measured  numeric(12,6) CHECK (cost_usd_measured >= 0),
   lease_until        timestamptz,
+  lease_token        uuid,                                       -- fencing: only the worker holding the current token may write; reclaim or cancel replaces/clears it
+  failure_note       text CHECK (length(failure_note) <= 300),
   result             jsonb CHECK (pg_column_size(result) <= 16384),
   created_at         timestamptz NOT NULL DEFAULT now(),
   updated_at         timestamptz NOT NULL DEFAULT now(),
@@ -117,7 +119,7 @@ CREATE TABLE discovery_research_tasks (
   UNIQUE (tenant_id, entity_id, research_version),                 -- idempotent: the same entity is researched once per research version
   FOREIGN KEY (tenant_id, entity_id) REFERENCES discovered_entities (tenant_id, id) ON DELETE CASCADE,
   CHECK ((status = 'done') = (result IS NOT NULL)),
-  CHECK (status <> 'running' OR lease_until IS NOT NULL)
+  CHECK (status <> 'running' OR (lease_until IS NOT NULL AND lease_token IS NOT NULL))
 );
 
 -- Append-only outcome and owner-action events. Connects what the owner did and what happened to the source, strategy and evidence. Per-tenant only; nothing here is read across tenants.
@@ -174,4 +176,4 @@ GRANT SELECT, INSERT, DELETE ON discovered_entities TO app_user;
 GRANT UPDATE (prospect_id) ON discovered_entities TO app_user;
 GRANT SELECT, INSERT, UPDATE ON discovery_checkpoints TO app_user;
 GRANT SELECT, INSERT, DELETE ON discovery_research_tasks TO app_user;
-GRANT UPDATE (status, attempts, cost_usd_measured, lease_until, result, updated_at) ON discovery_research_tasks TO app_user;
+GRANT UPDATE (status, attempts, cost_usd_measured, lease_until, lease_token, failure_note, result, updated_at) ON discovery_research_tasks TO app_user;
