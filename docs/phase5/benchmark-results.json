@@ -1,0 +1,52 @@
+{
+  "generatedBy": "packages/core/test/intelligence-benchmark.test.ts",
+  "size": 2400,
+  "seed": 20301,
+  "latencyMs": {
+    "p50": 0.095,
+    "p95": 0.209
+  },
+  "classificationByFamily": {
+    "genuine": {
+      "hot": 153,
+      "warm": 47
+    },
+    "public_only": {
+      "warm": 140,
+      "nurture": 60
+    },
+    "activity_only": {
+      "nurture": 200
+    },
+    "unverified_form": {
+      "nurture": 56,
+      "warm": 144
+    },
+    "stale_request": {
+      "nurture": 189,
+      "warm": 11
+    },
+    "replay": {
+      "nurture": 200
+    },
+    "suppressed": {
+      "warm": 200
+    },
+    "ambiguous_identity": {
+      "warm": 200
+    },
+    "missing_fit": {
+      "new": 200
+    },
+    "terminal": {
+      "unqualified": 200
+    },
+    "rejection": {
+      "unqualified": 200
+    },
+    "nurture_fit": {
+      "nurture": 200
+    }
+  },
+  "falseHot": 0
+}
