@@ -275,3 +275,4 @@ export * from "./intelligence/config";
 export * from "./intelligence/icp";
 export * from "./intelligence/worker";
 export { evaluateOpportunity, canonicalResult, CHANNELS, type Channel, type EvaluationRequest, type Evaluation, type EvidenceRow, type FirstPartyEvent, type PublicRecord, type PublicKind, type IdentityState, type AuthState, type ActionRec, type Classification as IntelClassification, type Confidence as IntelConfidence } from "./intelligence/evaluate";
+export * from "./identity/confirmation";

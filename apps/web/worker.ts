@@ -6,6 +6,7 @@ process.env.WOS_QUEUE_SUPERVISE ??= "1";
 
 import { executeRoutineRun, handleTaskRunJob, initOtel, logger, recoverLostRoutineRuns, shutdownOtel, startInboxSyncWorker, startRoutineWorker, startTaskWorker, stopBoss, stopInboxSyncWorker, stopRoutineWorker, stopTaskWorker, syncStormReportsAllTenants } from "@wos/core";
 import { ensureEngine } from "./src/server/engine";
+import { startSignalWorkers } from "./src/server/signal-workers";
 
 await initOtel("ascend-worker");
 ensureEngine();
@@ -16,6 +17,8 @@ await startRoutineWorker(async (job) => {
   logger.info({ tenantId: job.tenantId, routineId: job.routineId, trigger: job.trigger, status: out.status }, "routine job handled");
 });
 logger.info("task worker started (routine worker too)");
+// Optional signal/identity and intelligence-evaluation loops: each OFF unless its own flag is "on" (see signal-workers.ts).
+const stopSignalWorkers = startSignalWorkers(process.env, logger);
 
 // Lost-run recovery: every 60s when DATABASE_URL_ADMIN is set. Idempotent.
 let reconcileTimer: ReturnType<typeof setInterval> | undefined;
@@ -60,6 +63,7 @@ if (process.env.DATABASE_URL_ADMIN) {
 async function shutdown(signal: string) {
   logger.info({ signal }, "task worker stopping");
   await stopTaskWorker();
+  await stopSignalWorkers();
   if (reconcileTimer) clearInterval(reconcileTimer);
   if (stormTimer) clearInterval(stormTimer);
   await stopRoutineWorker();
