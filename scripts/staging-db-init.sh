@@ -21,6 +21,11 @@ if [ ! -f "$SEC" ]; then { echo "OWNER_PW=$(gen)"; echo "APP_PW=$(gen)"; echo "B
 . "$SEC"
 if [ "$LOCAL" = 1 ]; then OWNER_PW=owner_dev_pw; APP_PW=app_dev_pw; fi   # local test roles carry the repo's synthetic dev passwords
 adm() { "$PSQL" -v ON_ERROR_STOP=1 -q "$ADMIN_URL" "$@"; }
+# Emptiness guard (owner approval is conditional on an EMPTY, isolated database): refuse before changing anything if public already has tables.
+if [ "$LOCAL" != 1 ]; then
+  EXISTING="$(adm -Atc "select count(*) from information_schema.tables where table_schema='public'")"
+  [ "$EXISTING" = "0" ] || { echo "refusing: database '$DB' is not empty ($EXISTING tables in public). Nothing was changed. This script only initializes an empty staging database." >&2; exit 2; }
+fi
 adm_db() { adm "$@"; }
 ownerurl() { echo "postgres://wos_owner:${OWNER_PW}@${HOST}/${DB}"; }
 asowner() { "$PSQL" -v ON_ERROR_STOP=1 --single-transaction -q "$(ownerurl)" -f "$1"; }

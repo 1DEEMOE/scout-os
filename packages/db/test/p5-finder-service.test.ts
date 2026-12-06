@@ -62,6 +62,7 @@ describe("Lead Finder read model (restricted app_user, disposable PG)", () => {
       expect(d.history.length).toBeGreaterThanOrEqual(1);
       expect(d.evaluation.fingerprint).toMatch(/^[0-9a-f]{64}$/);
       expect(d.current.suppression).toEqual({ email: "none", sms: "none", voice: "none" });
+      expect(d.current.changedSinceStored).toBe(false);   // nothing changed since the evaluation: no false "rules changed" notice (key order of stored jsonb must not matter)
       expect(JSON.stringify(d)).not.toMatch(/@|\b\d{10}\b/);   // no raw contact values
       // a STOP recorded after the evaluation is reflected immediately in the current recommendation
       const h = hex();

@@ -76,11 +76,13 @@ export async function readEvaluationDetail(tx: Exec, orgId: string, prospectId: 
     } catch { live[ch] = "unknown"; }
   }
   const cur = currentRecommendation(latest.input_snapshot, { suppression: live, now });
-  const storedSup = JSON.stringify(latest.suppression_state);
+  // Compare per channel, not as JSON text: Postgres jsonb returns keys in its own order, so a string comparison reports a change that never happened.
+  const storedSup = (latest.suppression_state ?? {}) as Record<string, unknown>;
+  const supChanged = CHANNELS.some((ch) => live[ch] !== storedSup[ch]);
   return { ready: true, found: true, name: String(latest.name),
     evaluation: { seq: Number(latest.seq), evaluatedAt: new Date(latest.evaluated_at as string | Date).toISOString(), classification: String(latest.classification), icpFit: latest.icp_fit === null ? null : Number(latest.icp_fit), intent: Number(latest.intent), contactability: Number(latest.contactability), overall: Number(latest.overall), priority: Number(latest.priority), confidence: String(latest.confidence), dataCoverage: Number(latest.data_coverage), identity: String(latest.identity_state), modelVersion: String(latest.model_version), configVersion: String(latest.config_version), fingerprint: String(latest.fingerprint), includedEvidence: latest.included_evidence as unknown[], excludedEvidence: latest.excluded_evidence as unknown[], explanation: latest.explanation as Record<string, unknown> },
     history: hist.map((h) => ({ seq: Number(h.seq), evaluatedAt: new Date(h.evaluated_at as string | Date).toISOString(), classification: String(h.classification), priority: Number(h.priority), fingerprint: String(h.fingerprint) })),
-    current: { classification: cur.classification, nextAction: cur.nextAction, suppression: live, recomputedAt: now.toISOString(), changedSinceStored: JSON.stringify(live) !== storedSup || cur.classification !== String(latest.classification) } };
+    current: { classification: cur.classification, nextAction: cur.nextAction, suppression: live, recomputedAt: now.toISOString(), changedSinceStored: supChanged || cur.classification !== String(latest.classification) } };
 }
 export async function evaluationDetail(i: { actorUserId: string; orgId: string; prospectId: string }): Promise<DetailResult> {
   return inOrg(i.orgId, async (tx) => {
