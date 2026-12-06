@@ -28,6 +28,8 @@ import {
   uploadStormReports,
   evaluationDetail,
   listEvaluations,
+  getIcp,
+  saveIcp,
 } from "../src/index";
 import { resetDb, seedUser } from "../../db/test/helpers";
 
@@ -216,6 +218,40 @@ describe("roles", () => {
     await expectCode(evaluationDetail({ actorUserId: "viewer", orgId: A, prospectId: "00000000-0000-4000-8000-000000000000" }), "FORBIDDEN");
     await expectCode(listEvaluations({ actorUserId: "mallory", orgId: A }), "NOT_FOUND");
     expect(await listEvaluations({ actorUserId: "member", orgId: A })).toEqual({ ready: false });
+  });
+});
+
+describe("ICP configuration", () => {
+  const profile = { vertical: "roofing", services: [], serviceArea: { states: ["TX"], counties: [], center: null } };
+  it("needs a saved business profile first; only owners/admins save; staff read; viewers and outsiders are refused", async () => {
+    await expectCode(saveIcp({ actorUserId: "alice", orgId: A, icp: { industries: ["warehouse"] } }), "NOT_FOUND");
+    await saveBusinessProfile({ actorUserId: "alice", orgId: A, profile });
+    await expectCode(saveIcp({ actorUserId: "member", orgId: A, icp: { industries: ["warehouse"] } }), "FORBIDDEN");
+    await expectCode(saveIcp({ actorUserId: "mallory", orgId: A, icp: { industries: ["warehouse"] } }), "NOT_FOUND");
+    await expectCode(getIcp({ actorUserId: "mallory", orgId: A }), "NOT_FOUND");
+    expect(await getIcp({ actorUserId: "member", orgId: A })).toMatchObject({ hasProfile: true, icp: null });
+  });
+  it("a draft is never usable for scoring; reviewed names the reviewer; empty reviewed profiles are refused; input is normalized and validated", async () => {
+    await saveBusinessProfile({ actorUserId: "alice", orgId: A, profile });
+    const d = await saveIcp({ actorUserId: "alice", orgId: A, icp: { industries: ["Warehouse ", "warehouse", "Cold Storage"], states: ["tx", "zz9"] } });
+    expect(d).toMatchObject({ status: "draft", reviewedBy: null, origin: "manual", industries: ["warehouse", "cold_storage"], geography: { states: ["TX"] } });
+    const { profileFromSettings } = await import("../src/index");
+    const settings = (await withTenant(A, (tx) => tx.execute(sql`SELECT settings FROM business_profiles`))).rows[0] as { settings: unknown };
+    expect(profileFromSettings(settings.settings)).toBeNull();
+    await expectCode(saveIcp({ actorUserId: "alice", orgId: A, icp: { markReviewed: true } }), "VALIDATION");
+    await expectCode(saveIcp({ actorUserId: "alice", orgId: A, icp: { industries: ["x"], bogus: 1 } }), "VALIDATION");
+    const r = await saveIcp({ actorUserId: "alice", orgId: A, icp: { industries: ["warehouse"], markReviewed: true } });
+    expect(r).toMatchObject({ status: "reviewed", reviewedBy: "alice" });
+    const s2 = (await withTenant(A, (tx) => tx.execute(sql`SELECT settings FROM business_profiles`))).rows[0] as { settings: unknown };
+    expect(profileFromSettings(s2.settings)).not.toBeNull();
+  });
+  it("re-saving the business profile keeps the ICP and other tenants never see it", async () => {
+    await saveBusinessProfile({ actorUserId: "alice", orgId: A, profile });
+    await saveIcp({ actorUserId: "alice", orgId: A, icp: { industries: ["warehouse"], markReviewed: true } });
+    await saveBusinessProfile({ actorUserId: "alice", orgId: A, profile: { ...profile, settings: { radiusMiles: 20 } } });
+    expect((await getIcp({ actorUserId: "alice", orgId: A })).icp).toMatchObject({ industries: ["warehouse"], status: "reviewed" });
+    await saveBusinessProfile({ actorUserId: "mallory", orgId: B, profile });
+    expect((await getIcp({ actorUserId: "mallory", orgId: B })).icp).toBeNull();
   });
 });
 

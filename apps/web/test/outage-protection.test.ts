@@ -81,10 +81,15 @@ describe("outage scenarios", () => {
   });
 
   it("4. PostgreSQL completely unavailable: an unattributable STOP is never acknowledged and holds all dispatch after recovery", async () => {
-    const up = () => { for (let i = 0; i < 40; i++) { try { execSync("pg_isready -q -h 127.0.0.1 -p 5432"); return; } catch { execSync("sleep 0.5"); } } };
-    execSync("service postgresql stop");
+    // Defaults target the local PG16 service; a PG17 (or other) disposable server is driven with
+    // TEST_PG_STOP_CMD / TEST_PG_START_CMD / TEST_PG_PORT. The test still simulates a total outage.
+    const stopCmd = process.env.TEST_PG_STOP_CMD ?? "service postgresql stop";
+    const startCmd = process.env.TEST_PG_START_CMD ?? "service postgresql start";
+    const port = process.env.TEST_PG_PORT ?? "5432";
+    const up = () => { for (let i = 0; i < 40; i++) { try { execSync(`pg_isready -q -h 127.0.0.1 -p ${port}`); return; } catch { execSync("sleep 0.5"); } } };
+    execSync(stopCmd);
     let status: number;
-    try { status = (await smsPost(req(stop("SM3")), ctx())).status; } finally { execSync("service postgresql start"); up(); }
+    try { status = (await smsPost(req(stop("SM3")), ctx())).status; } finally { execSync(startCmd); up(); }
     expect(status).toBe(503);
     await expect(trySend(OTHER)).rejects.toThrow();          // global latch survives the database coming back
     await releaseDispatchHold("*", ATTEST);

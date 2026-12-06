@@ -10,6 +10,8 @@ import {
   listIdentityReviewCases,
   listEvaluations,
   evaluationDetail,
+  getIcp,
+  saveIcp,
   listOpportunities,
   listSignals,
   listSources,
@@ -34,6 +36,8 @@ const MAX_CSV = 2_000_000;
 
 export const scoutRouter = router({
   intelligenceList: protectedProcedure.input(z.object({ orgId, q: z.string().max(80).optional(), classification: z.string().max(20).optional(), sort: z.string().max(20).optional(), page: z.number().int().min(1).max(10000).optional() })).query(({ ctx, input }) => listEvaluations({ actorUserId: ctx.userId, orgId: input.orgId, query: { q: input.q, classification: input.classification as never, sort: input.sort as never, page: input.page } })),
+  icpGet: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getIcp({ actorUserId: ctx.userId, ...input })),
+  icpSave: protectedProcedure.input(z.object({ orgId, icp: z.unknown() })).mutation(({ ctx, input }) => saveIcp({ actorUserId: ctx.userId, ...input })),
   intelligenceDetail: protectedProcedure.input(z.object({ orgId, prospectId: id })).query(({ ctx, input }) => evaluationDetail({ actorUserId: ctx.userId, ...input })),
   identityCases: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listIdentityReviewCases({ actorUserId: ctx.userId, ...input })),
   decideIdentity: protectedProcedure.input(z.object({ orgId, caseId: id, decision: text(20), prospectId: id.optional(), reason: text(500) })).mutation(({ ctx, input }) => decideIdentityCase({ actorUserId: ctx.userId, orgId: input.orgId, input: { caseId: input.caseId, decision: input.decision, prospectId: input.prospectId ?? null, reason: input.reason } })),

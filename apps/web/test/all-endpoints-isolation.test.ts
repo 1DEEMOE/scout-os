@@ -56,6 +56,7 @@ const input = () => ({
   basis: "existing_customer",
   answers: {},
   profile: {},
+  icp: {},
   routineId: NIL,
   kind: "morning_briefing",
   name: "probe",

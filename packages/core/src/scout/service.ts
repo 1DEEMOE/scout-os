@@ -88,13 +88,16 @@ export async function saveBusinessProfile(input: User & { profile: unknown }) {
     if (!parsed.success) throw new AppError("VALIDATION", `Profile: ${parsed.error.issues[0]?.path.join(".")} ${parsed.error.issues[0]?.message}`);
     const p = parsed.data;
     if (!p.serviceArea.states.length && !p.serviceArea.counties.length) throw new AppError("VALIDATION", "Add at least one state or county you serve.");
+    // Saving the business profile must not erase an ICP (settings.icp) saved on its own page.
+    const [existing] = await tx.select({ settings: businessProfiles.settings }).from(businessProfiles);
+    const keptIcp = (existing?.settings as Record<string, unknown> | null | undefined)?.icp;
     const values = {
       vertical: p.vertical,
       website: p.website || null,
       services: p.services,
       idealCustomer: p.idealCustomer,
       serviceArea: p.serviceArea as ServiceArea,
-      settings: p.settings,
+      settings: (keptIcp === undefined ? p.settings : { ...p.settings, icp: keptIcp }) as ScoutSettings,
       status: "draft" as const,
       reviewedBy: null,
       reviewedAt: null,

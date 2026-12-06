@@ -278,3 +278,5 @@ export { evaluateOpportunity, canonicalResult, CHANNELS, type Channel, type Eval
 export * from "./identity/confirmation";
 export * from "./intelligence/finder-service";
 export * from "./intelligence/shadow";
+
+export { getIcp, saveIcp, IcpFormInput } from "./intelligence/icp-service";

@@ -27,6 +27,7 @@ export default async function LeadIntelligencePage({ params, searchParams }: { p
     <div>
       <PageTitle sub="Every customer the engine has evaluated, with the evidence behind each result. Scores are recorded evaluations, not predictions. Nothing here contacts anyone.">Lead intelligence</PageTitle>
       <ScoutTabs orgId={orgId} active="intelligence" role={org.role} />
+      <p className="mb-3 text-sm"><a className="underline" href={`/orgs/${orgId}/scout/intelligence/icp`}>Set your ideal customer profile</a></p>
       {failed ? <Empty>We couldn&apos;t load lead intelligence just now. Nothing was changed. Try again in a moment.</Empty>
         : !result || !result.ready ? <Empty>Lead intelligence is not turned on for this workspace yet. Existing Lead Finder features are unchanged.</Empty> : (
         <>
