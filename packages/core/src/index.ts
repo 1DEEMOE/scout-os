@@ -270,3 +270,8 @@ export { resolveIdentity, mayAssociate, RULE_VERSION as IDENTITY_RULE_VERSION, V
 export { associateOpportunity, type OpportunityFacts, type OpportunityAssociation, type OpportunityDisposition } from "./identity/opportunity";
 export { createIdentityHandler, COMMITTED as IDENTITY_COMMITTED, type IdentityWorkerDeps } from "./identity/worker";
 export { listIdentityReviewCases, decideIdentityCase, type ReviewCase, type ReviewCandidate, type ReviewList } from "./identity/review-service";
+export * from "./intelligence/config";
+
+export * from "./intelligence/icp";
+export * from "./intelligence/worker";
+export { evaluateOpportunity, canonicalResult, CHANNELS, type Channel, type EvaluationRequest, type Evaluation, type EvidenceRow, type FirstPartyEvent, type PublicRecord, type PublicKind, type IdentityState, type AuthState, type ActionRec, type Classification as IntelClassification, type Confidence as IntelConfidence } from "./intelligence/evaluate";
