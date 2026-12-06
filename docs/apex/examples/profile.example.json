@@ -1,0 +1,12 @@
+{
+  "businessName": "EXAMPLE mobile glass service (edit me)",
+  "targetDescription": "taxi, limo and delivery fleets within 15 miles",
+  "center": { "lat": 33.749, "lon": -84.388 },
+  "radiusMiles": 15,
+  "targetLabelTokens": ["taxi", "limo", "delivery", "courier"],
+  "excludeLabelTokens": [],
+  "minConfidence": 0.6,
+  "customerCategory": "fleet",
+  "industry": "auto_glass",
+  "reviewedBy": "YOUR NAME"
+}
