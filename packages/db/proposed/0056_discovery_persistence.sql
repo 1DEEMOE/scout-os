@@ -127,7 +127,7 @@ CREATE TABLE discovery_outcome_events (
   id            uuid NOT NULL DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   entity_id     uuid NOT NULL,
-  kind          text NOT NULL CHECK (kind IN ('saved', 'dismissed', 'monitoring', 'research_requested', 'opportunity_accepted', 'opportunity_rejected', 'research_completed',
+  kind          text NOT NULL CHECK (kind IN ('saved', 'dismissed', 'monitoring', 'research_requested', 'opportunity_accepted', 'opportunity_rejected', 'action_accepted', 'action_rejected', 'research_completed',
                                               'authorized_contact', 'response_received', 'quote_requested', 'appointment_booked', 'customer_acquired', 'revenue_collected', 'repeat_business')),
   actor_id      text NOT NULL CHECK (length(actor_id) BETWEEN 1 AND 200),
   amount_cents  bigint CHECK (amount_cents >= 0),
@@ -136,7 +136,7 @@ CREATE TABLE discovery_outcome_events (
   PRIMARY KEY (id),
   UNIQUE (tenant_id, id),
   FOREIGN KEY (tenant_id, entity_id) REFERENCES discovered_entities (tenant_id, id) ON DELETE CASCADE,
-  CHECK ((kind = 'revenue_collected') = (amount_cents IS NOT NULL))
+  CHECK ((kind IN ('revenue_collected', 'repeat_business')) = (amount_cents IS NOT NULL))
 );
 CREATE INDEX discovery_outcome_events_entity_idx ON discovery_outcome_events (tenant_id, entity_id, occurred_at DESC);
 CREATE FUNCTION discovery_outcome_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$

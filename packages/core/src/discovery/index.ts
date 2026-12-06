@@ -22,3 +22,6 @@ export { recommendNextAction, type NbaAction, type NbaContext, type NbaResult } 
 export { loadCostReport, type CostReport, type Metric } from "./cost";
 export { loadBudget, reserveBudget, DENIAL_TEXT, type BudgetView, type BudgetLimits, type ReserveResult } from "./budget";
 export { getBudget, updateBudget, grantBudgetOverride } from "./budget-service";
+
+export { attribute, rate, loadRevenueReport, outcomeProblem, OWNER_KINDS, ATTRIBUTION_WINDOW_DAYS, MIN_SAMPLE, type RevenueReport, type Group, type Rate } from "./outcomes";
+export { getRevenueReport, recordOutcomeEvent } from "./outcome-service";
