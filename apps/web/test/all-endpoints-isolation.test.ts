@@ -21,6 +21,8 @@ const input = () => ({
   orgId: orgA,
   taskId: NIL,
   prospectId: NIL,
+  entityId: NIL,
+  action: "research",
   invitationId: NIL,
   connectionId: NIL,
   userId: "mallory",
