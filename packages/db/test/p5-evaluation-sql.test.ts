@@ -241,4 +241,39 @@ describe("0053 evaluation ledger, queue and fenced commit (restricted logins, di
       for (const f of fns) { expect(JSON.stringify(f.proconfig), f.proname).toMatch(/search_path=pg_catalog, public/); expect(f.rolsuper, f.proname).toBe(false); expect(f.pub, f.proname).toBe(false); }
     });
   });
+
+  it("the under-lock lease re-check holds even when the lease expires or is replaced while the commit waits for the prospect lock (race)", async () => {
+    await withP3Scratch(async (e) => {
+      const { p1 } = await setup(e);
+      for (const mode of ["expires", "replaced"] as const) {
+        await request(e, p1);
+        const w = await e.login("worker"); const [c] = await claim(w);
+        // hold the prospect row lock so the commit passes its fast pre-check, then blocks on the lock
+        await e.owner.query("BEGIN"); await e.owner.query("SELECT 1 FROM prospects WHERE id = $1 FOR UPDATE", [p1]);
+        const pending = commit(w, e, p1, c!.lease_token, { req: Number(c!.requested_seq), expected: (await rows(e, p1)).length }).then(() => "committed", (er: { code?: string }) => er.code ?? "error");
+        await new Promise((r) => setTimeout(r, 400));
+        if (mode === "expires") await e.owner.query("UPDATE intelligence_eval_queue SET lease_expires_at = clock_timestamp() - interval '1 second'");
+        else await e.owner.query("UPDATE intelligence_eval_queue SET lease_token = gen_random_uuid()");
+        await e.owner.query("COMMIT");
+        expect(await pending, mode).toBe("SG001");
+        await w.end();
+        await e.owner.query("UPDATE intelligence_eval_queue SET status = 'idle', lease_token = NULL, lease_expires_at = NULL, lease_owner = NULL");
+      }
+      expect(await rows(e, p1)).toHaveLength(0);
+    });
+  });
+
+  it("only a verified key basis makes a channel verified; an imported contact is merely unverified; FORCE row-level security is on for every new table", async () => {
+    await withP3Scratch(async (e) => {
+      const { p1 } = await setup(e);
+      await e.owner.query("INSERT INTO identity_contact_keys (tenant_id, prospect_id, channel, key_hmac, key_version, basis, evidence_ref, valid_from) VALUES ($1,$2,'sms',$3,1,'crm_import','crm:r', now() - interval '1 day')", [e.tenantA, p1, hex()]);
+      await request(e, p1);
+      const w = await e.login("worker"); const [c] = await claim(w);
+      const snap = (await w.query("SELECT intelligence_eval_snapshot($1,$2,$3) s", [e.tenantA, p1, c!.lease_token])).rows[0].s;
+      expect(snap.verification.sms).toBe("unverified");
+      await w.end();
+      const rls = (await e.owner.query("SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname IN ('intelligence_prospect_attributes','intelligence_evaluations','intelligence_eval_queue')")).rows;
+      expect(rls).toHaveLength(3); for (const r of rls) expect(r, r.relname).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true });
+    });
+  });
 });

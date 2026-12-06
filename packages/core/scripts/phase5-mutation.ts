@@ -25,9 +25,9 @@ export const MUTATIONS: Mutation[] = [
   M("P6", "engine: generic contact activity earns intent (inbound_message mapped to a quote request, activity branch bypassed)", ENG,
     ['if (cl.class === "contact_activity") {', 'if (false as boolean) {'], ["if (!cl.intentEligible && cl.class !== \"explicit_request\") {", "if (false as boolean) {"], ['contact_form: "contact_form", positive_response', 'contact_form: "contact_form", inbound_message: "quote_request", positive_response']),
   // ---- engine: classification ----
-  M("P7", "engine: Hot no longer requires fresh verified intent", ENG, ["intent >= cfg.thresholds.hotIntent && freshVerifiedIntent && confidence === \"high\"", "intent >= cfg.thresholds.hotIntent && confidence === \"high\""]),
+  { ...M("P7", "engine: Hot no longer requires fresh verified intent", ENG, ["intent >= cfg.thresholds.hotIntent && freshVerifiedIntent && confidence === \"high\"", "intent >= cfg.thresholds.hotIntent && confidence === \"high\""]), equivalent: "implied: confidence is assigned \"high\" only in the branch that requires freshVerifiedIntent (evaluate.ts confidence block, the only place high is set); the explicit condition is defense in depth" },
   M("P8", "engine: Hot ignores suppression", ENG, ["&& identityOk && !anySuppression) { classification = \"hot\"", "&& identityOk) { classification = \"hot\""]),
-  M("P9", "engine: Hot ignores identity state", ENG, ["&& identityOk && !anySuppression) { classification = \"hot\"", "&& !anySuppression) { classification = \"hot\""]),
+  { ...M("P9", "engine: Hot ignores identity state", ENG, ["&& identityOk && !anySuppression) { classification = \"hot\"", "&& !anySuppression) { classification = \"hot\""]), equivalent: "implied: confidence \"high\" requires identityOk (the only assignment of high), so Hot cannot be reached without it; the explicit condition is defense in depth" },
   M("P10", "engine: Hot does not require high confidence", ENG, ["freshVerifiedIntent && confidence === \"high\" && identityOk", "freshVerifiedIntent && identityOk"]),
   M("P11", "engine: Hot recency window removed (a year-old request is hot)", ENG, ["<= cfg.hotMaxAgeDays);", "<= 100000);"]),
   M("P12", "engine: terminal lifecycle ignored (wrong classification precedence)", ENG, ["if (lifecycle.length) { classification = \"unqualified\";", "if (false as boolean) { classification = \"unqualified\";"]),
@@ -80,7 +80,7 @@ export const MUTATIONS: Mutation[] = [
   M("P52", "service: the raw token is stored instead of its hash", CNF, ["tokenHash: hashToken(token), ttlSeconds: ttl", "tokenHash: token, ttlSeconds: ttl"]),
 ];
 
-const TESTS = ["packages/core/test/intelligence-", "packages/core/test/confirmation-service", "packages/db/test/p5-evaluation-sql", "packages/db/test/p5-pipeline-e2e", "packages/db/test/p5-contact-confirmation", "packages/db/test/p5-finder-service", "apps/web/test/scout-api"];
+const TESTS = ["packages/core/test/intelligence-", "packages/core/test/confirmation-service", "packages/db/test/p5-evaluation-sql", "packages/db/test/p5-pipeline-e2e", "packages/db/test/p5-contact-confirmation", "packages/db/test/p5-finder-service", "packages/core/test/scout-adversarial", "apps/web/test/scout-api"];
 function run(): { failed: boolean; tail: string } {
   try {
     execFileSync("npx", ["vitest", "run", ...TESTS, "--no-file-parallelism"], { cwd: ROOT, stdio: "pipe", timeout: 900_000 });

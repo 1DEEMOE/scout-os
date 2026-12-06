@@ -258,3 +258,30 @@ describe("rejection events are terminal", () => {
     expect(evaluateOpportunity(req({ events: [ev("rj1", "rejection", { retracted: true })] })).classification).not.toBe("unqualified");
   });
 });
+
+describe("boundaries that keep Hot honest", () => {
+  it("Hot needs high confidence: a fresh verified request with a strong but sparsely known fit is not Hot", () => {
+    const sparse = req({ icp: { version: "v", hash: "a".repeat(64), input: { dims: { industry: 1, geography: 1 } } }, events: [ev("e1", "quote_request")] });
+    const e = evaluateOpportunity(sparse);
+    expect(e.icpFit!).toBeGreaterThanOrEqual(60);          // the fit threshold alone would allow Hot
+    expect(e.freshVerifiedIntent).toBe(true);
+    expect(e.confidence).not.toBe("high");
+    expect(e.classification).not.toBe("hot");
+  });
+  it("the Hot recency window is configurable and enforced: a verified request older than the window is not fresh", () => {
+    const cfg = { ...DEFAULT_SCORING_CONFIG, id: "intel.config.test1", hotMaxAgeDays: 1 };
+    const e = evaluateOpportunity(req({ config: cfg, events: [ev("e1", "quote_request", { occurredAt: daysAgo(3) })] }));
+    expect(e.intent).toBeGreaterThanOrEqual(60);
+    expect(e.freshVerifiedIntent).toBe(false);
+    expect(e.classification).not.toBe("hot");
+    expect(evaluateOpportunity(req({ config: cfg, events: [ev("e1", "quote_request", { occurredAt: daysAgo(0.5) })] })).classification).toBe("hot");
+  });
+  it("a reconciliation (historical replay) delivery never counts as fresh intent, even with an authoritative provider time", () => {
+    const live = evaluateOpportunity(req({ events: [ev("e1", "quote_request", { occurredAt: daysAgo(1) })] }));
+    const replay = evaluateOpportunity(req({ events: [ev("e1", "quote_request", { occurredAt: daysAgo(1), deliveryMode: "reconciliation" })] }));
+    expect(live.freshVerifiedIntent).toBe(true);
+    expect(replay.freshVerifiedIntent).toBe(false);
+    expect(replay.classification).not.toBe("hot");
+    expect(replay.intent).toBeLessThan(live.intent);
+  });
+});

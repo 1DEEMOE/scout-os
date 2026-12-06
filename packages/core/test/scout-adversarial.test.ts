@@ -26,6 +26,8 @@ import {
   stopBoss,
   ToolRegistry,
   uploadStormReports,
+  evaluationDetail,
+  listEvaluations,
 } from "../src/index";
 import { resetDb, seedUser } from "../../db/test/helpers";
 
@@ -205,6 +207,15 @@ describe("roles", () => {
     await expectCode(uploadStormReports({ actorUserId: "member", orgId: A, csv: SPC, reportDay: "2026-11-01" }), "FORBIDDEN");
     await expectCode(listOpportunities({ actorUserId: "viewer", orgId: A }), "FORBIDDEN");
     await expectCode(addSuppression({ actorUserId: "viewer", orgId: A, email: "x@example.test", reason: "manual" }), "FORBIDDEN");
+  });
+
+  it("lead intelligence: viewers and other organizations' members are refused; staff get a not-ready answer until 0053 is installed (never created by the app)", async () => {
+    await seedUser("viewer", "viewer@example.test");
+    await inviteMember({ actorUserId: "alice", orgId: A, email: "viewer@example.test", role: "viewer" });
+    await expectCode(listEvaluations({ actorUserId: "viewer", orgId: A }), "FORBIDDEN");
+    await expectCode(evaluationDetail({ actorUserId: "viewer", orgId: A, prospectId: "00000000-0000-4000-8000-000000000000" }), "FORBIDDEN");
+    await expectCode(listEvaluations({ actorUserId: "mallory", orgId: A }), "NOT_FOUND");
+    expect(await listEvaluations({ actorUserId: "member", orgId: A })).toEqual({ ready: false });
   });
 });
 
