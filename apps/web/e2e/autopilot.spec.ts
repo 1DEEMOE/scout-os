@@ -27,6 +27,8 @@ test.describe("Autopilot control center (synthetic; proves settings persist and 
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1, name: "Autopilot" })).toBeVisible();
+    const openAdvanced = async () => { if (!(await page.locator("details#advanced").evaluate((el) => (el as HTMLDetailsElement).open))) await page.getByText("Advanced settings", { exact: true }).click(); };
+    await openAdvanced();
     await expect(page.getByText("Scheduled scanning is off.")).toBeVisible();
     await expect(page.getByText(/nothing starts a scan until hosted scanning is separately turned on/)).toBeVisible();
     await expect(page.getByText("No scheduled run has happened. That is expected while nothing runs the schedule.")).toBeVisible();
@@ -40,6 +42,7 @@ test.describe("Autopilot control center (synthetic; proves settings persist and 
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
     await page.reload();
+    await openAdvanced();
     await expect(page.getByLabel("Keep looking for new businesses on a schedule")).toBeChecked();
     await expect(page.getByLabel("How often")).toHaveValue("daily");
     await expect(page.getByText("Scheduled scanning is set up, but nothing runs it in this environment yet, so no scheduled scan will happen.")).toBeVisible();

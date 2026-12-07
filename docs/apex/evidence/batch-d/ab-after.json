@@ -1,0 +1,72 @@
+{
+  "label": "ab-after",
+  "runs": 15,
+  "results": {
+    "phone-390-populated": {
+      "runs": 15,
+      "clsAll": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "clsMedian": 0,
+      "clsMax": 0,
+      "lcpMedianMs": 304,
+      "loadMedianMs": 379,
+      "jsKB": 172,
+      "shiftsRun1": []
+    },
+    "desktop-1366-populated": {
+      "runs": 15,
+      "clsAll": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "clsMedian": 0,
+      "clsMax": 0,
+      "lcpMedianMs": 296,
+      "loadMedianMs": 369,
+      "jsKB": 172,
+      "shiftsRun1": []
+    },
+    "navigationMs": [
+      {
+        "to": "/^Approvals/",
+        "ms": 508
+      },
+      {
+        "to": "/^Tasks/",
+        "ms": 401
+      },
+      {
+        "to": "/^Command Center/",
+        "ms": 426
+      }
+    ]
+  }
+}

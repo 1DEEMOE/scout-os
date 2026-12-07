@@ -67,11 +67,14 @@ test.describe("Live Opportunity Radar (synthetic seed data; proves the page repo
 
     // owner action persists through a reload, and changes what is offered
     await page.getByRole("link", { name: /Metro Auto Sales/ }).click();
+    // Wait for this business's panel. The previous panel has the same buttons, so acting early would save the wrong business.
+    await expect(page.getByRole("article").getByRole("heading", { name: "Metro Auto Sales (synthetic)" })).toBeVisible();
     await page.getByRole("article").getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("article").getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
     await expect(row("Metro Auto Sales (synthetic)").getByText("Saved", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: /Midtown Courier Group/ }).click();
+    await expect(page.getByRole("article").getByRole("heading", { name: "Midtown Courier Group (synthetic)" })).toBeVisible();
     await page.getByRole("article").getByRole("button", { name: "Research this business" }).click();
     await expect(row("Midtown Courier Group (synthetic)").getByText("Research is waiting to start.")).toBeAttached();
     await page.getByRole("article").getByRole("button", { name: "Not relevant" }).click();
