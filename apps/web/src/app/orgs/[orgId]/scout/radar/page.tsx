@@ -1,32 +1,56 @@
-import { getRadar, listOutcomeEntries, planSummary, type RadarItem, type RadarState } from "@wos/core";
+import Link from "next/link";
+import { getBusinessProfile, getRadar, listOutcomeEntries, planSummary, type RadarItem, type RadarState } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
-import { Badge, Card, Empty, PageTitle } from "../../../../ui";
+import { Badge, Card, inputCls, PageTitle } from "../../../../ui";
+import { FocusHeading } from "../focus";
 import { ScoutTabs, UpgradeNotice } from "../parts";
+import { BasisTag, ContactAuthorization, FindingList, NextAction, ResearchStatus, Section, StateNotice, type Finding } from "../record-parts";
+import { vocabFor } from "../vocab";
 import { ImportPanel } from "./import-panel";
 import { OutcomePanel } from "./outcome-panel";
 
 export const dynamic = "force-dynamic";
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "never");
-const EMPTY: Record<string, { title: string; body: string }> = {
-  storage_off: { title: "Discovery is not switched on for this workspace yet", body: "When it is, the businesses we find near you will appear here with the reason each one matches. Nothing is being scanned today." },
-  no_scan_yet: { title: "No scan has been run yet", body: "Once your plan is reviewed and a scan finishes, the businesses it finds will appear here." },
-  scan_running: { title: "A scan is running", body: "Results appear here when it finishes. This page shows only finished results, never partial ones." },
-  scan_failed_no_results: { title: "The scan did not complete", body: "No results were produced, so nothing is shown. Nothing is wrong with your account." },
-  scan_ok_none_found: { title: "The scan finished and found no matching businesses", body: "That is a real result, not an error. The business types in your plan exist, but none were listed near you in this data release." },
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.slice(0, 80);
+const DONE = new Set(["completed", "incomplete", "outdated"]);
+/** Every discovery situation the data can express, each saying what happened and what to do. */
+const EMPTY: Record<string, { title: string; what: string; why: string; next: string; warn?: boolean }> = {
+  storage_off: { title: "Discovery is not switched on for this workspace", what: "Discovery finds businesses near you that match your plan.", why: "It is off here, so nothing is being scanned.", next: "Ask an administrator to switch it on, or load a finished scan for testing below." },
+  no_scan_yet: { title: "No scan has been run yet", what: "A scan looks for businesses near you that match your plan.", why: "None has finished, so there is nothing to show.", next: "Review your plan in Strategy, then have an administrator load or start a scan." },
+  scan_running: { title: "A scan is running", what: "Results appear here when it finishes.", why: "This page shows finished results only, never partial ones.", next: "Check back in a few minutes." },
+  scan_failed_no_results: { title: "The scan did not complete", what: "No results were produced, so nothing is shown.", why: "Nothing is wrong with your account.", next: "Read the reason in the status above, then ask for another scan.", warn: true },
+  scan_ok_none_found: { title: "The scan finished and found no matching businesses", what: "That is a real result, not an error.", why: "The business types in your plan exist, but none were listed near you in this data release.", next: "Widen your service area or business types in Strategy." },
 };
 
-export default async function RadarPage({ params }: { params: Promise<{ orgId: string }> }) {
+export default async function RadarPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { orgId } = await params;
+  const sp = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, one(v)])) as Record<string, string | undefined>;
   const { userId, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="What we found near you, why it matches, and what to do next. We never contact anyone from this page.">Live Opportunity Radar</PageTitle>;
+  const title = <PageTitle sub="Public businesses near you that match your plan: why each matches, what research found, and what to do next. We never contact anyone from this page.">Live Opportunity Radar</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
-  const radar: RadarState = await getRadar({ actorUserId: userId, orgId });
+  const [radar, profile]: [RadarState, Awaited<ReturnType<typeof getBusinessProfile>>] = await Promise.all([getRadar({ actorUserId: userId, orgId }), getBusinessProfile({ actorUserId: userId, orgId })]);
   const canAct = org.role !== "viewer";
   const entries = canAct ? await listOutcomeEntries({ actorUserId: userId, orgId }) : [];
-  const items = radar.items.filter((i) => i.ownerState !== "dismissed");
+  const all = radar.items.filter((i) => i.ownerState !== "dismissed");
+  const q = sp.q?.toLowerCase().trim();
+  const items = all.filter((i) =>
+    (!q || `${i.name} ${i.place} ${i.categoryLabel}`.toLowerCase().includes(q)) &&
+    (!sp.category || i.categoryLabel === sp.category) &&
+    (!sp.show || (sp.show === "new" ? i.isNew : i.ownerState === sp.show)) &&
+    (!sp.research || (sp.research === "done" ? DONE.has(i.research.state) : !DONE.has(i.research.state))));
+  const selected = sp.selected ? items.find((i) => i.id === sp.selected) : undefined;
+  const keep = (over: Record<string, string | undefined>) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...sp, ...over })) if (v) u.set(k, v);
+    const t = u.toString();
+    return t ? `?${t}` : "?";
+  };
+  const filtered = Boolean(q || sp.category || sp.show || sp.research);
+  const v = vocabFor((radar.strategy as { business?: string } | null)?.business, profile?.services, profile?.idealCustomer);
+  const failedLatest = radar.lastScan?.status === "failed";
   return (
     <div>
       {title}
@@ -46,21 +70,40 @@ export default async function RadarPage({ params }: { params: Promise<{ orgId: s
         </div>
       </section>
 
-      {radar.emptyState && <Empty><strong className="block text-ink">{EMPTY[radar.emptyState]!.title}</strong>{EMPTY[radar.emptyState]!.body}</Empty>}
+      {radar.emptyState && (() => { const e = EMPTY[radar.emptyState]!; return <StateNotice tone={e.warn ? "warn" : "neutral"} title={e.title} what={e.what} why={e.why} next={e.next} />; })()}
 
-      {items.length > 0 && (
+      {all.length > 0 && (
         <>
-          <section aria-label="Summary" className="mb-4 flex flex-wrap gap-2">
-            <Badge tone="accent">{radar.counts.total} showing</Badge>
-            {radar.counts.fresh > 0 && <Badge tone="accent">{radar.counts.fresh} new</Badge>}
-            {radar.counts.saved > 0 && <Badge>{radar.counts.saved} saved</Badge>}
-            {radar.counts.monitoring > 0 && <Badge>{radar.counts.monitoring} watched</Badge>}
-            {radar.counts.dismissed > 0 && <Badge>{radar.counts.dismissed} hidden (marked not relevant)</Badge>}
-            {radar.counts.byCategory.map((c) => <Badge key={c.label}>{c.label}: {c.count}</Badge>)}
+          <section aria-label="Summary" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-base text-muted">
+            <span><strong className="font-semibold tabular-nums text-ink">{radar.counts.total}</strong> showing</span>
+            {radar.counts.fresh > 0 && <span>{radar.counts.fresh} new</span>}
+            {radar.counts.saved > 0 && <span>{radar.counts.saved} saved</span>}
+            {radar.counts.monitoring > 0 && <span>{radar.counts.monitoring} watched</span>}
+            {radar.counts.dismissed > 0 && <span>{radar.counts.dismissed} hidden (marked not relevant)</span>}
           </section>
-          <ul className="grid gap-4" aria-label="Businesses found">
-            {items.map((i) => <Item key={i.id} item={i} orgId={orgId} canAct={canAct} entries={entries.filter((e) => e.entityId === i.id)} />)}
-          </ul>
+          <div className={selected ? "hidden xl:block" : ""}>
+            <form method="get" role="search" aria-label="Search businesses found" className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
+              <label className="flex flex-col gap-1 text-base">Search<input className={inputCls} name="q" defaultValue={sp.q ?? ""} placeholder="Name, place or type" /></label>
+              <label className="flex flex-col gap-1 text-base">Business type
+                <select className={inputCls} name="category" defaultValue={sp.category ?? ""}><option value="">All</option>{radar.counts.byCategory.map((c) => <option key={c.label} value={c.label}>{c.label} ({c.count})</option>)}</select></label>
+              <label className="flex flex-col gap-1 text-base">Show
+                <select className={inputCls} name="show" defaultValue={sp.show ?? ""}><option value="">All</option><option value="new">New</option><option value="saved">Saved</option><option value="monitoring">Watching</option></select></label>
+              <label className="flex flex-col gap-1 text-base">Research
+                <select className={inputCls} name="research" defaultValue={sp.research ?? ""}><option value="">Any</option><option value="done">Researched</option><option value="open">Not researched or unfinished</option></select></label>
+              <div className="flex items-end gap-3"><button className="min-h-11 rounded-md bg-accent px-4 text-on-accent" type="submit">Apply</button>{filtered && <a className="inline-flex min-h-11 items-center underline" href="?">Clear</a>}</div>
+            </form>
+          </div>
+          <div className="xl:grid xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:items-start xl:gap-6">
+            <section aria-label="Businesses" className={`min-w-0 ${selected ? "hidden xl:block" : ""}`}>
+              {items.length === 0 ? <StateNotice title="No businesses match these filters" why="Nothing was removed. The filters are narrowing the list." next={<a className="underline" href="?">Clear filters</a>} /> : (
+                <ul className="divide-y divide-hairline overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface xl:max-h-[calc(100vh-14rem)] xl:overflow-y-auto" aria-label="Businesses found">
+                  {items.map((i) => <Row key={i.id} i={i} on={selected?.id === i.id} href={keep({ selected: i.id })} />)}
+                </ul>
+              )}
+            </section>
+            {selected ? <Panel i={selected} orgId={orgId} canAct={canAct} entries={entries.filter((e) => e.entityId === selected.id)} back={keep({ selected: undefined })} noun={v.relevanceNote} />
+              : <aside aria-label="Business details" className="hidden rounded-[var(--radius-card)] border border-dashed border-line p-6 text-base text-muted xl:block">Choose a business to see why it matches, what research found, the evidence and the suggested next step. Your search and filters stay as they are.</aside>}
+          </div>
         </>
       )}
 
@@ -80,6 +123,7 @@ export default async function RadarPage({ params }: { params: Promise<{ orgId: s
             <p className="text-base">{String(radar.strategy.business ?? "")}</p>
             {Array.isArray(radar.strategy.looksFor) && <p className="mt-2 text-base"><span className="text-muted">Looking for: </span>{(radar.strategy.looksFor as string[]).join(", ")}</p>}
             {Array.isArray(radar.strategy.notCovered) && (radar.strategy.notCovered as { label: string; why: string }[]).length > 0 && <p className="mt-2 text-base text-muted">Not covered: {(radar.strategy.notCovered as { label: string; why: string }[]).map((n) => `${n.label} (${n.why})`).join("; ")}.</p>}
+            <p className="mt-2 text-sm text-muted">{failedLatest ? "The latest scan failed, so the businesses above come from the last successful scan." : `Businesses found are public listings that match your plan. Leads and scores covers prospects you imported, ranked by evidence.`}</p>
           </Card>
         )}
       </div>
@@ -93,65 +137,98 @@ export default async function RadarPage({ params }: { params: Promise<{ orgId: s
   );
 }
 
-function ResearchFindings({ r }: { r: RadarItem["research"] }) {
-  if (r.summary === null) return null;
+const BLOCK: Record<string, string> = { communication_not_authorized: "Communication is not authorized.", no_contact_found: "No contact details were found." };
+const STATE_TAG: Record<RadarItem["ownerState"], string | null> = { new: null, saved: "Saved", monitoring: "Watching", dismissed: null };
+
+function Row({ i, on, href }: { i: RadarItem; on: boolean; href: string }) {
   return (
-    <details className="mt-3" open={r.state === "completed" || r.state === "incomplete"}>
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-base font-medium text-accent">What the research found</summary>
-      <div className="mt-2 grid gap-3 text-base">
-        <p>{r.summary}</p>
-        {r.cautions.length > 0 && <div role="note" className="rounded-[var(--radius-card)] border border-line p-3"><p className="font-medium">Be careful with this one</p><ul className="ml-5 list-disc">{r.cautions.map((c) => <li key={c}>{c}</li>)}</ul></div>}
-        {r.documentedDemand.length > 0 && <div><p className="font-medium">A source says they are looking for this service</p><ul className="ml-5 list-disc">{r.documentedDemand.map((d) => <li key={d.text}>{d.text}{d.source ? <> (<a className="text-accent underline" href={d.source} rel="noopener noreferrer">source</a>)</> : null}</li>)}</ul></div>}
-        {r.potential.length > 0 && <div><p className="font-medium">Could be relevant, not confirmed</p><ul className="ml-5 list-disc">{r.potential.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-        {r.facts.length > 0 && <div><p className="font-medium">What the business says on its own website</p><ul className="grid gap-2">{r.facts.map((f) => <li key={f.text} className="border-l-2 border-line pl-3"><q>{f.text}</q><span className="block text-muted">{f.kind} · {f.freshness} · <a className="text-accent underline" href={f.source} rel="noopener noreferrer">page</a></span></li>)}</ul></div>}
-        {r.contacts.length > 0 && <div><p className="font-medium">Contact details found</p><ul className="ml-5 list-disc">{r.contacts.map((c) => <li key={c.value}>{c.value} <span className="text-muted">({c.type})</span></li>)}</ul><p className="text-muted">{r.contacts[0]!.note}</p></div>}
-        {r.nextStep && <p><span className="text-muted">Research suggests: </span>{r.nextStep}</p>}
-        {r.cost && <p className="text-muted">{r.cost}</p>}
-      </div>
-    </details>
+    <li className={on ? "border-l-4 border-accent bg-accent-soft" : "border-l-4 border-transparent"}>
+      <Link href={href} scroll={false} aria-current={on ? "true" : undefined} className="flex min-h-11 flex-col gap-1 px-4 py-3 hover:bg-soft">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-base font-medium">{i.name}</span>
+          {i.isNew && <Badge tone="accent">New</Badge>}
+          {STATE_TAG[i.ownerState] && <Badge>{STATE_TAG[i.ownerState]}</Badge>}
+        </span>
+        <span className="text-sm text-muted">{i.categoryLabel} · {i.place}{i.distanceMiles !== null ? ` · ${i.distanceMiles} miles` : ""}</span>
+        <span className="text-sm">{i.research.text}</span>
+        <span className="text-sm"><span className="text-muted">Suggested next step: </span>{i.recommendation.label}</span>
+        <span className="text-sm text-muted">{i.contact.authorizationText}</span>
+      </Link>
+    </li>
   );
 }
 
-function Item({ item: i, orgId, canAct, entries }: { item: RadarItem; orgId: string; canAct: boolean; entries: Awaited<ReturnType<typeof listOutcomeEntries>> }) {
+const ACTION_VARIANT = { research_requested: "primary", saved: "quiet", monitoring: "quiet", dismissed: "quiet" } as const;
+
+function Panel({ i, orgId, canAct, entries, back, noun }: { i: RadarItem; orgId: string; canAct: boolean; entries: Awaited<ReturnType<typeof listOutcomeEntries>>; back: string; noun: (c: string) => string }) {
+  const r = i.research;
+  const findings: Finding[] = [
+    ...r.documentedDemand.map((d) => ({ claim: d.text, basis: "claimed" as const, source: d.source, sourceName: d.source ? "Source page" : "Source not given", limit: "A source says this. It has not been checked, and it does not confirm a current need." })),
+    ...r.facts.map((f) => ({ claim: f.text, basis: f.kind === "Seen on the page" ? ("observed" as const) : ("claimed" as const), source: f.source, sourceName: "Page", date: f.freshness, limit: f.usable ? null : "Marked not usable as evidence." })),
+  ];
+  const attrs = findings.length;
   return (
-    <li className="rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-raised)] sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold">{i.name}</h3>
-          <p className="text-base text-muted">{i.place}{i.distanceMiles !== null ? ` · ${i.distanceMiles} miles away` : ""}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {i.isNew && <Badge tone="accent">New</Badge>}
-          {i.ownerState === "saved" && <Badge>Saved</Badge>}
-          {i.ownerState === "monitoring" && <Badge>Watching</Badge>}
-          <Badge>{i.categoryLabel}</Badge>
-        </div>
-      </div>
-      <p className="mt-3 text-base">{i.whyItMatters}</p>
-      <dl className="mt-3 grid gap-1 text-base">
-        <div><dt className="inline text-muted">Signs of interest: </dt><dd className="inline">{i.interest}</dd></div>
-        <div><dt className="inline text-muted">Contact: </dt><dd className="inline">{i.contact.text}</dd></div>
-        <div><dt className="inline text-muted">Permission to contact: </dt><dd className="inline">{i.contact.authorizationText}</dd></div>
-        <div><dt className="inline text-muted">Research: </dt><dd className="inline">{i.research.text}{i.research.lastResearchedAt ? ` Last researched ${new Date(i.research.lastResearchedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.` : ""}</dd></div>
-        <div><dt className="inline text-muted">Suggested next step: </dt><dd className="inline font-medium">{i.recommendation.label}</dd><dd className="text-muted">{i.recommendation.why}</dd></div>
-      </dl>
-      <ResearchFindings r={i.research} />
-      <details className="mt-3">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-base font-medium text-accent">Evidence and what we do not know</summary>
+    <article aria-labelledby="biz-title" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-1)] sm:p-6 xl:sticky xl:top-20">
+      <Link href={back} scroll={false} className="mb-3 inline-flex min-h-11 items-center text-base text-accent underline xl:hidden">← Back to businesses</Link>
+      <header>
+        <FocusHeading id="biz-title" className="break-words text-xl font-semibold">{i.name}</FocusHeading>
+        <p className="mt-1 text-base text-muted">{i.categoryLabel} · {i.place}{i.distanceMiles !== null ? ` · ${i.distanceMiles} miles away` : ""}</p>
+        <div className="mt-2 flex flex-wrap gap-2">{i.isNew && <Badge tone="accent">New</Badge>}{STATE_TAG[i.ownerState] && <Badge>{STATE_TAG[i.ownerState]}</Badge>}</div>
+      </header>
+
+      <Section id="b-why" title="Why it may be relevant">
+        <p className="text-base">{i.whyItMatters}</p>
+        <p className="mt-2 text-base text-muted">{noun(i.categoryLabel)}</p>
+        <p className="mt-2 text-base"><span className="text-muted">Signs of interest: </span>{i.interest}</p>
+      </Section>
+
+      <Section id="b-next" title="Next best action">
+        <NextAction
+          label={i.recommendation.label}
+          why={i.recommendation.why}
+          evidence={r.state === "completed" || r.state === "incomplete" ? "The research below." : "The public listing only. No research has finished."}
+          availability={canAct ? (i.nextActions.length > 0 ? `Yes: ${i.nextActions.map((a) => a.label).join(", ")}.` : "Nothing further to do right now.") : "Viewing only."}
+          approval="None needed to save, watch or research. Nothing is sent to the business."
+          restrictions={[...i.recommendation.blockedBy.map((b) => BLOCK[b] ?? b.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) + "."), ...(i.recommendation.blockedBy.includes("communication_not_authorized") ? [] : [i.contact.authorizationText])]}
+        >
+          {canAct && i.nextActions.length > 0 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label={`Actions for ${i.name}`}>
+              {i.nextActions.map((a) => <ActionButton key={a.action} path="scout.radarAct" input={{ orgId, entityId: i.id, action: a.action }} label={a.label} variant={ACTION_VARIANT[a.action]} />)}
+            </div>
+          )}
+        </NextAction>
+      </Section>
+
+      <Section id="b-research" title="Research findings">
+        <ResearchStatus r={r} />
+        {r.summary && <p className="mt-3 text-base">{r.summary}</p>}
+        {r.cautions.length > 0 && <div role="note" className="mt-3 rounded-[var(--radius-card)] border border-line p-3 text-base"><p className="font-medium">Be careful with this one</p><ul className="ml-5 list-disc">{r.cautions.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+        {attrs > 0 && (
+          <div className="mt-3 grid gap-4 text-base">
+            {r.documentedDemand.length > 0 && <div><p className="font-medium">A source says they are looking for this service</p><FindingList label="Documented demand" items={findings.slice(0, r.documentedDemand.length)} /></div>}
+            {r.facts.length > 0 && <div><p className="font-medium">What the business says on its own website</p><FindingList label="Website statements" items={findings.slice(r.documentedDemand.length)} /></div>}
+          </div>
+        )}
+        {r.potential.length > 0 && <div className="mt-3 text-base"><p className="font-medium">Could be relevant, not confirmed</p><ul className="ml-5 list-disc">{r.potential.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+        {r.nextStep && <p className="mt-3 text-base"><span className="text-muted">Research suggests: </span>{r.nextStep}</p>}
+        {r.cost && <p className="mt-2 text-sm text-muted">{r.cost}</p>}
+        {(r.unknowns.length > 0 || i.unknowns.length > 0) && <div className="mt-3 text-base"><p className="font-medium">Not known</p><ul className="mt-1 grid gap-1">{[...r.unknowns, ...i.unknowns].filter((u, k, a) => a.indexOf(u) === k).map((u) => <li key={u} className="flex gap-2"><BasisTag basis="unknown" label="" /><span>{u}</span></li>)}</ul></div>}
+      </Section>
+
+      <Section id="b-contact" title="Contact options">
+        <ContactAuthorization c={{ found: r.contacts.map((c) => ({ type: c.type, value: c.value })), permission: i.contact.authorization === "suppressed" ? "suppressed" : i.contact.authorization === "authorized" ? "recorded" : "none" }} />
+        <p className="mt-2 text-sm text-muted">{i.contact.authorizationText}</p>
+      </Section>
+
+      <details className="mt-6 border-t border-hairline pt-3">
+        <summary className="flex min-h-11 cursor-pointer items-center text-base font-medium text-accent">Evidence and what we do not know</summary>
         <div className="mt-2 grid gap-3 text-base">
           <p><span className="text-muted">How it matches: </span>{i.relevance}</p>
           <p><span className="text-muted">Source: </span>{i.evidence[0]!.source}{i.evidence[0]!.release ? `, release ${i.evidence[0]!.release}` : ""}{i.evidence[0]!.license ? `, licence ${i.evidence[0]!.license}` : ""}. {i.evidence[0]!.likelihoodNote}</p>
           <div><span className="text-muted">Still unknown:</span><ul className="ml-5 list-disc">{i.unknowns.map((u) => <li key={u}>{u}</li>)}</ul></div>
         </div>
       </details>
-      {canAct && i.nextActions.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Actions for ${i.name}`}>
-          {i.nextActions.map((a) => (
-            <ActionButton key={a.action} path="scout.radarAct" input={{ orgId, entityId: i.id, action: a.action }} label={a.label} variant={a.action === "dismissed" ? "quiet" : a.action === "research_requested" ? "primary" : "quiet"} />
-          ))}
-        </div>
-      )}
-      {canAct && <OutcomePanel orgId={orgId} entityId={i.id} name={i.name} entries={entries} />}
-    </li>
+      {canAct && <div className="mt-3"><OutcomePanel orgId={orgId} entityId={i.id} name={i.name} entries={entries} /></div>}
+    </article>
   );
 }

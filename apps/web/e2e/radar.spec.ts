@@ -38,7 +38,6 @@ test.describe("Live Opportunity Radar (synthetic seed data; proves the page repo
     await expect(page.getByText("Buckhead Limo Services (synthetic)")).toBeVisible();
     await expect(page.getByText("Fulton Car Rental (synthetic)")).toHaveCount(0);           // dismissed: hidden
     await expect(page.getByText("Sweet Corner Bakery")).toHaveCount(0);                      // not a target type: never shown
-    await expect(page.getByText("No signs of interest").first()).toBeVisible();
     await expect(page.getByText("1 hidden (marked not relevant)")).toBeVisible();   // headline counts the scan; the page says why fewer are shown
     expect(await page.locator("body").innerText()).not.toMatch(/taxi_service|car_dealer|matched by primary/);
     // nothing may claim consent, intent or outreach
@@ -46,27 +45,45 @@ test.describe("Live Opportunity Radar (synthetic seed data; proves the page repo
     expect(body).not.toMatch(/hot lead|ready to buy|buying signal|(?<!not )authorized to contact|message sent|live scan|scanning\.\.\./i);
     await expect(page.getByText("Not authorized. No permission is recorded.").first()).toBeVisible();   // permission status is visible on every card, not hidden in a fold
     await expect(page.getByText("Suggested next step:").first()).toBeVisible();
-    const metro = page.getByRole("listitem").filter({ hasText: "Metro Auto Sales (synthetic)" }); const peach = page.getByRole("listitem").filter({ hasText: "Peachtree Cab Co (synthetic)" });
-    await expect(metro.getByText("Research is complete.")).toBeVisible(); await expect(metro.getByText("A source says they are looking for this service")).toBeVisible(); await expect(metro.getByText("Could be relevant, not confirmed")).toBeVisible();
-    await expect(metro.getByText("The business's own claim").first()).toBeVisible(); await expect(metro.getByText("Contact details found")).toBeVisible();
-    await expect(peach.getByText("Be careful with this one")).toBeVisible(); await expect(peach.getByText("closed, moved or changed hands").first()).toBeVisible(); await expect(peach.getByText("Research found only part of the picture", { exact: false }).first()).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: "Buckhead Limo Services (synthetic)" }).getByText("Research is waiting to start.")).toBeVisible();
-    await page.getByText("Evidence and what we do not know").first().click();
-    await expect(page.getByText("Still unknown:").first()).toBeVisible();
+    const row = (n: string) => page.getByRole("list", { name: "Businesses found" }).getByRole("listitem").filter({ hasText: n });
+    await expect(row("Metro Auto Sales (synthetic)").getByText("Research is complete.")).toBeVisible();
+    await expect(row("Buckhead Limo Services (synthetic)").getByText("Research is waiting to start.")).toBeVisible();
+    // choosing a business opens its detail panel; the URL carries the selection
+    await page.getByRole("link", { name: /Metro Auto Sales/ }).click();
+    const panel = page.getByRole("article");
+    await expect(panel.getByRole("heading", { name: "Metro Auto Sales (synthetic)" })).toBeFocused(); // focus moves to the detail
+    await expect(page).toHaveURL(/selected=/);
+    await expect(panel.getByText("No signs of interest")).toBeVisible();
+    await expect(panel.getByText("A source says they are looking for this service")).toBeVisible(); await expect(panel.getByText("Could be relevant, not confirmed")).toBeVisible();
+    await expect(panel.getByText("The business's own claim").first()).toBeVisible(); await expect(panel.getByText("Contact details found")).toBeVisible();
+    await expect(panel.getByText("Permission to contact")).toBeVisible();
+    await page.getByRole("link", { name: /Peachtree Cab Co/ }).click();
+    await expect(panel.getByText("Be careful with this one")).toBeVisible(); await expect(panel.getByText("closed, moved or changed hands").first()).toBeVisible(); await expect(panel.getByText("Research found only part of the picture", { exact: false }).first()).toBeVisible();
+    await panel.getByText("Evidence and what we do not know").click();
+    await expect(panel.getByText("Still unknown:")).toBeVisible();
     await expect(page.getByRole("button", { name: "Start a scan" })).toBeDisabled();         // honest: no hosted data connection yet
     await expectAccessible(page, "radar desktop");
     await page.screenshot({ path: path.join(shots, "radar-results-desktop.png"), fullPage: true });
 
     // owner action persists through a reload, and changes what is offered
-    const card = page.getByRole("listitem").filter({ hasText: "Metro Auto Sales (synthetic)" });
-    await card.getByRole("button", { name: "Save" }).click();
-    await expect(card.getByText("Saved", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: /Metro Auto Sales/ }).click();
+    await page.getByRole("article").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("article").getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("listitem").filter({ hasText: "Metro Auto Sales (synthetic)" }).getByText("Saved", { exact: true })).toBeVisible();
-    await page.getByRole("listitem").filter({ hasText: "Midtown Courier Group (synthetic)" }).getByRole("button", { name: "Research this business" }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: "Midtown Courier Group (synthetic)" }).getByText("Research is waiting to start.")).toBeAttached();
-    await page.getByRole("listitem").filter({ hasText: "Midtown Courier Group (synthetic)" }).getByRole("button", { name: "Not relevant" }).click();
+    await expect(row("Metro Auto Sales (synthetic)").getByText("Saved", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: /Midtown Courier Group/ }).click();
+    await page.getByRole("article").getByRole("button", { name: "Research this business" }).click();
+    await expect(row("Midtown Courier Group (synthetic)").getByText("Research is waiting to start.")).toBeAttached();
+    await page.getByRole("article").getByRole("button", { name: "Not relevant" }).click();
     await expect(page.getByText("Midtown Courier Group (synthetic)")).toHaveCount(0);
+
+    // search and filters narrow the list and keep their place in the URL
+    await page.goto(`${url}?q=limo`);
+    await expect(page.getByRole("list", { name: "Businesses found" }).getByRole("listitem")).toHaveCount(1);
+    await page.goto(`${url}?show=saved`);
+    await expect(row("Metro Auto Sales (synthetic)")).toBeVisible();
+    await page.goto(`${url}?q=zzzz`);
+    await expect(page.getByText("No businesses match these filters")).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(url);

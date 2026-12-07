@@ -175,7 +175,14 @@ function Popover({
         {button}
       </button>
       {open && (
-        <div id={panelId} role="group" aria-label={label} className={`motion-pop absolute z-50 flex flex-col gap-1 rounded-2xl border border-line bg-surface p-2 text-ink shadow-[var(--shadow-raised)] ${panelClass}`}>
+        <div id={panelId} role="group" aria-label={label} onKeyDown={(e) => {
+          if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+          const els = [...e.currentTarget.querySelectorAll<HTMLElement>("a[href], button, input")];
+          const at = els.indexOf(document.activeElement as HTMLElement);
+          const to = e.key === "Home" ? 0 : e.key === "End" ? els.length - 1 : e.key === "ArrowDown" ? Math.min(els.length - 1, at + 1) : Math.max(0, at - 1);
+          e.preventDefault();
+          els[to]?.focus();
+        }} className={`motion-pop absolute z-50 flex flex-col gap-1 rounded-2xl border border-line bg-surface p-2 text-ink shadow-[var(--shadow-raised)] ${panelClass}`}>
           {children(() => setOpen(false))}
         </div>
       )}
@@ -187,14 +194,25 @@ const initial = (s: string) => (s.trim()[0] ?? "?").toUpperCase();
 const menuItem = "flex min-h-11 items-center rounded-xl px-3 text-small text-ink hover:bg-soft";
 
 function WorkspaceLinks({ d, onNavigate }: { d: ShellData; onNavigate?: () => void }) {
+  const [q, setQ] = useState("");
+  const many = d.orgs.length > 6;
+  const shown = d.orgs.filter((o) => !q.trim() || o.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      {d.orgs.map((o) => (
-        <a key={o.orgId} href={`/orgs/${o.orgId}`} onClick={onNavigate} aria-current={o.orgId === d.orgId ? "page" : undefined} className={`${menuItem} justify-between gap-3 ${o.orgId === d.orgId ? "font-medium" : ""}`}>
+      <p className="px-3 pt-1 pb-1 text-sm font-semibold text-muted">Workspaces</p>
+      {many && (
+        <label className="px-2 pb-1"><span className="sr-only">Find a workspace</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a workspace" className="min-h-11 w-full rounded-xl border border-control bg-paper px-3 text-small text-ink" />
+        </label>
+      )}
+      {shown.map((o) => (
+        <a key={o.orgId} href={`/orgs/${o.orgId}`} onClick={onNavigate} aria-current={o.orgId === d.orgId ? "page" : undefined} className={`${menuItem} justify-between gap-3 ${o.orgId === d.orgId ? "bg-soft font-medium" : ""}`}>
           <span className="truncate">{o.name}</span>
-          {o.orgId === d.orgId && <span className="text-sm text-muted">Current</span>}
+          {o.orgId === d.orgId && <span className="shrink-0 text-sm text-muted"><span aria-hidden>✓ </span>Current</span>}
         </a>
       ))}
+      {many && shown.length === 0 && <p className="px-3 py-2 text-small text-muted">No workspace matches “{q}”.</p>}
+      <div className="my-1 border-t border-hairline" />
       <a href="/orgs" onClick={onNavigate} className={menuItem}>All workspaces</a>
       {d.isPlatformAdmin && <a href="/admin/clients" onClick={onNavigate} className={menuItem}>Client workspaces</a>}
     </>
@@ -263,7 +281,7 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
   return (
     <div className="flex min-h-full flex-col gap-8 px-4 py-6 rail:items-stretch rail:px-3">
       <div className="flex items-center justify-between gap-2 px-1 rail:flex-col rail:px-0">
-        <a href="/orgs" className="inline-flex min-h-11 items-center rounded-lg" aria-label="Nodwright: all workspaces"><BrandMark railable /></a>
+        <a href="/orgs" className="inline-flex min-h-11 items-center rounded-lg" aria-label="Nodwright: all workspaces"><BrandMark railable adaptive /></a>
         <button
           type="button"
           onClick={() => setRail(!rail)}
@@ -276,7 +294,7 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
         </button>
       </div>
 
-      <button type="button" onClick={openPalette} className={`${row} ${quiet} border border-line bg-surface rail:justify-center rail:px-0`}>
+      <button type="button" onClick={openPalette} className={`${row} ${quiet} border border-control bg-surface rail:justify-center rail:px-0`}>
         <Icon name="search" />
         <span className={`flex-1 text-left ${railTip}`}>Search</span>
         <ShortcutHint className="rail:hidden" />
@@ -413,7 +431,7 @@ function MoreSheet({ d, path, onClose }: { d: ShellData; path: string; onClose: 
             <Icon name="close" className="h-4 w-4" /> Close
           </button>
         </div>
-        <button type="button" onClick={() => { onClose(); openPalette(); }} className={`${row} ${quiet} mb-6 w-full border border-line bg-surface`}>
+        <button type="button" onClick={() => { onClose(); openPalette(); }} className={`${row} ${quiet} mb-6 w-full border border-control bg-surface`}>
           <Icon name="search" /> <span>Search</span>
         </button>
         <nav aria-label="Sections">
@@ -500,10 +518,10 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-chrome-line bg-chrome px-4 py-2.5 text-chrome-ink lg:hidden">
         <span className="min-w-0 truncate font-medium">{data.orgName}</span>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={openPalette} aria-label="Search" className="grid h-11 w-11 place-items-center rounded-full border border-chrome-line text-chrome-ink">
+          <button type="button" onClick={openPalette} aria-label="Search" className="grid h-11 w-11 place-items-center rounded-full border border-chrome-control text-chrome-ink">
             <Icon name="search" />
           </button>
-          <button ref={moreRef} type="button" onClick={() => setSheet(true)} aria-expanded={sheet} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-chrome-line px-4 text-chrome-ink">
+          <button ref={moreRef} type="button" onClick={() => setSheet(true)} aria-expanded={sheet} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-chrome-control px-4 text-chrome-ink">
             <Icon name="more" /> More
           </button>
         </div>

@@ -41,12 +41,13 @@
   --color-danger: #9f1239;
   --color-warn: #8a4b00;
   --color-caution: #9a3412;
-  --color-chrome: #080c0a;
-  --color-chrome-ink: #f4f7f5;
-  --color-chrome-muted: #a8b5ad;
-  --color-chrome-accent: #00d66b;
-  --color-chrome-soft: #111a15;
-  --color-chrome-line: #34473b;
+  --color-chrome: #f1f5f2;
+  --color-chrome-ink: #101813;
+  --color-chrome-muted: #4b5b51;
+  --color-chrome-accent: #066b3a;
+  --color-chrome-soft: #e1eae4;
+  --color-chrome-line: #c9d5cd;
+  --color-chrome-control: #6b7c72;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -123,6 +124,7 @@
   --color-chrome-accent: #00d66b;
   --color-chrome-soft: #111a15;
   --color-chrome-line: #34473b;
+  --color-chrome-control: #61776a;
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
   color-scheme: dark;
   --chart-1: #00d66b;
@@ -158,6 +160,7 @@
     --color-chrome-accent: #00d66b;
     --color-chrome-soft: #111a15;
     --color-chrome-line: #34473b;
+    --color-chrome-control: #61776a;
     --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
     color-scheme: dark;
     --chart-1: #00d66b;
@@ -335,4 +338,13 @@ p {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The sidebar lockup follows the theme: white lockup on the dark shell, dark lockup on the light shell. */
+.brand-on-dark { display: none; }
+:root[data-theme="dark"] .brand-on-dark { display: inline-flex; }
+:root[data-theme="dark"] .brand-on-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-on-dark { display: inline-flex; }
+  :root:not([data-theme="light"]) .brand-on-light { display: none; }
 }

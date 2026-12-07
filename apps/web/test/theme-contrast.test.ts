@@ -40,9 +40,18 @@ describe.each(Object.entries(themes))("%s theme contrast", (_n, t) => {
     for (const [i, v] of c.entries()) expect(ratio(v!, t.surface!), `chart-${i + 1}`).toBeGreaterThanOrEqual(3);
     expect(new Set(c).size).toBe(5);
   });
+  it("the sidebar and header (chrome) adapt to the theme and stay readable", () => {
+    for (const bg of ["chrome", "chrome-soft"]) for (const fg of ["chrome-ink", "chrome-muted", "chrome-accent"]) expect(ratio(t[fg]!, t[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(t["chrome-control"]!, t.chrome!), "chrome-control is the boundary of the search and menu buttons").toBeGreaterThanOrEqual(3);
+  });
   it("status colours are readable on the surface", () => {
     for (const c of ["danger", "warn", "caution"]) expect(ratio(t[c]!, t.surface!), c).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+it("light chrome is light and dark chrome is dark (the shell adapts, it is not one fixed dark bar)", () => {
+  expect(lum(themes.light.chrome!)).toBeGreaterThan(0.5);
+  expect(lum(themes.dark.chrome!)).toBeLessThan(0.05);
 });
 
 describe("inputs use the control border, not the decorative one", () => {

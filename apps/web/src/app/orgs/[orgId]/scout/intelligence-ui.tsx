@@ -17,6 +17,15 @@ export const CLASS_HELP: Record<Classification, string> = {
   unqualified: "Fails a fit or lifecycle rule.",
 };
 
+/** Plain-English reading of each class. Relevance is never described as confirmed buying intent. */
+export const CLASS_WHY: Record<Classification, string> = {
+  hot: "This business is a strong match for your customer profile, and there is recent, verified evidence of interest.",
+  warm: "This business is a good match and there is some relevant activity. We have not confirmed that it is looking for your services.",
+  nurture: "This business matches your customer profile. We haven't found evidence that it is actively looking for your services.",
+  new: "There isn't enough information yet to judge how relevant this business is.",
+  unqualified: "This lead was ruled out, or it fails a fit rule. No action is suggested.",
+};
+
 export function ClassBadge({ c }: { c: Classification }) {
   return <span title={CLASS_HELP[c]} className={`inline-flex items-center rounded border px-2 py-0.5 text-sm font-medium ${CLASS_STYLE[c]}`}>{CLASS_LABEL[c]}</span>;
 }

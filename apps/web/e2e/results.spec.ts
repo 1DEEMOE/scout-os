@@ -32,7 +32,8 @@ test.describe("Results and outcome recording (synthetic seed; proves recording, 
     await expectAccessible(page, "results (before recording)");
 
     await page.goto(`/orgs/${seed.intelOrgId}/scout/radar`);
-    const card = page.getByRole("listitem").filter({ hasText: "Buckhead Limo Services (synthetic)" }).first();
+    await page.getByRole("link", { name: /Buckhead Limo Services/ }).click();
+    const card = page.getByRole("article");
     await card.getByText("Record what happened").click();
     await card.getByLabel("What happened").selectOption("customer_acquired");
     await card.getByRole("button", { name: "Record this" }).click();
@@ -60,7 +61,8 @@ test.describe("Results and outcome recording (synthetic seed; proves recording, 
 
     // mark the payment as a mistake: it stays visible, struck through, and stops counting
     await page.goto(`/orgs/${seed.intelOrgId}/scout/radar`);
-    const again = page.getByRole("listitem").filter({ hasText: "Buckhead Limo Services (synthetic)" }).first();
+    await page.getByRole("link", { name: /Buckhead Limo Services/ }).click();
+    const again = page.getByRole("article");
     await again.getByText(/Record what happened/).click();
     await again.getByRole("list", { name: /Recorded for/ }).getByRole("listitem").filter({ hasText: "I was paid" }).getByRole("button", { name: "Mark as a mistake" }).click();
     await again.getByLabel("Why is this a mistake").fill("typed the wrong job");

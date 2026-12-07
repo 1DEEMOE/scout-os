@@ -69,6 +69,7 @@ test("Lead Finder shows engine intelligence: classes, scores, filters, paginatio
   await page.goto(`${base}/leads?contact=no_permission`);
   await rowsOf().first().getByRole("link").click();
   await page.getByRole("link", { name: "Open full record" }).click();
+  await page.getByText("Evidence and advanced intelligence").click();
   await expect(page.getByRole("heading", { name: "Intelligence" })).toBeVisible();
   await expect(page.getByText(/Intent evidence timeline \(1\)/)).toBeVisible();
   await expect(page.getByText(/base weight .* freshness .* reliability/)).toBeVisible();

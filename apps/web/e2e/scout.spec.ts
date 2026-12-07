@@ -48,6 +48,7 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
   await expect(page.getByText("Prospect · not contacted").first()).toBeVisible();
   await page.getByRole("link", { name: "Open full record" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Maria Alvarez");
+  await page.getByText("Evidence and advanced intelligence").click(); // technical scoring is behind a disclosure
   for (const t of ["Why identified", "Why it may be relevant", "What's missing", "Recommended next step", "How sure"]) await expect(page.getByText(t, { exact: true })).toBeVisible();
   await expect(page.getByText("Heuristic score from fixed rules. It is not a probability.")).toBeVisible();
   await expect(page.getByText(/not evidence of damage to this property/).first()).toBeVisible();

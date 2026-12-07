@@ -13,7 +13,7 @@ import { evidenceDir } from "./evidence-dir";
 const label = process.env.VISUAL_LABEL_B;
 test.skip(!label, "evidence capture: set VISUAL_LABEL_B");
 
-const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { intelOrgId: string; emptyOrgId: string; password: string };
+const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { intelOrgId: string; scoutOrgId: string; emptyOrgId: string; password: string };
 const out = path.join(evidenceDir("visual"), label ?? "none");
 const WIDTHS = [320, 390, 768, 1024, 1280, 1440, 1920];
 
@@ -51,7 +51,7 @@ test("capture", async ({ browser }) => {
       await signIn(page);
       const shots: [string, string][] = [
         ["overview", `/orgs/${seed.intelOrgId}/scout`], ["leads", `/orgs/${seed.intelOrgId}/scout/leads`],
-        ["radar", `/orgs/${seed.intelOrgId}/scout/radar`], ["empty-overview", `/orgs/${seed.emptyOrgId}/scout`], ["empty-leads", `/orgs/${seed.emptyOrgId}/scout/leads`],
+        ["radar", `/orgs/${seed.intelOrgId}/scout/radar`], ["empty-overview", `/orgs/${seed.emptyOrgId}/scout`], ["empty-leads", `/orgs/${seed.emptyOrgId}/scout/leads`], ["empty-radar", `/orgs/${seed.emptyOrgId}/scout/radar`], ["radar-failed-scan", `/orgs/${seed.scoutOrgId}/scout/radar`],
       ];
       for (const [name, url] of shots) {
         await page.goto(url, { waitUntil: "networkidle" });
@@ -61,6 +61,15 @@ test("capture", async ({ browser }) => {
       await page.getByRole("list", { name: "Lead list" }).locator(":scope > li").first().getByRole("link").click();
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: path.join(out, `${vp}-${scheme}-leads-selected.png`), fullPage: true });
+      await page.getByRole("link", { name: "Open full record" }).click();
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({ path: path.join(out, `${vp}-${scheme}-record.png`), fullPage: true });
+      for (const name of ["Metro Auto Sales", "Peachtree Cab Co"]) {
+        await page.goto(`/orgs/${seed.intelOrgId}/scout/radar`, { waitUntil: "networkidle" });
+        await page.getByRole("link", { name: new RegExp(name) }).click();
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({ path: path.join(out, `${vp}-${scheme}-radar-selected-${name.split(" ")[0]!.toLowerCase()}.png`), fullPage: true });
+      }
       await ctx.close();
     }
   }

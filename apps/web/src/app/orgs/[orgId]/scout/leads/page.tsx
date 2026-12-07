@@ -1,9 +1,11 @@
 import { getBusinessProfile, listOpportunities, listSignals, planSummary, queryLeads, type Classification, type FinderRow, type StoredIntelligence } from "@wos/core";
 import { orgContext } from "@/server/org-context";
+import Link from "next/link";
 import { ActionButton } from "../../../../actions";
 import { Empty, inputCls, PageTitle, When } from "../../../../ui";
+import { FocusHeading } from "../focus";
 import { DemoBadge, ScoutTabs, StageBadge, UpgradeNotice } from "../parts";
-import { CLASS_HELP, CLASS_LABEL, ClassBadge, latestSignal, PriorityBadge, ScoreChips } from "../intelligence-ui";
+import { CLASS_HELP, CLASS_LABEL, CLASS_WHY, ClassBadge, latestSignal, PriorityBadge, ScoreChips } from "../intelligence-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -140,7 +142,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
                   const on = selected?.id === r.id;
                   return (
                     <li key={r.id} className={on ? "border-l-4 border-accent bg-accent-soft" : "border-l-4 border-transparent"}>
-                      <a href={keep({ selected: r.id })} aria-current={on ? "true" : undefined} className="flex min-h-11 flex-col gap-1 px-4 py-3 hover:bg-soft">
+                      <Link href={keep({ selected: r.id })} scroll={false} aria-current={on ? "true" : undefined} className="flex min-h-11 flex-col gap-1 px-4 py-3 hover:bg-soft">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="text-base font-medium">{o.prospect.name}</span>
                           {o.demo && <DemoBadge />}
@@ -149,7 +151,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
                         </span>
                         <span className="text-sm text-muted">{[placeOf(o), o.vertical.replace(/_/g, " ")].filter(Boolean).join(" · ")}</span>
                         <span className="line-clamp-2 text-sm">{i ? <><span className="text-muted">Next: </span>{i.nextAction}</> : <span className="text-muted">Not yet evaluated. Run a scan.</span>}</span>
-                      </a>
+                      </Link>
                     </li>
                   );
                 })}
@@ -178,13 +180,6 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
   );
 }
 
-const WHY: Record<Classification, string> = {
-  hot: "This business is a strong match for your customer profile, and there is recent, verified evidence of interest.",
-  warm: "This business is a good match and there is some relevant activity. We have not confirmed that it is looking for your services.",
-  nurture: "This business matches your customer profile. We haven't found evidence that it is actively looking for your services.",
-  new: "There isn't enough information yet to judge how relevant this business is.",
-  unqualified: "This lead was ruled out, or it fails a fit rule. No action is suggested.",
-};
 const PERMISSION: Record<string, string> = { suppressed: "Marked do not contact. Nothing will be sent.", consent_recorded: "Permission to contact is recorded.", no_permission: "No permission to contact is recorded." };
 
 function LeadPanel({ orgId, o, i, place, back }: { orgId: string; o: Awaited<ReturnType<typeof listOpportunities>>[number]; i: StoredIntelligence | null; place: string; back: string }) {
@@ -192,10 +187,10 @@ function LeadPanel({ orgId, o, i, place, back }: { orgId: string; o: Awaited<Ret
   const cls = i?.classification ?? "new";
   return (
     <article aria-labelledby="lead-title" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-1)] sm:p-6 xl:sticky xl:top-20">
-      <a href={back} className="mb-3 inline-flex min-h-11 items-center text-base text-accent underline xl:hidden">← Back to leads</a>
+      <Link href={back} scroll={false} className="mb-3 inline-flex min-h-11 items-center text-base text-accent underline xl:hidden">← Back to leads</Link>
       <header>
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="lead-title" className="text-xl font-semibold">{o.prospect.name}</h2>
+          <FocusHeading id="lead-title" className="break-words text-xl font-semibold">{o.prospect.name}</FocusHeading>
           {o.demo && <DemoBadge />}
         </div>
         <p className="mt-1 text-base text-muted">{[place, o.vertical.replace(/_/g, " ")].filter(Boolean).join(" · ")}</p>
@@ -204,7 +199,7 @@ function LeadPanel({ orgId, o, i, place, back }: { orgId: string; o: Awaited<Ret
 
       <section aria-labelledby="lp-why" className="mt-5">
         <h3 id="lp-why" className="text-base font-semibold">Why it matters</h3>
-        <p className="mt-1 text-base">{WHY[cls]}</p>
+        <p className="mt-1 text-base">{CLASS_WHY[cls]}</p>
         {i && i.reasons.length > 0 && <ul className="mt-2 ml-5 list-disc text-base text-muted">{i.reasons.slice(0, 3).map((r) => <li key={r}>{r}</li>)}</ul>}
       </section>
 

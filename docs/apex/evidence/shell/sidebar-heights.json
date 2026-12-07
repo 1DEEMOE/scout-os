@@ -1,0 +1,106 @@
+{
+  "when": "2026-12-07T06:34:32.203Z",
+  "note": "1440px wide, owner role, scout workspace; one run",
+  "rows": [
+    {
+      "scheme": "dark",
+      "height": 600,
+      "sidebarClientPx": 600,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "dark",
+      "height": 720,
+      "sidebarClientPx": 720,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "dark",
+      "height": 768,
+      "sidebarClientPx": 768,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "dark",
+      "height": 900,
+      "sidebarClientPx": 900,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "dark",
+      "height": 1080,
+      "sidebarClientPx": 1080,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "light",
+      "height": 600,
+      "sidebarClientPx": 600,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "light",
+      "height": 720,
+      "sidebarClientPx": 720,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "light",
+      "height": 768,
+      "sidebarClientPx": 768,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "light",
+      "height": 900,
+      "sidebarClientPx": 900,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    },
+    {
+      "scheme": "light",
+      "height": 1080,
+      "sidebarClientPx": 1080,
+      "sidebarContentPx": 1138,
+      "sidebarScrolls": true,
+      "unreachable": [],
+      "workspaceSwitcherVisibleWithoutScrolling": true,
+      "settingsReachableAfterOpeningBusiness": true
+    }
+  ]
+}
