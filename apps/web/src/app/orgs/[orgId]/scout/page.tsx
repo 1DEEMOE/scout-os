@@ -1,199 +1,156 @@
-import { getBusinessProfile, listOpportunities, listSignals, planSummary, queryLeads, type Classification, type FinderRow, type StoredIntelligence } from "@wos/core";
+import { redirect } from "next/navigation";
+import { getBusinessProfile, getDailySummary, getRadar, getRevenueReport, listOpportunities, planSummary, queryLeads, type Classification, type FinderRow, type StoredIntelligence } from "@wos/core";
 import { orgContext } from "@/server/org-context";
-import { ActionButton } from "../../../actions";
-import { Card, Empty, inputCls, PageTitle, When } from "../../../ui";
-import { DemoBadge, ScoutTabs, StageBadge, UpgradeNotice } from "./parts";
-import { CLASS_HELP, CLASS_LABEL, ClassBadge, latestSignal, PriorityBadge, ScoreChips } from "./intelligence-ui";
+import { Card, Empty, PageTitle } from "../../../ui";
+import { ClassBadge, CLASS_LABEL } from "./intelligence-ui";
+import { DemoBadge, ScoutTabs, UpgradeNotice } from "./parts";
 
 export const dynamic = "force-dynamic";
 
-const STAGES = ["prospect", "engaged", "qualified", "opportunity", "disqualified"] as const;
 const CLASSES: Classification[] = ["hot", "warm", "nurture", "new", "unqualified"];
-type SP = Record<string, string | undefined>;
-const num = (v?: string) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : undefined);
-const MAX_LOADED = 500;
-/** Query params can repeat (?a=1&a=2 arrives as an array). Take the first value, as a string, capped in length. */
-const clean = (raw: Record<string, string | string[] | undefined>): SP =>
-  Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, (Array.isArray(v) ? v[0] : v)?.slice(0, 80)]));
+const BAR: Record<Classification, string> = { hot: "var(--chart-5)", warm: "var(--chart-2)", nurture: "var(--chart-1)", new: "var(--chart-3)", unqualified: "var(--chart-4)" };
+const LEGACY_FILTERS = ["stage", "class", "industry", "location", "minIcp", "minIntent", "minContact", "minOverall", "fresh", "source", "contact", "page", "selected"];
+const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export default async function ScoutPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ScoutOverview({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { orgId } = await params;
-  const sp = clean(await searchParams);
-  const { userId, isManager, org } = await orgContext(orgId);
+  const sp = await searchParams;
+  // The lead list used to live at this address. Old links and bookmarks keep working.
+  if (LEGACY_FILTERS.some((k) => sp[k] !== undefined)) {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) { const x = Array.isArray(v) ? v[0] : v; if (x) q.set(k, x.slice(0, 80)); }
+    redirect(`/orgs/${orgId}/scout/leads${q.size ? `?${q}` : ""}`);
+  }
+  const { userId, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="Ranked by evidence, not just fit. Every score is explained. Lead Finder never contacts anyone.">Live Opportunity Engine</PageTitle>;
+  const title = <PageTitle sub="Your next customer shouldn’t be a guessing game. Every business here is ranked by evidence, and Lead Finder never contacts anyone.">Live Opportunity Engine</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
 
-  const stage = STAGES.includes(sp.stage as (typeof STAGES)[number]) ? (sp.stage as (typeof STAGES)[number]) : undefined;
-  const cls = CLASSES.includes(sp.class as Classification) ? (sp.class as Classification) : undefined;
-  const [profile, all, signals] = await Promise.all([
+  const [profile, all, radar, day, report] = await Promise.all([
     getBusinessProfile({ actorUserId: userId, orgId }),
-    listOpportunities({ actorUserId: userId, orgId, limit: MAX_LOADED }),
-    listSignals({ actorUserId: userId, orgId, limit: 1 }),
+    listOpportunities({ actorUserId: userId, orgId, limit: 500 }),
+    getRadar({ actorUserId: userId, orgId }),
+    getDailySummary({ actorUserId: userId, orgId }),
+    getRevenueReport({ actorUserId: userId, orgId }),
   ]);
-  const rows: FinderRow[] = all
-    .filter((o) => !stage || o.stage === stage)
-    .map((o) => {
-      const stored = (o.explanation as { intelligence?: StoredIntelligence }).intelligence ?? null;
-      // A person ruling a lead out always wins over the computed class.
-      const intelligence = stored && o.stage === "disqualified" ? { ...stored, classification: "unqualified" as const, priority: 1, nextAction: "No action. A person ruled this lead out." } : stored;
-      return { id: o.id, stage: o.stage, vertical: o.vertical, updatedAt: o.updatedAt, intelligence, prospect: { name: o.prospect.name, city: o.prospect.city, county: o.prospect.county, state: o.prospect.state } };
-    });
-  const byId = new Map(all.map((o) => [o.id, o]));
-  const result = queryLeads(rows, {
-    // Unqualified leads stay out of the default list but are always counted and one click away.
-    classification: cls ? [cls] : stage ? undefined : CLASSES.filter((c) => c !== "unqualified"),
-    industry: sp.industry || undefined,
-    location: sp.location,
-    minIcp: num(sp.minIcp), minIntent: num(sp.minIntent), minContactability: num(sp.minContact), minOpportunity: num(sp.minOverall),
-    freshDays: num(sp.fresh),
-    source: sp.source,
-    contactStatus: (["suppressed", "consent_recorded", "no_permission"] as const).find((c) => c === sp.contact),
-    page: num(sp.page) !== undefined ? Math.trunc(num(sp.page)!) : undefined, pageSize: 25,
+  const rows: FinderRow[] = all.map((o) => {
+    const stored = (o.explanation as { intelligence?: StoredIntelligence }).intelligence ?? null;
+    const intelligence = stored && o.stage === "disqualified" ? { ...stored, classification: "unqualified" as const, priority: 1, nextAction: "No action. A person ruled this lead out." } : stored;
+    return { id: o.id, stage: o.stage, vertical: o.vertical, updatedAt: o.updatedAt, intelligence, prospect: { name: o.prospect.name, city: o.prospect.city, county: o.prospect.county, state: o.prospect.state } };
   });
-  const verticals = [...new Set(all.map((o) => o.vertical))];
-  const oppLimit = plan.plan.limits["scout.opportunities"];
+  const byId = new Map(all.map((o) => [o.id, o]));
+  const ranked = queryLeads(rows, { classification: CLASSES.filter((c) => c !== "unqualified"), pageSize: 25 });
+  const counts = ranked.counts;
+  const total = CLASSES.reduce((n, c) => n + counts[c], 0);
+  const top = ranked.items.filter((r) => !r.intelligence?.suppression.blocked).slice(0, 3);
+  const found = radar.items.filter((i) => i.ownerState !== "dismissed");
+  const researched = found.filter((i) => i.research.state === "completed" || i.research.state === "incomplete").length;
   const ready = profile?.status === "reviewed";
-  const keep = (over: SP) => {
-    const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...sp, ...over })) if (v) q.set(k, v);
-    const s = q.toString();
-    return s ? `?${s}` : "?";
-  };
-  const filtered = Object.entries(sp).some(([k, v]) => v && k !== "page");
+  const base = `/orgs/${orgId}/scout`;
+  const f = report.funnel;
+  const recorded = f.responded + f.quoted + f.contacted;
+  const strategy = radar.strategy as { business?: unknown; looksFor?: unknown; notCovered?: unknown } | null;
 
   return (
     <div>
       {title}
-      <ScoutTabs orgId={orgId} active="feed" role={org.role} />
-      {!ready && (
-        <div role="status" className="mb-4 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm">
-          {profile ? "Your business profile is a draft." : "Set up your business profile first."} Lead Finder won&apos;t scan until a manager reviews it.{" "}
-          <a className="underline" href={`/orgs/${orgId}/scout/setup`}>Go to setup</a>
+      <ScoutTabs orgId={orgId} active="overview" role={org.role} />
+
+      <section aria-labelledby="intel" className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-1)] sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="intel" className="text-xl font-semibold">Opportunity intelligence</h2>
+            <p className="mt-1 text-base text-muted">{total === 0 && found.length === 0 ? "Nothing has been found yet." : `${total} evaluated lead${total === 1 ? "" : "s"} and ${found.length} business${found.length === 1 ? "" : "es"} found near you.`}</p>
+          </div>
+          <a href={`${base}/leads`} className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-base font-medium text-on-accent">Review leads</a>
         </div>
-      )}
-      {all.length >= MAX_LOADED && <p role="status" className="mb-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm">Showing your {MAX_LOADED} most relevant leads. Counts and filters cover only those. Narrow the service area or rule out old leads to see the rest.</p>}
-      <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {CLASSES.map((c) => (
-          <a key={c} href={cls === c ? keep({ class: undefined, page: undefined }) : keep({ class: c, page: undefined })} title={CLASS_HELP[c]} className={`rounded-md border p-4 hover:bg-line/30 ${cls === c ? "border-accent" : "border-line"}`}>
-            <div className="text-2xl font-semibold tabular-nums">{result.counts[c]}</div>
-            <div className="text-sm text-muted">{CLASS_LABEL[c]}</div>
-          </a>
-        ))}
-      </div>
-      <p className="mb-3 text-sm text-muted">Hot: strong fit and recent verified intent · Warm: good fit and some activity · Nurture: relevant, no current intent · New: not enough information yet · Unqualified: ruled out or not a fit.</p>
-      <form method="get" className="mb-4 grid grid-cols-2 gap-2 rounded-md border border-line p-3 text-sm sm:grid-cols-4 lg:grid-cols-6" aria-label="Filter leads">
-        {cls && <input type="hidden" name="class" value={cls} />}
-        {stage && <input type="hidden" name="stage" value={stage} />}
-        <label className="flex flex-col gap-1">Location<input className={inputCls} name="location" defaultValue={sp.location ?? ""} placeholder="City, county or state" /></label>
-        <label className="flex flex-col gap-1">Industry
-          <select className={inputCls} name="industry" defaultValue={sp.industry ?? ""}><option value="">All</option>{verticals.map((v) => <option key={v} value={v}>{v.replace(/_/g, " ")}</option>)}</select>
-        </label>
-        <label className="flex flex-col gap-1">Min fit<input className={inputCls} type="number" min={0} max={100} name="minIcp" defaultValue={sp.minIcp ?? ""} /></label>
-        <label className="flex flex-col gap-1">Min intent<input className={inputCls} type="number" min={0} max={100} name="minIntent" defaultValue={sp.minIntent ?? ""} /></label>
-        <label className="flex flex-col gap-1">Min contactability<input className={inputCls} type="number" min={0} max={100} name="minContact" defaultValue={sp.minContact ?? ""} /></label>
-        <label className="flex flex-col gap-1">Min overall<input className={inputCls} type="number" min={0} max={100} name="minOverall" defaultValue={sp.minOverall ?? ""} /></label>
-        <label className="flex flex-col gap-1">Signal within (days)<input className={inputCls} type="number" min={0} name="fresh" defaultValue={sp.fresh ?? ""} /></label>
-        <label className="flex flex-col gap-1">Source<input className={inputCls} name="source" defaultValue={sp.source ?? ""} placeholder="e.g. NOAA" /></label>
-        <label className="flex flex-col gap-1">Contact status
-          <select className={inputCls} name="contact" defaultValue={sp.contact ?? ""}><option value="">Any</option><option value="consent_recorded">Permission recorded</option><option value="no_permission">No permission</option><option value="suppressed">Do not contact</option></select>
-        </label>
-        <div className="flex items-end gap-3"><button className="rounded-md bg-accent px-3 py-2 text-on-accent" type="submit">Apply</button>{filtered && <a className="py-2 underline" href="?">Clear</a>}</div>
-      </form>
-      <Card
-        title={<span className="flex flex-wrap items-center gap-2">{cls ? CLASS_LABEL[cls] : "Open leads"} <span className="text-sm font-normal text-muted">{result.total} shown</span></span>}
-        actions={
-          <span className="flex flex-wrap items-center gap-3 text-sm text-muted">
-            {oppLimit !== null && <span>{plan.usage["scout.opportunities"]} of {oppLimit} new this month</span>}
-            {ready && <ActionButton path="scout.scan" input={{ orgId }} label="Run a scan" redirectToTask={{ orgId }} variant="primary" />}
-          </span>
-        }
-      >
-        {result.total === 0 ? (
-          <Empty>
-            {all.length === 0
-              ? signals.length === 0
-                ? "No leads yet and no source data. Nothing is made up: upload a NOAA SPC report in Setup, import your prospect list, then run a scan."
-                : "No leads yet. Import your prospects and run a scan. A lead appears only when real evidence matches it."
-              : filtered || cls
-                ? <>No leads match these filters. <a className="underline" href="?">Clear filters</a></>
-                : "Nothing to show."}
-          </Empty>
+        {total > 0 ? (
+          <div className="mt-4">
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-line" role="img" aria-label={`Leads by class: ${CLASSES.filter((c) => counts[c] > 0 && c !== "unqualified").map((c) => `${counts[c]} ${CLASS_LABEL[c]}`).join(", ")}`}>
+              {CLASSES.filter((c) => c !== "unqualified" && counts[c] > 0).map((c) => <div key={c} style={{ width: `${(counts[c] / total) * 100}%`, background: BAR[c] }} />)}
+            </div>
+            <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {CLASSES.filter((c) => c !== "unqualified").map((c) => (
+                <li key={c}>
+                  <a href={`${base}/leads?class=${c}`} className="flex min-h-11 items-center gap-2 rounded-md px-2 hover:bg-soft">
+                    <span aria-hidden className="size-3 shrink-0 rounded-sm" style={{ background: BAR[c] }} />
+                    <span className="text-lg font-semibold tabular-nums">{counts[c]}</span>
+                    <span className="text-base text-muted">{CLASS_LABEL[c]}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {counts.unqualified > 0 && <p className="mt-1 text-sm text-muted">{counts.unqualified} more were ruled out and are not counted above.</p>}
+          </div>
         ) : (
-          <>
-            {/* Phones: one card per lead. */}
-            <ul className="divide-y divide-line sm:hidden" aria-label="Leads">
-              {result.items.map((r) => {
+          <div className="mt-4"><Empty>No leads yet. A lead appears only when real evidence matches a business, so nothing here is made up. {ready ? "Run a scan from Leads and scores." : <>Start with <a className="underline" href={`${base}/setup`}>Setup</a>.</>}</Empty></div>
+        )}
+        {found.length > 0 && (
+          <p className="mt-4 text-base text-muted">Research has finished for <strong className="font-semibold tabular-nums text-ink">{researched}</strong> of {found.length} businesses found. <a className="text-accent underline" href={`${base}/radar`}>See businesses found</a></p>
+        )}
+      </section>
+
+      <div className="mb-6 grid items-start gap-6 lg:grid-cols-2">
+        <Card title="Priority actions">
+          {top.length === 0 && found.length === 0 ? <p className="text-base text-muted">No suggested actions yet. They appear once leads or businesses have been evaluated.</p> : (
+            <ul className="divide-y divide-hairline">
+              {top.map((r) => {
                 const o = byId.get(r.id)!;
-                const i = r.intelligence;
-                const sig = latestSignal(i);
                 return (
-                  <li key={r.id} className="flex flex-col gap-2 py-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <a className="font-medium underline" href={`/orgs/${orgId}/scout/opportunities/${r.id}`}>{o.prospect.name}</a> {o.demo && <DemoBadge />}
-                        <div className="text-sm text-muted">{[o.prospect.city, o.prospect.state].filter(Boolean).join(", ")} · {o.vertical.replace(/_/g, " ")}</div>
-                      </div>
-                      <div className="flex items-center gap-2"><ClassBadge c={i?.classification ?? "new"} />{i && <PriorityBadge n={i.priority} />}</div>
-                    </div>
-                    <ScoreChips i={i} />
-                    <div className="flex flex-wrap items-center gap-2"><StageBadge stage={o.stage} />{i?.suppression.blocked && <span className="text-sm font-medium text-danger">Do not contact</span>}</div>
-                    <p className="text-sm text-muted">{sig ? `${sig.kind.replace(/_/g, " ")} · ${sig.source}` : "No counted signal in the window"}</p>
-                    <p className="text-sm"><span className="text-muted">Next: </span>{i ? i.nextAction : "Run a scan to evaluate this lead."}</p>
+                  <li key={r.id}>
+                    <a href={`${base}/leads?selected=${r.id}`} className="flex min-h-11 flex-col gap-1 py-3 hover:text-accent">
+                      <span className="flex flex-wrap items-center gap-2"><span className="text-base font-medium">{o.prospect.name}</span>{o.demo && <DemoBadge />}<ClassBadge c={r.intelligence?.classification ?? "new"} /></span>
+                      <span className="text-sm text-muted">{r.intelligence ? r.intelligence.nextAction : "Run a scan to evaluate this lead."}</span>
+                    </a>
                   </li>
                 );
               })}
+              {found.slice(0, top.length === 0 ? 3 : 1).map((i) => (
+                <li key={i.id}>
+                  <a href={`${base}/radar`} className="flex min-h-11 flex-col gap-1 py-3 hover:text-accent">
+                    <span className="text-base font-medium">{i.name}</span>
+                    <span className="text-sm text-muted">{i.recommendation.label}. {i.recommendation.why}</span>
+                  </a>
+                </li>
+              ))}
             </ul>
-            <div className="-mx-4 hidden overflow-x-auto px-4 sm:block">
-              <table className="w-full min-w-[48rem] text-base">
-                <caption className="sr-only">Leads ranked by classification, then priority, then intent</caption>
-                <thead className="text-left text-sm text-muted">
-                  <tr>
-                    <th scope="col" className="py-3 pr-4 font-normal">Who</th>
-                    <th scope="col" className="py-3 pr-4 font-normal">Class · priority</th>
-                    <th scope="col" className="py-3 pr-4 font-normal">Scores</th>
-                    <th scope="col" className="py-3 pr-4 font-normal">Latest signal</th>
-                    <th scope="col" className="py-3 font-normal">Next action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {result.items.map((r) => {
-                    const o = byId.get(r.id)!;
-                    const i = r.intelligence;
-                    const sig = latestSignal(i);
-                    return (
-                      <tr key={r.id} className="align-top">
-                        <td className="py-3 pr-4">
-                          <a className="font-medium underline" href={`/orgs/${orgId}/scout/opportunities/${r.id}`}>{o.prospect.name}</a> {o.demo && <DemoBadge />}
-                          <div className="text-sm text-muted">{[o.prospect.city, o.prospect.county && `${o.prospect.county} Co.`, o.prospect.state].filter(Boolean).join(", ")}</div>
-                          <div className="text-sm text-muted">{o.vertical.replace(/_/g, " ")}</div>
-                          <div className="mt-1"><StageBadge stage={o.stage} /></div>
-                        </td>
-                        <td className="py-3 pr-4">
-                          <div className="flex items-center gap-2"><ClassBadge c={i?.classification ?? "new"} />{i && <PriorityBadge n={i.priority} />}</div>
-                          {i && <div className="mt-1 text-xs text-muted">Confidence {i.confidence} · coverage {i.dataCoverage}%</div>}
-                          {i?.suppression.blocked && <div className="mt-1 text-sm font-medium text-danger">Do not contact</div>}
-                        </td>
-                        <td className="py-3 pr-4"><ScoreChips i={i} nowrap /></td>
-                        <td className="py-3 pr-4 text-sm">{sig ? <>{sig.kind.replace(/_/g, " ")}<div className="text-muted"><When date={sig.at} /> · {sig.source}</div></> : <span className="text-muted">None counted</span>}</td>
-                        <td className="max-w-[16rem] py-3 text-sm text-muted">{i ? i.nextAction : <span className="text-muted">Run a scan to evaluate.</span>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          )}
+          {day.waitingForApproval.text && <p className="mt-3 text-sm text-muted">{day.waitingForApproval.text}</p>}
+        </Card>
+
+        <Card title="What you’re looking for" actions={<a className="inline-flex min-h-11 items-center text-base text-accent underline" href={`${base}/onboarding`}>Review plan</a>}>
+          {strategy ? (
+            <div className="grid gap-2 text-base">
+              <p>{String(strategy.business ?? "")}</p>
+              {Array.isArray(strategy.looksFor) && strategy.looksFor.length > 0 && <p><span className="text-muted">Looking for: </span>{(strategy.looksFor as string[]).join(", ")}</p>}
+              {Array.isArray(strategy.notCovered) && strategy.notCovered.length > 0 && <p className="text-muted">Not covered yet: {(strategy.notCovered as { label: string }[]).map((n) => n.label).join(", ")}.</p>}
             </div>
-            {result.pages > 1 && (
-              <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
-                {result.page <= 1 ? <span className="text-muted">Previous</span> : <a className="underline" href={keep({ page: String(result.page - 1) })}>Previous</a>}
-                <span className="text-muted">Page {result.page} of {result.pages}</span>
-                {result.page >= result.pages ? <span className="text-muted">Next</span> : <a className="underline" href={keep({ page: String(result.page + 1) })}>Next</a>}
-              </nav>
-            )}
-          </>
+          ) : <p className="text-base text-muted">No plan has been reviewed yet. <a className="underline" href={`${base}/setup`}>Set up your business profile</a> so Nodwright knows what to look for.</p>}
+        </Card>
+
+        <Card title="Engine status">
+          <dl className="grid gap-2 text-base">
+            <div><dt className="text-muted">Last scan</dt><dd>{radar.lastScan ? `${radar.lastScan.status === "failed" ? "Did not complete" : radar.lastScan.status === "running" ? "Running now" : "Finished"} · ${when(radar.lastScan.finishedAt ?? radar.lastScan.startedAt)}` : "None yet"}</dd></div>
+            <div><dt className="text-muted">Automation</dt><dd>{day.automation.text}</dd></div>
+            {radar.coverage.map((c) => <div key={c.name}><dt className="text-muted">{c.name}</dt><dd>{c.status === "ready" ? "Connected" : c.status === "needs_setup" ? "Needs setup" : "Off"}</dd></div>)}
+          </dl>
+          <p className="mt-3 text-base"><a className="inline-flex min-h-11 items-center text-accent underline" href={`${base}/autopilot`}>Open Autopilot</a></p>
+        </Card>
+
+        <Card title="Recent activity">
+          {day.changes.length === 0 ? <p className="text-base text-muted">Nothing changed in the last 24 hours that we could detect.</p> : (
+            <ul className="grid gap-2">{day.changes.slice(0, 4).map((x) => <li key={x.at + x.detail} className="border-l-2 border-line pl-3 text-base">{x.detail}<span className="block text-sm text-muted">{when(x.at)}</span></li>)}</ul>
+          )}
+        </Card>
+      </div>
+
+      <Card title="Recorded results" actions={<a className="inline-flex min-h-11 items-center text-base text-accent underline" href={`${base}/results`}>All results</a>}>
+        {f.discovered === 0 || recorded === 0 ? <p className="text-base text-muted">No outcomes have been recorded yet. When you record what happened with a business, it is counted on Results.</p> : (
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {([["Businesses found", f.discovered], ["Researched", f.researched], ["Contacted with permission", f.contacted], ["Replied", f.responded]] as const).map(([l, n]) => <div key={l}><dt className="text-base text-muted">{l}</dt><dd className="text-2xl font-semibold tabular-nums" data-numeric>{n}</dd></div>)}
+          </dl>
         )}
       </Card>
-      {!isManager && <p className="mt-3 text-sm text-muted">Managers change setup and record contact permissions.</p>}
     </div>
   );
 }

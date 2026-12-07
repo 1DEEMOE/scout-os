@@ -26,38 +26,49 @@ test("Lead Finder shows engine intelligence: classes, scores, filters, paginatio
 
   await page.goto(base);
   await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Engine" })).toBeVisible();
+  await page.goto(`${base}/leads`);
+  await expect(page.getByRole("heading", { level: 1, name: "Leads and scores" })).toBeVisible();
   // Five canonical classes are the only classification tiles.
   for (const c of ["Hot", "Warm", "Nurture", "New", "Unqualified"]) await expect(page.getByRole("link", { name: new RegExp(`^\\d+\\s*${c}$`) })).toBeVisible();
   // Public storm evidence alone: nothing may be hot.
   await expect(page.getByRole("link", { name: /^0\s*Hot$/ })).toBeVisible();
   await shot("feed-desktop");
 
-  const table = page.locator("table");
-  await expect(table.getByText("Fit", { exact: true }).first()).toBeVisible();
-  for (const l of ["Intent", "Contact", "Overall"]) await expect(table.getByText(l, { exact: true }).first()).toBeVisible();
-  await expect(table.locator("tbody tr")).toHaveCount(25); // page size
+  const list = page.getByRole("list", { name: "Lead list" });
+  const rowsOf = () => list.locator(":scope > li");
+  await expect(rowsOf()).toHaveCount(25); // page size
+  // The four scores are one click away in the side panel, each labelled.
+  await rowsOf().first().getByRole("link").click();
+  await page.getByText("Scoring detail").click();
+  for (const l of ["Fit", "Intent", "Contact", "Overall"]) await expect(page.getByRole("article").getByText(l, { exact: true }).first()).toBeVisible();
+  await page.goto(`${base}/leads`);
 
   // Pagination
   await expect(page.getByText("Page 1 of 2")).toBeVisible();
-  await page.getByRole("link", { name: "Next" }).click();
+  await page.getByRole("navigation", { name: "Pagination" }).getByRole("link", { name: "Next" }).click();
   await expect(page.getByText("Page 2 of 2")).toBeVisible();
-  await expect(table.locator("tbody tr")).toHaveCount(5);
+  await expect(rowsOf()).toHaveCount(5);
   await shot("feed-page2");
 
   // Filters: location, contact status, min intent
-  await page.goto(`${base}?contact=suppressed`);
-  await expect(table.locator("tbody tr")).toHaveCount(1);
-  await expect(table.getByText("Do not contact", { exact: true })).toBeVisible();
-  await page.goto(`${base}?location=nowhere`);
+  await page.goto(`${base}/leads?contact=suppressed`);
+  await expect(rowsOf()).toHaveCount(1);
+  await expect(list.getByText("Do not contact", { exact: true })).toBeVisible();
+  await page.goto(`${base}/leads?location=nowhere`);
   await expect(page.getByText("No leads match these filters")).toBeVisible();
   await page.getByRole("link", { name: "Clear filters" }).click();
   await expect(page.getByText("Page 1 of 2")).toBeVisible();
-  await page.goto(`${base}?minIntent=99`);
+  await page.goto(`${base}/leads?minIntent=99`);
   await expect(page.getByText("No leads match these filters")).toBeVisible();
+  // Old addresses with filters still work and keep the filters.
+  await page.goto(`${base}?contact=suppressed`);
+  await expect(page).toHaveURL(/\/scout\/leads\?contact=suppressed/);
+  await expect(rowsOf()).toHaveCount(1);
 
   // Detail: breakdown with evidence timeline, verification, factors, caution, next action
-  await page.goto(`${base}?contact=no_permission`);
-  await table.locator("tbody tr a").first().click();
+  await page.goto(`${base}/leads?contact=no_permission`);
+  await rowsOf().first().getByRole("link").click();
+  await page.getByRole("link", { name: "Open full record" }).click();
   await expect(page.getByRole("heading", { name: "Intelligence" })).toBeVisible();
   await expect(page.getByText(/Intent evidence timeline \(1\)/)).toBeVisible();
   await expect(page.getByText(/base weight .* freshness .* reliability/)).toBeVisible();
@@ -68,13 +79,15 @@ test("Lead Finder shows engine intelligence: classes, scores, filters, paginatio
   await shot("detail");
 
   // Legacy/demo leads (created without the engine) show NOT evaluated, never an invented class
-  await page.goto(`/orgs/${seed.scoutOrgId}/scout`);
-  await expect(page.getByText("Run a scan to evaluate.").first()).toBeVisible();
+  await page.goto(`/orgs/${seed.scoutOrgId}/scout/leads`);
+  await expect(page.getByText(/Not yet evaluated\. Run a scan\./).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /^0\s*Hot$/ })).toBeVisible();
 
   // Empty state: nothing invented
-  await page.goto(`/orgs/${seed.emptyOrgId}/scout`);
-  await expect(page.getByText(/Nothing is made up|No leads yet/)).toBeVisible();
+  await page.goto(`/orgs/${seed.emptyOrgId}/scout/leads`);
+  await expect(page.getByText(/Nothing is made up|No leads yet/).first()).toBeVisible();
+  await page.goto(`/orgs/${seed.emptyOrgId}/scout`); // overview: same honesty, no invented counts
+  await expect(page.getByText(/Nothing has been found yet|No leads yet/).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -83,8 +96,8 @@ test("Lead Finder on a phone: cards, no horizontal overflow", async ({ browser }
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   await signIn(page, "owner@e2e.test");
-  await page.goto(`/orgs/${seed.intelOrgId}/scout`);
-  await expect(page.getByRole("list", { name: "Leads" })).toBeVisible();
+  await page.goto(`/orgs/${seed.intelOrgId}/scout/leads`);
+  await expect(page.getByRole("list", { name: "Lead list" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: path.join(shots, "feed-mobile.png"), fullPage: true });

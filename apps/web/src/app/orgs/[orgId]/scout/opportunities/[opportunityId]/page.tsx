@@ -37,7 +37,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ or
 
   return (
     <div>
-      <PageTitle sub={<a className="underline" href={`/orgs/${orgId}/scout`}>Back to opportunities</a>}>
+      <PageTitle sub={<a className="underline" href={`/orgs/${orgId}/scout/leads`}>Back to leads</a>}>
         <span className="flex flex-wrap items-center gap-2">{p.name} <StageBadge stage={o.stage} /> {o.demo && <DemoBadge />}</span>
       </PageTitle>
       <ScoutTabs orgId={orgId} active="feed" role={org.role} />

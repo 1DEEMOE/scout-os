@@ -91,7 +91,7 @@ export function navSections(d: ShellData): NavSection[] {
       title: "Growth",
       items: [
         { href: "/scout", label: "Live Opportunity Engine", icon: "scout", exact: true, keywords: "lead finder leads prospects discovery scan engine" },
-        { href: "/scout/radar", label: "Opportunities", icon: "radar", also: ["/scout/opportunities", "/scout/intelligence"], keywords: "radar leads prospects businesses found research" },
+        { href: "/scout/radar", label: "Opportunities", icon: "radar", also: ["/scout/leads", "/scout/opportunities", "/scout/intelligence"], keywords: "radar leads prospects businesses found research" },
         { href: "/scout/autopilot", label: "Acquisition Autopilot", icon: "autopilot", keywords: "automation drafts follow ups schedule controls" },
         { href: "/scout/results", label: "Results", icon: "results", keywords: "revenue outcomes customers conversion roi cost" },
       ],

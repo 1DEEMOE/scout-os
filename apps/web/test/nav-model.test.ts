@@ -110,6 +110,17 @@ describe("navigation model", () => {
   });
 });
 
+describe("Live Opportunity Engine structure", () => {
+  it("lists the leads workspace and detail under Opportunities, not under the overview", () => {
+    const items = navSections(d()).flatMap((x) => x.items);
+    const opp = items.find((i) => i.label === "Opportunities")!;
+    const engine = items.find((i) => i.label === "Live Opportunity Engine")!;
+    for (const path of ["/orgs/o1/scout/leads", "/orgs/o1/scout/opportunities/abc", "/orgs/o1/scout/radar"]) expect(isActive(path, "/orgs/o1", opp), path).toBe(true);
+    expect(isActive("/orgs/o1/scout", "/orgs/o1", engine)).toBe(true);
+    expect(isActive("/orgs/o1/scout/leads", "/orgs/o1", engine)).toBe(false);
+  });
+});
+
 describe("header breadcrumb", () => {
   it("names the section and the page, and is empty for unmapped pages", () => {
     expect(breadcrumb(d(), "/orgs/o1/scout/results").map((c) => c.label)).toEqual(["Growth", "Results"]);

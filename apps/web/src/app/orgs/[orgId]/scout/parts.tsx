@@ -125,28 +125,63 @@ export function UpgradeNotice({ orgId, planLabel }: { orgId: string; planLabel: 
   );
 }
 
-export function ScoutTabs({ orgId, active, role }: { orgId: string; active: "feed" | "radar" | "results" | "autopilot" | "signals" | "setup" | "contacts" | "territory" | "onboarding" | "identity" | "intelligence"; role: string }) {
-  // Contact rules are staff-only (viewers get a 404), so viewers don't get the tab.
-  const items: [typeof active, string, string][] = [
-    ["radar", "Radar", "/radar"],
-    ["results", "Results", "/results"],
-    ["autopilot", "Autopilot", "/autopilot"],
-    ["feed", "Opportunities", ""],
-    ["territory", "Territory", "/territory"],
-    ["signals", "Storm reports", "/signals"],
-    ...(role === "viewer" ? [] : [["contacts", "Contact rules", "/contacts"] as [typeof active, string, string], ["identity", "Identity review", "/identity"] as [typeof active, string, string], ["intelligence", "Lead intelligence", "/intelligence"] as [typeof active, string, string]]),
-    ["onboarding", "Lead Engine", "/onboarding"],
-    ["setup", "Setup", "/setup"],
-  ];
+type ScoutKey = "overview" | "feed" | "leads" | "radar" | "results" | "autopilot" | "signals" | "setup" | "contacts" | "territory" | "onboarding" | "identity" | "intelligence";
+type ScoutLink = { key: ScoutKey; label: string; href: string; staffOnly?: boolean };
+type ScoutGroup = { id: string; label: string; purpose: string; items: ScoutLink[] };
+
+/**
+ * The Live Opportunity Engine's twelve destinations, organised by what the customer is trying to do.
+ * Every page that used to be a pill is still here with the same URL and the same staff-only rule.
+ */
+export const SCOUT_GROUPS: ScoutGroup[] = [
+  { id: "overview", label: "Overview", purpose: "Where things stand", items: [{ key: "overview", label: "Overview", href: "" }] },
+  { id: "opportunities", label: "Opportunities", purpose: "Find, research and review businesses", items: [
+    { key: "radar", label: "Businesses found", href: "/radar" },
+    { key: "feed", label: "Leads and scores", href: "/leads" },
+    { key: "intelligence", label: "Lead intelligence", href: "/intelligence", staffOnly: true },
+    { key: "identity", label: "Identity review", href: "/identity", staffOnly: true },
+  ] },
+  { id: "strategy", label: "Strategy", purpose: "Who you want and where", items: [
+    { key: "setup", label: "Setup", href: "/setup" },
+    { key: "onboarding", label: "Lead Engine plan", href: "/onboarding" },
+    { key: "territory", label: "Territory", href: "/territory" },
+    { key: "signals", label: "Storm reports", href: "/signals" },
+    { key: "contacts", label: "Contact rules", href: "/contacts", staffOnly: true },
+  ] },
+  { id: "autopilot", label: "Autopilot", purpose: "What runs for you", items: [{ key: "autopilot", label: "Autopilot", href: "/autopilot" }] },
+  { id: "results", label: "Results", purpose: "What it has produced", items: [{ key: "results", label: "Results", href: "/results" }] },
+];
+
+export function ScoutTabs({ orgId, active, role }: { orgId: string; active: ScoutKey; role: string }) {
+  const key: ScoutKey = active === "leads" ? "feed" : active;
+  const visible = (g: ScoutGroup) => g.items.filter((i) => !(i.staffOnly && role === "viewer"));
+  const groups = SCOUT_GROUPS.map((g) => ({ ...g, items: visible(g) })).filter((g) => g.items.length > 0);
+  const current = groups.find((g) => g.items.some((i) => i.key === key)) ?? groups[0]!;
+  const base = `/orgs/${orgId}/scout`;
   return (
-    <nav aria-label="Lead Finder" className="mb-4 flex flex-wrap gap-2 text-sm">
-      {items.map(([k, label, href]) => (
-        <a key={k} href={`/orgs/${orgId}/scout${href}`} aria-current={active === k ? "page" : undefined}
-          className={`rounded-md border px-3 py-1 ${active === k ? "border-accent font-medium text-accent" : "border-line text-muted hover:text-ink"}`}>
-          {label}
-        </a>
-      ))}
-    </nav>
+    <div className="mb-6">
+      <nav aria-label="Lead Finder" className="flex flex-wrap gap-x-1 border-b border-hairline" data-testid="scout-sections">
+        {groups.map((g) => {
+          const on = g.id === current.id;
+          return (
+            <a key={g.id} href={`${base}${g.items[0]!.href}`} aria-current={on ? "page" : undefined}
+              className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-base ${on ? "border-accent font-medium text-accent" : "border-transparent text-muted hover:text-ink"}`}>
+              {g.label}
+            </a>
+          );
+        })}
+      </nav>
+      {current.items.length > 1 && (
+        <nav aria-label={`${current.label} pages`} className="mt-2 flex flex-wrap gap-x-1 gap-y-1">
+          {current.items.map((i) => (
+            <a key={i.key} href={`${base}${i.href}`} aria-current={i.key === key ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center rounded-full px-3 text-base ${i.key === key ? "bg-accent-soft font-medium text-accent" : "text-muted hover:text-ink"}`}>
+              {i.label}
+            </a>
+          ))}
+        </nav>
+      )}
+    </div>
   );
 }
 
