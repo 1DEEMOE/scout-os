@@ -107,11 +107,16 @@ test.describe("chat-first Nodwright", () => {
     const transcript = page.getByRole("list", { name: "Today with Nodwright" });
     // Briefing first; at most two approval cards before "Show N more".
     await expect(transcript.locator(":scope > li").first()).toHaveAttribute("id", "briefing");
-    const shown = transcript.getByRole("article", { name: /^Approval:/ });
-    const visible = await shown.evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && (e as HTMLElement).offsetParent !== null).length);
+    // Only the "needs your OK" message is capped at two up front. Approvals held for the morning brief
+    // (quiet hours / alert cap) are a separate message and are rightly all listed, so they are not counted here.
+    const needsOk = transcript.locator(":scope > li").filter({ hasText: /(needs|need) your OK before/ });
+    const shown = needsOk.getByRole("article", { name: /^Approval:/ });
+    // Playwright's own visibility: cards folded inside the closed "Show N more" <details> are not visible.
+    let visible = 0;
+    for (const card of await shown.all()) if (await card.isVisible()) visible++;
     expect(visible).toBeLessThanOrEqual(2);
     const total = await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Approvals/ }).textContent();
-    if (await shown.count() > 2) await expect(transcript.getByText(/^Show \d+ more$/)).toBeVisible();
+    if (await shown.count() > 2) await expect(needsOk.getByText(/^Show \d+ more$/)).toBeVisible();
     expect(total).toBeTruthy();
     // Secondary updates are collapsed one-liners.
     const also = page.getByRole("list", { name: "Also today" });
