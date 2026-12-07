@@ -27,8 +27,9 @@ export function Drafts({ orgId, drafts, businesses, approvalDays, liveSending, c
   const run = async (fn: () => Promise<string | null>) => { setError(null); setNote(null); setBusy(true); try { setNote(await fn()); router.refresh(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); } };
   const waiting = drafts.filter((d) => d.status === "prepared"), rest = drafts.filter((d) => d.status !== "prepared");
   const card = (d: Draft) => {
-    const st = STATUS[d.status] ?? { label: d.status, kind: "off" as StatusKind };
     const left = d.status === "approved" ? approvalDaysLeft(d.decidedAt, approvalDays, now) : null;
+    // An approval that has run out is not "ready": it will never be sent, so it is not shown with the green ready mark.
+    const st = d.status === "approved" && left === 0 ? { label: "Approval ended, not sent", kind: "off" as StatusKind } : (STATUS[d.status] ?? { label: d.status, kind: "off" as StatusKind });
     return (
       <li key={d.id} className="rounded-md border border-line p-4" data-draft={d.id}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><strong>{d.business}</strong><span className="text-muted">{KIND[d.kind] ?? d.kind}</span><StatusMark kind={st.kind}>{st.label}</StatusMark></div>

@@ -368,7 +368,7 @@ function BottomTabs({ d, path }: { d: ShellData; path: string }) {
               <a
                 href={base + t.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-center text-xs leading-tight [overflow-wrap:anywhere] transition-colors duration-150 ${active ? "font-semibold text-chrome-accent" : "text-chrome-muted"}`}
+                className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-center text-[12px] leading-tight min-[400px]:text-xs transition-colors duration-150 ${active ? "font-semibold text-chrome-accent" : "text-chrome-muted"}`}
               >
                 <span className={`grid h-7 w-12 place-items-center rounded-full ${active ? "bg-chrome-soft" : ""}`}>
                   <Icon name={t.icon!} className="h-5 w-5" />

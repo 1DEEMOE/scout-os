@@ -19,7 +19,7 @@ const CASES: [string, string][] = [
 ];
 const rows = CASES.map(([id, description]) => {
   const s = proposeStrategy({ description, territory, taxonomy: { labels: LABELS, source: "official_csv", release: "probe" } });
-  return { case: id, industryRecognised: s.industryId, model: s.model, understanding: s.understanding, needsClarification: s.needsClarification, objectives: s.objectives, categories: s.categories.map((c) => ({ id: c.id, label: c.label, group: c.group, relationship: c.relationship, matchedLabels: (c as { labels?: string[] }).labels ?? null })), sources: s.sources, exclusions: s.exclusions.slice(0, 3), researchRequirements: s.researchRequirements.slice(0, 3) };
+  return { case: id, industryRecognised: s.industryId, model: s.model, understanding: s.understanding, needsClarification: s.needsClarification, objectives: s.objectives, categories: s.categories.map((c) => ({ label: c.label, group: c.group, relationship: c.relationship, matchedLabels: (c as { labels?: string[] }).labels ?? null })), sources: s.sources, exclusions: s.exclusions.slice(0, 3), researchRequirements: s.researchRequirements.slice(0, 3) };
 });
 const out = path.resolve(import.meta.dirname, "../../../docs/apex/evidence/multi-industry/strategy-probe.json");
 writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), note: "Real strategy engine, synthetic descriptions, fixed territory. Shows what the engine understands; it does not show that discovery, research or outreach would work for the industry.", rows }, null, 1));

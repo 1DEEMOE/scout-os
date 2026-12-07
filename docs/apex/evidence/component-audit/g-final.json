@@ -1,0 +1,922 @@
+{
+ "label": "g-final",
+ "when": "2026-12-07T22:51:05.756Z",
+ "results": [
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "command-center",
+   "controls": 15,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 6
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "lead-finder",
+   "controls": 8,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 1
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "opportunities",
+   "controls": 22,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 3,
+    "14px": 9
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "radar",
+   "controls": 22,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 4,
+    "14px": 8
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "autopilot",
+   "controls": 22,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 3,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 7,
+    "14px": 9
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "approvals",
+   "controls": 7,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 1
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "results",
+   "controls": 18,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 28,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 2,
+    "14px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "finance",
+   "controls": 8,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 1,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "billing",
+   "controls": 11,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 2,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 3,
+    "14px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "settings",
+   "controls": 42,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 28,
+    "14px": 6
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "empty-command-center",
+   "controls": 15,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 6
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "empty-radar",
+   "controls": 17,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 3,
+    "14px": 4
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "command-center",
+   "controls": 11,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 7
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "lead-finder",
+   "controls": 4,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "opportunities",
+   "controls": 18,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 4,
+    "14px": 9
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "radar",
+   "controls": 18,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 5,
+    "14px": 8
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "autopilot",
+   "controls": 18,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 3,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 8,
+    "14px": 9
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "approvals",
+   "controls": 3,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "results",
+   "controls": 14,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 28,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 3,
+    "14px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "finance",
+   "controls": 4,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 1,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 3
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "billing",
+   "controls": 7,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 2,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 4,
+    "14px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "settings",
+   "controls": 38,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 29,
+    "14px": 6
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "empty-command-center",
+   "controls": 11,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 7
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "dark",
+   "vp": "mobile",
+   "page": "empty-radar",
+   "controls": 13,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 4,
+    "14px": 4
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "command-center",
+   "controls": 15,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 6
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "lead-finder",
+   "controls": 8,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 1
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "opportunities",
+   "controls": 22,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 3,
+    "14px": 9
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "radar",
+   "controls": 22,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 4,
+    "14px": 8
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "autopilot",
+   "controls": 22,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 3,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 7,
+    "14px": 9
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "approvals",
+   "controls": 7,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 1
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "results",
+   "controls": 18,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 28,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 2,
+    "14px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "finance",
+   "controls": 8,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 1,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "billing",
+   "controls": 11,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 2,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 3,
+    "14px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "settings",
+   "controls": 42,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 28,
+    "14px": 6
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "empty-command-center",
+   "controls": 15,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 6
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "empty-radar",
+   "controls": 17,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "12px": 5,
+    "3.35544e+07px": 3,
+    "14px": 4
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "command-center",
+   "controls": 11,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 7
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "lead-finder",
+   "controls": 4,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "opportunities",
+   "controls": 18,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 4,
+    "14px": 9
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "radar",
+   "controls": 18,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 5,
+    "14px": 8
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "autopilot",
+   "controls": 18,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 3,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 8,
+    "14px": 9
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "approvals",
+   "controls": 3,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "results",
+   "controls": 14,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 28,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 3,
+    "14px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "finance",
+   "controls": 4,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 1,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 3
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "billing",
+   "controls": 7,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 2,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 4,
+    "14px": 2
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "settings",
+   "controls": 38,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 29,
+    "14px": 6
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "empty-command-center",
+   "controls": 11,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 7
+   },
+   "overflowX": false
+  },
+  {
+   "theme": "light",
+   "vp": "mobile",
+   "page": "empty-radar",
+   "controls": 13,
+   "smallTargets": [
+    "a[href=#main] \"Skip to content\" 40x24"
+   ],
+   "smallCount": 1,
+   "tinyText": {},
+   "unnamedControls": [],
+   "moneyCount": 0,
+   "moneyWithoutTabular": [],
+   "controlRadii": {
+    "3.35544e+07px": 4,
+    "14px": 4
+   },
+   "overflowX": false
+  }
+ ]
+}
