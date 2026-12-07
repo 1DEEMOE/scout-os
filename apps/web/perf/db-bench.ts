@@ -1,6 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { closePool, withTenant } from "@wos/db";
 import { getPeriodReport, getRadar, getRevenueReport, listOutcomeEntries } from "@wos/core";
 
@@ -10,9 +8,8 @@ import { getPeriodReport, getRadar, getRevenueReport, listOutcomeEntries } from 
  */
 const url = process.env.DATABASE_URL ?? "";
 const dbName = decodeURIComponent(new URL(url).pathname.slice(1));
-if (!/^wos_perf_(100|1000|10000)$/.test(dbName)) throw new Error(`refusing to benchmark ${dbName}`);
-const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../e2e/.seed.json"), "utf8")) as { scoutOrgId: string };
-const org = seed.scoutOrgId;
+if (!/^wos_perf_(100|1000|10000|50000)$/.test(dbName)) throw new Error(`refusing to benchmark ${dbName}`);
+const org = execFileSync("psql", [`postgres://postgres@127.0.0.1:5432/${dbName}`, "-X", "-tA", "-c", "SELECT tenant_id FROM discovered_entities GROUP BY 1 ORDER BY count(*) DESC LIMIT 1"]).toString().trim();
 const owner = execFileSync("psql", [`postgres://postgres@127.0.0.1:5432/${dbName}`, "-X", "-tA", "-c", `SELECT shobj_description((SELECT oid FROM pg_database WHERE datname = current_database()), 'pg_database'); SELECT user_id FROM organization_members WHERE tenant_id = '${org}' AND role = 'owner' LIMIT 1`]).toString().trim().split("\n");
 if (owner[0] !== "nodwright-disposable-perf:v1") throw new Error("perf marker missing");
 const actorUserId = owner[1]!;

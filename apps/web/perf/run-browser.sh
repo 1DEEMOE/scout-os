@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: perf/run-browser.sh <100|1000|10000> ; needs a production build (npx next build) and the benchmark databases (tsx perf/seed-synthetic.ts N).
+# Usage: perf/run-browser.sh <100|1000|10000|50000> ; needs a production build (npx next build) and the benchmark databases (tsx perf/seed-synthetic.ts N).
 set -u
 N=$1; PORT=3101; cd "$(dirname "$0")/.."
 fuser -k $PORT/tcp 2>/dev/null; sleep 1

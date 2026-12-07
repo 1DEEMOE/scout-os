@@ -6,15 +6,15 @@ import { checkTarget } from "../e2e/disposable-guard";
 /**
  * Creates a DISPOSABLE benchmark database (wos_perf_<N>) by cloning the local e2e database, marks it, and fills the Scout test workspace with N
  * deterministic SYNTHETIC opportunities plus research, outcomes, revenue and drafts. Never touches any other database:
- * the name must be wos_perf_100 / _1000 / _10000, the host loopback, and the database must carry the perf marker before anything is written.
+ * the name must be wos_perf_100 / _1000 / _10000 / _50000, the host loopback, and the database must carry the perf marker before anything is written.
  * Deterministic: every value is derived from the row index (no random()); timestamps are relative to the run time.
- * Usage: tsx perf/seed-synthetic.ts <100|1000|10000>
+ * Usage: tsx perf/seed-synthetic.ts <100|1000|10000|50000>
  */
 const n = Number(process.argv[2]);
-if (![100, 1000, 10000].includes(n)) throw new Error("scale must be 100, 1000 or 10000");
+if (![100, 1000, 10000, 50000].includes(n)) throw new Error("scale must be 100, 1000, 10000 or 50000");
 const base = process.env.E2E_ADMIN_BASE_URL ?? "postgres://postgres@127.0.0.1:5432";
 const name = `wos_perf_${n}`; const url = `${base}/${name}`;
-const ALLOWED = /^wos_perf_(100|1000|10000)$/;
+const ALLOWED = /^wos_perf_(100|1000|10000|50000)$/;
 checkTarget(url, ALLOWED);
 const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../e2e/.seed.json"), "utf8")) as { scoutOrgId: string };
 const psql = (u: string, sql: string) => execFileSync("psql", [u, "-X", "-q", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { stdio: ["ignore", "pipe", "pipe"] }).toString().trim();

@@ -110,7 +110,9 @@ export async function loadRevenueReport(db: SqlDb): Promise<RevenueReport> {
   const scan = (await db.query("SELECT count(*)::int n, count(cost_usd_measured)::int measured, COALESCE(sum(cost_usd_measured), 0) usd FROM discovery_scans")).rows[0] as { n: number; measured: number; usd: string };
   await loadBudget(db);
   const researchUsd = Number((await db.query("SELECT COALESCE(sum(actual_usd), 0) AS x FROM discovery_budget_reservations WHERE state <> 'reserved'")).rows[0]!.x);
-  const eff = (id: string) => effective(byEnt.get(id) ?? []);
+  // effective() is a pure function of one business's events; the funnel asks for it once per business per kind, so compute it once per business.
+  const effCache = new Map<string, Ev[]>();
+  const eff = (id: string) => { let v = effCache.get(id); if (!v) { v = effective(byEnt.get(id) ?? []); effCache.set(id, v); } return v; };
   const has = (id: string, kind: string) => eff(id).some((e) => e.kind === kind);
   const outcome = new Map<string, EntityOutcome>(); for (const e of ents) outcome.set(e.id, attribute(byEnt.get(e.id) ?? [], policy));
   const count = (kind: string) => ents.filter((e) => has(e.id, kind)).length;

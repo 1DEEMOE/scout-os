@@ -14,7 +14,7 @@
   "network": "loopback, no throttling",
   "cpuThrottle": "none",
   "runsPerCondition": 5,
-  "measuredAt": "2026-12-07T19:23:25.483Z",
+  "measuredAt": "2026-12-07T19:43:47.082Z",
   "kind": "laboratory (not field data)"
  },
  "pages": [
@@ -25,21 +25,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 137.6,
-     "min": 110.8,
-     "max": 309.9,
+     "median": 128,
+     "min": 104.3,
+     "max": 287.6,
      "runs": 5
     },
     "fcp": {
-     "median": 308,
-     "min": 264,
-     "max": 500,
+     "median": 292,
+     "min": 256,
+     "max": 452,
      "runs": 5
     },
     "lcp": {
-     "median": 308,
-     "min": 264,
-     "max": 500,
+     "median": 292,
+     "min": 256,
+     "max": 452,
      "runs": 5
     },
     "cls": {
@@ -49,9 +49,9 @@
      "runs": 5
     },
     "load": {
-     "median": 325.4,
-     "min": 299.4,
-     "max": 541.8,
+     "median": 338,
+     "min": 304,
+     "max": 509.4,
      "runs": 5
     },
     "htmlKB": {
@@ -81,27 +81,27 @@
     "heapMB": {
      "median": 4.1,
      "min": 4.1,
-     "max": 4.7,
+     "max": 4.4,
      "runs": 5
     }
    },
    "warm": {
     "ttfb": {
-     "median": 108.7,
-     "min": 82.2,
-     "max": 162.5,
+     "median": 104.8,
+     "min": 90.6,
+     "max": 161,
      "runs": 5
     },
     "fcp": {
-     "median": 252,
-     "min": 152,
-     "max": 280,
+     "median": 200,
+     "min": 148,
+     "max": 260,
      "runs": 5
     },
     "lcp": {
-     "median": 252,
-     "min": 152,
-     "max": 280,
+     "median": 200,
+     "min": 148,
+     "max": 260,
      "runs": 5
     },
     "cls": {
@@ -111,9 +111,9 @@
      "runs": 5
     },
     "load": {
-     "median": 238.2,
-     "min": 185.8,
-     "max": 304.2,
+     "median": 246,
+     "min": 174.5,
+     "max": 281.7,
      "runs": 5
     },
     "htmlKB": {
@@ -143,7 +143,7 @@
     "heapMB": {
      "median": 7.3,
      "min": 7.3,
-     "max": 7.3,
+     "max": 7.4,
      "runs": 5
     }
    }
@@ -155,21 +155,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 97.5,
-     "min": 85.6,
-     "max": 142.4,
+     "median": 93.9,
+     "min": 81,
+     "max": 114.4,
      "runs": 5
     },
     "fcp": {
-     "median": 268,
-     "min": 212,
-     "max": 328,
+     "median": 232,
+     "min": 204,
+     "max": 248,
      "runs": 5
     },
     "lcp": {
-     "median": 268,
-     "min": 212,
-     "max": 328,
+     "median": 232,
+     "min": 204,
+     "max": 248,
      "runs": 5
     },
     "cls": {
@@ -179,9 +179,9 @@
      "runs": 5
     },
     "load": {
-     "median": 316.3,
-     "min": 286.4,
-     "max": 424.6,
+     "median": 289.2,
+     "min": 264.3,
+     "max": 331.7,
      "runs": 5
     },
     "htmlKB": {
@@ -211,27 +211,27 @@
     "heapMB": {
      "median": 4.1,
      "min": 4.1,
-     "max": 4.1,
+     "max": 4.2,
      "runs": 5
     }
    },
    "warm": {
     "ttfb": {
-     "median": 90.7,
-     "min": 78.5,
-     "max": 108.1,
+     "median": 101.5,
+     "min": 87.3,
+     "max": 106.8,
      "runs": 5
     },
     "fcp": {
-     "median": 228,
-     "min": 132,
-     "max": 264,
+     "median": 172,
+     "min": 144,
+     "max": 220,
      "runs": 5
     },
     "lcp": {
-     "median": 228,
-     "min": 132,
-     "max": 264,
+     "median": 172,
+     "min": 144,
+     "max": 220,
      "runs": 5
     },
     "cls": {
@@ -241,9 +241,9 @@
      "runs": 5
     },
     "load": {
-     "median": 212.9,
-     "min": 175.9,
-     "max": 252.4,
+     "median": 214.6,
+     "min": 191.2,
+     "max": 234,
      "runs": 5
     },
     "htmlKB": {
@@ -273,7 +273,7 @@
     "heapMB": {
      "median": 7.3,
      "min": 7.3,
-     "max": 7.3,
+     "max": 7.4,
      "runs": 5
     }
    }
@@ -285,21 +285,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 85.3,
-     "min": 69.1,
-     "max": 93.1,
+     "median": 77.6,
+     "min": 65.2,
+     "max": 99.2,
      "runs": 5
     },
     "fcp": {
-     "median": 252,
-     "min": 204,
-     "max": 260,
+     "median": 220,
+     "min": 196,
+     "max": 252,
      "runs": 5
     },
     "lcp": {
-     "median": 252,
-     "min": 204,
-     "max": 260,
+     "median": 220,
+     "min": 196,
+     "max": 252,
      "runs": 5
     },
     "cls": {
@@ -309,9 +309,9 @@
      "runs": 5
     },
     "load": {
-     "median": 291.4,
-     "min": 245.2,
-     "max": 313.8,
+     "median": 254.6,
+     "min": 234.6,
+     "max": 305.4,
      "runs": 5
     },
     "htmlKB": {
@@ -339,7 +339,7 @@
      "runs": 5
     },
     "heapMB": {
-     "median": 4,
+     "median": 4.1,
      "min": 4,
      "max": 4.1,
      "runs": 5
@@ -347,21 +347,21 @@
    },
    "warm": {
     "ttfb": {
-     "median": 62.4,
-     "min": 56.8,
-     "max": 82.7,
+     "median": 77.6,
+     "min": 62.4,
+     "max": 103.9,
      "runs": 5
     },
     "fcp": {
-     "median": 196,
-     "min": 140,
-     "max": 208,
+     "median": 200,
+     "min": 120,
+     "max": 236,
      "runs": 5
     },
     "lcp": {
-     "median": 196,
-     "min": 140,
-     "max": 208,
+     "median": 200,
+     "min": 120,
+     "max": 236,
      "runs": 5
     },
     "cls": {
@@ -371,9 +371,9 @@
      "runs": 5
     },
     "load": {
-     "median": 168.3,
-     "min": 152,
-     "max": 193.2,
+     "median": 201.1,
+     "min": 160.2,
+     "max": 235.5,
      "runs": 5
     },
     "htmlKB": {
@@ -401,8 +401,8 @@
      "runs": 5
     },
     "heapMB": {
-     "median": 6.9,
-     "min": 6.9,
+     "median": 7,
+     "min": 6.8,
      "max": 7,
      "runs": 5
     }
@@ -415,21 +415,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 51.7,
-     "min": 46.1,
-     "max": 67.4,
+     "median": 48.7,
+     "min": 41.7,
+     "max": 69,
      "runs": 5
     },
     "fcp": {
-     "median": 232,
-     "min": 220,
-     "max": 240,
+     "median": 212,
+     "min": 168,
+     "max": 248,
      "runs": 5
     },
     "lcp": {
-     "median": 232,
-     "min": 220,
-     "max": 240,
+     "median": 212,
+     "min": 168,
+     "max": 248,
      "runs": 5
     },
     "cls": {
@@ -439,9 +439,139 @@
      "runs": 5
     },
     "load": {
-     "median": 290.3,
-     "min": 273.6,
-     "max": 322.2,
+     "median": 259,
+     "min": 253.9,
+     "max": 309.2,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 25.9,
+     "min": 25.9,
+     "max": 25.9,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 179.2,
+     "min": 179.2,
+     "max": 179.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 1330,
+     "min": 1330,
+     "max": 1330,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 5.8,
+     "min": 5.7,
+     "max": 5.8,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 44.6,
+     "min": 36.2,
+     "max": 79.3,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 212,
+     "min": 148,
+     "max": 252,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 212,
+     "min": 148,
+     "max": 252,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 191.8,
+     "min": 138.9,
+     "max": 233.6,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 25.9,
+     "min": 25.9,
+     "max": 25.9,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 1330,
+     "min": 1330,
+     "max": 1330,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 8.7,
+     "min": 8.6,
+     "max": 8.7,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Radar list",
+   "path": "/orgs/:org/scout/radar",
+   "viewport": "phone 390x844",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 52.7,
+     "min": 43.6,
+     "max": 57.7,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 192,
+     "min": 172,
+     "max": 216,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 192,
+     "min": 172,
+     "max": 216,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 258.2,
+     "min": 244.8,
+     "max": 277.2,
      "runs": 5
     },
     "htmlKB": {
@@ -477,21 +607,21 @@
    },
    "warm": {
     "ttfb": {
-     "median": 55.7,
-     "min": 41.7,
-     "max": 71.9,
+     "median": 40.4,
+     "min": 34.5,
+     "max": 45.2,
      "runs": 5
     },
     "fcp": {
-     "median": 152,
-     "min": 124,
-     "max": 196,
+     "median": 144,
+     "min": 128,
+     "max": 180,
      "runs": 5
     },
     "lcp": {
-     "median": 152,
-     "min": 124,
-     "max": 196,
+     "median": 144,
+     "min": 128,
+     "max": 180,
      "runs": 5
     },
     "cls": {
@@ -501,9 +631,9 @@
      "runs": 5
     },
     "load": {
-     "median": 206.6,
-     "min": 160.2,
-     "max": 235.4,
+     "median": 158.4,
+     "min": 140.4,
+     "max": 189.3,
      "runs": 5
     },
     "htmlKB": {
@@ -533,136 +663,6 @@
     "heapMB": {
      "median": 8.7,
      "min": 8.6,
-     "max": 8.8,
-     "runs": 5
-    }
-   }
-  },
-  {
-   "name": "Radar list",
-   "path": "/orgs/:org/scout/radar",
-   "viewport": "phone 390x844",
-   "httpStatus": 200,
-   "cold": {
-    "ttfb": {
-     "median": 56.1,
-     "min": 46.2,
-     "max": 70.4,
-     "runs": 5
-    },
-    "fcp": {
-     "median": 236,
-     "min": 184,
-     "max": 276,
-     "runs": 5
-    },
-    "lcp": {
-     "median": 236,
-     "min": 184,
-     "max": 276,
-     "runs": 5
-    },
-    "cls": {
-     "median": 0,
-     "min": 0,
-     "max": 0,
-     "runs": 5
-    },
-    "load": {
-     "median": 293.1,
-     "min": 255,
-     "max": 376.3,
-     "runs": 5
-    },
-    "htmlKB": {
-     "median": 25.9,
-     "min": 25.9,
-     "max": 25.9,
-     "runs": 5
-    },
-    "jsKB": {
-     "median": 179.2,
-     "min": 179.2,
-     "max": 179.2,
-     "runs": 5
-    },
-    "requests": {
-     "median": 20,
-     "min": 20,
-     "max": 20,
-     "runs": 5
-    },
-    "nodes": {
-     "median": 1330,
-     "min": 1330,
-     "max": 1330,
-     "runs": 5
-    },
-    "heapMB": {
-     "median": 5.7,
-     "min": 5.7,
-     "max": 5.7,
-     "runs": 5
-    }
-   },
-   "warm": {
-    "ttfb": {
-     "median": 48.5,
-     "min": 43.2,
-     "max": 61.8,
-     "runs": 5
-    },
-    "fcp": {
-     "median": 168,
-     "min": 112,
-     "max": 228,
-     "runs": 5
-    },
-    "lcp": {
-     "median": 168,
-     "min": 112,
-     "max": 228,
-     "runs": 5
-    },
-    "cls": {
-     "median": 0,
-     "min": 0,
-     "max": 0,
-     "runs": 5
-    },
-    "load": {
-     "median": 182.5,
-     "min": 168.7,
-     "max": 214.9,
-     "runs": 5
-    },
-    "htmlKB": {
-     "median": 25.9,
-     "min": 25.9,
-     "max": 25.9,
-     "runs": 5
-    },
-    "jsKB": {
-     "median": 0,
-     "min": 0,
-     "max": 0,
-     "runs": 5
-    },
-    "requests": {
-     "median": 20,
-     "min": 20,
-     "max": 20,
-     "runs": 5
-    },
-    "nodes": {
-     "median": 1330,
-     "min": 1330,
-     "max": 1330,
-     "runs": 5
-    },
-    "heapMB": {
-     "median": 8.6,
-     "min": 8.6,
      "max": 8.7,
      "runs": 5
     }
@@ -675,21 +675,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 55.3,
-     "min": 42.4,
-     "max": 81.4,
+     "median": 48.3,
+     "min": 35.9,
+     "max": 56.5,
      "runs": 5
     },
     "fcp": {
-     "median": 244,
-     "min": 228,
-     "max": 284,
+     "median": 216,
+     "min": 196,
+     "max": 240,
      "runs": 5
     },
     "lcp": {
-     "median": 244,
-     "min": 228,
-     "max": 284,
+     "median": 216,
+     "min": 196,
+     "max": 240,
      "runs": 5
     },
     "cls": {
@@ -699,9 +699,9 @@
      "runs": 5
     },
     "load": {
-     "median": 313.4,
-     "min": 296.3,
-     "max": 381.9,
+     "median": 263.2,
+     "min": 231.8,
+     "max": 295.2,
      "runs": 5
     },
     "htmlKB": {
@@ -737,20 +737,20 @@
    },
    "warm": {
     "ttfb": {
-     "median": 43.7,
-     "min": 39.5,
-     "max": 65.6,
+     "median": 46.7,
+     "min": 38.9,
+     "max": 69.5,
      "runs": 5
     },
     "fcp": {
-     "median": 136,
-     "min": 112,
+     "median": 168,
+     "min": 140,
      "max": 240,
      "runs": 5
     },
     "lcp": {
-     "median": 136,
-     "min": 112,
+     "median": 168,
+     "min": 140,
      "max": 240,
      "runs": 5
     },
@@ -761,9 +761,9 @@
      "runs": 5
     },
     "load": {
-     "median": 187.7,
-     "min": 154.2,
-     "max": 240.3,
+     "median": 208.3,
+     "min": 161.2,
+     "max": 225.9,
      "runs": 5
     },
     "htmlKB": {
@@ -805,21 +805,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 46.8,
-     "min": 40,
-     "max": 53.1,
+     "median": 51,
+     "min": 45.2,
+     "max": 88.3,
      "runs": 5
     },
     "fcp": {
      "median": 204,
-     "min": 172,
-     "max": 280,
+     "min": 176,
+     "max": 276,
      "runs": 5
     },
     "lcp": {
      "median": 204,
-     "min": 172,
-     "max": 280,
+     "min": 176,
+     "max": 276,
      "runs": 5
     },
     "cls": {
@@ -829,9 +829,9 @@
      "runs": 5
     },
     "load": {
-     "median": 275.7,
-     "min": 240.8,
-     "max": 383.3,
+     "median": 269.6,
+     "min": 245.6,
+     "max": 334.3,
      "runs": 5
     },
     "htmlKB": {
@@ -867,21 +867,21 @@
    },
    "warm": {
     "ttfb": {
-     "median": 52.7,
-     "min": 35.6,
-     "max": 59.9,
+     "median": 51.8,
+     "min": 36,
+     "max": 77,
      "runs": 5
     },
     "fcp": {
-     "median": 188,
-     "min": 152,
-     "max": 216,
+     "median": 184,
+     "min": 132,
+     "max": 244,
      "runs": 5
     },
     "lcp": {
-     "median": 204,
-     "min": 152,
-     "max": 236,
+     "median": 184,
+     "min": 132,
+     "max": 244,
      "runs": 5
     },
     "cls": {
@@ -891,9 +891,9 @@
      "runs": 5
     },
     "load": {
-     "median": 203.7,
-     "min": 180.7,
-     "max": 297.6,
+     "median": 176.6,
+     "min": 165.9,
+     "max": 229.1,
      "runs": 5
     },
     "htmlKB": {
@@ -923,7 +923,7 @@
     "heapMB": {
      "median": 9.4,
      "min": 9.4,
-     "max": 9.5,
+     "max": 9.4,
      "runs": 5
     }
    }
@@ -935,21 +935,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 67.5,
-     "min": 54.4,
-     "max": 73.1,
+     "median": 59,
+     "min": 52.8,
+     "max": 71.5,
      "runs": 5
     },
     "fcp": {
-     "median": 264,
-     "min": 220,
-     "max": 288,
+     "median": 256,
+     "min": 212,
+     "max": 284,
      "runs": 5
     },
     "lcp": {
-     "median": 264,
-     "min": 220,
-     "max": 288,
+     "median": 256,
+     "min": 212,
+     "max": 284,
      "runs": 5
     },
     "cls": {
@@ -959,9 +959,9 @@
      "runs": 5
     },
     "load": {
-     "median": 318.8,
-     "min": 285.1,
-     "max": 339.3,
+     "median": 297.7,
+     "min": 268.6,
+     "max": 388.2,
      "runs": 5
     },
     "htmlKB": {
@@ -990,28 +990,28 @@
     },
     "heapMB": {
      "median": 6.6,
-     "min": 6.6,
+     "min": 6.5,
      "max": 6.6,
      "runs": 5
     }
    },
    "warm": {
     "ttfb": {
-     "median": 49.2,
-     "min": 39.9,
-     "max": 81.5,
+     "median": 55.1,
+     "min": 37.4,
+     "max": 65.6,
      "runs": 5
     },
     "fcp": {
-     "median": 168,
-     "min": 128,
-     "max": 220,
+     "median": 228,
+     "min": 132,
+     "max": 276,
      "runs": 5
     },
     "lcp": {
-     "median": 168,
-     "min": 128,
-     "max": 220,
+     "median": 228,
+     "min": 132,
+     "max": 276,
      "runs": 5
     },
     "cls": {
@@ -1021,9 +1021,9 @@
      "runs": 5
     },
     "load": {
-     "median": 207.9,
-     "min": 199.2,
-     "max": 284.6,
+     "median": 219.1,
+     "min": 186.1,
+     "max": 304.8,
      "runs": 5
     },
     "htmlKB": {
@@ -1053,7 +1053,7 @@
     "heapMB": {
      "median": 10,
      "min": 10,
-     "max": 10.1,
+     "max": 10,
      "runs": 5
     }
    }
@@ -1065,21 +1065,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 55.2,
-     "min": 52.8,
-     "max": 74.6,
+     "median": 57.4,
+     "min": 37,
+     "max": 62.9,
      "runs": 5
     },
     "fcp": {
-     "median": 236,
-     "min": 220,
-     "max": 256,
+     "median": 228,
+     "min": 196,
+     "max": 260,
      "runs": 5
     },
     "lcp": {
-     "median": 236,
-     "min": 220,
-     "max": 276,
+     "median": 228,
+     "min": 196,
+     "max": 260,
      "runs": 5
     },
     "cls": {
@@ -1089,9 +1089,9 @@
      "runs": 5
     },
     "load": {
-     "median": 292,
-     "min": 279.9,
-     "max": 342.9,
+     "median": 302.5,
+     "min": 251.4,
+     "max": 306.3,
      "runs": 5
     },
     "htmlKB": {
@@ -1127,21 +1127,21 @@
    },
    "warm": {
     "ttfb": {
-     "median": 50.1,
-     "min": 40,
-     "max": 51.8,
+     "median": 53.4,
+     "min": 37.9,
+     "max": 59.7,
      "runs": 5
     },
     "fcp": {
-     "median": 136,
-     "min": 116,
-     "max": 156,
+     "median": 144,
+     "min": 120,
+     "max": 228,
      "runs": 5
     },
     "lcp": {
-     "median": 136,
-     "min": 116,
-     "max": 156,
+     "median": 144,
+     "min": 120,
+     "max": 228,
      "runs": 5
     },
     "cls": {
@@ -1151,9 +1151,9 @@
      "runs": 5
     },
     "load": {
-     "median": 176.9,
-     "min": 154.5,
-     "max": 185.5,
+     "median": 170.7,
+     "min": 155.5,
+     "max": 211.8,
      "runs": 5
     },
     "htmlKB": {
@@ -1195,21 +1195,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 58.3,
+     "median": 70.2,
      "min": 56.4,
-     "max": 68.7,
+     "max": 78.5,
      "runs": 5
     },
     "fcp": {
-     "median": 216,
-     "min": 212,
-     "max": 260,
+     "median": 248,
+     "min": 216,
+     "max": 276,
      "runs": 5
     },
     "lcp": {
-     "median": 216,
-     "min": 212,
-     "max": 260,
+     "median": 248,
+     "min": 216,
+     "max": 276,
      "runs": 5
     },
     "cls": {
@@ -1219,9 +1219,9 @@
      "runs": 5
     },
     "load": {
-     "median": 268.9,
-     "min": 261.2,
-     "max": 295.6,
+     "median": 298.4,
+     "min": 272.7,
+     "max": 318.6,
      "runs": 5
     },
     "htmlKB": {
@@ -1251,27 +1251,27 @@
     "heapMB": {
      "median": 4.5,
      "min": 4.5,
-     "max": 4.5,
+     "max": 4.6,
      "runs": 5
     }
    },
    "warm": {
     "ttfb": {
-     "median": 54.8,
-     "min": 43.3,
-     "max": 65.8,
+     "median": 48.8,
+     "min": 41.6,
+     "max": 57.9,
      "runs": 5
     },
     "fcp": {
-     "median": 184,
-     "min": 184,
-     "max": 212,
+     "median": 160,
+     "min": 128,
+     "max": 232,
      "runs": 5
     },
     "lcp": {
-     "median": 184,
-     "min": 184,
-     "max": 212,
+     "median": 160,
+     "min": 128,
+     "max": 232,
      "runs": 5
     },
     "cls": {
@@ -1281,9 +1281,9 @@
      "runs": 5
     },
     "load": {
-     "median": 204.1,
-     "min": 167.7,
-     "max": 303.4,
+     "median": 190.5,
+     "min": 167.9,
+     "max": 217.7,
      "runs": 5
     },
     "htmlKB": {
@@ -1325,21 +1325,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 42.4,
-     "min": 33.6,
-     "max": 68.5,
+     "median": 54.7,
+     "min": 43.9,
+     "max": 56.4,
      "runs": 5
     },
     "fcp": {
-     "median": 228,
-     "min": 188,
-     "max": 284,
+     "median": 208,
+     "min": 196,
+     "max": 256,
      "runs": 5
     },
     "lcp": {
-     "median": 228,
-     "min": 188,
-     "max": 284,
+     "median": 208,
+     "min": 196,
+     "max": 256,
      "runs": 5
     },
     "cls": {
@@ -1349,9 +1349,139 @@
      "runs": 5
     },
     "load": {
-     "median": 279.7,
-     "min": 250.8,
-     "max": 331.5,
+     "median": 249.6,
+     "min": 244.7,
+     "max": 303.7,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 24,
+     "min": 24,
+     "max": 24,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 172.8,
+     "min": 172.8,
+     "max": 172.8,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 759,
+     "min": 759,
+     "max": 759,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 4.4,
+     "min": 4.4,
+     "max": 4.9,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 41.3,
+     "min": 40.9,
+     "max": 47.6,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 124,
+     "min": 120,
+     "max": 168,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 124,
+     "min": 120,
+     "max": 168,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 163.5,
+     "min": 154.4,
+     "max": 172.5,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 24,
+     "min": 24,
+     "max": 24,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 759,
+     "min": 759,
+     "max": 759,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7.1,
+     "min": 7.1,
+     "max": 7.1,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Revenue Intelligence (all history)",
+   "path": "/orgs/:org/scout/results",
+   "viewport": "phone 390x844",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 51.2,
+     "min": 45.1,
+     "max": 70.6,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 208,
+     "min": 176,
+     "max": 240,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 208,
+     "min": 176,
+     "max": 240,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 265.7,
+     "min": 257.3,
+     "max": 281.7,
      "runs": 5
     },
     "htmlKB": {
@@ -1387,21 +1517,21 @@
    },
    "warm": {
     "ttfb": {
-     "median": 46.2,
-     "min": 37.5,
-     "max": 50.3,
+     "median": 37.6,
+     "min": 37.1,
+     "max": 51.3,
      "runs": 5
     },
     "fcp": {
-     "median": 148,
-     "min": 100,
-     "max": 208,
+     "median": 136,
+     "min": 104,
+     "max": 156,
      "runs": 5
     },
     "lcp": {
-     "median": 148,
-     "min": 100,
-     "max": 208,
+     "median": 136,
+     "min": 104,
+     "max": 156,
      "runs": 5
     },
     "cls": {
@@ -1411,139 +1541,9 @@
      "runs": 5
     },
     "load": {
-     "median": 172.3,
-     "min": 165.4,
-     "max": 201.3,
-     "runs": 5
-    },
-    "htmlKB": {
-     "median": 24,
-     "min": 24,
-     "max": 24,
-     "runs": 5
-    },
-    "jsKB": {
-     "median": 0,
-     "min": 0,
-     "max": 0,
-     "runs": 5
-    },
-    "requests": {
-     "median": 20,
-     "min": 20,
-     "max": 20,
-     "runs": 5
-    },
-    "nodes": {
-     "median": 759,
-     "min": 759,
-     "max": 759,
-     "runs": 5
-    },
-    "heapMB": {
-     "median": 7.1,
-     "min": 7.1,
-     "max": 7.2,
-     "runs": 5
-    }
-   }
-  },
-  {
-   "name": "Revenue Intelligence (all history)",
-   "path": "/orgs/:org/scout/results",
-   "viewport": "phone 390x844",
-   "httpStatus": 200,
-   "cold": {
-    "ttfb": {
-     "median": 56.9,
-     "min": 46.4,
-     "max": 66.6,
-     "runs": 5
-    },
-    "fcp": {
-     "median": 220,
-     "min": 172,
-     "max": 240,
-     "runs": 5
-    },
-    "lcp": {
-     "median": 220,
-     "min": 172,
-     "max": 240,
-     "runs": 5
-    },
-    "cls": {
-     "median": 0,
-     "min": 0,
-     "max": 0,
-     "runs": 5
-    },
-    "load": {
-     "median": 297,
-     "min": 290.3,
-     "max": 309.9,
-     "runs": 5
-    },
-    "htmlKB": {
-     "median": 24,
-     "min": 24,
-     "max": 24,
-     "runs": 5
-    },
-    "jsKB": {
-     "median": 172.8,
-     "min": 172.8,
-     "max": 172.8,
-     "runs": 5
-    },
-    "requests": {
-     "median": 20,
-     "min": 20,
-     "max": 20,
-     "runs": 5
-    },
-    "nodes": {
-     "median": 759,
-     "min": 759,
-     "max": 759,
-     "runs": 5
-    },
-    "heapMB": {
-     "median": 4.4,
-     "min": 4.4,
-     "max": 5,
-     "runs": 5
-    }
-   },
-   "warm": {
-    "ttfb": {
-     "median": 45.6,
-     "min": 36.4,
-     "max": 71,
-     "runs": 5
-    },
-    "fcp": {
-     "median": 164,
-     "min": 140,
-     "max": 196,
-     "runs": 5
-    },
-    "lcp": {
-     "median": 164,
-     "min": 140,
-     "max": 196,
-     "runs": 5
-    },
-    "cls": {
-     "median": 0,
-     "min": 0,
-     "max": 0,
-     "runs": 5
-    },
-    "load": {
-     "median": 210.5,
-     "min": 155.9,
-     "max": 234.7,
+     "median": 157.8,
+     "min": 146,
+     "max": 189,
      "runs": 5
     },
     "htmlKB": {
@@ -1585,21 +1585,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 52.9,
-     "min": 48.4,
-     "max": 58.5,
+     "median": 58.9,
+     "min": 40.9,
+     "max": 71.1,
      "runs": 5
     },
     "fcp": {
-     "median": 208,
-     "min": 196,
-     "max": 224,
+     "median": 220,
+     "min": 204,
+     "max": 236,
      "runs": 5
     },
     "lcp": {
-     "median": 208,
-     "min": 196,
-     "max": 224,
+     "median": 220,
+     "min": 204,
+     "max": 236,
      "runs": 5
     },
     "cls": {
@@ -1609,9 +1609,9 @@
      "runs": 5
     },
     "load": {
-     "median": 253.2,
-     "min": 244.8,
-     "max": 261.8,
+     "median": 267.6,
+     "min": 257.2,
+     "max": 305.8,
      "runs": 5
     },
     "htmlKB": {
@@ -1647,21 +1647,21 @@
    },
    "warm": {
     "ttfb": {
-     "median": 44.2,
-     "min": 35.9,
-     "max": 50.8,
+     "median": 47.9,
+     "min": 36,
+     "max": 68.8,
      "runs": 5
     },
     "fcp": {
-     "median": 172,
-     "min": 132,
-     "max": 224,
+     "median": 188,
+     "min": 172,
+     "max": 236,
      "runs": 5
     },
     "lcp": {
-     "median": 172,
-     "min": 132,
-     "max": 224,
+     "median": 188,
+     "min": 172,
+     "max": 236,
      "runs": 5
     },
     "cls": {
@@ -1671,9 +1671,9 @@
      "runs": 5
     },
     "load": {
-     "median": 161.3,
-     "min": 145.7,
-     "max": 183.5,
+     "median": 179.3,
+     "min": 158.3,
+     "max": 238.9,
      "runs": 5
     },
     "htmlKB": {
@@ -1703,7 +1703,7 @@
     "heapMB": {
      "median": 7,
      "min": 7,
-     "max": 7.1,
+     "max": 7,
      "runs": 5
     }
    }
@@ -1715,21 +1715,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 50.3,
-     "min": 46.9,
-     "max": 66,
+     "median": 45.4,
+     "min": 40.5,
+     "max": 46.4,
      "runs": 5
     },
     "fcp": {
-     "median": 224,
-     "min": 180,
-     "max": 292,
+     "median": 228,
+     "min": 224,
+     "max": 252,
      "runs": 5
     },
     "lcp": {
-     "median": 224,
-     "min": 180,
-     "max": 292,
+     "median": 228,
+     "min": 224,
+     "max": 252,
      "runs": 5
     },
     "cls": {
@@ -1739,9 +1739,9 @@
      "runs": 5
     },
     "load": {
-     "median": 282.2,
-     "min": 248.4,
-     "max": 324.2,
+     "median": 293.8,
+     "min": 256.8,
+     "max": 306.6,
      "runs": 5
     },
     "htmlKB": {
@@ -1771,26 +1771,26 @@
     "heapMB": {
      "median": 4.4,
      "min": 4.4,
-     "max": 4.4,
+     "max": 4.6,
      "runs": 5
     }
    },
    "warm": {
     "ttfb": {
-     "median": 42.2,
+     "median": 41.4,
      "min": 38.3,
-     "max": 70.4,
+     "max": 59.8,
      "runs": 5
     },
     "fcp": {
-     "median": 164,
-     "min": 144,
+     "median": 132,
+     "min": 116,
      "max": 220,
      "runs": 5
     },
     "lcp": {
-     "median": 164,
-     "min": 144,
+     "median": 132,
+     "min": 116,
      "max": 220,
      "runs": 5
     },
@@ -1801,9 +1801,9 @@
      "runs": 5
     },
     "load": {
-     "median": 184.5,
-     "min": 162,
-     "max": 218.7,
+     "median": 172.3,
+     "min": 137.7,
+     "max": 207.4,
      "runs": 5
     },
     "htmlKB": {
@@ -1831,9 +1831,9 @@
      "runs": 5
     },
     "heapMB": {
-     "median": 7.1,
+     "median": 7.2,
      "min": 7.1,
-     "max": 7.2,
+     "max": 7.3,
      "runs": 5
     }
    }
@@ -1845,21 +1845,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 50.4,
-     "min": 33.4,
-     "max": 58.7,
+     "median": 38.8,
+     "min": 35,
+     "max": 56.5,
      "runs": 5
     },
     "fcp": {
-     "median": 200,
+     "median": 204,
      "min": 192,
-     "max": 216,
+     "max": 240,
      "runs": 5
     },
     "lcp": {
-     "median": 200,
+     "median": 204,
      "min": 192,
-     "max": 216,
+     "max": 240,
      "runs": 5
     },
     "cls": {
@@ -1869,9 +1869,9 @@
      "runs": 5
     },
     "load": {
-     "median": 256.1,
-     "min": 237.4,
-     "max": 280,
+     "median": 257.9,
+     "min": 229.8,
+     "max": 284.8,
      "runs": 5
     },
     "htmlKB": {
@@ -1907,21 +1907,21 @@
    },
    "warm": {
     "ttfb": {
-     "median": 42.8,
-     "min": 30.9,
-     "max": 43.9,
+     "median": 33.1,
+     "min": 30.6,
+     "max": 45.6,
      "runs": 5
     },
     "fcp": {
-     "median": 128,
-     "min": 104,
-     "max": 164,
+     "median": 124,
+     "min": 108,
+     "max": 172,
      "runs": 5
     },
     "lcp": {
-     "median": 128,
-     "min": 104,
-     "max": 164,
+     "median": 124,
+     "min": 108,
+     "max": 172,
      "runs": 5
     },
     "cls": {
@@ -1931,9 +1931,9 @@
      "runs": 5
     },
     "load": {
-     "median": 159.6,
-     "min": 132.3,
-     "max": 167.3,
+     "median": 157.9,
+     "min": 136.4,
+     "max": 167.7,
      "runs": 5
     },
     "htmlKB": {
@@ -1975,21 +1975,21 @@
    "httpStatus": 200,
    "cold": {
     "ttfb": {
-     "median": 23.7,
-     "min": 20.4,
-     "max": 24.4,
+     "median": 21.5,
+     "min": 18.8,
+     "max": 27.8,
      "runs": 5
     },
     "fcp": {
-     "median": 152,
-     "min": 140,
-     "max": 156,
+     "median": 144,
+     "min": 96,
+     "max": 172,
      "runs": 5
     },
     "lcp": {
-     "median": 152,
-     "min": 140,
-     "max": 156,
+     "median": 144,
+     "min": 96,
+     "max": 172,
      "runs": 5
     },
     "cls": {
@@ -1999,9 +1999,9 @@
      "runs": 5
     },
     "load": {
-     "median": 194.3,
-     "min": 166.3,
-     "max": 212.1,
+     "median": 187.1,
+     "min": 183.7,
+     "max": 218.6,
      "runs": 5
     },
     "htmlKB": {
@@ -2037,21 +2037,21 @@
    },
    "warm": {
     "ttfb": {
-     "median": 18.2,
-     "min": 16,
-     "max": 25.9,
+     "median": 17.3,
+     "min": 15,
+     "max": 26.5,
      "runs": 5
     },
     "fcp": {
-     "median": 96,
-     "min": 64,
-     "max": 148,
+     "median": 100,
+     "min": 56,
+     "max": 140,
      "runs": 5
     },
     "lcp": {
-     "median": 112,
-     "min": 64,
-     "max": 148,
+     "median": 100,
+     "min": 56,
+     "max": 140,
      "runs": 5
     },
     "cls": {
@@ -2061,9 +2061,9 @@
      "runs": 5
     },
     "load": {
-     "median": 105.8,
-     "min": 97.2,
-     "max": 141.9,
+     "median": 97.2,
+     "min": 93.8,
+     "max": 138.5,
      "runs": 5
     },
     "htmlKB": {
@@ -2102,33 +2102,33 @@
  "interactions": [
   {
    "label": "Client navigation: Command Center to Results",
-   "median": 381,
-   "min": 330,
-   "max": 434,
+   "median": 355,
+   "min": 306,
+   "max": 366,
    "runs": 5,
    "unit": "ms from click to next painted frame (wall clock, includes server render)"
   },
   {
    "label": "Radar: open a business from the list",
-   "median": 456,
-   "min": 375,
-   "max": 477,
+   "median": 448,
+   "min": 339,
+   "max": 501,
    "runs": 5,
    "unit": "ms from click to next painted frame (wall clock, includes server render)"
   },
   {
    "label": "Revenue Intelligence: change the reporting period",
-   "median": 505,
-   "min": 331,
-   "max": 562,
+   "median": 409,
+   "min": 307,
+   "max": 492,
    "runs": 5,
    "unit": "ms from click to next painted frame (wall clock, includes server render)"
   },
   {
    "label": "Workspace switch: open another workspace from the list",
-   "median": 359,
-   "min": 331,
-   "max": 380,
+   "median": 334,
+   "min": 317,
+   "max": 427,
    "runs": 5,
    "unit": "ms from click to next painted frame (wall clock, includes server render)"
   }

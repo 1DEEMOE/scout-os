@@ -8,12 +8,13 @@ import { chromium } from "@playwright/test";
  * Laboratory measurements in a real Chrome against `next start` on this computer, one benchmark database per run (wos_perf_<N>).
  * Cold = a new browser context (empty HTTP cache, signed in). Warm = a second navigation to the same URL in that context.
  * Client = a click that navigates inside the app. No network or CPU throttling. These are NOT field (real-user) measurements.
- * Env: BENCH_BASE (http://localhost:3101), BENCH_N (100|1000|10000), RUNS (default 5), OUT (json path).
+ * Env: BENCH_BASE (http://localhost:3101), BENCH_N (100|1000|10000|50000), RUNS (default 5), OUT (json path).
  */
 const base = process.env.BENCH_BASE ?? "http://localhost:3101";
 const N = Number(process.env.BENCH_N); const RUNS = Number(process.env.RUNS ?? 5);
 const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../e2e/.seed.json"), "utf8"));
-const org = seed.scoutOrgId; const dbUrl = `postgres://postgres@127.0.0.1:5432/wos_perf_${N}`;
+// The benchmark database keeps the workspace ids it was seeded with, which can differ from the current e2e seed file: ask the database.
+const org = execFileSync("psql", [`postgres://postgres@127.0.0.1:5432/${`wos_perf_${N}`}`, "-X", "-tA", "-c", "SELECT tenant_id FROM discovered_entities GROUP BY 1 ORDER BY count(*) DESC LIMIT 1"]).toString().trim(); const dbUrl = `postgres://postgres@127.0.0.1:5432/wos_perf_${N}`;
 const q = (sql) => execFileSync("psql", [dbUrl, "-X", "-tA", "-c", sql]).toString().trim();
 if (q("SELECT shobj_description((SELECT oid FROM pg_database WHERE datname = current_database()), 'pg_database')") !== "nodwright-disposable-perf:v1") throw new Error("not a benchmark database");
 const researched = q(`SELECT e.id FROM discovered_entities e JOIN discovery_research_tasks t ON t.entity_id = e.id AND t.status = 'done' WHERE e.tenant_id = '${org}' AND e.provider_entity_id LIKE 'perf-%' ORDER BY e.name LIMIT 1`);
