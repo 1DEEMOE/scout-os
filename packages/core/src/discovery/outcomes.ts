@@ -164,3 +164,12 @@ export function outcomeProblem(history: Ev[], kind: OwnerKind, amountCents: numb
   if (isMoney && ev.some((e) => e.kind === kind && e.amountCents === amountCents && now.getTime() - e.at.getTime() < 300_000)) return "An identical entry was recorded in the last 5 minutes. If this is a different payment, change the amount or record it later.";
   return null;
 }
+
+/** Appends one owner-reported (source "manual") event. A repeated idempotency key records nothing and reports duplicate; a rule violation is returned, not thrown, so the caller picks the error. */
+export async function appendManualOutcome(q: SqlDb, a: { entityId: string; kind: OwnerKind; cents?: number; note?: string; actor: string; idempotencyKey?: string; now?: Date }): Promise<{ duplicate: true } | { duplicate: false; problem: string | null }> {
+  if (a.idempotencyKey && (await q.query("SELECT 1 FROM discovery_outcome_events WHERE idempotency_key = $1", [a.idempotencyKey])).rows[0]) return { duplicate: true };
+  const problem = outcomeProblem((await loadEvents(q, a.entityId)).get(a.entityId) ?? [], a.kind, a.cents, a.note, a.now);
+  if (problem) return { duplicate: false, problem };
+  await q.query("INSERT INTO discovery_outcome_events (tenant_id, entity_id, kind, actor_id, amount_cents, note, source, idempotency_key) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4, $5, 'manual', $6)", [a.entityId, a.kind, a.actor, a.cents ?? null, a.note ?? null, a.idempotencyKey ?? null]);
+  return { duplicate: false, problem: null };
+}

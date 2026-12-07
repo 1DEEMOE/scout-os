@@ -4,7 +4,7 @@ import { recordAudit } from "../audit";
 import { requireFeature } from "../billing/plans";
 import { AppError } from "../errors";
 import { ANY_ROLE, inOrg, requireRole, STAFF } from "../org/access";
-import { loadEvents, voidedIds, loadPolicy, loadRevenueReport, outcomeProblem, OWNER_KINDS, type Policy, type RevenueReport } from "./outcomes";
+import { loadEvents, voidedIds, loadPolicy, loadRevenueReport, appendManualOutcome, OWNER_KINDS, type Policy, type RevenueReport } from "./outcomes";
 import type { SqlDb } from "./persist";
 
 type User = { actorUserId: string; orgId: string };
@@ -24,10 +24,9 @@ export async function recordOutcomeEvent(input: User & { entityId: string; kind:
     const { entityId, kind, idempotencyKey } = v.data; const note = v.data.note || undefined; const cents = v.data.amountUsd === undefined ? undefined : Math.round(v.data.amountUsd * 100);
     const q = db(tx);
     if (!(await q.query("SELECT 1 FROM discovered_entities WHERE id = $1 AND decision = 'accepted'", [entityId])).rows[0]) throw new AppError("NOT_FOUND", "Business not found");
-    if (idempotencyKey && (await q.query("SELECT 1 FROM discovery_outcome_events WHERE idempotency_key = $1", [idempotencyKey])).rows[0]) return { ok: true as const, duplicate: true };
-    const problem = outcomeProblem((await loadEvents(q, entityId)).get(entityId) ?? [], kind, cents, note);
-    if (problem) throw new AppError(problem.includes("already") || problem.includes("identical") ? "CONFLICT" : "VALIDATION", problem);
-    await q.query("INSERT INTO discovery_outcome_events (tenant_id, entity_id, kind, actor_id, amount_cents, note, source, idempotency_key) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4, $5, 'manual', $6)", [entityId, kind, input.actorUserId, cents ?? null, note ?? null, idempotencyKey ?? null]);
+    const r = await appendManualOutcome(q, { entityId, kind, cents, note, actor: input.actorUserId, idempotencyKey });
+    if (r.duplicate) return { ok: true as const, duplicate: true };
+    if (r.problem) throw new AppError(r.problem.includes("already") || r.problem.includes("identical") ? "CONFLICT" : "VALIDATION", r.problem);
     await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: `scout.outcome.${kind}`, tier: 1, outcome: "success", metadata: { entityId } });
     return { ok: true as const, duplicate: false };
   });

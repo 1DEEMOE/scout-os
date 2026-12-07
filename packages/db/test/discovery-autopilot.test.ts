@@ -159,6 +159,46 @@ describe("sending: approval, send-time re-checks, limits, idempotency, mock only
   }, 240_000);
 });
 
+describe("send-time re-checks that can only be proved by changing things AFTER approval", () => {
+  const approved = async (e: P3Env) => {
+    const { a, ents, cat } = await setup(e); const sg = sqlSafeguards(a); await allOn(a, cat); await research(e, ents[0]!); await permit(a, "fleet@acmefleet.example");
+    const id = ((await prep(a, ents[0]!, "introduction", sg)) as { draftId: string }).draftId; await decideDraft(a, id, "approve", ME, NOW, sg);
+    return { a, ents, sg, id, mock: createMockProvider() };
+  };
+  it("permission revoked after approval blocks the send", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, sg, id, mock } = await approved(e);
+      await a.query("UPDATE communication_permissions SET revoked_at = now(), revoked_by = 'Dee' WHERE value = 'fleet@acmefleet.example'");
+      expect(await executeDraft(a, id, { actor: ME, now: NOW, provider: mock, safeguards: sg })).toMatchObject({ state: "blocked", reason: expect.stringMatching(/no longer recorded/) }); expect(mock.sent).toHaveLength(0);
+    }, { applyUp: false });
+  }, 120_000);
+  it("a business excluded after approval blocks the send", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, ents, sg, id, mock } = await approved(e);
+      await addExclusion(a, ents[0]!, "changed our mind", ME);
+      expect(await executeDraft(a, id, { actor: ME, now: NOW, provider: mock, safeguards: sg })).toMatchObject({ state: "blocked", reason: expect.stringMatching(/excluded list/) }); expect(mock.sent).toHaveLength(0);
+    }, { applyUp: false });
+  }, 120_000);
+  it("two workers sending the same approved draft at the same moment reach the provider once", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, id, mock } = await approved(e); void a;
+      const [c1, c2, c3] = await Promise.all([e.login("app", e.tenantA), e.login("app", e.tenantA), e.login("app", e.tenantA)]);
+      const out = await Promise.all([c1!, c2!, c3!].map((c) => executeDraft(c, id, { actor: ME, now: NOW, provider: mock, safeguards: sqlSafeguards(c) })));
+      expect(mock.sent).toHaveLength(1); expect(out.filter((o) => o.state === "sent_mock")).toHaveLength(1); expect(out.filter((o) => o.state === "already_sent")).toHaveLength(2);
+      expect(Number((await a.query("SELECT count(*) n FROM autopilot_mock_sends")).rows[0].n)).toBe(1);
+      expect(Number((await a.query("SELECT n FROM autopilot_usage WHERE what = 'send'")).rows[0].n)).toBe(1);   // the losers gave their slot back
+    }, { applyUp: false });
+  }, 180_000);
+  it("a composer that returns no evidence cannot produce a first-contact draft, even when research exists", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, ents, cat } = await setup(e); const sg = sqlSafeguards(a); await allOn(a, cat); await research(e, ents[0]!); await permit(a, "fleet@acmefleet.example");
+      const empty = () => ({ subject: "Hello", body: "Hello there. reply STOP to opt out.", evidence: [], composer: "test", costUsd: 0 });
+      expect(await prep(a, ents[0]!, "introduction", sg, { composer: empty })).toMatchObject({ state: "blocked", reason: expect.stringMatching(/no evidence behind it/) });
+      expect(Number((await a.query("SELECT count(*) n FROM autopilot_drafts")).rows[0].n)).toBe(0);
+    }, { applyUp: false });
+  }, 120_000);
+});
+
 describe("follow-ups and research automation", () => {
   it("follow-up drafts appear only after the wait, once per business, never after a reply, and only as drafts; off means off", async () => {
     await withP3Scratch(async (e) => {

@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
-import { attribute, effective, loadRevenueReport, MIN_SAMPLE, money, outcomeProblem, rate, loadEvents, type Ev } from "../../core/src/discovery";
+import { appendManualOutcome, attribute, effective, loadRevenueReport, MIN_SAMPLE, money, outcomeProblem, rate, loadEvents, type Ev } from "../../core/src/discovery";
 import { seed } from "./discovery-seed";
 import { applyFile, withP3Scratch, type P3Env } from "./p3-scratch";
 
@@ -129,6 +129,22 @@ describe("outcomes and revenue report on a disposable PostgreSQL schema", () => 
       const r = await loadRevenueReport(a); expect(r.groups.byCategory.reduce((x, g) => x + g.discovered, 0)).toBe(MIN_SAMPLE + 2);
       for (const g of r.groups.byCategory) { if (g.discovered < MIN_SAMPLE) expect(g.responded.rate).toBeNull(); else expect(g.responded.rate).not.toBeNull(); }
       expect(r.learning.note).toMatch(/Nothing is learned automatically/);
+    }, { applyUp: false });
+  }, 120_000);
+});
+
+describe("owner-reported entries are idempotent and rule-checked (database)", () => {
+  it("the same idempotency key records once; a replay reports duplicate; a rule violation records nothing; the row is labelled manual", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, ents } = await setup(e, 2);
+      const base = { entityId: ents[0]!, actor: "Dee" };
+      expect(await appendManualOutcome(a, { ...base, kind: "customer_acquired", idempotencyKey: "key-1" })).toEqual({ duplicate: false, problem: null });
+      expect(await appendManualOutcome(a, { ...base, kind: "customer_acquired", idempotencyKey: "key-1" })).toEqual({ duplicate: true });   // replayed request: nothing new, no error
+      expect(Number((await a.query("SELECT count(*) n FROM discovery_outcome_events WHERE kind = 'customer_acquired'")).rows[0].n)).toBe(1);
+      expect(await appendManualOutcome(a, { ...base, kind: "customer_acquired" })).toMatchObject({ duplicate: false, problem: expect.stringMatching(/already recorded as a customer/) });   // no key: the ordering rule still applies
+      expect(await appendManualOutcome(a, { ...base, kind: "refund_issued", cents: 5000, note: "x" })).toMatchObject({ problem: expect.stringMatching(/more than the net amount/) });
+      expect(Number((await a.query("SELECT count(*) n FROM discovery_outcome_events")).rows[0].n)).toBe(1);   // violations wrote nothing
+      expect((await a.query("SELECT source, actor_id FROM discovery_outcome_events")).rows).toEqual([{ source: "manual", actor_id: "Dee" }]);
     }, { applyUp: false });
   }, 120_000);
 });

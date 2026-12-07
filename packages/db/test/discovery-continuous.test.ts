@@ -145,6 +145,31 @@ describe("change detection never repeats itself and never invents urgency", () =
   }, 120_000);
 });
 
+describe("fencing holds at every write, not only after the scan (a lease stolen by a database trigger at precise moments)", () => {
+  const steal = "CREATE FUNCTION steal_lease() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN UPDATE discovery_schedules SET lease_token = gen_random_uuid(), lease_until = now() + interval '1 day'; RETURN NULL; END $f$";
+  it("lease lost during research refresh: the run is not finished and nothing more is written", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, ids } = await setup(e);
+      await e.owner.query("INSERT INTO discovery_research_tasks (tenant_id, entity_id, research_version, budget_usd_cap, status, result, updated_at) VALUES (current_setting('app.tenant_id')::uuid, $1, 'old', 0.05, 'done', '{\"facts\":[]}'::jsonb, '2026-06-01T00:00:00Z')", [ids[0]]);
+      await saveSchedule(a, { enabled: true, frequency: "weekly", researchRefresh: true, researchRefreshDays: 90 }, "Dee", T0);
+      await e.owner.query(steal); await e.owner.query("CREATE TRIGGER t_steal AFTER INSERT ON discovery_research_tasks FOR EACH STATEMENT EXECUTE FUNCTION steal_lease()");
+      const r = await runDueSchedule(a, days(7), { source: null });
+      expect(r.state).toBe("lost_lease");
+      expect((await a.query("SELECT status FROM discovery_schedule_runs")).rows[0].status).toBe("running");   // never marked finished by the worker that lost the lease
+    }, { applyUp: false });
+  }, 120_000);
+  it("lease lost between marking the run finished and releasing the schedule: reported as lost, the schedule is not advanced by the stale worker", async () => {
+    await withP3Scratch(async (e) => {
+      const { a } = await setup(e); await enable(a);
+      await e.owner.query(steal); await e.owner.query("CREATE TRIGGER t_steal AFTER UPDATE ON discovery_schedule_runs FOR EACH STATEMENT EXECUTE FUNCTION steal_lease()");
+      const before = (await a.query("SELECT next_run_at FROM discovery_schedules")).rows[0].next_run_at;
+      const r = await runDueSchedule(a, days(7), { source: null });
+      expect(r).toMatchObject({ state: "lost_lease", reason: expect.stringMatching(/lost while finishing/) });
+      expect((await a.query("SELECT next_run_at FROM discovery_schedules")).rows[0].next_run_at).toEqual(before);
+    }, { applyUp: false });
+  }, 120_000);
+});
+
 describe("research refresh uses the budget queue; summary reports only stored state; roles and tenants", () => {
   it("refresh queues stale-researched businesses through reservations; with no budget left it queues none and says so", async () => {
     await withP3Scratch(async (e) => {
