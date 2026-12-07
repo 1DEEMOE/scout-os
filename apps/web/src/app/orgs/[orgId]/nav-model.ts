@@ -230,6 +230,20 @@ export function moreGroups(d: ShellData): NavGroup[] {
     .filter((g) => g.items.length > 0);
 }
 
+/** Where the current page sits, for the header: section, then page. Empty when the page is not in the navigation map. */
+export function breadcrumb(d: ShellData, path: string): { label: string; href?: string }[] {
+  const base = `/orgs/${d.orgId}`;
+  for (const sec of navSections(d)) {
+    const hit = sec.items.find((i) => isActive(path, base, i));
+    if (hit) return [{ label: sec.title }, { label: hit.label, href: base + hit.href.split("#")[0] }];
+  }
+  for (const g of moreGroups(d)) {
+    const hit = g.items.find((i) => isActive(path, base, i));
+    if (hit) return [{ label: g.title }, { label: hit.label, href: base + hit.href.split("#")[0] }];
+  }
+  return [];
+}
+
 export interface Command {
   id: string;
   label: string;

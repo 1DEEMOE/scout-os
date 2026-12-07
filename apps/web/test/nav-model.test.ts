@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commands, filterCommands, isActive, moreGroups, navSections, primaryItems, type ShellData } from "../src/app/orgs/[orgId]/nav-model";
+import { breadcrumb, commands, filterCommands, isActive, moreGroups, navSections, primaryItems, type ShellData } from "../src/app/orgs/[orgId]/nav-model";
 import { isPlatformAdmin } from "../src/server/platform-admin";
 
 const d = (over: Partial<ShellData> = {}): ShellData => ({
@@ -107,6 +107,20 @@ describe("navigation model", () => {
     expect(isActive("/orgs/o1/settings/front-desk", base, { href: "/settings#team", label: "Team" })).toBe(false);
     expect(isActive("/orgs/o1/settings/front-desk", base, { href: "/settings/front-desk", label: "Front desk" })).toBe(true);
     expect(isActive("/orgs/o1/settings/front-desk", base, { href: "/settings", label: "Settings", exact: true })).toBe(false);
+  });
+});
+
+describe("header breadcrumb", () => {
+  it("names the section and the page, and is empty for unmapped pages", () => {
+    expect(breadcrumb(d(), "/orgs/o1/scout/results").map((c) => c.label)).toEqual(["Growth", "Results"]);
+    expect(breadcrumb(d(), "/orgs/o1/scout/intelligence/p1").map((c) => c.label)).toEqual(["Growth", "Opportunities"]);
+    expect(breadcrumb(d(), "/orgs/o1/chat/t1").map((c) => c.label)).toEqual(["Overview", "Command Center"]);
+    expect(breadcrumb(d(), "/orgs/o1/finance").map((c) => c.label)).toEqual(["Operations", "Invoices and payments"]);
+    expect(breadcrumb(d(), "/orgs/o1/audit").length).toBe(2); // a More page still gets a trail
+    expect(breadcrumb(d(), "/orgs/o1/nowhere")).toEqual([]);
+  });
+  it("never shows a section the role cannot open", () => {
+    expect(breadcrumb(d({ isViewer: true, role: "viewer" }), "/orgs/o1/scout/results")).toEqual([]);
   });
 });
 

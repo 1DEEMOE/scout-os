@@ -71,6 +71,26 @@
 
   --shadow-raised: 0 1px 2px rgb(11 31 23 / 0.06), 0 12px 28px -14px rgb(11 31 23 / 0.16);
 
+  /* Elevation: three steps only. Flat surfaces use a border, not a shadow. */
+  --shadow-1: 0 1px 2px rgb(16 24 19 / 0.06);
+  --shadow-2: var(--shadow-raised);
+  --shadow-overlay: 0 24px 60px -20px rgb(16 24 19 / 0.35);
+
+  /* Density: one place to tune row height and padding. Targets never go under 44px on touch (WCAG 2.5.8 needs 24). */
+  --density-row: 2.75rem;
+  --density-pad-card: 1.25rem;
+  --density-gap-stack: 1rem;
+
+  /* Chart colours, categorical. Each is at least 3:1 on the card surface (tested). Never the only cue: charts also
+     carry labels, direct values and a table alternative. Emerald leads; the others are chosen to stay apart for
+     people with colour-vision differences and are not used for status. */
+  --chart-1: #087c45;
+  --chart-2: #8a4b00;
+  --chart-3: #0f6f8f;
+  --chart-4: #526158;
+  --chart-5: #9f1239;
+  --chart-grid: var(--color-line);
+
   --ease-calm: cubic-bezier(0.2, 0.7, 0.2, 1);
   --motion-rise: 220ms;
 }
@@ -105,6 +125,13 @@
   --color-chrome-line: #34473b;
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
   color-scheme: dark;
+  --chart-1: #00d66b;
+  --chart-2: #f0c36a;
+  --chart-3: #6cc4e6;
+  --chart-4: #a8b5ad;
+  --chart-5: #ffb4a8;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-overlay: 0 24px 60px -20px rgb(0 0 0 / 0.8);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -133,6 +160,13 @@
     --color-chrome-line: #34473b;
     --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
     color-scheme: dark;
+    --chart-1: #00d66b;
+    --chart-2: #f0c36a;
+    --chart-3: #6cc4e6;
+    --chart-4: #a8b5ad;
+    --chart-5: #ffb4a8;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-overlay: 0 24px 60px -20px rgb(0 0 0 / 0.8);
   }
   :root:not([data-theme="light"])[data-accent="home"] { --color-accent: #7ddec0; --color-accent-soft: #143028; --color-on-accent: #1a0a14; --color-accent-from: #7ddec0; --color-accent-to: #fda4af; }
   :root:not([data-theme="light"])[data-accent="shops"] { --color-accent: #ffb086; --color-accent-soft: #3a2418; --color-on-accent: #1a0a14; --color-accent-from: #ffb086; --color-accent-to: #fda4af; }

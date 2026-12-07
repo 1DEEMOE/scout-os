@@ -6,7 +6,7 @@ import { SignOutButton } from "../../sign-out-button";
 import { RAIL_KEY, ThemeToggle } from "../../theme";
 import { CommandPalette, openPalette, ShortcutHint, TOGGLE_RAIL } from "./command-palette";
 import { Icon } from "./icons";
-import { isActive, moreGroups, navSections, primaryItems, type NavGroup, type NavItem, type ShellData } from "./nav-model";
+import { breadcrumb, isActive, moreGroups, navSections, primaryItems, type NavGroup, type NavItem, type ShellData } from "./nav-model";
 
 export type { ShellData } from "./nav-model";
 
@@ -283,7 +283,16 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
       </button>
 
       <nav aria-label="Organization" className="flex flex-col gap-6">
-        {navSections(d).map((sec) => (
+        {navSections(d).map((sec) => sec.id === "business" ? (
+          // Rarely used day to day, so it starts closed (remembered, and open while you are inside it). Nothing is removed.
+          <div key={sec.id}>
+            <ul aria-label={sec.title} className="flex flex-col gap-2 rail:hidden"><Group group={{ id: "business", title: sec.title, icon: "workspace", items: sec.items }} base={base} path={path} /></ul>
+            {/* The icon rail has no room for a disclosure, so there every destination is shown as an icon. */}
+            <ul aria-label={`${sec.title} (icons)`} className="hidden flex-col gap-2 rail:flex">
+              {sec.items.map((i) => <li key={i.href}><NavLink base={base} path={path} item={i} railable /></li>)}
+            </ul>
+          </div>
+        ) : (
           <section key={sec.id} aria-labelledby={`nav-sec-${sec.id}`} className="flex flex-col gap-2">
             <h2 id={`nav-sec-${sec.id}`} className="px-3 text-xs font-semibold uppercase tracking-wider text-chrome-muted rail:sr-only">{sec.title}</h2>
             <ul aria-label={sec.title} className="flex flex-col gap-2">
@@ -440,6 +449,32 @@ function MoreSheet({ d, path, onClose }: { d: ShellData; path: string; onClose: 
   );
 }
 
+/** Desktop header: where you are, and the one live signal that needs you (approvals waiting). Search stays in the sidebar. */
+function DesktopHeader({ d, path }: { d: ShellData; path: string }) {
+  const trail = breadcrumb(d, path);
+  if (!trail.length && !d.waiting) return null;
+  return (
+    <div className="sticky top-0 z-10 hidden items-center justify-between gap-4 border-b border-line bg-paper/95 px-10 py-3 lg:flex">
+      <nav aria-label="Breadcrumb" className="min-w-0">
+        <ol className="flex min-w-0 items-center gap-2 text-small text-muted">
+          <li className="truncate">{d.orgName}</li>
+          {trail.map((c, i) => (
+            <li key={c.label} className="flex min-w-0 items-center gap-2">
+              <span aria-hidden>/</span>
+              {i === trail.length - 1 ? <span aria-current="page" className="truncate font-medium text-ink">{c.label}</span> : <span className="truncate">{c.label}</span>}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {d.waiting > 0 && (
+        <a href={`/orgs/${d.orgId}/approvals`} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-control px-4 text-small font-medium text-ink hover:bg-soft">
+          <span className="tnum">{d.waiting}</span> waiting for your OK
+        </a>
+      )}
+    </div>
+  );
+}
+
 /* ---------------------------------------------------------------- shell */
 
 /** App shell: sidebar (or icon rail) on large screens; top bar, five tabs and a More sheet on phones. */
@@ -475,11 +510,14 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
       </header>
       {sheet && <MoreSheet d={data} path={path} onClose={close} />}
 
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 pt-8 pb-32 outline-none sm:px-10 lg:pt-12 lg:pb-16">
+      <div className="min-w-0">
+        <DesktopHeader d={data} path={path} />
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 pt-8 pb-32 outline-none sm:px-10 lg:pt-8 lg:pb-16">
         {/* Banners line up with the page: the narrow conversation column, or full width elsewhere. */}
         <div className={conversation ? "mx-auto max-w-3xl" : ""}>{banners}</div>
         {children}
       </main>
+      </div>
       <BottomTabs d={data} path={path} />
       <CommandPalette data={data} />
     </div>

@@ -63,7 +63,8 @@ test.describe("sidebar v2", () => {
     const links = main.getByRole("link");
     await expect(links).toHaveCount(3);
     for (const name of ["Command Center", "Tasks"]) await expect(main.getByRole("link", { name, exact: true })).toBeVisible();
-    for (const name of ["Customers", "Inbox", "Invoices and payments", "Settings"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    for (const name of ["Customers", "Inbox", "Invoices and payments"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Business" })).toHaveAttribute("aria-expanded", "false"); // rarely used: closed until opened
     await expect(main.getByRole("link", { name: /^Approvals\s*,\s*\d+ waiting$/ })).toBeVisible();
     const m = await links.evaluateAll((els) =>
       els.map((e) => {
@@ -99,6 +100,7 @@ test.describe("sidebar v2", () => {
     await expect(groups).toHaveText(["Teammates & routines", "Library", "Workspace"]);
     for (const g of await groups.all()) await expect(g).toHaveAttribute("aria-expanded", "false"); // secondary sections start closed
     await nav.getByRole("button", { name: "Workspace" }).click();
+    await nav.getByRole("button", { name: "Business" }).click();
     for (const name of ["Settings", "Team", "Integrations", "Front desk", "Plan and billing", "Audit log", "Guided setup"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     await nav.getByRole("button", { name: "Library" }).click();
     for (const name of ["Conversations", "Invoices and payments"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
