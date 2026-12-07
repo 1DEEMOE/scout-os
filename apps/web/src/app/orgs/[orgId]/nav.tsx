@@ -359,16 +359,16 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
 function BottomTabs({ d, path }: { d: ShellData; path: string }) {
   const base = `/orgs/${d.orgId}`;
   return (
-    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 border-t border-chrome-line bg-chrome lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <ul className="mx-auto flex max-w-lg items-stretch justify-between gap-1 px-2 py-1.5">
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 border-t border-chrome-line bg-chrome lg:hidden [@media(max-height:480px)]:static" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <ul className="mx-auto flex max-w-lg items-stretch justify-between px-1 py-1.5">
         {primaryItems(d).map((t) => {
           const active = isActive(path, base, t);
           return (
-            <li key={t.label} className="flex-1">
+            <li key={t.label} className="min-w-0 flex-1">
               <a
                 href={base + t.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-xs leading-tight transition-colors duration-150 ${active ? "font-semibold text-chrome-accent" : "text-chrome-muted"}`}
+                className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-center text-xs leading-tight [overflow-wrap:anywhere] transition-colors duration-150 ${active ? "font-semibold text-chrome-accent" : "text-chrome-muted"}`}
               >
                 <span className={`grid h-7 w-12 place-items-center rounded-full ${active ? "bg-chrome-soft" : ""}`}>
                   <Icon name={t.icon!} className="h-5 w-5" />

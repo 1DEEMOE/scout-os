@@ -81,7 +81,7 @@ test("capture", async ({ browser }) => {
     const page = await shoot(ctx, theme, vp, "owner@e2e.test", OWNER_SHOTS, rows);
     // a business record with its research and evidence, opened from the radar list
     await page.goto(`/orgs/${O.intelOrgId}/scout/radar`, { waitUntil: "networkidle" });
-    const first = page.locator(`a[href*="/scout/radar?selected="]`).first();
+    const first = page.locator(`a[href^="?selected="]`).first();
     if (await first.count()) { await first.click(); await page.waitForLoadState("networkidle"); await page.screenshot({ path: path.join(out, `${theme}-${vp}-business-record.png`), fullPage: true }); rows.push({ theme, vp, name: "business-record", ...(await metrics(page)) }); }
     // workspace list and a workspace switch
     await page.goto("/orgs", { waitUntil: "networkidle" });
