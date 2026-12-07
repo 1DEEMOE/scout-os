@@ -76,10 +76,13 @@ export async function setAttributionPolicy(input: User & { windowDays: number; r
 
 export interface OutcomeEntry { id: string; entityId: string; kind: string; amountUsd: number | null; note: string | null; at: string; source: "manual" | "payment_confirmed"; voided: boolean }
 /** Recorded entries for the businesses on the Radar, newest first. Corrections are folded in: a voided entry is shown as voided, never hidden. */
-export async function listOutcomeEntries(input: User): Promise<OutcomeEntry[]> {
+/** With `entityId`, only that business's entries (no workspace-wide cap applies to it); without it, the most recent 500 across the workspace. */
+export async function listOutcomeEntries(input: User & { entityId?: string }): Promise<OutcomeEntry[]> {
   return inOrg(input.orgId, async (tx) => {
     await gate(tx, input, ANY_ROLE, "scout.results");
-    const by = await loadEvents(db(tx)); const out: OutcomeEntry[] = [];
+    const only = input.entityId === undefined ? undefined : z.uuid().safeParse(input.entityId);
+    if (only && !only.success) return [];
+    const by = await loadEvents(db(tx), only?.data); const out: OutcomeEntry[] = [];
     for (const [entityId, evs] of by) {
       const voided = voidedIds(evs);
       for (const e of evs) if (e.kind !== "outcome_corrected" && OWNER_KINDS.includes(e.kind as never)) out.push({ id: e.id!, entityId, kind: e.kind, amountUsd: e.amountCents === null ? null : e.amountCents / 100, note: null, at: e.at.toISOString(), source: e.source === "payment_confirmed" ? "payment_confirmed" : "manual", voided: voided.has(e.id!) });

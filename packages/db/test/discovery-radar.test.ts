@@ -63,4 +63,42 @@ describe("Live Opportunity Radar read model (real stored state)", () => {
       expect((await loadRadar(await e.login("app", e.tenantB))).emptyState).toBe("no_scan_yet");
     }, { applyUp: false });
   }, 120_000);
+
+  it("at scale: one global ranking, true totals, a search that reaches every business, and pages (synthetic)", async () => {
+    await withP3Scratch(async (e: P3Env) => {
+      expect(await applyFile(e.owner, "0056_discovery_persistence.sql")).toBeUndefined();
+      const a = await e.login("app", e.tenantA); const sid = await src(a); const { strategy, plan } = planFor();
+      const base = { sourceId: sid, strategy, reviewedBy: "Dee", scopeKey: "metro:atl", retentionDays: 365 };
+      const ids = (n: number, from = 1) => Array.from({ length: n }, (_, i) => `e${String(from + i).padStart(3, "0")}`);
+      const rows = (list: string[]) => list.map((id, i) => row(id, "taxi_service", i * 0.0004));
+      await persistScan(a, { ...base, idempotencyKey: "scan:big-00001", result: scan(rows(ids(10)), plan, "2026-11-18.0", "2026-12-03T00:00:00Z"), now: () => new Date("2026-12-03T00:00:00Z") });
+      await persistScan(a, { ...base, idempotencyKey: "scan:big-00002", result: scan(rows(ids(260)), plan, "2026-12-17.0", "2026-12-17T00:00:00Z"), now: () => new Date("2026-12-17T00:00:00Z") });
+      const p1 = await loadRadar(a);
+      expect(p1.items.length).toBe(200);
+      expect(p1.window).toMatchObject({ offset: 0, returned: 200, totalAccepted: 260, matching: 260 });
+      expect(p1.counts).toMatchObject({ total: 260, fresh: 250 });                       // true totals, not the 200 on this page
+      const p2 = await loadRadar(a, { offset: 200 });
+      expect(p2.items.length).toBe(60);
+      const seen = new Set([...p1.items, ...p2.items].map((i) => i.id)); expect(seen.size).toBe(260);   // pages do not overlap and miss nothing
+      // one ranking across the whole list: every new business comes before every business seen in the previous scan
+      const order = [...p1.items, ...p2.items].map((i) => i.isNew);
+      expect(order.indexOf(false)).toBe(250); expect(order.lastIndexOf(true)).toBe(249);
+      // nearest first within the new ones
+      const nearNew = p1.items.filter((i) => i.isNew).map((i) => i.distanceMiles ?? 1e9);
+      expect([...nearNew].sort((x, y) => x - y)).toEqual(nearNew);
+      // search covers every business, including one the first page never showed
+      const far = [...p2.items].find((i) => i.name === "Syn e260") ?? p1.items.find((i) => i.name === "Syn e260");
+      const hit = await loadRadar(a, { q: "e260" });
+      expect(hit.window.matching).toBe(1); expect(hit.items.map((i) => i.name)).toEqual(["Syn e260"]); expect(hit.counts.total).toBe(260);
+      // % and _ in a search are literal characters, not wildcards
+      expect((await loadRadar(a, { q: "%" })).window.matching).toBe(0);
+      // a deep link to a business outside the page still resolves
+      const outside = p2.items[0]!; const inc = await loadRadar(a, { include: outside.id });
+      expect(inc.items.some((i) => i.id === outside.id)).toBe(true);
+      // dismissals are counted across all businesses
+      await recordOutcome(a, outside.id, "dismissed", "dee");
+      const after = await loadRadar(a); expect(after.counts).toMatchObject({ total: 259, dismissed: 1 });
+      expect(far).toBeDefined();
+    });
+  }, 180_000);
 });

@@ -11,11 +11,11 @@ import { recordOutcome, type SqlDb } from "./persist";
 type User = { actorUserId: string; orgId: string };
 const db = (tx: Tx): SqlDb => (tx as unknown as { raw: SqlDb }).raw;
 
-export async function getRadar(input: User): Promise<RadarState> {
+export async function getRadar(input: User & { offset?: number; q?: string; include?: string; limit?: number }): Promise<RadarState> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "scout.radar");
     await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "scout.radar");
-    return loadRadar(db(tx));
+    return loadRadar(db(tx), { offset: input.offset, q: input.q, include: input.include, limit: input.limit });
   });
 }
 

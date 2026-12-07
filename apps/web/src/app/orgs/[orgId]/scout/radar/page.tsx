@@ -31,13 +31,12 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
   const plan = await planSummary({ actorUserId: userId, orgId });
   const title = <PageTitle sub="Public businesses near you that match your plan: why each matches, what research found, and what to do next. We never contact anyone from this page.">Live Opportunity Radar</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
-  const [radar, profile]: [RadarState, Awaited<ReturnType<typeof getBusinessProfile>>] = await Promise.all([getRadar({ actorUserId: userId, orgId }), getBusinessProfile({ actorUserId: userId, orgId })]);
+  const [radar, profile]: [RadarState, Awaited<ReturnType<typeof getBusinessProfile>>] = await Promise.all([getRadar({ actorUserId: userId, orgId, q: sp.q, offset: Number(sp.offset) > 0 ? Math.floor(Number(sp.offset)) : 0, include: sp.selected }), getBusinessProfile({ actorUserId: userId, orgId })]);
   const canAct = org.role !== "viewer";
-  const entries = canAct ? await listOutcomeEntries({ actorUserId: userId, orgId }) : [];
+  const entries = canAct && sp.selected ? await listOutcomeEntries({ actorUserId: userId, orgId, entityId: sp.selected }) : [];   // only the business being looked at
   const all = radar.items.filter((i) => i.ownerState !== "dismissed");
-  const q = sp.q?.toLowerCase().trim();
-  const items = all.filter((i) =>
-    (!q || `${i.name} ${i.place} ${i.categoryLabel}`.toLowerCase().includes(q)) &&
+  const items = all.filter((i) =>   // the search itself already ran over every business; these narrow the page that was loaded
+
     (!sp.category || i.categoryLabel === sp.category) &&
     (!sp.show || (sp.show === "new" ? i.isNew : i.ownerState === sp.show)) &&
     (!sp.research || (sp.research === "done" ? DONE.has(i.research.state) : !DONE.has(i.research.state))));
@@ -48,7 +47,9 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
     const t = u.toString();
     return t ? `?${t}` : "?";
   };
-  const filtered = Boolean(q || sp.category || sp.show || sp.research);
+  const PAGE = 200;
+  const paged = radar.window.offset > 0 || radar.window.matching > PAGE;
+  const filtered = Boolean(sp.q || sp.category || sp.show || sp.research);
   const v = vocabFor((radar.strategy as { business?: string } | null)?.business, profile?.services, profile?.idealCustomer);
   const failedLatest = radar.lastScan?.status === "failed";
   return (
@@ -75,12 +76,19 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
       {all.length > 0 && (
         <>
           <section aria-label="Summary" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-base text-muted">
-            <span><strong className="font-semibold tabular-nums text-ink">{radar.counts.total}</strong> showing</span>
+            <span><strong className="font-semibold tabular-nums text-ink">{radar.counts.total}</strong> {paged ? "in total" : "showing"}</span>
             {radar.counts.fresh > 0 && <span>{radar.counts.fresh} new</span>}
             {radar.counts.saved > 0 && <span>{radar.counts.saved} saved</span>}
             {radar.counts.monitoring > 0 && <span>{radar.counts.monitoring} watched</span>}
             {radar.counts.dismissed > 0 && <span>{radar.counts.dismissed} hidden (marked not relevant)</span>}
           </section>
+          {paged && (
+            <nav aria-label="Pages of businesses" className={`mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-base ${selected ? "hidden xl:flex" : ""}`}>
+              <p className="text-muted">{radar.window.matching === 0 ? "No businesses match this search." : <>Showing <span className="tabular-nums">{radar.window.offset + 1}–{radar.window.offset + radar.window.returned}</span> of <span className="tabular-nums">{radar.window.matching}</span>{sp.q ? " matching" : ""} businesses, ranked new first, then nearest. The search covers all {radar.window.totalAccepted}; the type, show and research filters narrow only this page.</>}</p>
+              {radar.window.offset > 0 && <Link href={keep({ offset: radar.window.offset - PAGE > 0 ? String(radar.window.offset - PAGE) : undefined, selected: undefined })} className="inline-flex min-h-11 items-center text-accent underline">Previous {PAGE}</Link>}
+              {radar.window.offset + PAGE < radar.window.matching && <Link href={keep({ offset: String(radar.window.offset + PAGE), selected: undefined })} className="inline-flex min-h-11 items-center text-accent underline">Next {PAGE}</Link>}
+            </nav>
+          )}
           <div className={selected ? "hidden xl:block" : ""}>
             <form method="get" role="search" aria-label="Search businesses found" className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
               <label className="flex flex-col gap-1 text-base">Search<input className={inputCls} name="q" defaultValue={sp.q ?? ""} placeholder="Name, place or type" /></label>

@@ -30,14 +30,18 @@ export interface Bounds { startMs: number; endMs: number }   // [start, end): in
 interface Ymd { y: number; m: number; d: number }
 
 /** Local calendar date of an instant in an IANA zone. */
+// Intl formatters are expensive to construct; one per zone is reused (measured: constructing one per call dominated the report at tens of thousands of events).
+const YMD = new Map<string, Intl.DateTimeFormat>(); const OFFSET = new Map<string, Intl.DateTimeFormat>();
+const ymdFmt = (tz: string) => YMD.get(tz) ?? YMD.set(tz, new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })).get(tz)!;
+const offsetFmt = (tz: string) => OFFSET.get(tz) ?? OFFSET.set(tz, new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })).get(tz)!;
 export function localYmd(ms: number, tz: string): Ymd {
-  const p = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ms));
+  const p = ymdFmt(tz).formatToParts(new Date(ms));
   const g = (t: string) => Number(p.find((x) => x.type === t)!.value);
   return { y: g("year"), m: g("month"), d: g("day") };
 }
 /** Offset (ms) of a zone from UTC at an instant. */
 function offsetMs(ms: number, tz: string): number {
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(ms));
+  const p = offsetFmt(tz).formatToParts(new Date(ms));
   const g = (t: string) => Number(p.find((x) => x.type === t)!.value);
   return Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"), g("second")) - Math.floor(ms / 1000) * 1000;
 }
@@ -142,11 +146,12 @@ export function bucketSize(b: Bounds | null, firstMs: number, nowMs: number): "d
   return days <= 14 ? "day" : days <= 100 ? "week" : "month";
 }
 const pad = (n: number) => String(n).padStart(2, "0");
-function bucketKey(ms: number, size: "day" | "week" | "month", tz: string): { key: string; label: string } {
+function bucketKey(ms: number, size: "day" | "week" | "month", tz: string): { key: string; label: () => string } {
   const v = localYmd(ms, tz);
-  if (size === "month") return { key: `${v.y}-${pad(v.m)}`, label: new Date(Date.UTC(v.y, v.m - 1, 1)).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) };
-  if (size === "week") { const dow = (new Date(Date.UTC(v.y, v.m - 1, v.d)).getUTCDay() + 6) % 7; const s = addDays(v, -dow); return { key: `${s.y}-${pad(s.m)}-${pad(s.d)}`, label: `Week of ${new Date(Date.UTC(s.y, s.m - 1, s.d)).toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}` }; }
-  return { key: `${v.y}-${pad(v.m)}-${pad(v.d)}`, label: new Date(Date.UTC(v.y, v.m - 1, v.d)).toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) };
+  const lbl = (y: number, m: number, d: number, o: Intl.DateTimeFormatOptions) => () => new Date(Date.UTC(y, m - 1, d)).toLocaleString("en-US", { ...o, timeZone: "UTC" });
+  if (size === "month") return { key: `${v.y}-${pad(v.m)}`, label: lbl(v.y, v.m, 1, { month: "short", year: "numeric" }) };
+  if (size === "week") { const dow = (new Date(Date.UTC(v.y, v.m - 1, v.d)).getUTCDay() + 6) % 7; const s = addDays(v, -dow); const l = lbl(s.y, s.m, s.d, { month: "short", day: "numeric" }); return { key: `${s.y}-${pad(s.m)}-${pad(s.d)}`, label: () => `Week of ${l()}` }; }
+  return { key: `${v.y}-${pad(v.m)}-${pad(v.d)}`, label: lbl(v.y, v.m, v.d, { month: "short", day: "numeric" }) };
 }
 /** Only buckets that contain recorded money or refunds are returned: a bucket with nothing recorded is absent, never drawn as a measured zero. */
 export function periodBuckets(byEntity: Map<string, Ev[]>, b: Bounds | null, nowMs: number, tz: string): { size: "day" | "week" | "month"; buckets: Bucket[] } {
@@ -154,7 +159,7 @@ export function periodBuckets(byEntity: Map<string, Ev[]>, b: Bounds | null, now
   const first = rows.reduce((m, e) => Math.min(m, e.at.getTime()), nowMs);
   const size = bucketSize(b, first, nowMs); const by = new Map<string, Bucket>();
   for (const e of rows.sort((x, y) => x.at.getTime() - y.at.getTime())) {
-    const k = bucketKey(e.at.getTime(), size, tz); const cur = by.get(k.key) ?? { key: k.key, label: k.label, collectedCents: 0, refundedCents: 0, netCents: 0 };
+    const k = bucketKey(e.at.getTime(), size, tz); const cur = by.get(k.key) ?? { key: k.key, label: k.label(), collectedCents: 0, refundedCents: 0, netCents: 0 };
     const c = e.amountCents ?? 0; if (e.kind === "refund_issued") { cur.refundedCents += c; cur.netCents -= c; } else { cur.collectedCents += c; cur.netCents += c; }
     by.set(k.key, cur);
   }

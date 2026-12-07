@@ -36,6 +36,8 @@ export interface RadarState {
   lastScan: RadarScanLine | null; lastSuccess: RadarScanLine | null; showingResultsFrom: string | null;
   items: RadarItem[]; counts: { total: number; fresh: number; saved: number; monitoring: number; dismissed: number; byCategory: { label: string; count: number }[] };
   coverage: RadarCoverage[]; monitoring: { scheduled: false; text: string }; changes: string;
+  /** Which slice of the ranked list `items` is: the list is ranked across ALL businesses (new first, then nearest, then name) and read a page at a time. */
+  window: { offset: number; returned: number; matching: number; totalAccepted: number };
 }
 
 const PLAIN_COND: Record<string, string> = {
@@ -119,8 +121,8 @@ export function shapeItem(e: EntityRow, release: string | null, categoryLabels: 
   };
 }
 
-export async function loadRadar(db: SqlDb, opts: { categoryLabels?: Map<string, string>; limit?: number } = {}): Promise<RadarState> {
-  const base: RadarState = { storage: "ready", emptyState: null, headline: "", strategy: null, lastScan: null, lastSuccess: null, showingResultsFrom: null, items: [], counts: { total: 0, fresh: 0, saved: 0, monitoring: 0, dismissed: 0, byCategory: [] }, coverage: [], monitoring: { scheduled: false, text: "Scans run when you start them. Automatic scans are not switched on yet, so nothing is being watched between scans." }, changes: "" };
+export async function loadRadar(db: SqlDb, opts: { categoryLabels?: Map<string, string>; limit?: number; offset?: number; q?: string; include?: string } = {}): Promise<RadarState> {
+  const base: RadarState = { storage: "ready", emptyState: null, headline: "", strategy: null, lastScan: null, lastSuccess: null, showingResultsFrom: null, items: [], counts: { total: 0, fresh: 0, saved: 0, monitoring: 0, dismissed: 0, byCategory: [] }, coverage: [], monitoring: { scheduled: false, text: "Scans run when you start them. Automatic scans are not switched on yet, so nothing is being watched between scans." }, changes: "" , window: { offset: 0, returned: 0, matching: 0, totalAccepted: 0 } };
   const has = (await db.query("SELECT to_regclass('public.discovery_scans') IS NOT NULL AS ok")).rows[0]?.ok === true;
   if (!has) return { ...base, storage: "not_enabled", emptyState: "storage_off", headline: "Discovery is not switched on for this workspace yet", coverage: coverageFor([], []) };
   const cols = "id, status, started_at, finished_at, dataset_release, candidates, rows_read, extract_ms, scan_ms, conditions, strategy_summary";
@@ -131,29 +133,57 @@ export async function loadRadar(db: SqlDb, opts: { categoryLabels?: Map<string, 
   const out: RadarState = { ...base, lastScan: last ? describeScan(last as never) : null, lastSuccess: succ ? describeScan(succ as never) : null, strategy: (last?.strategy_summary as Record<string, unknown> | undefined) ?? null, coverage: coverageFor(sources, []) };
   if (!last) return { ...out, emptyState: "no_scan_yet", headline: "No scan has been run yet" };
   if (succ) {
+    const limit = Math.max(1, Math.min(opts.limit ?? 200, 200)); const offset = Math.max(0, Math.floor(opts.offset ?? 0));
+    const labels = opts.categoryLabels ?? labelMapFrom(out.strategy);
+    const q = opts.q?.trim().slice(0, 80) || null;
+    const like = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
+    const matchedKeys = q ? [...labels].filter(([, plain]) => plain.toLowerCase().includes(q.toLowerCase())).map(([k]) => k) : [];
+    const LABEL = "coalesce(e.evidence->'evidence'->0->>'matchedLabel', e.category, 'business')";
+    const DIST = "CASE WHEN jsonb_typeof(e.evidence->'distanceMiles') = 'number' THEN (e.evidence->>'distanceMiles')::float8 END";
+    const SEEN = "EXISTS (SELECT 1 FROM discovered_entities q WHERE q.scan_id = $2::uuid AND q.dedupe_key = e.dedupe_key AND q.decision = 'accepted')";
+    // Step 1 (light): rank ALL businesses of the scan in SQL (new first, nearest, then name), apply the search, and take one page of ids.
+    const ranked = (await db.query(
+      `SELECT e.id, count(*) OVER ()::int AS matching FROM discovered_entities e LEFT JOIN prospects p ON p.tenant_id = e.tenant_id AND p.id = e.prospect_id
+       WHERE e.scan_id = $1 AND e.decision = 'accepted'
+         AND ($5::text IS NULL OR e.name ILIKE $5 OR ${LABEL} ILIKE $5 OR p.city ILIKE $5 OR p.state ILIKE $5 OR ${LABEL} = ANY($6::text[]))
+       ORDER BY ($2::uuid IS NOT NULL AND NOT ${SEEN}) DESC, coalesce(${DIST}, 1e9), e.name LIMIT $3 OFFSET $4`,
+      [succ.id, prevSucc?.id ?? null, limit, offset, like, matchedKeys])).rows;
+    const ids = [...new Set([...ranked.map((r) => String(r.id)), ...(opts.include && /^[0-9a-f-]{36}$/i.test(opts.include) ? [opts.include] : [])])];
+    // Step 2: the detailed read, for exactly those ids.
     const rows = (await db.query(
       `SELECT e.id, e.name, e.category, e.dedupe_key, e.existence_confidence, e.licenses, e.evidence, p.city, p.state,
          (SELECT o.kind FROM discovery_outcome_events o WHERE o.tenant_id = e.tenant_id AND o.entity_id = e.id AND o.kind IN ('saved','dismissed','monitoring') ORDER BY o.occurred_at DESC, o.id DESC LIMIT 1) AS owner_kind,
          (SELECT t.status FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id ORDER BY t.created_at DESC LIMIT 1) AS task_status,
          (SELECT t.result FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id AND t.status = 'done' ORDER BY t.created_at DESC LIMIT 1) AS task_result,
          (SELECT t.updated_at FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id AND t.status = 'done' ORDER BY t.created_at DESC LIMIT 1) AS task_updated,
-         (SELECT t.updated_at < now() - make_interval(days => $4) FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id AND t.status = 'done' ORDER BY t.created_at DESC LIMIT 1) AS task_stale,
+         (SELECT t.updated_at < now() - make_interval(days => $3) FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id AND t.status = 'done' ORDER BY t.created_at DESC LIMIT 1) AS task_stale,
          (SELECT t.failure_note FROM discovery_research_tasks t WHERE t.tenant_id = e.tenant_id AND t.entity_id = e.id ORDER BY t.created_at DESC LIMIT 1) AS task_note,
-         ($2::uuid IS NOT NULL AND EXISTS (SELECT 1 FROM discovered_entities q WHERE q.scan_id = $2::uuid AND q.dedupe_key = e.dedupe_key AND q.decision = 'accepted')) AS prev_seen
+         ($2::uuid IS NOT NULL AND ${SEEN}) AS prev_seen
        FROM discovered_entities e LEFT JOIN prospects p ON p.tenant_id = e.tenant_id AND p.id = e.prospect_id
-       WHERE e.scan_id = $1 AND e.decision = 'accepted' ORDER BY e.name LIMIT $3`, [succ.id, prevSucc?.id ?? null, opts.limit ?? 200, RESEARCH_STALE_DAYS])).rows as unknown as EntityRow[];
+       WHERE e.scan_id = $1 AND e.decision = 'accepted' AND e.id = ANY($4::uuid[]) ORDER BY e.name`, [succ.id, prevSucc?.id ?? null, RESEARCH_STALE_DAYS, ids])).rows as unknown as EntityRow[];
     const emails = [...new Set(rows.flatMap((r) => ((r.task_result as { contacts?: { type: string; value: string }[] } | null)?.contacts ?? []).filter((c) => c.type === "email").map((c) => c.value.toLowerCase())))];
     const guard: Safeguards = emails.length === 0 ? { suppressedEmails: new Set(), permittedEmails: new Set() } : {
       suppressedEmails: new Set((await db.query("SELECT value FROM suppression_list WHERE channel = 'email' AND value = ANY($1::text[])", [emails])).rows.map((x) => String(x.value))),
       permittedEmails: new Set((await db.query("SELECT value FROM communication_permissions WHERE channel = 'email' AND revoked_at IS NULL AND value = ANY($1::text[])", [emails])).rows.map((x) => String(x.value))) };
     const modelName = typeof (out.strategy as { model?: unknown } | null)?.model === "string" ? String((out.strategy as { model: string }).model) : "commercial_account";
     const model: NbaContext["model"] = modelName === "contract" || modelName === "appointment_retention" ? modelName : "commercial_account";
-    const labels = opts.categoryLabels ?? labelMapFrom(out.strategy);
     out.items = rows.map((r) => shapeItem(r, succ.dataset_release as string | null, labels, !!prevSucc, guard, model))
       .sort((a, b) => Number(b.isNew) - Number(a.isNew) || (a.distanceMiles ?? 1e9) - (b.distanceMiles ?? 1e9) || a.name.localeCompare(b.name));
-    const visible = out.items.filter((i) => i.ownerState !== "dismissed"); const by = new Map<string, number>();
-    for (const i of visible) by.set(i.categoryLabel, (by.get(i.categoryLabel) ?? 0) + 1);
-    out.counts = { total: visible.length, fresh: visible.filter((i) => i.isNew).length, saved: visible.filter((i) => i.ownerState === "saved").length, monitoring: visible.filter((i) => i.ownerState === "monitoring").length, dismissed: out.items.length - visible.length, byCategory: [...by].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count) };
+    // Counts describe ALL businesses of the scan, not just this page: one aggregate in SQL.
+    const agg = (await db.query(
+      `SELECT ${LABEL} AS label, coalesce(o.kind, '') AS owner_kind, ($2::uuid IS NOT NULL AND NOT ${SEEN}) AS is_new, count(*)::int AS n
+       FROM discovered_entities e
+       LEFT JOIN LATERAL (SELECT x.kind FROM discovery_outcome_events x WHERE x.tenant_id = e.tenant_id AND x.entity_id = e.id AND x.kind IN ('saved','dismissed','monitoring') ORDER BY x.occurred_at DESC, x.id DESC LIMIT 1) o ON true
+       WHERE e.scan_id = $1 AND e.decision = 'accepted' GROUP BY 1, 2, 3`, [succ.id, prevSucc?.id ?? null])).rows as { label: string; owner_kind: string; is_new: boolean; n: number }[];
+    const by = new Map<string, number>(); const c = { total: 0, fresh: 0, saved: 0, monitoring: 0, dismissed: 0 }; let everything = 0;
+    for (const g of agg) {
+      everything += g.n;
+      if (g.owner_kind === "dismissed") { c.dismissed += g.n; continue; }
+      c.total += g.n; if (g.is_new) c.fresh += g.n; if (g.owner_kind === "saved") c.saved += g.n; if (g.owner_kind === "monitoring") c.monitoring += g.n;
+      const catLabel = labels.get(g.label) ?? humanize(g.label); by.set(catLabel, (by.get(catLabel) ?? 0) + g.n);
+    }
+    out.counts = { ...c, byCategory: [...by].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count) };
+    out.window = { offset, returned: out.items.length, matching: Number(ranked[0]?.matching ?? 0), totalAccepted: everything };
     out.showingResultsFrom = out.lastSuccess!.finishedAt ?? out.lastSuccess!.startedAt;
     out.changes = !prevSucc ? "This is the first completed scan, so there is nothing to compare it with yet." : out.counts.fresh === 0 ? "Nothing new since the previous scan." : `${out.counts.fresh} new since the previous scan.`;
   }
