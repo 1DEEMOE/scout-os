@@ -30,7 +30,7 @@ test.describe("Autopilot control center (synthetic; proves settings persist and 
     await expect(page.getByText("Scheduled scanning is off.")).toBeVisible();
     await expect(page.getByText(/nothing starts a scan until hosted scanning is separately turned on/)).toBeVisible();
     await expect(page.getByText("No scheduled run has happened. That is expected while nothing runs the schedule.")).toBeVisible();
-    await expect(page.getByText("Nothing is waiting for your approval. Message drafting is not switched on.")).toBeVisible();
+    await expect(page.getByText(/Nothing is waiting for your approval\./)).toBeVisible();
     await expectAccessible(page, "autopilot (off)");
 
     await page.getByLabel("Keep looking for new businesses on a schedule").check();
@@ -70,7 +70,7 @@ test.describe("Autopilot control center (synthetic; proves settings persist and 
     const prepare = page.getByRole("button", { name: "Prepare draft" });
     if (await prepare.isVisible()) {
       await prepare.click();
-      await expect(page.getByText(/No customer category is approved/)).toBeVisible();   // fails closed, says why
+      await expect(page.getByText(/No customer category is approved/).first()).toBeVisible();   // fails closed, says why
       await page.reload();
       await expect(page.getByText(/No customer category is approved/).first()).toBeVisible();   // and the refusal is in the history
     }

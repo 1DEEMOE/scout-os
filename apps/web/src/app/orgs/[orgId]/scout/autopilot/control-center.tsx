@@ -27,7 +27,7 @@ export function ControlCenter({ orgId, settings: s, controls, categories, discov
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="font-medium">{c.title}</h3>
                 {k ? (
-                  <label className="flex min-h-11 items-center gap-2 text-base"><input type="checkbox" className="size-5" checked={on} disabled={!canControl || busy} aria-label={`${c.title}: ${on ? "on" : "off"}`} onChange={(e) => void patch({ [k]: e.target.checked })} />{on ? "On" : "Off"}</label>
+                  <label className="flex min-h-11 items-center gap-2 text-base"><input type="checkbox" className="size-6 shrink-0" checked={on} disabled={!canControl || busy} aria-label={`${c.title}: ${on ? "on" : "off"}`} onChange={(e) => void patch({ [k]: e.target.checked })} />{on ? "On" : "Off"}</label>
                 ) : <span className="text-base text-muted">{on ? "On (set under Scheduled discovery)" : "Off (set under Scheduled discovery)"}</span>}
               </div>
               <dl className="mt-2 grid gap-1 text-sm">
@@ -43,7 +43,7 @@ export function ControlCenter({ orgId, settings: s, controls, categories, discov
       <fieldset disabled={!canControl || busy} className="grid gap-2">
         <legend className="font-medium">Customer categories you approve</legend>
         {categories.length === 0 ? <p className="text-base text-muted">No categories yet. They appear once businesses have been added from a scan.</p> : categories.map((c) => (
-          <label key={c} className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" className="size-5" checked={s.approvedCategories.includes(c)} onChange={() => void toggleCat(c)} />{c.replace(/_/g, " ")}</label>
+          <label key={c} className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" className="size-6 shrink-0" checked={s.approvedCategories.includes(c)} onChange={() => void toggleCat(c)} />{c.replace(/_/g, " ")}</label>
         ))}
         <p className="text-sm text-muted">With none approved, research and drafts stay blocked.</p>
       </fieldset>

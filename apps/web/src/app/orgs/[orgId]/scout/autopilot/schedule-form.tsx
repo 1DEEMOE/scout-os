@@ -18,11 +18,11 @@ export function ScheduleForm({ orgId, s, canControl }: { orgId: string; s: S; ca
       }}>
         <fieldset disabled={!canControl || busy} className="grid gap-3">
           <legend className="sr-only">Scheduled discovery settings</legend>
-          <label className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" name="enabled" defaultChecked={s.enabled} className="size-5" />Keep looking for new businesses on a schedule</label>
+          <label className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" name="enabled" defaultChecked={s.enabled} className="size-6 shrink-0" />Keep looking for new businesses on a schedule</label>
           <label htmlFor="ap-freq" className="flex flex-col gap-1 text-sm">How often<select id="ap-freq" name="frequency" defaultValue={s.frequency} className={inputCls}><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label>
-          <label className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" name="refresh" defaultChecked={s.researchRefresh} className="size-5" />Re-research businesses whose findings have gone stale (uses your research budget)</label>
+          <label className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" name="refresh" defaultChecked={s.researchRefresh} className="size-6 shrink-0" />Re-research businesses whose findings have gone stale (uses your research budget)</label>
           <label htmlFor="ap-days" className="flex flex-col gap-1 text-sm">Consider findings stale after (days)<input id="ap-days" name="days" type="number" min={14} max={365} defaultValue={s.researchRefreshDays} className={inputCls} /></label>
-          <label className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" name="notify" defaultChecked={s.notifyDailySummary} className="size-5" />Tell me about the daily summary</label>
+          <label className="flex min-h-11 items-center gap-3 text-base"><input type="checkbox" name="notify" defaultChecked={s.notifyDailySummary} className="size-6 shrink-0" />Tell me about the daily summary</label>
           <label htmlFor="ap-ch" className="flex flex-col gap-1 text-sm">Where<select id="ap-ch" name="channel" defaultValue={s.notifyChannel} className={inputCls}><option value="in_app">Here in the app</option><option value="email">Email (not switched on yet)</option></select></label>
           {canControl && <button type="submit" className={buttonCls}>{busy ? "Saving…" : "Save settings"}</button>}
         </fieldset>

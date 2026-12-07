@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
-import { addExclusion, createMockProvider, decideDraft, executeDraft, loadSettings, prepareDraft, proposeFollowUps, runResearchAutomation, saveSettings, sqlSafeguards, templateComposer, LIVE_SENDING_AVAILABLE, type DraftKind, type Safeguards } from "../../core/src/discovery";
+import { buildDailySummary, addExclusion, createMockProvider, decideDraft, executeDraft, loadSettings, prepareDraft, proposeFollowUps, runResearchAutomation, saveSettings, sqlSafeguards, templateComposer, LIVE_SENDING_AVAILABLE, type DraftKind, type Safeguards } from "../../core/src/discovery";
 import { seed } from "./discovery-seed";
 import { applyFile, withP3Scratch, type P3Env } from "./p3-scratch";
 
@@ -9,7 +9,7 @@ const NOW = new Date("2026-12-06T15:00:00Z"); const day = (n: number) => new Dat
 const ME = "Dee"; const SENDER = "Ascend Auto Glass";
 
 const setup = async (e: P3Env) => {
-  for (const f of ["0056_discovery_persistence.sql", "0057_discovery_budget.sql", "0059_discovery_autopilot.sql"]) expect(await applyFile(e.owner, f)).toBeUndefined();
+  for (const f of ["0056_discovery_persistence.sql", "0057_discovery_budget.sql", "0058_discovery_continuous.sql", "0059_discovery_autopilot.sql"]) expect(await applyFile(e.owner, f)).toBeUndefined();
   await e.owner.query("SELECT set_config('app.tenant_id', $1, false)", [e.tenantA]);
   const a = await e.login("app", e.tenantA); const ents = await seed(e.owner, a, ["e0001", "e0002", "e0003", "e0004"]);
   const cat = (await a.query("SELECT category FROM discovered_entities WHERE id = $1", [ents[0]])).rows[0].category as string;
@@ -68,6 +68,7 @@ describe("preparing drafts: every gate fails closed, public contact is never con
       expect(d.body).toMatch(/We run a fleet of 40 vans/); expect(d.body).toMatch(/acmefleet\.example\/about/); expect(d.body).toMatch(/reply STOP/); expect(d.body).toMatch(/not assuming this applies/);
       expect(String(d.body)).not.toMatch(/you need|you are looking for|your business needs|urgent/i); expect(d.evidence).toHaveLength(1);
       expect((await prep(a, ents[0]!, "introduction", sg))).toEqual({ state: "duplicate", draftId: id });
+      const sum = await buildDailySummary(a, NOW); expect(sum.waitingForApproval.count).toBe(1); expect(sum.waitingForApproval.text).toMatch(/1 draft is waiting for your review/);   // the summary reflects the real queue
       await expect(a.query("UPDATE autopilot_drafts SET body = 'edited after approval'")).rejects.toThrow(/permission denied/);   // the app role has no grant on content columns
       await expect(e.owner.query("UPDATE autopilot_drafts SET body = 'edited after approval'")).rejects.toThrow(/cannot be edited/);   // and the trigger refuses it even for the owner
       await expect(a.query("DELETE FROM autopilot_drafts")).rejects.toThrow(/permission denied/); await expect(e.owner.query("DELETE FROM autopilot_drafts")).rejects.toThrow(/kept as a record/);

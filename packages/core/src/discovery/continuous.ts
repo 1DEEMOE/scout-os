@@ -191,6 +191,14 @@ export interface DailySummary {
   cannotDetect: { label: string; why: string }[];
   notifications: { dailySummary: boolean; channel: "in_app" | "email"; text: string };
 }
+/** Drafts awaiting a decision, from stored state. Without the autopilot tables (0059) or with preparation off and nothing stored, it says drafting is off rather than implying a queue exists. */
+async function waitingFor(db: SqlDb): Promise<{ count: number; text: string }> {
+  if (!(await db.query("SELECT to_regclass('public.autopilot_drafts') IS NOT NULL AS ok")).rows[0]?.ok) return { count: 0, text: "Nothing is waiting for your approval. Message drafting is not switched on." };
+  const n = Number((await db.query("SELECT count(*)::int AS n FROM autopilot_drafts WHERE status = 'prepared' AND recipient IS NOT NULL")).rows[0]!.n);
+  if (n > 0) return { count: n, text: `${n} draft${n === 1 ? " is" : "s are"} waiting for your review. Nothing is sent until you approve it.` };
+  const on = (await db.query("SELECT message_preparation AS on FROM autopilot_settings")).rows[0]?.on === true;
+  return { count: 0, text: on ? "Nothing is waiting for your approval." : "Nothing is waiting for your approval. Message drafting is not switched on." };
+}
 /** Built from stored state only. It never implies that a disabled worker is running, and an empty day says so. */
 export async function buildDailySummary(db: SqlDb, now: Date): Promise<DailySummary> {
   const from = new Date(now.getTime() - 86_400_000); const sch = await loadSchedule(db); const b = await loadBudget(db, now);
@@ -198,13 +206,14 @@ export async function buildDailySummary(db: SqlDb, now: Date): Promise<DailySumm
   const lastRun = (await db.query("SELECT status, reason, COALESCE(finished_at, started_at) AS at FROM discovery_schedule_runs ORDER BY started_at DESC LIMIT 1")).rows[0];
   const researched = Number((await db.query("SELECT count(*)::int AS n FROM discovery_research_tasks WHERE status = 'done' AND updated_at > $1 AND updated_at <= $2", [iso(from), iso(now)])).rows[0]!.n);
   const outcomes = Number((await db.query("SELECT count(*)::int AS n FROM discovery_outcome_events WHERE occurred_at > $1 AND occurred_at <= $2 AND kind <> 'outcome_corrected'", [iso(from), iso(now)])).rows[0]!.n);
+  const waiting = await waitingFor(db);
   return {
     window: { from: iso(from), to: iso(now) },
     automation: { scheduleEnabled: sch.enabled, paused: sch.paused, lastRun: lastRun ? { status: String(lastRun.status), at: new Date(lastRun.at as string).toISOString(), reason: (lastRun.reason as string | null) ?? null } : null,
       text: !sch.enabled ? "Scheduled scanning is off." : sch.paused ? `Scheduled scanning is paused${sch.pauseReason ? `: ${sch.pauseReason}` : "."}` : HOSTED_ACTIVATION ? "Scheduled scanning is on." : "Scheduled scanning is set up, but nothing runs it in this environment yet, so no scheduled scan will happen." },
     newBusinesses: ch.filter((c) => c.kind === "new_business").length, changes: ch.map((c) => ({ kind: String(c.kind), detail: String(c.detail), at: new Date(c.observed_at as string).toISOString() })),
     researchCompleted: researched, outcomesRecorded: outcomes,
-    waitingForApproval: { count: 0, text: "Nothing is waiting for your approval. Message drafting is not switched on." },
+    waitingForApproval: waiting,
     spend: { todayUsd: b.day.actualUsd, reservedUsd: b.day.reservedUsd, remainingMonthUsd: b.month.remainingUsd },
     cannotDetect: UNAVAILABLE_CHANGES,
     notifications: { dailySummary: sch.notifyDailySummary, channel: sch.notifyChannel, text: sch.notifyDailySummary ? (sch.notifyChannel === "email" ? "You asked for this summary by email. Email delivery is not switched on, so it appears only here." : "This summary appears here.") : "Summary notifications are off. This page is always available." },
