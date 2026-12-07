@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { formatCents } from "../format-money";
 import { and, desc, eq, like, ne } from "drizzle-orm";
 import { agents, approvalRequests, memoryRecords, organizationMembers, tasks, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
@@ -560,7 +561,7 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
             args: { jobId: job.id },
             tier,
             decision: "needs_approval",
-            summary: `Email the estimate for job ${job.id.slice(0, 8)} (${estimate.totalCents} cents) to the customer`,
+            summary: `Email the estimate for job ${job.id.slice(0, 8)} (${formatCents(estimate.totalCents)}) to the customer`,
             digest,
           },
         ],

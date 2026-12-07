@@ -67,7 +67,7 @@ A percentage is shown only when the earlier figure is positive and the current o
 that no entry overclaims, that each surface file still contains its registered label, and that the lifetime net equals the all-history period net. Results shows the period definitions from the registry. Command Center "Collected, net of refunds", Results "Net collected, as recorded" and the all-history period are one number
 (end-to-end test on the deterministic fixture, $9,881,516.71). Finance (billing-system invoices) and provider spend are documented as different sources that are never reconciled with recorded revenue.
 
-**Known inconsistency (ledger, vocabulary pass):** the all-history Results block says "Not tied to Nodwright" while the period block says "No Nodwright link recorded" (chosen to avoid colliding with existing assertions). Unify in G3 with a deliberate test update.
+**Vocabulary (resolved in G3):** both Results blocks now say "No Nodwright link recorded" (it states what the data shows rather than asserting the money is unrelated). The one assertion that used the old wording (`results.spec.ts`) was updated deliberately, not weakened: it still requires the label to be visible.
 
 ## 6. Charting decision
 

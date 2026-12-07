@@ -54,7 +54,8 @@ test.describe("Results and outcome recording (synthetic seed; proves recording, 
 
     await page.goto(results);
     await expect(page.getByText("$1,200").first()).toBeVisible();
-    await expect(page.getByText("Not tied to Nodwright")).toBeVisible();
+    // One label for one idea: the lifetime block and the period block both say it, so match the first (the lifetime block).
+    await expect(page.getByText("No Nodwright link recorded", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/not incremental revenue/)).toBeVisible();
     await expect(page.getByText("Not shown").first()).toBeVisible();                 // no ROI or profit from incomplete cost data
     await expectAccessible(page, "results (with outcomes)");

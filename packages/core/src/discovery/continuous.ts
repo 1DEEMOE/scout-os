@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { formatCents } from "../format-money";
 import { loadBudget } from "./budget";
 import type { SqlDb } from "./persist";
 import { researchVersionFor } from "./radar";
@@ -157,7 +158,7 @@ export async function runDueSchedule(db: SqlDb, now: Date, deps: { source: ScanS
   const budget = await loadBudget(db, now); const failures0 = Number(claim.consecutive_failures);
   const src = deps.source; let scanId: string | null = null; let newCount = 0; let changedCount = 0; const notes: string[] = []; let status: "succeeded" | "partial" | "failed" | "skipped" = "succeeded";
   if (!src) { status = "skipped"; notes.push("No scan source is connected, so no new scan was run. Hosted scanning is not enabled."); }
-  else if (src.estimatedCostUsd > budget.limits.perScanUsd) { status = "skipped"; notes.push(`This scan would cost about $${src.estimatedCostUsd.toFixed(2)}, more than the $${budget.limits.perScanUsd.toFixed(2)} per-scan limit.`); }
+  else if (src.estimatedCostUsd > budget.limits.perScanUsd) { status = "skipped"; notes.push(`This scan would cost about ${formatCents(Math.round(src.estimatedCostUsd * 100))}, more than the ${formatCents(Math.round(budget.limits.perScanUsd * 100))} per-scan limit.`); }
   else if (src.estimatedCostUsd > budget.month.remainingUsd) { status = "skipped"; notes.push("This month's budget does not have room for a scan."); }
   else {
     try {

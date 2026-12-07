@@ -46,8 +46,8 @@ export function InviteForm({ orgId, canGrantOwner }: { orgId: string; canGrantOw
       <h2 className="font-semibold">Invite someone</h2>
       <p className="text-sm text-muted">If they already have an account they're added right away; otherwise they're emailed a sign-up link that expires in 7 days.</p>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <input name="email" type="email" required placeholder="name@company.com" className={inputCls} />
-        <select name="role" defaultValue="member" className={`${inputCls} sm:w-40`}>
+        <input name="email" type="email" required aria-label="Email address to invite" placeholder="name@company.com" className={inputCls} />
+        <select name="role" defaultValue="member" aria-label="Role for the invited person" className={`${inputCls} sm:w-40`}>
           {canGrantOwner && <option value="owner">Owner</option>}
           <option value="admin">Admin</option>
           <option value="member">Member</option>

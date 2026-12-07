@@ -1,7 +1,7 @@
 import { flagOn, FLAGS, listInvoices, partitionInvoices, paymentFraudByInvoice } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
-import { Badge, Card, Empty, money, PageTitle, When , Money} from "../../../ui";
+import { Badge, Card, Empty, PageTitle, When, Money } from "../../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
           <ActionButton path="finance.sync" input={{ orgId }} label="Refresh invoices" busyLabel="Refreshing…" />
         </div>
       )}
-      <Card title={`Overdue · ${overdue.length} · ${money(overdueTotal)}`}>
+      <Card title={<>Overdue · {overdue.length} · <Money cents={overdueTotal} /></>}>
         {overdue.length === 0 && invoices.length === 0 ? (
           <Empty action={staff ? <span className="text-base text-muted">Connect Stripe in Settings, then refresh.</span> : undefined}>
             No invoices yet. When overdue bills appear, you can prepare reminders in one tap.

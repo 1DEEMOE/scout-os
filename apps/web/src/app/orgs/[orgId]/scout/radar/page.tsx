@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getBusinessProfile, getRadar, listOutcomeEntries, planSummary, type RadarItem, type RadarState } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
-import { Badge, Card, inputCls, PageTitle } from "../../../../ui";
+import { Badge, Card, inputCls, PageTitle, buttonCls } from "../../../../ui";
 import { FocusHeading } from "../focus";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { BasisTag, ContactAuthorization, FindingList, NextAction, ResearchStatus, Section, StateNotice, type Finding } from "../record-parts";
@@ -98,7 +98,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
                 <select className={inputCls} name="show" defaultValue={sp.show ?? ""}><option value="">All</option><option value="new">New</option><option value="saved">Saved</option><option value="monitoring">Watching</option></select></label>
               <label className="flex flex-col gap-1 text-base">Research
                 <select className={inputCls} name="research" defaultValue={sp.research ?? ""}><option value="">Any</option><option value="done">Researched</option><option value="open">Not researched or unfinished</option></select></label>
-              <div className="flex items-end gap-3"><button className="min-h-11 rounded-md bg-accent px-4 text-on-accent" type="submit">Apply</button>{filtered && <a className="inline-flex min-h-11 items-center underline" href="?">Clear</a>}</div>
+              <div className="flex items-end gap-3"><button className={buttonCls} type="submit">Apply</button>{filtered && <a className="inline-flex min-h-11 items-center underline" href="?">Clear</a>}</div>
             </form>
           </div>
           <div className="xl:grid xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:items-start xl:gap-6">

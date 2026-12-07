@@ -2,7 +2,7 @@ import { getBusinessProfile, listOpportunities, listSignals, planSummary, queryL
 import { orgContext } from "@/server/org-context";
 import Link from "next/link";
 import { ActionButton } from "../../../../actions";
-import { Empty, inputCls, PageTitle, When } from "../../../../ui";
+import { Empty, inputCls, PageTitle, When, buttonCls } from "../../../../ui";
 import { FocusHeading } from "../focus";
 import { DemoBadge, ScoutTabs, StageBadge, UpgradeNotice } from "../parts";
 import { CLASS_HELP, CLASS_LABEL, CLASS_WHY, ClassBadge, latestSignal, PriorityBadge, ScoreChips } from "../intelligence-ui";
@@ -109,7 +109,7 @@ export default async function ScoutPage({ params, searchParams }: { params: Prom
             <label className="flex flex-col gap-1">Min intent<input className={inputCls} type="number" min={0} max={100} name="minIntent" defaultValue={sp.minIntent ?? ""} /></label>
             <label className="flex flex-col gap-1">Min contactability<input className={inputCls} type="number" min={0} max={100} name="minContact" defaultValue={sp.minContact ?? ""} /></label>
             <label className="flex flex-col gap-1">Min overall<input className={inputCls} type="number" min={0} max={100} name="minOverall" defaultValue={sp.minOverall ?? ""} /></label>
-            <div className="flex items-end gap-3"><button className="min-h-11 rounded-md bg-accent px-4 text-on-accent" type="submit">Apply</button>{filtered && <a className="inline-flex min-h-11 items-center underline" href="?">Clear</a>}</div>
+            <div className="flex items-end gap-3"><button className={buttonCls} type="submit">Apply</button>{filtered && <a className="inline-flex min-h-11 items-center underline" href="?">Clear</a>}</div>
           </form>
         </details>
       </div>

@@ -75,7 +75,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
           <dl className="grid gap-1 text-base">
             <Row label="Assisted: interaction before the sale"><span className="tnum">{att.assistedCustomers}</span> · <MoneyUsd usd={att.assistedNetUsd} /></Row>
             <Row label="Customer said how they found you"><span className="tnum">{att.customerReportedCustomers}</span> · <MoneyUsd usd={att.customerReportedNetUsd} /></Row>
-            <Row label="Not tied to Nodwright"><span className="tnum">{att.unattributedCustomers}</span> · <MoneyUsd usd={att.unattributedNetUsd} /></Row>
+            <Row label="No Nodwright link recorded"><span className="tnum">{att.unattributedCustomers}</span> · <MoneyUsd usd={att.unattributedNetUsd} /></Row>
             <Row label="Already your customers"><span className="tnum">{att.existingCustomers}</span></Row>
           </dl>
           <AttributionBar parts={[{ label: "Assisted", usd: att.assistedNetUsd, cls: "bg-accent" }, { label: "Customer said how they found you", usd: att.customerReportedNetUsd, cls: "bg-accent/50" }, { label: "Not tied to Nodwright", usd: att.unattributedNetUsd, cls: "bg-line" }]} />

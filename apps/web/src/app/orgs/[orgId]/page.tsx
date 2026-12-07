@@ -18,7 +18,7 @@ import {
 } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../actions";
-import { Badge, money, StateBadge, When } from "../../ui";
+import { Badge, Money, StateBadge, When } from "../../ui";
 import { BriefingReport, EngineSummary, ExecutiveOverview, loadEngine, money as moneyEl, RecentActivity, type Metric } from "./command-center";
 import { ApprovalCard, Panel, ScoutMessage, Transcript } from "./chat-ui";
 import { Composer } from "./composer";
@@ -249,7 +249,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
                 </Update>
               )}
               {overdue.length > 0 && (
-                <Update summary={`${overdue.length === 1 ? "One invoice is" : `${overdue.length} invoices are`} overdue (${money(overdueTotal)})`}>
+                <Update summary={<>{overdue.length === 1 ? "One invoice is" : `${overdue.length} invoices are`} overdue (<Money cents={overdueTotal} />)</>}>
                   <a href={`/orgs/${orgId}/finance`} className={link}>Review invoices</a>
                 </Update>
               )}

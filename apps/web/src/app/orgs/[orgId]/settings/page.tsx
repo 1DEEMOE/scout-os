@@ -127,7 +127,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
                     {canManage ? (
                       <ActionForm path="org.setMemberRole" fixed={{ orgId, userId: m.userId }} submitLabel="Change role">
                         <div className="flex items-center gap-2">
-                          <select name="role" defaultValue={m.role} className={`${inputCls} w-32`}>
+                          <select name="role" defaultValue={m.role} aria-label={`Role for ${m.name}`} className={`${inputCls} w-32`}>
                             {isOwner && <option value="owner">Owner</option>}
                             {isOwner && <option value="admin">Admin</option>}
                             <option value="member">Member</option>
@@ -208,14 +208,14 @@ export default async function SettingsPage({ params, searchParams }: { params: P
             <div>
               <h3 className="mb-2 text-sm font-medium">HubSpot</h3>
               <ActionForm path="crm.connectHubSpot" fixed={{ orgId, label: "HubSpot portal" }} submitLabel={has("hubspot") ? "Replace token" : "Connect HubSpot"}>
-                <input name="accessToken" type="password" required autoComplete="off" placeholder="Private app access token" className={inputCls} />
+                <input name="accessToken" aria-label="Private app access token" type="password" required autoComplete="off" placeholder="Private app access token" className={inputCls} />
               </ActionForm>
             </div>
             {isOwner && (
               <div>
                 <h3 className="mb-2 text-sm font-medium">Stripe (owners only)</h3>
                 <ActionForm path="finance.connectStripe" fixed={{ orgId }} submitLabel={has("stripe") ? "Replace key" : "Connect Stripe"}>
-                  <input name="secretKey" type="password" required autoComplete="off" placeholder="sk_test_… or a restricted key" className={inputCls} />
+                  <input name="secretKey" aria-label="Secret key" type="password" required autoComplete="off" placeholder="sk_test_… or a restricted key" className={inputCls} />
                 </ActionForm>
                 <p className="mt-1 text-xs text-muted">Use a test-mode or restricted key. Keys are encrypted and never shown again.</p>
               </div>
