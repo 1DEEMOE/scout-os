@@ -81,6 +81,52 @@ const ins = (c: pg.Client, ent: string, kind: string, o: { cents?: number; sourc
   c.query("INSERT INTO discovery_outcome_events (tenant_id, entity_id, kind, actor_id, amount_cents, note, source, external_ref, idempotency_key, corrects_event_id) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'Dee', $3, 'synthetic', $4, $5, $6, $7) RETURNING id", [ent, kind, o.cents ?? null, o.source ?? "manual", o.ref ?? null, o.idem ?? null, o.corrects ?? null]).then((r) => String(r.rows[0].id));
 
 describe("outcomes and revenue report on a disposable PostgreSQL schema", () => {
+  it("golden fixture: 60 businesses with corrections, refunds, history, future-dated entries and a very large amount; totals match an independent calculation and the whole report is pinned", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, ents } = await setup(e, 60);
+      const DAY = 86_400_000, t0 = Date.now();
+      const at = (days: number) => new Date(t0 + days * DAY).toISOString();
+      type Row = { ent: number; kind: string; days: number; cents?: number; id?: string; corrects?: string; key: string };
+      const rows: Row[] = [];
+      const add = (r: Omit<Row, "key">) => { const row = { ...r, key: `k${rows.length}` }; rows.push(row); return row; };
+      for (let i = 0; i < 60; i++) {
+        if (i % 2 === 0) add({ ent: i, kind: "authorized_contact", days: -100 - (i % 17) });
+        if (i % 9 === 0) add({ ent: i, kind: "existing_relationship", days: -300 });
+        if (i % 3 !== 2) { add({ ent: i, kind: "customer_acquired", days: -60 });
+          const collected = add({ ent: i, kind: "revenue_collected", days: -50 + (i % 7), cents: i === 7 ? 987_654_321 : 12_345 + i * 777 });
+          if (i % 4 === 0) add({ ent: i, kind: "revenue_booked", days: -55, cents: 50_000 + i * 100 });
+          if (i % 6 === 0) add({ ent: i, kind: "revenue_invoiced", days: -52, cents: 40_000 + i * 90 });
+          if (i % 7 === 0) add({ ent: i, kind: "refund_issued", days: -20, cents: 1_000 + i });
+          if (i % 5 === 0) { const c1 = add({ ent: i, kind: "outcome_corrected", days: -40, corrects: collected.key }); if (i % 10 === 0) add({ ent: i, kind: "outcome_corrected", days: -39, corrects: c1.key }); }
+          if (i % 11 === 0) add({ ent: i, kind: "revenue_collected", days: 30, cents: 77_700 });      // future-dated
+          if (i % 13 === 0) add({ ent: i, kind: "revenue_collected", days: -400, cents: 33_300 });     // old history
+        }
+      }
+      const ids = new Map<string, string>();
+      for (const r of rows) {                                                                      // corrections point at real ids, so insert in order
+        const res = await e.owner.query("INSERT INTO discovery_outcome_events (tenant_id, entity_id, kind, actor_id, amount_cents, note, source, occurred_at, corrects_event_id) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'Dee', $3, 'synthetic', 'manual', $4, $5) RETURNING id", [ents[r.ent]!, r.kind, r.cents ?? null, at(r.days), r.corrects ? ids.get(r.corrects)! : null]);
+        ids.set(r.key, String(res.rows[0]!.id));
+      }
+      // Independent calculation straight from the rows above: an entry is void if some correction that is not itself void points at it.
+      const voided = (key: string): boolean => rows.some((c) => c.corrects === key && !voided(c.key));
+      const live = rows.filter((r) => r.kind !== "outcome_corrected" && !voided(r.key));
+      const sum = (kinds: string[]) => live.filter((r) => kinds.includes(r.kind)).reduce((n, r) => n + (r.cents ?? 0), 0);
+      const collected = sum(["revenue_collected", "repeat_business"]), refunded = sum(["refund_issued"]);
+      const report = await loadRevenueReport(a);
+      expect(Math.round(report.revenue.collectedUsd * 100)).toBe(collected);
+      expect(Math.round(report.revenue.refundedUsd * 100)).toBe(refunded);
+      expect(Math.round(report.revenue.netCollectedUsd * 100)).toBe(collected - refunded);
+      expect(Math.round(report.revenue.bookedUsd * 100)).toBe(sum(["revenue_booked"]));
+      expect(Math.round(report.revenue.invoicedUsd * 100)).toBe(sum(["revenue_invoiced"]));
+      expect(report.funnel.discovered).toBe(60);
+      expect(report.funnel.customers).toBe(new Set(live.filter((r) => r.kind === "customer_acquired").map((r) => r.ent)).size);
+      expect(collected).toBeGreaterThan(987_654_321);                                              // the very large amount is in there, exactly
+      // The whole report, pinned: any change to a number, a label or a rule in the financial path shows up here.
+      const { ...pinned } = report;
+      expect(pinned).toMatchSnapshot();
+    }, { applyUp: false });
+  }, 180_000);
+
   it("report separates classes and money buckets, withholds ROI/cost-per-customer when costs are incomplete, never reports a definitive ROI or contribution profit", async () => {
     await withP3Scratch(async (e) => {
       const { a, ents } = await setup(e, 5);
