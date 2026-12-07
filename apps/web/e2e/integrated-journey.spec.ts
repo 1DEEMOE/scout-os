@@ -81,10 +81,15 @@ test("profile to recorded revenue, one synthetic business, end to end", async ({
 
   // 8. Draft preparation (needs the customer category approved and drafting switched on)
   await page.goto(`${base}/scout/autopilot`, { waitUntil: "networkidle" });
-  await page.getByLabel("Prepare drafts: off").click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." }).last()).toBeVisible();
-  await page.getByLabel("Send approved drafts: off").click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." }).last()).toBeVisible();
+  // Idempotent: switch a capability on only if it is currently off (a previous spec may have left it on).
+  for (const capability of ["Prepare drafts", "Send approved drafts"]) {
+    const off = page.getByLabel(`${capability}: off`);
+    if (await off.count()) {
+      await off.click();
+      await expect(page.getByRole("status").filter({ hasText: "Saved." }).last()).toBeVisible();
+    }
+    await expect(page.getByLabel(`${capability}: on`)).toBeChecked();
+  }
   await page.getByRole("checkbox", { name: "Car dealer", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." }).last()).toBeVisible();
   await page.locator("#dr-biz").selectOption({ label: BIZ });
