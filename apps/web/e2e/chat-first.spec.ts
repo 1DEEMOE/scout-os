@@ -76,15 +76,15 @@ test.describe("chat-first Nodwright", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Today leads with a generated morning briefing; setup is a slim card you can hide", async ({ page }) => {
+  test("Today shows a generated daily briefing; setup is a slim card you can hide", async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1366, height: 900 });
     await signIn(page);
     await page.goto(`/orgs/${seed.scoutOrgId}`);
     const transcript = page.getByRole("list", { name: "Today with Nodwright" });
-    const first = transcript.locator(":scope > li").first();
-    await expect(first).toHaveAttribute("id", "briefing");
-    await expect(first).toContainText("Here's your briefing.");
+    const first = transcript.locator("#briefing");
+    await expect(first).toContainText("Daily briefing");
+    await expect(first).toContainText("What is uncertain");
     await expect(first.getByRole("heading", { name: /Storm signals and top prospects \(\d+\)/ })).toBeVisible();
     await expect(first.getByRole("link", { name: "Open the full briefing" })).toBeVisible();
     // Setup is a slim card above the composer, not the first message.
@@ -106,8 +106,10 @@ test.describe("chat-first Nodwright", () => {
     await signIn(page);
     await page.goto(base());
     const transcript = page.getByRole("list", { name: "Today with Nodwright" });
-    // Briefing first; at most two approval cards before "Show N more".
-    await expect(transcript.locator(":scope > li").first()).toHaveAttribute("id", "briefing");
+    // Decisions come before the briefing; at most two approval cards before "Show N more".
+    await expect(transcript.locator("#briefing")).toBeVisible();
+    const order = await transcript.evaluate((el) => [...el.querySelectorAll(":scope > li")].map((li) => (li.id === "briefing" ? "briefing" : /(needs|need) your OK before/.test(li.textContent ?? "") ? "decisions" : "other")));
+    if (order.includes("decisions")) expect(order.indexOf("decisions")).toBeLessThan(order.indexOf("briefing"));
     // Only the "needs your OK" message is capped at two up front. Approvals held for the morning brief
     // (quiet hours / alert cap) are a separate message and are rightly all listed, so they are not counted here.
     const needsOk = transcript.locator(":scope > li").filter({ hasText: /(needs|need) your OK before/ });

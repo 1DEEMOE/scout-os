@@ -114,12 +114,11 @@ test("invite to first briefing: pack already chosen, under 10 minutes and at mos
   await page.screenshot({ path: path.join(shots, "5-step3-watch.png"), fullPage: true });
   await click(page.getByRole("button", { name: "Finish and see my briefing" }));
 
-  // First win: the briefing leads Today, then three sample opportunities.
+  // First win: the briefing is on Today, then three sample opportunities.
   await expect(page).toHaveURL(/\/orgs\/[^/]+\?welcome=1/, { timeout: 60_000 });
   const transcript = page.getByRole("list", { name: "Today with Nodwright" });
-  const first = transcript.locator(":scope > li").first();
-  await expect(first).toHaveAttribute("id", "briefing");
-  await expect(first).toContainText("Here's your briefing.");
+  const first = transcript.locator("#briefing");
+  await expect(first).toContainText("Daily briefing");
   await expect(first.getByRole("heading", { name: /Storm signals and top prospects \(\d+\)/ })).toBeVisible();
   const samples = page.getByRole("list", { name: "Sample opportunities" }).getByRole("listitem");
   await expect(samples).toHaveCount(3);

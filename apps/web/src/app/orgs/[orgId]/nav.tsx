@@ -207,7 +207,7 @@ function WorkspaceLinks({ d, onNavigate }: { d: ShellData; onNavigate?: () => vo
       )}
       {shown.map((o) => (
         <a key={o.orgId} href={`/orgs/${o.orgId}`} onClick={onNavigate} aria-current={o.orgId === d.orgId ? "page" : undefined} className={`${menuItem} justify-between gap-3 ${o.orgId === d.orgId ? "bg-soft font-medium" : ""}`}>
-          <span className="truncate">{o.name}</span>
+          <span className="min-w-0 break-words py-2 leading-snug">{o.name}</span>
           {o.orgId === d.orgId && <span className="shrink-0 text-sm text-muted"><span aria-hidden>✓ </span>Current</span>}
         </a>
       ))}
@@ -279,7 +279,7 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
   const [rail, setRail] = useRail();
 
   return (
-    <div className="flex min-h-full flex-col gap-8 px-4 py-6 rail:items-stretch rail:px-3">
+    <div className="flex min-h-full flex-col gap-4 px-4 py-4 rail:items-stretch rail:px-3">
       <div className="flex items-center justify-between gap-2 px-1 rail:flex-col rail:px-0">
         <a href="/orgs" className="inline-flex min-h-11 items-center rounded-lg" aria-label="Nodwright: all workspaces"><BrandMark railable adaptive /></a>
         <button
@@ -300,7 +300,7 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
         <ShortcutHint className="rail:hidden" />
       </button>
 
-      <nav aria-label="Organization" className="flex flex-col gap-6">
+      <nav aria-label="Organization" className="flex flex-col gap-4">
         {navSections(d).map((sec) => sec.id === "business" ? (
           // Rarely used day to day, so it starts closed (remembered, and open while you are inside it). Nothing is removed.
           <div key={sec.id}>
@@ -532,7 +532,7 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
         <DesktopHeader d={data} path={path} />
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 pt-8 pb-32 outline-none sm:px-10 lg:pt-8 lg:pb-16">
         {/* Banners line up with the page: the narrow conversation column, or full width elsewhere. */}
-        <div className={conversation ? "mx-auto max-w-3xl" : ""}>{banners}</div>
+        <div className={conversation ? (path === base ? "mx-auto max-w-4xl" : "mx-auto max-w-3xl") : ""}>{banners}</div>
         {children}
       </main>
       </div>

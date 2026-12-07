@@ -19,6 +19,7 @@ import {
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../actions";
 import { Badge, money, StateBadge, When } from "../../ui";
+import { BriefingReport, EngineSummary, ExecutiveOverview, loadEngine, money as moneyEl, RecentActivity, type Metric } from "./command-center";
 import { ApprovalCard, Panel, ScoutMessage, Transcript } from "./chat-ui";
 import { Composer } from "./composer";
 import { OnboardingChecklist } from "./onboarding-checklist";
@@ -70,7 +71,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const { userId, org } = await orgContext(orgId);
   const staff = org.role !== "viewer";
   const who = { actorUserId: userId, orgId };
-  const [review, tasks, overdue, latest, paymentFlags, frontDesk, flaggedDocs, aiCheck, samples, pace, pilot] = await Promise.all([
+  const [review, tasks, overdue, latest, paymentFlags, frontDesk, flaggedDocs, aiCheck, samples, pace, pilot, engine] = await Promise.all([
     approvalsForReview(who),
     listTasks({ ...who, limit: 100 }),
     findOverdue(who),
@@ -82,6 +83,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
     justSetUp ? sampleOpportunities(who, staff) : Promise.resolve([]),
     speedSummary(who).catch(() => ({ leads: 0, within60: 0, label: "respond-in-60s" as const })),
     readPilotMetrics(who).catch(() => null),
+    loadEngine(who, staff).catch(() => null),
   ]);
   const open = review.open;
   const delivery = await deliverNotifications({
@@ -92,106 +94,37 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const nowApprovals = delivery.now.map((row) => row.item);
   const briefApprovals = delivery.brief.map((row) => row.item);
   const briefing = latest?.run.output as Briefing | undefined;
-  const sections = briefing?.sections.filter((s) => s.status === "ok" && s.count > 0).slice(0, 4) ?? [];
-  const attention = tasks.filter((t) => t.state === "ESCALATED" || t.state === "FAILED").slice(0, 5);
+    const attention = tasks.filter((t) => t.state === "ESCALATED" || t.state === "FAILED").slice(0, 5);
   const overdueTotal = overdue.reduce((s, i) => s + i.amountDueCents, 0);
   // The briefing knows the business's time zone; fall back to the server's.
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: briefing?.timezone });
+  const base = `/orgs/${orgId}`;
+  const metrics: Metric[] = [
+    { key: "ok", label: "Waiting for your OK", value: open.length, note: open.length > 0 ? "Decide before anything happens" : "Nothing is waiting", href: `${base}/approvals`, tone: open.length > 0 ? "attention" : undefined },
+    { key: "overdue", label: "Overdue invoices", value: overdue.length > 0 ? moneyEl(overdueTotal) : "None", note: overdue.length > 0 ? `${overdue.length} unpaid past the due date` : "None past due on record", href: `${base}/finance`, tone: overdue.length > 0 ? "attention" : undefined },
+  ];
+  if (engine) {
+    metrics.push(
+      { key: "found", label: "Businesses found", value: engine.found === 0 ? "None yet" : engine.found, note: engine.found === 0 ? "No scan results stored" : `${engine.newBusinesses} new in 24 hours`, href: `${base}/scout/radar` },
+      { key: "collected", label: "Collected, net of refunds", value: engine.recorded.withRevenue > 0 ? moneyEl(engine.recorded.netCollectedCents) : "None recorded", note: "From outcomes you recorded. Not a forecast.", href: `${base}/scout/results` },
+    );
+  }
   const alsoToday = (frontDesk.length > 0 ? 1 : 0) + (flaggedDocs.length > 0 ? 1 : 0) + (overdue.length > 0 ? 1 : 0) + (attention.length > 0 ? 1 : 0) + (aiCheck ? 1 : 0);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col">
-      <header className="mb-10">
+    <div className="mx-auto flex max-w-4xl flex-col">
+      <header className="mb-6">
         <p className="text-muted">{today}</p>
         <h1 className="mt-1 text-display font-semibold">Command Center</h1>
-        <p className="mt-2 text-lg text-muted">Here&apos;s what Nodwright has for {org.name}.</p>
+        <p className="mt-2 text-lg text-muted">{org.name}</p>
       </header>
 
-      {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
+      <ExecutiveOverview metrics={metrics} />
 
-      {staff ? (
-        <div className="mb-14">
-          <Composer orgId={orgId} suggestions={SUGGESTIONS} />
-        </div>
-      ) : (
-        <p className="mb-12 text-muted">You have view-only access, so you can read but not ask Nodwright to act.</p>
-      )}
+      {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
+      {engine && <EngineSummary orgId={orgId} e={engine} />}
 
       <Transcript label="Today with Nodwright">
-        {briefing ? (
-          <ScoutMessage id="briefing" at={briefing.generatedAt} title={sections.length ? "Good morning. Here's your briefing." : "Good morning. Your briefing is in, and everything's clear."}>
-            {sections.length > 0 && (
-              <Panel>
-                <div className="flex flex-col gap-7">
-                  {sections.map((s) => (
-                    <section key={s.key}>
-                      <h2 className="mb-2.5 font-semibold">
-                        {s.title} <span className="font-normal text-muted">({s.count})</span>
-                      </h2>
-                      <ul className="flex flex-col gap-2">
-                        {s.items.slice(0, 3).map((it, i) => (
-                          <li key={i} className="leading-relaxed">
-                            {it.href ? <a className={inlineLink} href={it.href}>{it.label}</a> : it.label}
-                            {it.detail && <span className="text-muted"> · {it.detail}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
-                </div>
-                <a href={`/orgs/${orgId}/routines/briefing`} className={`mt-6 ${link}`}>Open the full briefing</a>
-              </Panel>
-            )}
-          </ScoutMessage>
-        ) : (
-          <ScoutMessage id="briefing" title="Each morning I can put a short briefing here: storm leads, unanswered leads, overdue invoices and approvals. Nothing is emailed.">
-            {staff && (
-              <a href={`/orgs/${orgId}/routines`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 font-medium transition-colors duration-150 hover:bg-soft">Set up the morning briefing</a>
-            )}
-          </ScoutMessage>
-        )}
-
-        {pilot && (
-          <ScoutMessage id="pilot" title="Pilot numbers">
-            <ul className="flex flex-col gap-2 text-lg leading-relaxed">
-              <li>Setup time: {pilot.setupSeconds == null ? "not finished yet" : `${Math.max(1, Math.round(pilot.setupSeconds / 60))} min`}. The welcome steps are budgeted under 10 minutes.</li>
-              <li>First reply approved: {pilot.firstReplySeconds == null ? "not yet" : `${Math.max(1, Math.round(pilot.firstReplySeconds / 60))} min after setup started`}. Approving a template is the human OK. It does not send by itself.</li>
-              <li>Bookings recovered: {pilot.bookingsRecovered}. Counted when a missed or late-cancelled visit is booked again.</li>
-              <li>Hours saved: about {pilot.hoursSavedMinutes} minutes. That is an estimate of 6 minutes for each morning briefing that ran ({pilot.briefingRuns}), not a timesheet.</li>
-            </ul>
-          </ScoutMessage>
-        )}
-
-        <ScoutMessage id="pace" title="Respond in 60 seconds">
-          <p className="text-lg leading-relaxed">
-            {pace.leads === 0
-              ? "No new leads timed yet. When one arrives, the first reply is measured from that moment."
-              : `${pace.within60} of ${pace.leads} first replies went out within a minute.`}
-          </p>
-          <p className="mt-3 text-small text-muted">Texts need a recorded yes, honor STOP, and stay between 8am and 9pm in the recipient&apos;s time zone. A pre-approved template is the human OK. Anything else waits in Approvals. Nothing is paid automatically.</p>
-        </ScoutMessage>
-
-        {justSetUp && (
-          <ScoutMessage id="first-win" title={samples.length ? `You're set up. Here ${samples.length === 1 ? "is a sample opportunity" : `are ${samples.length} sample opportunities`} to try first.` : "You're set up. Your briefing will be here every morning."}>
-            {samples.length > 0 && (
-              <Panel>
-                <ul aria-label="Sample opportunities" className="flex flex-col gap-3">
-                  {samples.map((o) => (
-                    <li key={o.id} className="flex flex-wrap items-center justify-between gap-3">
-                      <a className={`${inlineLink} font-medium`} href={`/orgs/${orgId}/scout/opportunities/${o.id}`}>{o.prospect.name}</a>
-                      <span className="text-small text-muted">{o.prospect.city ? `${o.prospect.city} · ` : ""}score {o.score}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-4 text-small text-muted">These are invented DEMO records so you can see how Nodwright works.</p>
-                <div className="mt-3">
-                  <ActionButton path="onboarding.clearDemo" input={{ orgId }} label="Remove sample data" confirm="Remove every DEMO sample record?" />
-                </div>
-              </Panel>
-            )}
-          </ScoutMessage>
-        )}
-
         {nowApprovals.length > 0 ? (
           <ScoutMessage title={nowApprovals.length === 1 ? "One thing needs your OK before it happens." : `${nowApprovals.length} things need your OK before they happen.`}>
             <div className="flex flex-col gap-5">
@@ -242,6 +175,59 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
                 ))}
               </ul>
             </Panel>
+          </ScoutMessage>
+        )}
+
+        {briefing ? (
+          <ScoutMessage id="briefing" at={briefing.generatedAt}>
+            <BriefingReport orgId={orgId} b={briefing} now={Date.now()} />
+          </ScoutMessage>
+        ) : (
+          <ScoutMessage id="briefing" title="Each morning I can put a short briefing here: storm leads, unanswered leads, overdue invoices and approvals. Nothing is emailed.">
+            {staff && (
+              <a href={`/orgs/${orgId}/routines`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 font-medium transition-colors duration-150 hover:bg-soft">Set up the morning briefing</a>
+            )}
+          </ScoutMessage>
+        )}
+
+        {pilot && (
+          <ScoutMessage id="pilot" title="Pilot numbers">
+            <ul className="flex flex-col gap-2 text-lg leading-relaxed">
+              <li>Setup time: {pilot.setupSeconds == null ? "not finished yet" : `${Math.max(1, Math.round(pilot.setupSeconds / 60))} min`}. The welcome steps are budgeted under 10 minutes.</li>
+              <li>First reply approved: {pilot.firstReplySeconds == null ? "not yet" : `${Math.max(1, Math.round(pilot.firstReplySeconds / 60))} min after setup started`}. Approving a template is the human OK. It does not send by itself.</li>
+              <li>Bookings recovered: {pilot.bookingsRecovered}. Counted when a missed or late-cancelled visit is booked again.</li>
+              <li>Hours saved: about {pilot.hoursSavedMinutes} minutes. That is an estimate of 6 minutes for each morning briefing that ran ({pilot.briefingRuns}), not a timesheet.</li>
+            </ul>
+          </ScoutMessage>
+        )}
+
+        <ScoutMessage id="pace" title="Respond in 60 seconds">
+          <p className="text-lg leading-relaxed">
+            {pace.leads === 0
+              ? "No new leads timed yet. When one arrives, the first reply is measured from that moment."
+              : `${pace.within60} of ${pace.leads} first replies went out within a minute.`}
+          </p>
+          <p className="mt-3 text-small text-muted">Texts need a recorded yes, honor STOP, and stay between 8am and 9pm in the recipient&apos;s time zone. A pre-approved template is the human OK. Anything else waits in Approvals. Nothing is paid automatically.</p>
+        </ScoutMessage>
+
+        {justSetUp && (
+          <ScoutMessage id="first-win" title={samples.length ? `You're set up. Here ${samples.length === 1 ? "is a sample opportunity" : `are ${samples.length} sample opportunities`} to try first.` : "You're set up. Your briefing will be here every morning."}>
+            {samples.length > 0 && (
+              <Panel>
+                <ul aria-label="Sample opportunities" className="flex flex-col gap-3">
+                  {samples.map((o) => (
+                    <li key={o.id} className="flex flex-wrap items-center justify-between gap-3">
+                      <a className={`${inlineLink} font-medium`} href={`/orgs/${orgId}/scout/opportunities/${o.id}`}>{o.prospect.name}</a>
+                      <span className="text-small text-muted">{o.prospect.city ? `${o.prospect.city} · ` : ""}score {o.score}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 text-small text-muted">These are invented DEMO records so you can see how Nodwright works.</p>
+                <div className="mt-3">
+                  <ActionButton path="onboarding.clearDemo" input={{ orgId }} label="Remove sample data" confirm="Remove every DEMO sample record?" />
+                </div>
+              </Panel>
+            )}
           </ScoutMessage>
         )}
 
@@ -310,6 +296,13 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
           </ScoutMessage>
         )}
       </Transcript>
+
+      {engine && <RecentActivity items={engine.changes} />}
+
+      <section aria-labelledby="ask" className="mt-10">
+        <h2 id="ask" className="mb-3 text-xl font-semibold">Ask Nodwright</h2>
+        {staff ? <Composer orgId={orgId} suggestions={SUGGESTIONS} /> : <p className="text-muted">You have view-only access, so you can read but not ask Nodwright to act.</p>}
+      </section>
     </div>
   );
 }
