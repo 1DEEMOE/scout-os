@@ -61,22 +61,87 @@ export function isActive(path: string, base: string, l: NavItem): boolean {
   return [href, ...(l.also ?? [])].some((h) => path === pagePath(base, h) || path.startsWith(pagePath(base, h) + "/"));
 }
 
-/** The five calm primary destinations, in order. */
+export interface NavSection {
+  id: string;
+  title: string;
+  items: NavItem[];
+}
+
+/**
+ * The desktop sidebar and the phone More sheet: destinations grouped by what the owner is trying to do.
+ * Every href here is an existing route; nothing is a new page. Items a role cannot open are never offered,
+ * and anything not listed stays reachable under More and in the command palette.
+ */
+export function navSections(d: ShellData): NavSection[] {
+  const scout = d.hasScout && !d.isViewer;
+  const sections: NavSection[] = [
+    {
+      id: "overview",
+      title: "Overview",
+      items: [
+        { href: "", label: "Command Center", icon: "today", exact: true, also: ["/chat"], keywords: "today home chat briefing overview dashboard" },
+        { href: "/approvals", label: "Approvals", icon: "approvals", badge: d.waiting, keywords: "inbox needs your ok decide" },
+        { href: "/tasks", label: "Tasks", icon: "work", keywords: "work jobs tasks to do" },
+      ],
+    },
+  ];
+  if (scout) {
+    sections.push({
+      id: "growth",
+      title: "Growth",
+      items: [
+        { href: "/scout", label: "Live Opportunity Engine", icon: "scout", exact: true, keywords: "lead finder leads prospects discovery scan engine" },
+        { href: "/scout/radar", label: "Opportunities", icon: "radar", also: ["/scout/opportunities", "/scout/intelligence"], keywords: "radar leads prospects businesses found research" },
+        { href: "/scout/autopilot", label: "Acquisition Autopilot", icon: "autopilot", keywords: "automation drafts follow ups schedule controls" },
+        { href: "/scout/results", label: "Results", icon: "results", keywords: "revenue outcomes customers conversion roi cost" },
+      ],
+    });
+  }
+  const operations: NavItem[] = [
+    { href: "/sales", label: "Customers", icon: "customers", keywords: "deals contacts crm pipeline" },
+    { href: "/inbox", label: "Inbox", icon: "leads", keywords: "email messages leads conversations" },
+    ...(d.hasEliteJobs
+      ? [
+          { href: "/jobs", label: "Jobs and quotes", icon: "jobs" as IconName, keywords: "estimates quotes work orders pipeline" },
+          { href: "/dispatch", label: "Schedule", icon: "dispatch" as IconName, keywords: "calendar dispatch crew assign day board appointments" },
+        ]
+      : []),
+    { href: "/finance", label: "Invoices and payments", icon: "invoices", keywords: "billing money overdue finance payments invoices" },
+    { href: "/reviews", label: "Reviews", icon: "reviews", keywords: "google review request reply" },
+  ];
+  sections.push({ id: "operations", title: "Operations", items: operations });
+  sections.push({
+    id: "business",
+    title: "Business",
+    items: [
+      ...(scout ? [{ href: "/analytics", label: "Reports", icon: "results" as IconName, keywords: "analytics numbers reports" }] : []),
+      { href: "/settings#team", label: "Team", icon: "customers", keywords: "members invite people roles" },
+      { href: "/settings#connections", label: "Integrations", icon: "workspace", keywords: "connect gmail google hubspot stripe apps" },
+      { href: "/billing", label: "Plan and billing", icon: "invoices", keywords: "usage subscription payment plan billing" },
+      { href: "/settings", label: "Settings", icon: "settings", exact: true, keywords: "preferences pause agents" },
+    ],
+  });
+  return sections;
+}
+
+const sectionHrefs = (d: ShellData) => new Set(navSections(d).flatMap((s) => s.items.map((i) => i.href)));
+
+/** The five phone tabs. Short labels for a narrow bar; the sidebar uses the fuller names in navSections. */
 export function primaryItems(d: ShellData): NavItem[] {
   const scout = d.hasScout && !d.isViewer;
   return [
-    { href: "", label: "Today", icon: "today", exact: true, also: ["/chat"], keywords: "home chat briefing" },
+    { href: "", label: "Home", icon: "today", exact: true, also: ["/chat"], keywords: "command center today chat briefing overview" },
     { href: "/approvals", label: "Approvals", icon: "approvals", badge: d.waiting, keywords: "inbox needs your ok decide" },
-    { href: "/tasks", label: "Work", icon: "work", keywords: "jobs tasks" },
+    { href: "/tasks", label: "Tasks", icon: "work", keywords: "work jobs tasks" },
     { href: "/sales", label: "Customers", icon: "customers", keywords: "deals contacts crm" },
     scout
-      ? { href: "/scout", label: "Lead Finder", icon: "scout", keywords: "leads opportunities prospects" }
-      : { href: "/inbox", label: "Leads", icon: "leads", keywords: "inbox email" },
+      ? { href: "/scout", label: "Growth", icon: "scout", keywords: "live opportunity engine lead finder leads opportunities prospects" }
+      : { href: "/inbox", label: "Inbox", icon: "leads", keywords: "leads email messages" },
   ];
 }
 
 /** Everything else, in collapsible groups behind "More". */
-export function moreGroups(d: ShellData): NavGroup[] {
+function allMoreGroups(d: ShellData): NavGroup[] {
   const scout = d.hasScout && !d.isViewer;
   const routines: NavItem[] = [
     ...d.routines.map((r) => ({ href: r.kind === "morning_briefing" ? "/routines/briefing" : `/routines/${r.id}`, label: r.name, keywords: "routine" })),
@@ -145,7 +210,7 @@ export function moreGroups(d: ShellData): NavGroup[] {
         ...(d.flags?.complianceReceipt && d.isManager ? [{ href: "/compliance", label: "Outbound receipts", keywords: "consent quiet hours sms email call" }] : []),
         { href: "/first-run", label: "First 10 minutes", keywords: "onboarding tour demo" },
         { href: "/memory", label: "What Nodwright knows", keywords: "memory facts forget" },
-        ...(d.isViewer ? [] : [{ href: "/opportunities", label: "Opportunities", keywords: "reviews schedule weather drafts" }]),
+        ...(d.isViewer ? [] : [{ href: "/opportunities", label: "Suggested actions", keywords: "opportunities reviews schedule weather drafts" }]),
         ...(d.isManager ? [
           { href: "/activity", label: "Activity", keywords: "feed lineage what scout did" },
           { href: "/audit", label: "Audit log", keywords: "history security" },
@@ -155,6 +220,14 @@ export function moreGroups(d: ShellData): NavGroup[] {
       ],
     },
   ];
+}
+
+/** Everything not already in a sidebar section, in collapsible groups behind "More". */
+export function moreGroups(d: ShellData): NavGroup[] {
+  const placed = sectionHrefs(d);
+  return allMoreGroups(d)
+    .map((g) => ({ ...g, items: g.items.filter((i) => !placed.has(i.href)) }))
+    .filter((g) => g.items.length > 0);
 }
 
 export interface Command {
@@ -171,7 +244,7 @@ export function commands(d: ShellData): Command[] {
   const base = `/orgs/${d.orgId}`;
   const seen = new Set<string>();
   const pages: Command[] = [];
-  for (const it of [...primaryItems(d), ...moreGroups(d).flatMap((g) => g.items)]) {
+  for (const it of [...navSections(d).flatMap((s) => s.items), ...primaryItems(d), ...moreGroups(d).flatMap((g) => g.items)]) {
     if (seen.has(it.href)) continue;
     seen.add(it.href);
     pages.push({ id: `go:${it.href}`, label: it.label, group: "Go to", href: base + it.href, keywords: it.keywords });

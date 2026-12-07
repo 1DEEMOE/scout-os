@@ -42,7 +42,7 @@ test.describe("chat-first Nodwright", () => {
     await signIn(page);
     await page.goto(base());
 
-    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
     const transcript = page.getByRole("list", { name: "Today with Nodwright" });
     await expect(transcript).toBeVisible();
     // The briefing is a Scout message (set up, or the offer to set it up).
@@ -53,10 +53,11 @@ test.describe("chat-first Nodwright", () => {
     await expect(card.getByText(/Needs your OK|Needs two people to OK/).first()).toBeVisible();
     await card.getByText("Exact action and expiry").click();
     await expect(card.getByText("Risk level")).toBeVisible();
-    // The sidebar is calm: five primary destinations; the rest waits behind "More".
+    // The sidebar is grouped by what the owner is doing; the long tail waits behind "More".
     const nav = page.getByRole("navigation", { name: "Organization" });
-    await expect(nav.getByRole("list", { name: "Main" }).getByRole("link")).toHaveCount(5);
-    for (const name of ["Today", "Work", "Customers", "Leads"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(nav.getByRole("list", { name: "Overview" }).getByRole("link")).toHaveCount(3);
+    for (const title of ["Overview", "Operations", "Business"]) await expect(nav.getByRole("list", { name: title })).toBeVisible();
+    for (const name of ["Command Center", "Tasks", "Customers", "Inbox"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     // The count is part of the link's accessible name, not just a coloured dot.
     await expect(nav.getByRole("link", { name: /^Approvals\s*,\s*\d+ waiting$/ })).toBeVisible();
     await page.screenshot({ path: path.join(shots, "today-desktop-light.png") });
@@ -95,7 +96,7 @@ test.describe("chat-first Nodwright", () => {
     await setup.getByRole("button", { name: "Hide" }).click();
     await expect(setup).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Setup progress" })).toHaveCount(0); // stays hidden in this browser
   });
 
@@ -202,9 +203,9 @@ test.describe("chat-first Nodwright", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
     await page.goto(base());
-    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "Primary" });
-    for (const label of ["Today", "Approvals", "Work", "Customers", "Leads"]) await expect(tabs.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
+    for (const label of ["Home", "Approvals", "Tasks", "Customers", "Inbox"]) await expect(tabs.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({ path: path.join(shots, "today-phone-light.png") });

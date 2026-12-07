@@ -33,7 +33,7 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
 
   // Feed
   await page.goto(`${base}/scout`);
-  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Engine" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Maria Alvarez" })).toBeVisible();
   await expect(page.locator("table").getByText("DEMO").first()).toBeVisible();
   await expect(page.locator("table").getByText("Prospect · not contacted").first()).toBeVisible();
@@ -84,7 +84,7 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
 
   // Analytics: every number carries its basis
   await page.goto(`${base}/analytics`);
-  await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
   for (const b of ["Observed", "Customer-reported", "Estimated"]) await expect(page.getByText(b, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Attribution unverified/).first()).toBeVisible();
   await shot("analytics");
@@ -107,7 +107,7 @@ test("a phone-width feed has no horizontal page scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "sam@e2e.test");
   await page.goto(`/orgs/${seed.scoutOrgId}/scout`);
-  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Engine" })).toBeVisible();
   await expect(page.getByRole("list").getByText("DEMO").first()).toBeVisible(); // phone layout shows cards, not the table
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

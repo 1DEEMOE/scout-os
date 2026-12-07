@@ -58,7 +58,7 @@ for (const [email, role, orgs] of [
         // Hidden-by-role pages answer 404 by design; anything else must be 200.
         expect([200, 404], `${role} ${p}`).toContain(status);
         if (role === "viewer" && (p === "/audit" || p.startsWith("/scout") || p === "/analytics")) expect(status, `${role} ${p}`).toBe(404);
-        if (role === "viewer") await expect(page.getByRole("navigation", { name: "Organization" }).getByRole("link", { name: /^(Lead Finder|Analytics|Audit log|Recovery)$/ })).toHaveCount(0);
+        if (role === "viewer") await expect(page.getByRole("navigation", { name: "Organization" }).getByRole("link", { name: /^(Lead Finder|Live Opportunity Engine|Acquisition Autopilot|Reports|Analytics|Audit log|Recovery)$/ })).toHaveCount(0);
         if (status === 200) {
           await expect(page.getByText(/Application error|Something went wrong|Internal Server Error/i)).toHaveCount(0);
           await expect(page.getByRole("heading").first()).toBeVisible();

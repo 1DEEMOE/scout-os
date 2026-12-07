@@ -25,7 +25,7 @@ test("Lead Finder shows engine intelligence: classes, scores, filters, paginatio
   const shot = (n: string) => page.screenshot({ path: path.join(shots, `${n}.png`), fullPage: true });
 
   await page.goto(base);
-  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Engine" })).toBeVisible();
   // Five canonical classes are the only classification tiles.
   for (const c of ["Hot", "Warm", "Nurture", "New", "Unqualified"]) await expect(page.getByRole("link", { name: new RegExp(`^\\d+\\s*${c}$`) })).toBeVisible();
   // Public storm evidence alone: nothing may be hot.

@@ -6,7 +6,7 @@ import { SignOutButton } from "../../sign-out-button";
 import { RAIL_KEY, ThemeToggle } from "../../theme";
 import { CommandPalette, openPalette, ShortcutHint, TOGGLE_RAIL } from "./command-palette";
 import { Icon } from "./icons";
-import { isActive, moreGroups, primaryItems, type NavGroup, type NavItem, type ShellData } from "./nav-model";
+import { isActive, moreGroups, navSections, primaryItems, type NavGroup, type NavItem, type ShellData } from "./nav-model";
 
 export type { ShellData } from "./nav-model";
 
@@ -282,12 +282,17 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
         <ShortcutHint className="rail:hidden" />
       </button>
 
-      <nav aria-label="Organization" className="flex flex-col gap-8">
-        <ul aria-label="Main" className="flex flex-col gap-2">
-          {primaryItems(d).map((i) => (
-            <li key={i.label}><NavLink base={base} path={path} item={i} railable /></li>
-          ))}
-        </ul>
+      <nav aria-label="Organization" className="flex flex-col gap-6">
+        {navSections(d).map((sec) => (
+          <section key={sec.id} aria-labelledby={`nav-sec-${sec.id}`} className="flex flex-col gap-2">
+            <h2 id={`nav-sec-${sec.id}`} className="px-3 text-xs font-semibold uppercase tracking-wider text-chrome-muted rail:sr-only">{sec.title}</h2>
+            <ul aria-label={sec.title} className="flex flex-col gap-2">
+              {sec.items.map((i) => (
+                <li key={i.href}><NavLink base={base} path={path} item={i} railable /></li>
+              ))}
+            </ul>
+          </section>
+        ))}
 
         <div className="flex flex-col gap-2">
           <button
@@ -402,6 +407,21 @@ function MoreSheet({ d, path, onClose }: { d: ShellData; path: string; onClose: 
         <button type="button" onClick={() => { onClose(); openPalette(); }} className={`${row} ${quiet} mb-6 w-full border border-line bg-surface`}>
           <Icon name="search" /> <span>Search</span>
         </button>
+        <nav aria-label="Sections">
+          {navSections(d).map((sec) => {
+            const tabs = new Set(primaryItems(d).map((t) => t.href));
+            const items = sec.items.filter((i) => !tabs.has(i.href));
+            if (!items.length) return null;
+            return (
+              <section key={sec.id} aria-labelledby={`sheet-sec-${sec.id}`} className="mb-6 flex flex-col gap-1">
+                <h3 id={`sheet-sec-${sec.id}`} className="px-3 pb-1 text-sm font-semibold text-ink">{sec.title}</h3>
+                <ul className="flex flex-col gap-1">
+                  {items.map((i) => <li key={i.href}><NavLink base={base} path={path} item={i} onNavigate={onClose} onChrome={false} /></li>)}
+                </ul>
+              </section>
+            );
+          })}
+        </nav>
         <nav aria-label="More pages">
           <ul className="flex flex-col gap-2">
             {moreGroups(d).map((g) => <Group key={g.id} group={g} base={base} path={path} onNavigate={onClose} onChrome={false} />)}

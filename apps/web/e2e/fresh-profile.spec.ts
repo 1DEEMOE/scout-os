@@ -72,7 +72,7 @@ test("signed-in demo user enters a fresh organization at 390x844 on a slow netwo
   await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]+\/setup/, { timeout: 20_000 });
   const orgId = page.url().match(/orgs\/([0-9a-f-]+)/)![1];
   await page.goto(`/orgs/${orgId}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
   expect(crashes, consoleErrors.join("\n")).toEqual([]);
   const noisy = consoleErrors.filter((line) => !/favicon|Download the React DevTools/i.test(line));
   expect(noisy).toEqual([]);

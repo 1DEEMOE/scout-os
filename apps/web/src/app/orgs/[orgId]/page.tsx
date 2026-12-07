@@ -103,7 +103,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
     <div className="mx-auto flex max-w-3xl flex-col">
       <header className="mb-10">
         <p className="text-muted">{today}</p>
-        <h1 className="mt-1 text-display font-semibold">Today</h1>
+        <h1 className="mt-1 text-display font-semibold">Command Center</h1>
         <p className="mt-2 text-lg text-muted">Here&apos;s what Nodwright has for {org.name}.</p>
       </header>
 

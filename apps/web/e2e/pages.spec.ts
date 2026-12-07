@@ -8,11 +8,11 @@ const shots = evidenceDir("pages");
 
 // Every page renders for the owner without a server error, and has its heading.
 const PAGES: [string, string][] = [
-  ["", "Today"], ["/approvals", "Needs your OK"], ["/tasks", "Tasks"], ["/inbox", "Inbox"], ["/sales", "Sales"],
+  ["", "Command Center"], ["/approvals", "Needs your OK"], ["/tasks", "Tasks"], ["/inbox", "Inbox"], ["/sales", "Sales"],
   ["/finance", "Money · Invoices"], ["/agents", "AI workforce"], ["/audit", "Audit log"], ["/billing", "Billing"], ["/settings", "Settings"], ["/chat", "Chat"],
   ["/first-run", "Your first 10 minutes"], ["/activity", "Activity"], ["/memory", "What Nodwright knows"], ["/opportunities", "Opportunities"],
   ["/goals", "This week"], ["/library", "Library"], ["/settings/notifications", "Notifications"], ["/settings/money", "Money digest"],
-  ["/scout", "Lead Finder"], ["/analytics", "Analytics"],
+  ["/scout", "Live Opportunity Engine"], ["/analytics", "Reports"],
 ];
 
 test("every org page renders", async ({ page }) => {

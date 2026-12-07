@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commands, filterCommands, isActive, moreGroups, primaryItems, type ShellData } from "../src/app/orgs/[orgId]/nav-model";
+import { commands, filterCommands, isActive, moreGroups, navSections, primaryItems, type ShellData } from "../src/app/orgs/[orgId]/nav-model";
 import { isPlatformAdmin } from "../src/server/platform-admin";
 
 const d = (over: Partial<ShellData> = {}): ShellData => ({
@@ -21,15 +21,40 @@ const d = (over: Partial<ShellData> = {}): ShellData => ({
 });
 
 describe("navigation model", () => {
-  it("has exactly five calm primary items, each with an icon", () => {
+  it("has exactly five phone tabs, each with an icon", () => {
     const p = primaryItems(d());
-    expect(p.map((i) => i.label)).toEqual(["Today", "Approvals", "Work", "Customers", "Lead Finder"]);
+    expect(p.map((i) => i.label)).toEqual(["Home", "Approvals", "Tasks", "Customers", "Growth"]);
     expect(p.every((i) => i.icon)).toBe(true);
     expect(p[1]!.badge).toBe(3);
   });
-  it("orgs without Scout (and viewers) get Leads, never a Scout link", () => {
-    expect(primaryItems(d({ hasScout: false }))[4]!.label).toBe("Leads");
-    expect(primaryItems(d({ isViewer: true, role: "viewer" }))[4]!.label).toBe("Leads");
+  it("orgs without Scout (and viewers) get Inbox as the fifth tab, never a Scout link", () => {
+    expect(primaryItems(d({ hasScout: false }))[4]!.label).toBe("Inbox");
+    expect(primaryItems(d({ isViewer: true, role: "viewer" }))[4]!.label).toBe("Inbox");
+  });
+  it("the sidebar is four sections of existing destinations, with no destination listed twice", () => {
+    const s = navSections(d());
+    expect(s.map((x) => x.title)).toEqual(["Overview", "Growth", "Operations", "Business"]);
+    expect(s[1]!.items.map((i) => i.label)).toEqual(["Live Opportunity Engine", "Opportunities", "Acquisition Autopilot", "Results"]);
+    const placed = s.flatMap((x) => x.items.map((i) => i.href));
+    const more = moreGroups(d()).flatMap((g) => g.items.map((i) => i.href));
+    expect(new Set(placed).size).toBe(placed.length);
+    expect(placed.filter((h) => more.includes(h))).toEqual([]);
+    expect(s.flatMap((x) => x.items).every((i) => i.icon)).toBe(true);
+  });
+  it("Growth is for roles that can use Lead Finder; field operations only where the industry has them", () => {
+    expect(navSections(d({ hasScout: false })).map((x) => x.title)).toEqual(["Overview", "Operations", "Business"]);
+    expect(navSections(d({ isViewer: true, role: "viewer" })).map((x) => x.title)).not.toContain("Growth");
+    const ops = (x: ShellData) => navSections(x).find((s) => s.id === "operations")!.items.map((i) => i.label);
+    expect(ops(d())).not.toContain("Jobs and quotes");
+    expect(ops(d({ hasEliteJobs: true }))).toEqual(expect.arrayContaining(["Jobs and quotes", "Schedule"]));
+  });
+  it("route preservation: every destination that was reachable before is still reachable", () => {
+    const full = d({ hasEliteJobs: true, flags: { monthlyReport: true, weatherOutreach: true, complianceReceipt: true } });
+    const reachable = new Set([...navSections(full).flatMap((x) => x.items), ...primaryItems(full), ...moreGroups(full).flatMap((g) => g.items)].map((i) => i.href));
+    const before = ["", "/approvals", "/tasks", "/sales", "/scout", "/inbox", "/chat", "/finance", "/analytics", "/scout/signals", "/settings", "/settings/notifications", "/settings/money", "/goals", "/library", "/settings#team", "/settings#connections", "/settings/front-desk", "/reviews", "/scout/setup", "/scout/contacts", "/billing", "/first-run", "/memory", "/opportunities", "/activity", "/audit", "/recovery", "/setup", "/routines", "/agents", "/jobs", "/jobs/new", "/dispatch", "/reports/monthly", "/weather", "/compliance"];
+    // /chat is the Command Center's own thread view, so it is reached through that item's `also`.
+    const via = new Set(navSections(full).flatMap((x) => x.items.flatMap((i) => i.also ?? [])));
+    for (const h of before) expect(reachable.has(h) || via.has(h), h).toBe(true);
   });
   it("shows batch 2 links only when that flag is on", () => {
     const off = moreGroups(d()).flatMap((g) => g.items.map((i) => i.label));
@@ -42,14 +67,16 @@ describe("navigation model", () => {
     expect(viewer).not.toContain("Weather drafts");
     expect(viewer).not.toContain("Outbound receipts");
   });
-  it("puts routines, library, billing, integrations, team and settings behind More", () => {
+  it("keeps routines, conversations and the long tail behind More; the everyday pages are sectioned", () => {
     const labels = moreGroups(d()).flatMap((g) => g.items.map((i) => i.label));
-    for (const l of ["Morning briefing", "Invoices", "Plan & billing", "Integrations", "Team", "Settings", "Audit log"]) expect(labels).toContain(l);
+    for (const l of ["Morning briefing", "Conversations", "Notifications", "Audit log"]) expect(labels).toContain(l);
+    const sectioned = navSections(d()).flatMap((x) => x.items.map((i) => i.label));
+    for (const l of ["Invoices and payments", "Plan and billing", "Integrations", "Team", "Settings"]) expect(sectioned).toContain(l);
   });
   it("never offers a page the role can't open", () => {
     const viewer = d({ isViewer: true, role: "viewer", isManager: false });
-    const everything = [...primaryItems(viewer), ...moreGroups(viewer).flatMap((g) => g.items)].map((i) => i.label);
-    for (const l of ["Lead Finder", "Analytics", "Audit log", "Storm reports", "Lead Finder setup"]) expect(everything).not.toContain(l);
+    const everything = [...navSections(viewer).flatMap((x) => x.items), ...primaryItems(viewer), ...moreGroups(viewer).flatMap((g) => g.items)].map((i) => i.label);
+    for (const l of ["Lead Finder", "Live Opportunity Engine", "Acquisition Autopilot", "Results", "Reports", "Analytics", "Audit log", "Storm reports", "Lead Finder setup"]) expect(everything).not.toContain(l);
     const labels = commands(viewer).map((c) => c.label);
     expect(labels).not.toContain("Audit log");
     expect(labels).not.toContain("New chat with Nodwright");
@@ -58,21 +85,21 @@ describe("navigation model", () => {
   it("the palette reaches every sidebar destination, once", () => {
     const s = d();
     const hrefs = commands(s).filter((c) => c.group === "Go to").map((c) => c.href);
-    for (const i of [...primaryItems(s), ...moreGroups(s).flatMap((g) => g.items)]) expect(hrefs).toContain(`/orgs/o1${i.href}`);
+    for (const i of [...navSections(s).flatMap((x) => x.items), ...primaryItems(s), ...moreGroups(s).flatMap((g) => g.items)]) expect(hrefs).toContain(`/orgs/o1${i.href}`);
     expect(new Set(hrefs).size).toBe(hrefs.length);
     expect(commands(s).map((c) => c.label)).toContain("Switch to Second Co");
   });
   it("palette search: every word must match; label prefixes rank first", () => {
     const all = commands(d());
-    expect(filterCommands(all, "invo")[0]!.label).toBe("Invoices");
+    expect(filterCommands(all, "invo")[0]!.label).toBe("Invoices and payments");
     expect(filterCommands(all, "dark theme").map((c) => c.label)).toEqual(["Use dark theme"]);
     expect(filterCommands(all, "gmail")[0]!.label).toBe("Integrations"); // matched on keywords
     expect(filterCommands(all, "qqqq")).toEqual([]);
     expect(filterCommands(all, "  ")).toHaveLength(all.length);
   });
-  it("active state: Today covers chat threads; anchors match their page", () => {
+  it("active state: Command Center covers chat threads; anchors match their page", () => {
     const base = "/orgs/o1";
-    const [today] = primaryItems(d());
+    const [today] = navSections(d())[0]!.items;
     expect(isActive("/orgs/o1", base, today!)).toBe(true);
     expect(isActive("/orgs/o1/chat/t1", base, today!)).toBe(true);
     expect(isActive("/orgs/o1/tasks", base, today!)).toBe(false);

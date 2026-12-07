@@ -74,7 +74,7 @@ test("approve-all finish runs on a throwaway org and leaves the seeded demo alon
   const orgId = new URL(client.url()).pathname.split("/")[2]!;
   expect(orgId).not.toBe(seed.orgId);
   expect(orgId).not.toBe(seed.scoutOrgId);
-  await expect(client.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(client.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
   await expect(client.getByText("Respond in 60 seconds")).toBeVisible();
 
   await client.goto(`/orgs/${orgId}/audit?action=speed.templates.approve_all`);
@@ -85,6 +85,6 @@ test("approve-all finish runs on a throwaway org and leaves the seeded demo alon
   await signIn(demo, "owner@e2e.test");
   await demo.goto(`/orgs/${seed.scoutOrgId}`);
   await expect(demo).toHaveURL(new RegExp(`/orgs/${seed.scoutOrgId}$`));
-  await expect(demo.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(demo.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
   await expect(demo.getByRole("heading", { name: "Your business" })).toHaveCount(0);
 });

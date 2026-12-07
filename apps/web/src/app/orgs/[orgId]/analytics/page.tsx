@@ -19,7 +19,7 @@ export default async function AnalyticsPage({ params, searchParams }: { params: 
   const { userId, org } = await orgContext(orgId);
   if (org.role === "viewer") notFound(); // Scout analytics is staff-only in the core
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="How Lead Finder's matches turn into work. Each number says where it comes from.">Analytics</PageTitle>;
+  const title = <PageTitle sub="How Lead Finder's matches turn into work. Each number says where it comes from.">Reports</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
   const a = await scoutAnalytics({ actorUserId: userId, orgId, days: Number(q.days) || 30 });
   const top = Math.max(1, ...a.funnel.map((m) => m.value ?? 0));
