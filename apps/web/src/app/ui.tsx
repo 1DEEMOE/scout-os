@@ -1,6 +1,6 @@
 /* Controls are at least 44px tall: comfortable on phones, well over the 24px AA minimum. */
 export const inputCls =
-  "min-h-11 w-full rounded-[var(--radius-control)] border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-muted outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent focus:ring-4 focus:ring-accent/15";
+  "min-h-11 w-full rounded-[var(--radius-control)] border border-control bg-surface px-4 py-2.5 text-base text-ink placeholder:text-muted outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent focus:ring-4 focus:ring-accent/15";
 export const buttonCls =
   "accent-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-base font-medium text-on-accent transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98] disabled:opacity-50";
 export const quietButtonCls =
@@ -137,6 +137,11 @@ export function When({ date }: { date: Date | string | null | undefined }) {
   if (!date) return <span className="text-muted">—</span>;
   const d = typeof date === "string" ? new Date(date) : date;
   return <time dateTime={d.toISOString()} title={d.toISOString()}>{d.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</time>;
+}
+
+/** A currency figure in tabular numerals, so columns of money line up. */
+export function Money({ cents, currency = "usd", className = "" }: { cents: number | null | undefined; currency?: string; className?: string }) {
+  return <span data-numeric className={`tnum ${className}`.trim()}>{money(cents, currency)}</span>;
 }
 
 export const money = (cents: number | null | undefined, currency = "usd") =>

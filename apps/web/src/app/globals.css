@@ -27,7 +27,12 @@
   --color-soft: #eff3f0;
   --color-ink: #101813;
   --color-muted: #526158;
-  --color-line: #d5e0d6;
+  --color-line: #dfe6e1;
+  --color-control: #6b7c72;
+  --color-hairline: #e9eeea;
+  --color-focus: var(--color-ink);
+  --color-error-edge: var(--color-danger);
+  --color-disabled-edge: var(--color-line);
   --color-accent: #087c45;
   --color-accent-soft: #e3f3ea;
   --color-on-accent: #ffffff;
@@ -43,7 +48,7 @@
   --color-chrome-soft: #111a15;
   --color-chrome-line: #34473b;
 
-  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* Type scale. Body is the root (18px+). Small never drops under 16px. */
   --text-xs: 1rem;
@@ -81,7 +86,9 @@
   --color-soft: #16221b;
   --color-ink: #f4f7f5;
   --color-muted: #a8b5ad;
-  --color-line: #61776a;
+  --color-line: #2b3b31;
+  --color-control: #61776a;
+  --color-hairline: #1d2a22;
   --color-accent: #00d66b;
   --color-accent-soft: #102b1d;
   --color-on-accent: #080c0a;
@@ -107,7 +114,9 @@
     --color-soft: #16221b;
     --color-ink: #f4f7f5;
     --color-muted: #a8b5ad;
-    --color-line: #61776a;
+    --color-line: #2b3b31;
+  --color-control: #61776a;
+  --color-hairline: #1d2a22;
     --color-accent: #00d66b;
     --color-accent-soft: #102b1d;
     --color-on-accent: #080c0a;
@@ -178,6 +187,14 @@ body {
   line-height: 1.6;
   font-size: 1.125rem;
   font-feature-settings: "ss01", "tnum" 0;
+}
+
+/* Money and measurements: figures line up in columns. Use .tnum on any figure, or <Money>. */
+.tnum,
+table,
+[data-numeric] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 h1,
