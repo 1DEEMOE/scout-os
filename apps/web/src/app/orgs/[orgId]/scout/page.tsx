@@ -29,7 +29,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
   const [profile, all, radar, day, report] = await Promise.all([
     getBusinessProfile({ actorUserId: userId, orgId }),
     listOpportunities({ actorUserId: userId, orgId, limit: 500 }),
-    getRadar({ actorUserId: userId, orgId }),
+    getRadar({ actorUserId: userId, orgId, limit: 12, visibleOnly: true }),   // counts cover every business; only the top few are listed
     getDailySummary({ actorUserId: userId, orgId }),
     getRevenueReport({ actorUserId: userId, orgId }),
   ]);
@@ -44,7 +44,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
   const total = CLASSES.reduce((n, c) => n + counts[c], 0);
   const top = ranked.items.filter((r) => !r.intelligence?.suppression.blocked).slice(0, 3);
   const found = radar.items.filter((i) => i.ownerState !== "dismissed");
-  const researched = found.filter((i) => i.research.state === "completed" || i.research.state === "incomplete").length;
+  const foundCount = radar.counts.total; const researched = radar.counts.researched;
   const ready = profile?.status === "reviewed";
   const base = `/orgs/${orgId}/scout`;
   const f = report.funnel;
@@ -60,7 +60,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="intel" className="text-xl font-semibold">Opportunity intelligence</h2>
-            <p className="mt-1 text-base text-muted">{total === 0 && found.length === 0 ? "Nothing has been found yet." : `${total} evaluated lead${total === 1 ? "" : "s"} and ${found.length} business${found.length === 1 ? "" : "es"} found near you.`}</p>
+            <p className="mt-1 text-base text-muted">{total === 0 && foundCount === 0 ? "Nothing has been found yet." : `${total} evaluated lead${total === 1 ? "" : "s"} and ${foundCount} business${foundCount === 1 ? "" : "es"} found near you.`}</p>
           </div>
           <a href={`${base}/leads`} className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-base font-medium text-on-accent">Review leads</a>
         </div>
@@ -85,14 +85,14 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
         ) : (
           <div className="mt-4"><Empty>No leads yet. A lead appears only when real evidence matches a business, so nothing here is made up. {ready ? "Run a scan from Leads and scores." : <>Start with <a className="underline" href={`${base}/setup`}>Setup</a>.</>}</Empty></div>
         )}
-        {found.length > 0 && (
-          <p className="mt-4 text-base text-muted">Research has finished for <strong className="font-semibold tabular-nums text-ink">{researched}</strong> of {found.length} businesses found. <a className="text-accent underline" href={`${base}/radar`}>See businesses found</a></p>
+        {foundCount > 0 && (
+          <p className="mt-4 text-base text-muted">Research has finished for <strong className="font-semibold tabular-nums text-ink">{researched}</strong> of {foundCount} businesses found. <a className="text-accent underline" href={`${base}/radar`}>See businesses found</a></p>
         )}
       </section>
 
       <div className="mb-6 grid items-start gap-6 lg:grid-cols-2">
         <Card title="Priority actions">
-          {top.length === 0 && found.length === 0 ? <p className="text-base text-muted">No suggested actions yet. They appear once leads or businesses have been evaluated.</p> : (
+          {top.length === 0 && foundCount === 0 ? <p className="text-base text-muted">No suggested actions yet. They appear once leads or businesses have been evaluated.</p> : (
             <ul className="divide-y divide-hairline">
               {top.map((r) => {
                 const o = byId.get(r.id)!;

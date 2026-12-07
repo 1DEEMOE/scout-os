@@ -51,7 +51,7 @@ export async function loadEngine(who: { actorUserId: string; orgId: string }, st
   if (!staff) return null;
   const plan = await planSummary(who);
   if (!plan.plan.features.includes("scout")) return null;
-  const [profile, all, radar, day, report] = await Promise.all([getBusinessProfile(who), listOpportunities({ ...who, limit: 500 }), getRadar(who), getDailySummary(who), getRevenueReport(who)]);
+  const [profile, all, radar, day, report] = await Promise.all([getBusinessProfile(who), listOpportunities({ ...who, limit: 500 }), getRadar({ ...who, limit: 12, visibleOnly: true }), getDailySummary(who), getRevenueReport(who)]);
   const rows: FinderRow[] = all.map((o) => {
     const stored = (o.explanation as { intelligence?: StoredIntelligence }).intelligence ?? null;
     const intelligence = stored && o.stage === "disqualified" ? { ...stored, classification: "unqualified" as const, priority: 1, nextAction: "No action. A person ruled this lead out." } : stored;
@@ -75,8 +75,8 @@ export async function loadEngine(who: { actorUserId: string; orgId: string }, st
     planReviewed: profile?.status === "reviewed",
     counts: ranked.counts as Record<Classification, number>,
     evaluated: CLASSES.reduce((n, c) => n + (ranked.counts[c] ?? 0), 0),
-    found: found.length,
-    researched: found.filter((i) => i.research.state === "completed" || i.research.state === "incomplete").length,
+    found: radar.counts.total,
+    researched: radar.counts.researched,
     newBusinesses: day.newBusinesses,
     lastScan: scan ? { label: scan.status === "failed" ? "Did not complete" : scan.status === "running" ? "Running now" : "Finished", at: scan.finishedAt ?? scan.startedAt ?? null } : null,
     automationText: day.automation.text,

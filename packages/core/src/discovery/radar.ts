@@ -34,7 +34,7 @@ export interface RadarCoverage { name: string; status: "ready" | "needs_setup" |
 export interface RadarState {
   storage: "ready" | "not_enabled"; emptyState: RadarEmptyState; headline: string; strategy: Record<string, unknown> | null;
   lastScan: RadarScanLine | null; lastSuccess: RadarScanLine | null; showingResultsFrom: string | null;
-  items: RadarItem[]; counts: { total: number; fresh: number; saved: number; monitoring: number; dismissed: number; byCategory: { label: string; count: number }[] };
+  items: RadarItem[]; counts: { total: number; fresh: number; saved: number; monitoring: number; dismissed: number; /** businesses whose latest research finished and is not out of date (completed or incomplete) */ researched: number; byCategory: { label: string; count: number }[] };
   coverage: RadarCoverage[]; monitoring: { scheduled: false; text: string }; changes: string;
   /** Which slice of the ranked list `items` is: the list is ranked across ALL businesses (new first, then nearest, then name) and read a page at a time. */
   window: { offset: number; returned: number; matching: number; totalAccepted: number };
@@ -121,8 +121,8 @@ export function shapeItem(e: EntityRow, release: string | null, categoryLabels: 
   };
 }
 
-export async function loadRadar(db: SqlDb, opts: { categoryLabels?: Map<string, string>; limit?: number; offset?: number; q?: string; include?: string } = {}): Promise<RadarState> {
-  const base: RadarState = { storage: "ready", emptyState: null, headline: "", strategy: null, lastScan: null, lastSuccess: null, showingResultsFrom: null, items: [], counts: { total: 0, fresh: 0, saved: 0, monitoring: 0, dismissed: 0, byCategory: [] }, coverage: [], monitoring: { scheduled: false, text: "Scans run when you start them. Automatic scans are not switched on yet, so nothing is being watched between scans." }, changes: "" , window: { offset: 0, returned: 0, matching: 0, totalAccepted: 0 } };
+export async function loadRadar(db: SqlDb, opts: { categoryLabels?: Map<string, string>; limit?: number; offset?: number; q?: string; include?: string; visibleOnly?: boolean } = {}): Promise<RadarState> {
+  const base: RadarState = { storage: "ready", emptyState: null, headline: "", strategy: null, lastScan: null, lastSuccess: null, showingResultsFrom: null, items: [], counts: { total: 0, fresh: 0, saved: 0, monitoring: 0, dismissed: 0, researched: 0, byCategory: [] }, coverage: [], monitoring: { scheduled: false, text: "Scans run when you start them. Automatic scans are not switched on yet, so nothing is being watched between scans." }, changes: "" , window: { offset: 0, returned: 0, matching: 0, totalAccepted: 0 } };
   const has = (await db.query("SELECT to_regclass('public.discovery_scans') IS NOT NULL AS ok")).rows[0]?.ok === true;
   if (!has) return { ...base, storage: "not_enabled", emptyState: "storage_off", headline: "Discovery is not switched on for this workspace yet", coverage: coverageFor([], []) };
   const cols = "id, status, started_at, finished_at, dataset_release, candidates, rows_read, extract_ms, scan_ms, conditions, strategy_summary";
@@ -140,14 +140,15 @@ export async function loadRadar(db: SqlDb, opts: { categoryLabels?: Map<string, 
     const matchedKeys = q ? [...labels].filter(([, plain]) => plain.toLowerCase().includes(q.toLowerCase())).map(([k]) => k) : [];
     const LABEL = "coalesce(e.evidence->'evidence'->0->>'matchedLabel', e.category, 'business')";
     const DIST = "CASE WHEN jsonb_typeof(e.evidence->'distanceMiles') = 'number' THEN (e.evidence->>'distanceMiles')::float8 END";
-    const SEEN = "EXISTS (SELECT 1 FROM discovered_entities q WHERE q.scan_id = $2::uuid AND q.dedupe_key = e.dedupe_key AND q.decision = 'accepted')";
+    const SEEN = "e.dedupe_key IN (SELECT q.dedupe_key FROM discovered_entities q WHERE q.scan_id = $2::uuid AND q.decision = 'accepted')";   // hashed once, not probed per row (dedupe_key is NOT NULL)
     // Step 1 (light): rank ALL businesses of the scan in SQL (new first, nearest, then name), apply the search, and take one page of ids.
     const ranked = (await db.query(
       `SELECT e.id, count(*) OVER ()::int AS matching FROM discovered_entities e LEFT JOIN prospects p ON p.tenant_id = e.tenant_id AND p.id = e.prospect_id
        WHERE e.scan_id = $1 AND e.decision = 'accepted'
+         AND ($7::boolean IS NOT TRUE OR e.id NOT IN (SELECT l.entity_id FROM (SELECT DISTINCT ON (x.entity_id) x.entity_id, x.kind FROM discovery_outcome_events x WHERE x.kind IN ('saved','dismissed','monitoring') ORDER BY x.entity_id, x.occurred_at DESC, x.id DESC) l WHERE l.kind = 'dismissed'))
          AND ($5::text IS NULL OR e.name ILIKE $5 OR ${LABEL} ILIKE $5 OR p.city ILIKE $5 OR p.state ILIKE $5 OR ${LABEL} = ANY($6::text[]))
        ORDER BY ($2::uuid IS NOT NULL AND NOT ${SEEN}) DESC, coalesce(${DIST}, 1e9), e.name LIMIT $3 OFFSET $4`,
-      [succ.id, prevSucc?.id ?? null, limit, offset, like, matchedKeys])).rows;
+      [succ.id, prevSucc?.id ?? null, limit, offset, like, matchedKeys, opts.visibleOnly === true])).rows;
     const ids = [...new Set([...ranked.map((r) => String(r.id)), ...(opts.include && /^[0-9a-f-]{36}$/i.test(opts.include) ? [opts.include] : [])])];
     // Step 2: the detailed read, for exactly those ids.
     const rows = (await db.query(
@@ -171,11 +172,15 @@ export async function loadRadar(db: SqlDb, opts: { categoryLabels?: Map<string, 
       .sort((a, b) => Number(b.isNew) - Number(a.isNew) || (a.distanceMiles ?? 1e9) - (b.distanceMiles ?? 1e9) || a.name.localeCompare(b.name));
     // Counts describe ALL businesses of the scan, not just this page: one aggregate in SQL.
     const agg = (await db.query(
-      `SELECT ${LABEL} AS label, coalesce(o.kind, '') AS owner_kind, ($2::uuid IS NOT NULL AND NOT ${SEEN}) AS is_new, count(*)::int AS n
+      `SELECT ${LABEL} AS label, coalesce(o.kind, '') AS owner_kind, ($2::uuid IS NOT NULL AND NOT ${SEEN}) AS is_new,
+         count(*)::int AS n
        FROM discovered_entities e
        LEFT JOIN LATERAL (SELECT x.kind FROM discovery_outcome_events x WHERE x.tenant_id = e.tenant_id AND x.entity_id = e.id AND x.kind IN ('saved','dismissed','monitoring') ORDER BY x.occurred_at DESC, x.id DESC LIMIT 1) o ON true
        WHERE e.scan_id = $1 AND e.decision = 'accepted' GROUP BY 1, 2, 3`, [succ.id, prevSucc?.id ?? null])).rows as { label: string; owner_kind: string; is_new: boolean; n: number }[];
-    const by = new Map<string, number>(); const c = { total: 0, fresh: 0, saved: 0, monitoring: 0, dismissed: 0 }; let everything = 0;
+    // Businesses whose latest research finished and is not out of date, not counting dismissed ones: one pass over the research tasks (same rule as shapeResearch).
+    const researchedN = Number(((await db.query(
+      `SELECT count(*)::int AS n FROM (SELECT DISTINCT ON (t.entity_id) t.status, t.updated_at FROM discovery_research_tasks t JOIN discovered_entities e ON e.id = t.entity_id AND e.tenant_id = t.tenant_id WHERE e.scan_id = $1 AND e.decision = 'accepted' AND e.id NOT IN (SELECT l.entity_id FROM (SELECT DISTINCT ON (x.entity_id) x.entity_id, x.kind FROM discovery_outcome_events x WHERE x.kind IN ('saved','dismissed','monitoring') ORDER BY x.entity_id, x.occurred_at DESC, x.id DESC) l WHERE l.kind = 'dismissed') ORDER BY t.entity_id, t.created_at DESC) l WHERE l.status = 'done' AND NOT (l.updated_at < now() - make_interval(days => $2))`, [succ.id, RESEARCH_STALE_DAYS])).rows[0] as { n: number } | undefined)?.n ?? 0);
+    const by = new Map<string, number>(); const c = { total: 0, fresh: 0, saved: 0, monitoring: 0, dismissed: 0, researched: researchedN }; let everything = 0;
     for (const g of agg) {
       everything += g.n;
       if (g.owner_kind === "dismissed") { c.dismissed += g.n; continue; }
