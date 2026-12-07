@@ -64,6 +64,49 @@ describe("Live Opportunity Radar read model (real stored state)", () => {
     }, { applyUp: false });
   }, 120_000);
 
+  it("researched count: matches the per-business research state in every case (synthetic)", async () => {
+    await withP3Scratch(async (e: P3Env) => {
+      expect(await applyFile(e.owner, "0056_discovery_persistence.sql")).toBeUndefined();
+      const a = await e.login("app", e.tenantA); const b = await e.login("app", e.tenantB); const { strategy, plan } = planFor();
+      // the reference: what the page shows for each business, counted the slow, obvious way
+      const slow = (r: Awaited<ReturnType<typeof loadRadar>>) => r.items.filter((i) => i.ownerState !== "dismissed" && (i.research.state === "completed" || i.research.state === "incomplete")).length;
+      // empty workspace
+      expect((await loadRadar(a)).counts.researched).toBe(0);
+      const mk = async (c: pg.Client, key: string, ids: string[]) => { const sid = await src(c); await persistScan(c, { sourceId: sid, strategy, reviewedBy: "Dee", scopeKey: "metro:atl", retentionDays: 365, idempotencyKey: key, result: scan(ids.map((id, i) => row(id, "taxi_service", i * 0.0004)), plan, "2026-11-18.0", "2026-12-03T00:00:00Z"), now: () => new Date("2026-12-03T00:00:00Z") }); };
+      await mk(a, "scan:res-a-0001", ["r01", "r02", "r03", "r04", "r05", "r06", "r07", "r08"]);
+      await mk(b, "scan:res-b-0001", ["q01", "q02", "q03"]);
+      let ra = await loadRadar(a); const by = (n: string) => ra.items.find((i) => i.name === `Syn ${n}`)!.id;
+      expect(ra.counts.researched).toBe(0);                                              // none researched yet
+      const task = (c: pg.Client, entity: string, version: string, status: string, age: string, result: string | null = null, created = age) =>
+        c.query(`INSERT INTO discovery_research_tasks (tenant_id, entity_id, research_version, budget_usd_cap, status, attempts, result, created_at, updated_at${status === "running" ? ", lease_until, lease_token" : ""}) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 0.05, $3, 1, $4::jsonb, now() - $6::interval, now() - $5::interval${status === "running" ? ", now() + interval '1 hour', gen_random_uuid()" : ""})`, [entity, version, status, result, age, created]);
+      const done = JSON.stringify({ status: "complete", facts: [], summary: "x" }), partial = JSON.stringify({ status: "partial", facts: [] });
+      await task(a, by("r01"), "v1", "done", "1 day", done);                                // researched
+      await task(a, by("r02"), "v1", "done", "2 days", partial);                            // incomplete counts as researched
+      await task(a, by("r03"), "v1", "done", "5 days", done, "5 days"); await task(a, by("r03"), "v2", "failed", "1 day", null, "1 day");   // an earlier success, then a failed re-run: the newest decides, so not researched
+      await task(a, by("r04"), "v1", "done", "90 days", done);                              // outdated: not counted
+      await task(a, by("r05"), "v1", "done", "40 days", done, "40 days"); await task(a, by("r05"), "v2", "done", "1 day", done, "1 day");   // repeated: newest done and fresh
+      await task(a, by("r06"), "v1", "failed", "5 days", null, "5 days"); await task(a, by("r06"), "v2", "done", "1 day", done, "1 day");     // an earlier failure, then a success: researched
+      await task(a, by("r07"), "v1", "queued", "1 day");                                    // queued
+      await task(a, by("r08"), "v1", "done", "1 day", done);                                // researched, then dismissed
+      await recordOutcome(a, by("r08"), "dismissed", "dee");
+      ra = await loadRadar(a);
+      expect(ra.counts.researched).toBe(slow(ra));
+      expect(ra.counts.researched).toBe(4);                                               // r01, r02, r05, r06
+      // pagination independence: the count is the same on every page and with every filter
+      for (const o of [{ limit: 2 }, { limit: 2, offset: 2 }, { limit: 2, offset: 6 }, { limit: 3, visibleOnly: true }, { q: "r0" }, { q: "zzz" }]) expect((await loadRadar(a, o)).counts.researched).toBe(4);
+      // dismissed items are not visible when asked, and the visible total still agrees
+      const vis = await loadRadar(a, { visibleOnly: true }); expect(vis.items.some((i) => i.ownerState === "dismissed")).toBe(false); expect(vis.counts.researched).toBe(slow(vis));
+      // restoring: a later "saved" event means the business is no longer dismissed, so it counts again
+      await recordOutcome(a, by("r08"), "saved", "dee"); expect((await loadRadar(a)).counts.researched).toBe(5);
+      // another workspace has its own, untouched number and cannot see ours
+      const rb = await loadRadar(b); expect(rb.counts.researched).toBe(0); expect(rb.items.length).toBe(3);
+      await task(b, rb.items[0]!.id, "v1", "done", "1 day", done); expect((await loadRadar(b)).counts.researched).toBe(1); expect((await loadRadar(a)).counts.researched).toBe(5);
+      // a task row written for our business under the other tenant's id is invisible to us
+      await expect(task(b, by("r01"), "v9", "done", "1 day", done)).rejects.toThrow();
+      expect((await loadRadar(a)).counts.researched).toBe(5);
+    }, { applyUp: false });
+  }, 180_000);
+
   it("at scale: one global ranking, true totals, a search that reaches every business, and pages (synthetic)", async () => {
     await withP3Scratch(async (e: P3Env) => {
       expect(await applyFile(e.owner, "0056_discovery_persistence.sql")).toBeUndefined();
