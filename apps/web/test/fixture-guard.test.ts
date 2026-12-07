@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -30,6 +30,26 @@ describe("target checks (no database needed)", () => {
     ["another protocol", "mysql://root@localhost/wos_e2e"],
     ["garbage", "not a url"],
   ])("refuses %s", (_n, url) => { expect(() => checkTarget(url)).toThrow(/refused/); });
+});
+
+describe("benchmark databases use the same target rules as the financial fixtures", () => {
+  const PERF = /^wos_perf_(100|1000|10000|50000)$/;
+  it("a benchmark database is accepted only under the benchmark pattern, on this computer", () => {
+    expect(checkTarget("postgres://postgres@127.0.0.1:5432/wos_perf_10000", PERF).db).toBe("wos_perf_10000");
+    expect(() => checkTarget("postgres://postgres@127.0.0.1:5432/wos_perf_10000")).toThrow(/refused/);          // the fixture default does not allow it
+    for (const bad of ["wos_e2e", "wos_perf_20000", "wos_perf_10000_x", "wos_perf_", "postgres", "wos_production"]) expect(() => checkTarget(`postgres://postgres@127.0.0.1:5432/${bad}`, PERF), bad).toThrow(/refused/);
+    expect(() => checkTarget("postgres://postgres@db.example.internal/wos_perf_10000", PERF)).toThrow(/refused/);
+    expect(() => checkTarget("postgres://u:p@dpg-abc.oregon-postgres.render.com/wos_perf_100", PERF)).toThrow(/refused/);
+  });
+  it("every benchmark script refuses any other database name and requires the benchmark marker", () => {
+    const dir = path.resolve(import.meta.dirname, "../perf");
+    for (const f of ["seed-synthetic.ts", "db-bench.ts", "profile-engine.ts", "profile-revenue.ts", "dump-revenue.ts"]) {
+      const t = readFileSync(path.join(dir, f), "utf8");
+      expect(t, f).toMatch(/wos_perf_\(100\|1000\|10000\|50000\)/);
+      if (f !== "seed-synthetic.ts" && f !== "dump-revenue.ts") expect(t, f).toMatch(/nodwright-disposable-perf:v1/);
+    }
+    expect(readFileSync(path.join(dir, "seed-synthetic.ts"), "utf8")).toMatch(/checkTarget\(url, ALLOWED\)/);
+  });
 });
 
 describe("refusals that happen before any database is touched", () => {
@@ -139,6 +159,16 @@ describe.skipIf(!reachable)("against throwaway databases (created and dropped by
     expect(() => guardedCleanup(cfg({ tables: [{ table: "discovery_outcome_events", where: "true" }], maxRows: 1 }))).toThrow(/more rows than the cap/);
     expect(count()).toBe(5);
   });
+  it("an interrupted cleanup (connection killed mid-transaction) changes nothing and leaves protection on", async () => {
+    reseed();
+    const child = spawn("psql", [url, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", "begin; set local session_replication_role = replica; delete from discovery_outcome_events where note like 'FIXTURE%'; select pg_sleep(60); commit;"], { stdio: "ignore" });
+    await new Promise((r) => setTimeout(r, 1500));                                                       // let it enter the transaction
+    psql(`${ADMIN_BASE}/postgres`, `select pg_terminate_backend(pid) from pg_stat_activity where datname = '${name}' and query like '%pg_sleep(60)%' and pid <> pg_backend_pid()`);
+    await new Promise<void>((r) => { child.on("exit", () => r()); setTimeout(r, 5000); });
+    child.kill();
+    expect(count()).toBe(5);                                                                             // nothing was deleted: the whole transaction was rolled back
+    expect(() => psql(url, "delete from discovery_outcome_events")).toThrow(/append-only/);               // and the bypass did not outlive the connection
+  }, 30_000);
   it("application database roles cannot bypass the append-only trigger", () => {
     for (const u of ["postgres://app_user:app_dev_pw@127.0.0.1:5432", "postgres://wos_owner:owner_dev_pw@127.0.0.1:5432"]) {
       let reachableRole = true; try { psql(`${u}/${name}`, "select 1"); } catch { reachableRole = false; }

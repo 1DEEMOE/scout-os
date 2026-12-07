@@ -72,3 +72,34 @@ that no entry overclaims, that each surface file still contains its registered l
 ## 6. Charting decision
 
 The accessible table-with-bars is retained. It shows only periods with recorded money, draws negatives distinctly with sign, and states that a missing row is not a measured zero. No charting dependency was added. A true time-series chart is not justified by the data volume a typical workspace has today.
+
+## 7. Closure evidence (checkpoint d2966e7 onward)
+
+### 7.1 Fixture isolation, requirement by requirement
+| Requirement | Evidence (`apps/web/test/fixture-guard.test.ts`, 29 tests) |
+|---|---|
+| Disposable database identity | target checks accept only a loopback host and an exact allowed name; remote, cloud, private-network, production-like, CI, look-alike and default databases are refused (10 refusals) |
+| Dedicated test authorization | "needs the local marker file"; "fails closed on a database never marked disposable"; "…carries a different marker than this computer" |
+| Reserved synthetic email | "refuses to mark a database that holds a real-looking user, and writes nothing"; `.test` alone is never sufficient (the marker, host and name are all required as well) |
+| Misconfigured environments | explicit tenant list of real ids required; table names must be plain identifiers; the script never disables a trigger |
+| Missing-table behavior | "refuses to mark a database with no users table (it cannot be confirmed)" |
+| Persistent database protection | production-like names refused before connecting; no application source references the guard, the bypass or the e2e folder (static test); application database roles cannot use the bypass |
+| Tagged-record isolation | "removes only tagged rows of the listed workspace"; row cap refuses and changes nothing; an untagged-row change inside the transaction is detected and rolled back |
+| Append-only protection restoration | the bypass is transaction-local; a failure after the bypass rolls back and protection stays on |
+| Failure and interruption | failure rollback test, plus NEW: a connection killed mid-transaction (`pg_terminate_backend`) leaves all 5 rows and a plain delete is still blocked afterwards |
+| Benchmark seeders use equivalent rules | NEW: benchmark databases are accepted only under their own name pattern on a loopback host (and refused by the fixture default); every benchmark script is checked for the name pattern and the benchmark marker. This found one script (`profile-engine.ts`) that read the marker without checking it; fixed |
+Residual risk, unchanged: a loopback tunnel to a database named `wos_e2e` whose users are all `.test`. A per-run database removes it. No destructive behavior was tested against any persistent database; the tests create and drop their own databases.
+
+### 7.2 Cross-surface reconciliation
+| Surface | Figure | Same as | Different from, and why |
+|---|---|---|---|
+| Command Center | Collected, net of refunds | Results "Net collected, as recorded" and the all-history period (one number; end-to-end test, $9,881,516.71) | Not invoices, not provider spend |
+| Results (all history and periods) | Payments collected, refunds recorded, net recorded | Command Center (all history); a period figure is a different window, labelled | Restated history: a correction leaves its original period and is counted where recorded |
+| Autopilot | Spent today (provider charges and reservations) | Results "Business research" cost is the measured research part of the same ledger | Not total acquisition cost; not AI usage; not revenue |
+| Finance | Overdue invoices | none | A billing-system source; never reconciled with recorded revenue |
+| Billing | Monthly AI budget and AI spend (NEW registry entry `ai_usage_spend`) | none | Separate meter from provider spend; never added to it |
+| Radar record | Individual owner-entered entries | Sums into the same event stream as Results | Entry-level, not a total |
+The registry test checks that each registered label still appears in its surface file.
+
+### 7.3 `occurred_at` write-path findings
+Unchanged and re-checked: no application write path supplies `occurred_at`; the database default `now()` assigns it, so the business date and the recording date are the same value by construction. Nothing in this document describes them as independently verified. An additive `effective_on` column remains a proposal only (section 2).

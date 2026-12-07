@@ -3,7 +3,7 @@
  * Every figure the product shows about money or acquisition should appear here with the same wording the page uses (test/metric-registry.test.ts
  * checks that each surface still contains its label). Nothing here changes a calculation; it documents and names what the code already does.
  */
-export type Surface = "command_center" | "results" | "results_period" | "autopilot" | "finance";
+export type Surface = "command_center" | "results" | "results_period" | "autopilot" | "finance" | "billing";
 export interface FinancialMetric {
   key: string;
   /** Customer-facing name. */
@@ -65,6 +65,9 @@ export const FINANCIAL_METRICS: readonly FinancialMetric[] = [
   { key: "profit", name: "Profit", definition: "Not calculated: the product does not record the costs of delivering the work.", source: "None.", calculation: "None.", period: "Not applicable.", attribution: "Not applicable.", currency: "Not applicable.", costCoverage: "Delivery costs are not recorded.", permissions: RESULTS_GATE, limitations: "Always shown as 'Not shown'.", labels: { results: "Profit" } },
   { key: "invoices_overdue", name: "Overdue invoices", definition: "Invoices from your billing system that are past due.", source: "Invoices synced from your billing provider (for example Stripe).", calculation: "Sum of amount due on invoices past their due date.", period: "As of today.",
     attribution: "Not applicable: invoices are not tied to Nodwright outcomes.", currency: "As billed.", costCoverage: NO_COST, permissions: "Workspace members; reminders need approval.", limitations: "A different source from recorded revenue. The two are not expected to match and are never reconciled with each other.", labels: { finance: "Overdue" } },
+  { key: "ai_usage_spend", name: "AI usage against the monthly AI budget", definition: "What the workspace's AI assistants consumed this month, measured against the monthly AI budget the owner set.", source: "Metered AI usage recorded per call (Settings, Billing).", calculation: "Sum of recorded AI cost this month, compared with the budget.",
+    period: "Current calendar month.", attribution: "Not applicable.", currency: "US dollars; micro-dollar precision internally.", costCoverage: "AI assistant usage only. It is not provider spend for discovery or research and it is not total acquisition cost.", permissions: "Workspace members with Billing access.",
+    limitations: "Different from \"Spent today\" on Autopilot (discovery and research providers). The two are separate meters and are never added together or reconciled.", labels: { billing: "Monthly AI budget" } },
 ] as const;
 
 export const financialMetric = (key: string): FinancialMetric => { const m = FINANCIAL_METRICS.find((x) => x.key === key); if (!m) throw new Error(`unknown metric ${key}`); return m; };

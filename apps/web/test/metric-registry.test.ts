@@ -7,7 +7,7 @@ import { periodTotals } from "../../../packages/core/src/discovery/period-report
 
 const org = path.resolve(import.meta.dirname, "../src/app/orgs/[orgId]");
 const FILE: Record<Surface, string> = {
-  command_center: "page.tsx", results: "scout/results/page.tsx", results_period: "scout/results/period-section.tsx", autopilot: "scout/autopilot/page.tsx", finance: "finance/page.tsx",
+  command_center: "page.tsx", results: "scout/results/page.tsx", results_period: "scout/results/period-section.tsx", autopilot: "scout/autopilot/page.tsx", finance: "finance/page.tsx", billing: "billing/page.tsx",
 };
 
 describe("metric registry", () => {
