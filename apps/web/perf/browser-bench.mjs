@@ -63,14 +63,16 @@ for (const [name, p] of PAGES) {
 // client-side navigations and one in-page interaction (lab diagnostics, not INP)
 async function timed(label, setup, act, done) {
   const ms = [];
+  try {
   for (let i = 0; i < RUNS; i++) {
     const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 800 } }); const page = await ctx.newPage(); await setup(page);
     const t = Date.now(); await act(page); await done(page); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); ms.push(Date.now() - t); await ctx.close();
   }
   out.interactions.push({ label, ...stat(ms), unit: "ms from click to next painted frame (wall clock, includes server render)" });
+  } catch (e) { out.interactions.push({ label, error: String(e.message).split("\n")[0], completedRuns: ms.length }); }
 }
-await timed("Client navigation: Command Center to Results", async (p) => { await p.goto(base + ORG, { waitUntil: "load" }); }, (p) => p.getByRole("link", { name: /results/i }).first().click(), (p) => p.waitForURL(/\/scout\/results/));
-await timed("Radar: open a business from the list", async (p) => { await p.goto(`${base}${ORG}/scout/radar`, { waitUntil: "load" }); }, (p) => p.locator("a[aria-current], ul li a, [href*='selected=']").first().click(), (p) => p.waitForURL(/selected=/));
+await timed("Client navigation: Command Center to Results", async (p) => { await p.goto(base + ORG, { waitUntil: "load" }); }, (p) => p.locator('a[href$="/scout/results"]:visible').first().click(), (p) => p.waitForURL(/\/scout\/results/));
+await timed("Radar: open a business from the list", async (p) => { await p.goto(`${base}${ORG}/scout/radar`, { waitUntil: "load" }); }, (p) => p.locator('a[href*="selected="]:visible').first().click(), (p) => p.waitForURL(/selected=/));
 await timed("Revenue Intelligence: change the reporting period", async (p) => { await p.goto(`${base}${ORG}/scout/results`, { waitUntil: "load" }); }, (p) => p.getByRole("link", { name: "This month" }).click(), (p) => p.waitForURL(/period=month/));
 await timed("Workspace switch: open another workspace from the list", async (p) => { await p.goto(`${base}/orgs`, { waitUntil: "load" }); }, (p) => p.locator(`a[href^="/orgs/${other}"]`).first().click(), (p) => p.waitForURL(new RegExp(`/orgs/${other}`)));
 await browser.close();
