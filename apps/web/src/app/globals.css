@@ -58,6 +58,9 @@
   --text-sm--line-height: 1.5;
   --text-small: 1rem;
   --text-small--line-height: 1.5;
+  /* Bottom tab labels on phones narrower than 400px: the one place text is intentionally 12px so six labels fit. */
+  --text-tab: 0.75rem;
+  --text-tab--line-height: 1.25;
   --text-message: 1.125rem;
   --text-message--line-height: 1.6;
   --text-display: 2.25rem;
