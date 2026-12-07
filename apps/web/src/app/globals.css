@@ -22,26 +22,26 @@
  * --color-signal is not a Tailwind text color on purpose.
  */
 @theme {
-  --color-paper: #f7f6f2;
+  --color-paper: #f7f9f8;
   --color-surface: #ffffff;
-  --color-soft: #e6eee6;
-  --color-ink: #0b1f17;
-  --color-muted: #3c5146;
+  --color-soft: #eff3f0;
+  --color-ink: #101813;
+  --color-muted: #526158;
   --color-line: #d5e0d6;
-  --color-accent: #0f5132;
-  --color-accent-soft: #e4f2d8;
+  --color-accent: #087c45;
+  --color-accent-soft: #e3f3ea;
   --color-on-accent: #ffffff;
-  --color-accent-from: #0f5132;
-  --color-accent-to: #146b42;
+  --color-accent-from: #087c45;
+  --color-accent-to: #087c45;
   --color-danger: #9f1239;
   --color-warn: #8a4b00;
   --color-caution: #9a3412;
-  --color-chrome: #0b1f17;
-  --color-chrome-ink: #ffffff;
-  --color-chrome-muted: #d5e2d8;
-  --color-chrome-accent: #b6f03c;
-  --color-chrome-soft: #163328;
-  --color-chrome-line: #2a4a3c;
+  --color-chrome: #080c0a;
+  --color-chrome-ink: #f4f7f5;
+  --color-chrome-muted: #a8b5ad;
+  --color-chrome-accent: #00d66b;
+  --color-chrome-soft: #111a15;
+  --color-chrome-line: #34473b;
 
   --font-sans: var(--font-outfit), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -76,52 +76,52 @@
 }
 
 :root[data-theme="dark"] {
-  --color-paper: #0b1f17;
-  --color-surface: #12281f;
-  --color-soft: #1a3328;
-  --color-ink: #f7f6f2;
-  --color-muted: #d5e2d8;
-  --color-line: #2a4a3c;
-  --color-accent: #b6f03c;
-  --color-accent-soft: #243816;
-  --color-on-accent: #0b1f17;
-  --color-accent-from: #b6f03c;
-  --color-accent-to: #c6f56a;
+  --color-paper: #080c0a;
+  --color-surface: #111a15;
+  --color-soft: #16221b;
+  --color-ink: #f4f7f5;
+  --color-muted: #a8b5ad;
+  --color-line: #61776a;
+  --color-accent: #00d66b;
+  --color-accent-soft: #102b1d;
+  --color-on-accent: #080c0a;
+  --color-accent-from: #00d66b;
+  --color-accent-to: #00d66b;
   --color-danger: #ffb4a8;
   --color-warn: #f0c36a;
   --color-caution: #f5b48a;
-  --color-chrome: #0b1f17;
-  --color-chrome-ink: #ffffff;
-  --color-chrome-muted: #d5e2d8;
-  --color-chrome-accent: #b6f03c;
-  --color-chrome-soft: #163328;
-  --color-chrome-line: #2a4a3c;
+  --color-chrome: #080c0a;
+  --color-chrome-ink: #f4f7f5;
+  --color-chrome-muted: #a8b5ad;
+  --color-chrome-accent: #00d66b;
+  --color-chrome-soft: #111a15;
+  --color-chrome-line: #34473b;
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-paper: #0b1f17;
-    --color-surface: #12281f;
-    --color-soft: #1a3328;
-    --color-ink: #f7f6f2;
-    --color-muted: #d5e2d8;
-    --color-line: #2a4a3c;
-    --color-accent: #b6f03c;
-    --color-accent-soft: #243816;
-    --color-on-accent: #0b1f17;
-    --color-accent-from: #b6f03c;
-    --color-accent-to: #c6f56a;
+    --color-paper: #080c0a;
+    --color-surface: #111a15;
+    --color-soft: #16221b;
+    --color-ink: #f4f7f5;
+    --color-muted: #a8b5ad;
+    --color-line: #61776a;
+    --color-accent: #00d66b;
+    --color-accent-soft: #102b1d;
+    --color-on-accent: #080c0a;
+    --color-accent-from: #00d66b;
+    --color-accent-to: #00d66b;
     --color-danger: #ffb4a8;
     --color-warn: #f0c36a;
     --color-caution: #f5b48a;
-    --color-chrome: #0b1f17;
-    --color-chrome-ink: #ffffff;
-    --color-chrome-muted: #d5e2d8;
-    --color-chrome-accent: #b6f03c;
-    --color-chrome-soft: #163328;
-    --color-chrome-line: #2a4a3c;
+    --color-chrome: #080c0a;
+    --color-chrome-ink: #f4f7f5;
+    --color-chrome-muted: #a8b5ad;
+    --color-chrome-accent: #00d66b;
+    --color-chrome-soft: #111a15;
+    --color-chrome-line: #34473b;
     --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
     color-scheme: dark;
   }
