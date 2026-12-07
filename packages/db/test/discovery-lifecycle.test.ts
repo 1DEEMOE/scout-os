@@ -1,6 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { appendManualOutcome, createMockProvider, decideDraft, executeDraft, importScan, loadRadar, loadRevenueReport, observe, planDiscovery, prepareDraft, proposeStrategy, recommendNextAction, reviewStrategy, runScan, saveSettings, sqlSafeguards, strategyToProfile, type DraftKind } from "../../core/src/discovery";
 import { applyFile, withP3Scratch, type P3Env } from "./p3-scratch";
