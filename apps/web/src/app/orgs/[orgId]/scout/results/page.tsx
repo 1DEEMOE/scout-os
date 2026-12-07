@@ -10,7 +10,7 @@ import { PolicyForm } from "./policy-form";
 export const dynamic = "force-dynamic";
 const pct = (r: RevenueReport["groups"]["byCategory"][number]["responded"]) => (r.rate === null ? "Not enough data" : `${Math.round(r.rate * 100)}% (${r.n} of ${r.of})`);
 const Row = ({ label, children, strong }: { label: string; children: React.ReactNode; strong?: boolean }) => (
-  <div className={`flex items-baseline justify-between gap-4 ${strong ? "border-t border-line pt-1 font-semibold" : ""}`}><dt>{label}</dt><dd className="text-right">{children}</dd></div>
+  <div className={`flex min-w-0 items-baseline justify-between gap-4 ${strong ? "border-t border-line pt-1 font-semibold" : ""}`}><dt className="min-w-0 [overflow-wrap:anywhere]">{label}</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{children}</dd></div>
 );
 
 export default async function ResultsPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ period?: string }> }) {
@@ -84,8 +84,8 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
           {canPolicy && <details className="mt-2"><summary className="inline-flex min-h-11 cursor-pointer items-center text-base font-medium text-accent">Change the window</summary><div className="mt-2"><PolicyForm orgId={orgId} windowDays={r.policy.windowDays} /></div></details>}
         </Card>
         <Card title="What it cost">
-          <p className="mb-2 text-sm"><Badge tone={r.cost.complete ? "accent" : "warn"}>{r.cost.complete ? "All costs measured" : "Partial cost coverage"}</Badge> <span className="tnum text-muted">{measured} of {r.cost.parts.length}</span><span className="text-muted"> cost categories measured.</span></p>
-          <ul className="grid gap-1 text-base">{r.cost.parts.map((p) => <li key={p.key} className="flex items-baseline justify-between gap-3"><span>{p.label}</span><span className="text-right">{p.usd === null ? <Badge>Not measured</Badge> : <><MoneyUsd usd={p.usd} />{p.basis === "partial" && <> <Badge tone="warn">Partly measured</Badge></>}</>}</span></li>)}</ul>
+          <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><Badge tone={r.cost.complete ? "accent" : "warn"}>{r.cost.complete ? "All costs measured" : "Partial cost coverage"}</Badge> <span className="tnum text-muted">{measured} of {r.cost.parts.length}</span><span className="text-muted"> cost categories measured.</span></p>
+          <ul className="grid gap-1 text-base">{r.cost.parts.map((p) => <li key={p.key} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><span className="min-w-0 [overflow-wrap:anywhere]">{p.label}</span><span className="min-w-0 text-right">{p.usd === null ? <Badge>Not measured</Badge> : <><MoneyUsd usd={p.usd} />{p.basis === "partial" && <> <Badge tone="warn">Partly measured</Badge></>}</>}</span></li>)}</ul>
           <p className="mt-2 text-sm text-muted">{r.cost.note}</p>
           <dl className="mt-3 grid gap-2 text-base">
             <div><dt className="text-muted">Cost per customer</dt><dd>{r.costPerAcquiredCustomer.usd === null ? "Not shown" : <><MoneyUsd usd={r.costPerAcquiredCustomer.usd} /> (limited estimate)</>}</dd><dd className="text-sm text-muted">{r.costPerAcquiredCustomer.note}</dd></div>

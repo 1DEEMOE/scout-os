@@ -99,10 +99,10 @@ export function ExecutiveOverview({ metrics }: { metrics: Metric[] }) {
       <h2 id="overview" className="sr-only">Executive overview</h2>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map((m) => (
-          <div key={m.key} className="relative rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-1)]">
+          <div key={m.key} className="relative min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-1)]">
             <dt className="text-small text-muted">{m.label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums leading-tight">
-              <a href={m.href} className="inline-flex min-h-11 min-w-11 items-center after:absolute after:inset-0 after:rounded-[var(--radius-card)] hover:text-accent focus-visible:outline-offset-2">{m.value}</a>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums leading-tight [overflow-wrap:anywhere]">
+              <a href={m.href} className="inline-flex min-h-11 min-w-11 max-w-full items-center after:absolute after:inset-0 after:rounded-[var(--radius-card)] hover:text-accent focus-visible:outline-offset-2">{m.value}</a>
             </dd>
             <dd className="mt-1 text-sm text-muted">{m.note}</dd>
             {m.tone === "attention" && <span aria-hidden className="absolute top-4 right-4 size-2 rounded-full bg-accent" />}

@@ -222,8 +222,8 @@ function ProfileItems({ d, onNavigate }: { d: ShellData; onNavigate?: () => void
   return (
     <>
       <div className="px-3 pt-2 pb-3">
-        <p className="truncate font-medium text-ink">{d.user.name}</p>
-        <p className="truncate text-sm text-muted">{d.user.email}</p>
+        <p title={d.user.name} className="truncate font-medium text-ink">{d.user.name}</p>
+        <p title={d.user.email} className="truncate text-sm text-muted">{d.user.email}</p>
       </div>
       <a href={`/orgs/${d.orgId}/settings`} onClick={onNavigate} className={menuItem}>Settings</a>
       <a href="/help" onClick={onNavigate} className={menuItem}>Help &amp; install</a>
@@ -248,7 +248,7 @@ function FooterRow({ d }: { d: ShellData }) {
           button={
             <>
               <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-chrome-soft text-sm font-semibold text-chrome-ink">{initial(d.orgName)}</span>
-              <span className="min-w-0 flex-1 truncate text-left text-chrome-ink rail:sr-only">{d.orgName}</span>
+              <span title={d.orgName} className="min-w-0 flex-1 truncate text-left text-chrome-ink rail:sr-only">{d.orgName}</span>
               <span className="sr-only">, switch workspace</span>
             </>
           }
@@ -474,7 +474,7 @@ function DesktopHeader({ d, path }: { d: ShellData; path: string }) {
     <div className="sticky top-0 z-10 hidden items-center justify-between gap-4 border-b border-line bg-paper/95 px-10 py-3 lg:flex">
       <nav aria-label="Breadcrumb" className="min-w-0">
         <ol className="flex min-w-0 items-center gap-2 text-small text-muted">
-          <li className="truncate">{d.orgName}</li>
+          <li title={d.orgName} className="truncate">{d.orgName}</li>
           {trail.map((c, i) => (
             <li key={c.label} className="flex min-w-0 items-center gap-2">
               <span aria-hidden>/</span>
@@ -515,7 +515,7 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
       </aside>
 
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-chrome-line bg-chrome px-4 py-2.5 text-chrome-ink lg:hidden">
-        <span className="min-w-0 truncate font-medium">{data.orgName}</span>
+        <span title={data.orgName} className="min-w-0 truncate font-medium">{data.orgName}</span>
         <div className="flex items-center gap-2">
           <button type="button" onClick={openPalette} aria-label="Search" className="grid h-11 w-11 place-items-center rounded-full border border-chrome-control text-chrome-ink">
             <Icon name="search" />

@@ -58,7 +58,7 @@ export function Badge({ children, tone = "muted" }: { children: React.ReactNode;
     danger: "border-danger/40 bg-danger/5 text-danger",
     warn: "border-warn/40 bg-warn/5 text-warn",
   }[tone];
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm whitespace-nowrap ${cls}`}>{children}</span>;
+  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-center text-sm max-w-full ${cls}`}>{children}</span>;
 }
 
 /** Everything produced by a fake provider or model is labelled, per project rules. */
@@ -68,7 +68,7 @@ export function MockBadge() {
 
 export function Card({ title, children, actions }: { title?: React.ReactNode; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-raised)] sm:p-8">
+    <section className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-raised)] sm:p-8">
       {(title || actions) && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="text-xl font-semibold">{title}</h2>}
@@ -144,7 +144,7 @@ export function When({ date }: { date: Date | string | null | undefined }) {
 
 /** A currency figure in tabular numerals, so columns of money line up. */
 export function Money({ cents, currency = "usd", className = "" }: { cents: number | null | undefined; currency?: string; className?: string }) {
-  return <span data-numeric className={`tnum ${className}`.trim()}>{money(cents, currency)}</span>;
+  return <span data-numeric className={`tnum [overflow-wrap:anywhere] ${className}`.trim()}>{money(cents, currency)}</span>;
 }
 
 /** Money for a report figure held in dollars. Same formatting as Money, so figures line up everywhere. */
