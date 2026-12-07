@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { closePool, withTenant } from "@wos/db";
+import { guardedCleanup } from "./disposable-guard";
 
 /**
  * SYNTHETIC populated Autopilot state for the Scout test workspace: one approved category, drafts in every status, and recorded activity.
@@ -11,16 +11,19 @@ import { closePool, withTenant } from "@wos/db";
  */
 const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { scoutOrgId: string };
 const admin = process.env.E2E_ADMIN_DATABASE_URL ?? "postgres://postgres@127.0.0.1:5432/wos_e2e";
-if (!/\/wos_e2e(\?|$)/.test(admin)) throw new Error("refusing to write fixtures anywhere but the disposable e2e database");
 const cleanup = process.argv.includes("--cleanup");
 
 if (cleanup) {
-  execFileSync("psql", [admin, "-v", "ON_ERROR_STOP=1", "-c", `BEGIN; SET LOCAL session_replication_role = replica;
-    DELETE FROM autopilot_mock_sends WHERE draft_id IN (SELECT id FROM autopilot_drafts WHERE prepared_by = 'fixture');
-    DELETE FROM autopilot_events WHERE actor = 'fixture';
-    DELETE FROM autopilot_drafts WHERE prepared_by = 'fixture';
-    UPDATE autopilot_settings SET research_automation = false, message_preparation = false, communication_execution = false, followup_automation = false, approved_categories = '{}' WHERE tenant_id = '${seed.scoutOrgId}';
-    COMMIT;`], { stdio: "pipe" });
+  guardedCleanup({
+    adminUrl: admin,
+    tenants: [seed.scoutOrgId],
+    tables: [
+      { table: "autopilot_mock_sends", where: "draft_id IN (SELECT id FROM autopilot_drafts WHERE prepared_by = 'fixture')" },
+      { table: "autopilot_events", where: "actor = 'fixture'" },
+      { table: "autopilot_drafts", where: "prepared_by = 'fixture'" },
+    ],
+    after: "UPDATE autopilot_settings SET research_automation = false, message_preparation = false, communication_execution = false, followup_automation = false, approved_categories = '{}' WHERE tenant_id = '" + seed.scoutOrgId + "'",
+  });
   console.log("autopilot fixture removed");
 } else {
   await withTenant(seed.scoutOrgId, async (tx) => {

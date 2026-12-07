@@ -57,3 +57,34 @@ test("period section is keyboard reachable and has no axe violations", async ({ 
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).include("#periods").analyze();
   expect(r.violations).toEqual([]);
 });
+
+test("Command Center, Results and the all-history period agree on the same lifetime figure", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const fixture = "$9,881,516.71";   // 987,654,321 + 480,000 + 25,000 − 7,650 cents; the corrected $900 payment is excluded
+  await page.goto(`/orgs/${seed.scoutOrgId}`);
+  await expect(page.locator("body")).toContainText("Collected, net of refunds");
+  await expect(page.locator("body")).toContainText(fixture);
+  await page.goto(`/orgs/${seed.scoutOrgId}/scout/results`);
+  await expect(page.getByText("Net collected, as recorded")).toBeVisible();
+  await expect(page.locator("main")).toContainText(fixture);
+  await expect(page.locator("#periods")).toContainText(fixture);       // period = all history is the same number
+  // A lifetime figure is never presented as a period figure: the period view states what it covers.
+  await expect(page.locator("#periods")).toContainText("Everything recorded so far");
+});
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test(`every period has no axe violations and no horizontal overflow at ${viewport.width}px`, async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.setViewportSize(viewport);
+    await signIn(page);
+    for (const key of ["today", "last7", "last30", "month", "prev_month", "quarter", "ytd", "all"]) {
+      await page.goto(`/orgs/${seed.scoutOrgId}/scout/results?period=${key}`);
+      await page.locator("#periods details summary").click();           // open the definitions so they are checked too
+      const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).include("#periods").analyze();
+      expect(r.violations, `${key} @${viewport.width}`).toEqual([]);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${key} @${viewport.width} horizontal overflow`).toBeLessThanOrEqual(0);
+    }
+  });
+}

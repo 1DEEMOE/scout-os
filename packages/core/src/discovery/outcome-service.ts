@@ -4,7 +4,7 @@ import { recordAudit } from "../audit";
 import { requireFeature } from "../billing/plans";
 import { AppError } from "../errors";
 import { ANY_ROLE, inOrg, requireRole, STAFF } from "../org/access";
-import { buildPeriodReport, type PeriodKey, type PeriodReport } from "./period-report";
+import { buildPeriodReport, resolveTimezone, type PeriodKey, type PeriodReport } from "./period-report";
 import { loadEvents, voidedIds, loadPolicy, loadRevenueReport, appendManualOutcome, OWNER_KINDS, type Policy, type RevenueReport } from "./outcomes";
 import type { SqlDb } from "./persist";
 
@@ -18,8 +18,7 @@ export async function getPeriodReport(input: User & { period: PeriodKey; now?: D
     await gate(tx, input, ANY_ROLE, "scout.results");
     const q = db(tx);
     const tzRow = (await q.query("SELECT timezone FROM organizations WHERE id = current_setting('app.tenant_id')::uuid")).rows[0] as { timezone: string | null } | undefined;
-    let tz = tzRow?.timezone ?? "UTC"; let isDefault = !tzRow?.timezone;
-    try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); } catch { tz = "UTC"; isDefault = true; }
+    const { tz, isDefault } = resolveTimezone(tzRow?.timezone);
     return buildPeriodReport(await loadEvents(q), await loadPolicy(q), input.period, (input.now ?? new Date()).getTime(), tz, isDefault);
   });
 }

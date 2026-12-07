@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { closePool, withTenant } from "@wos/db";
+import { guardedCleanup } from "./disposable-guard";
 
 /**
  * SYNTHETIC financial scenarios for the Scout test workspace (every business name says "(synthetic)", every event note starts "FIXTURE").
@@ -36,12 +36,15 @@ await withTenant(seed.scoutOrgId, async (tx) => {
   // Fulton: a payment recorded, then marked as a mistake
   await ev("Fulton", "customer_acquired", 13); await ev("Fulton", "revenue_collected", 15, 90_000); await ev("Fulton", "outcome_corrected", 16, undefined, "revenue_collected");
 });
-// The outcome table is append-only (a trigger blocks every role). Removing this script's own synthetic rows from the DISPOSABLE e2e database
-// therefore needs the database administrator with triggers off for that one transaction. Nothing else is touched.
+// The outcome table is append-only (a trigger blocks every role). Removing this script's own synthetic rows needs the database administrator with
+// the trigger bypassed for one transaction, and only through the guard (e2e/disposable-guard.ts): loopback host, allowed database name, a marker
+// that exists only in a database explicitly marked disposable, the same verification again inside the transaction, tagged rows in this workspace only.
 if (cleanup) {
-  const admin = process.env.E2E_ADMIN_DATABASE_URL ?? "postgres://postgres@127.0.0.1:5432/wos_e2e";
-  if (!/\/wos_e2e(\?|$)/.test(admin)) throw new Error("refusing to clean up anywhere but the disposable e2e database");
-  execFileSync("psql", [admin, "-v", "ON_ERROR_STOP=1", "-c", "BEGIN; SET LOCAL session_replication_role = replica; DELETE FROM discovery_outcome_events WHERE note LIKE 'FIXTURE%'; COMMIT;"], { stdio: "pipe" });
+  guardedCleanup({
+    adminUrl: process.env.E2E_ADMIN_DATABASE_URL ?? "postgres://postgres@127.0.0.1:5432/wos_e2e",
+    tenants: [seed.scoutOrgId],
+    tables: [{ table: "discovery_outcome_events", where: "note LIKE 'FIXTURE%' AND actor_id = 'fixture' AND source = 'manual'" }],
+  });
 }
 await closePool();
 console.log(cleanup ? "fixture removed" : "fixture written");

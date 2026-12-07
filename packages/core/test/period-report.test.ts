@@ -125,3 +125,140 @@ describe("chart buckets", () => {
     expect(r.buckets.map((b) => [b.key, b.netCents])).toEqual([["2026-11-02", 150], ["2026-11-16", -30]]);
   });
 });
+
+// ---- Batch G closure: calendar edges, comparison integrity, corrections and refunds. Expectations are worked out by hand in the comments. ----
+import { resolveTimezone } from "../src/discovery/period-report";
+const UTC = "UTC";
+const days = (b: { startMs: number; endMs: number }) => (b.endMs - b.startMs) / 86_400_000;
+
+describe("calendar edges", () => {
+  it("February has 29 days in a leap year and 28 otherwise", () => {
+    expect(days(periodBounds("prev_month", Date.parse("2028-03-15T12:00:00Z"), UTC)!)).toBe(29);
+    expect(days(periodBounds("prev_month", Date.parse("2027-03-15T12:00:00Z"), UTC)!)).toBe(28);
+  });
+  it("months of unequal length: December is 31 days, November 30", () => {
+    expect(days(periodBounds("prev_month", Date.parse("2027-01-10T12:00:00Z"), UTC)!)).toBe(31);
+    expect(days(periodBounds("prev_month", Date.parse("2026-12-10T12:00:00Z"), UTC)!)).toBe(30);
+  });
+  it("quarter-end: an instant before midnight belongs to the old quarter, midnight to the new one", () => {
+    const now = Date.parse("2026-04-10T12:00:00Z"); const b = periodBounds("quarter", now, UTC)!;
+    const w = world({ a: [ev("revenue_collected", "2026-03-31T23:59:59.999Z", 700), ev("revenue_collected", "2026-04-01T00:00:00.000Z", 30)] });
+    expect(periodTotals(w, DEFAULT_POLICY, b, now).collectedCents).toBe(30);
+  });
+  it("year-end: Dec 31 and Jan 1 fall on different sides, and the workspace zone decides where midnight is", () => {
+    const now = Date.parse("2027-01-05T12:00:00Z");
+    const w = world({ a: [ev("revenue_collected", "2026-12-31T23:59:59Z", 5), ev("revenue_collected", "2027-01-01T03:00:00Z", 11)] });
+    expect(periodTotals(w, DEFAULT_POLICY, periodBounds("ytd", now, UTC)!, now).collectedCents).toBe(11);
+    expect(periodTotals(w, DEFAULT_POLICY, periodBounds("ytd", now, NY)!, now).collectedCents).toBe(0);   // 03:00Z is still Dec 31 in New York
+  });
+});
+
+describe("comparison integrity (calendar days, never longer than the earlier period)", () => {
+  const cmp = (key: Parameters<typeof comparisonBounds>[0], now: string, tz = UTC) => comparisonBounds(key, Date.parse(now), tz)!;
+  it("February against January: the first 20 days, Jan 1 to Jan 21", () => {
+    const c = cmp("month", "2026-02-20T12:00:00Z");
+    expect(c.label).toBe("the first 20 days of last month");
+    expect([iso(c.bounds.startMs), iso(c.bounds.endMs)]).toEqual(["2026-01-01T00:00:00.000Z", "2026-01-21T00:00:00.000Z"]);
+  });
+  it("March against February: 10 days fit inside 28", () => {
+    const c = cmp("month", "2026-03-10T12:00:00Z");
+    expect([iso(c.bounds.startMs), iso(c.bounds.endMs)]).toEqual(["2026-02-01T00:00:00.000Z", "2026-02-11T00:00:00.000Z"]);
+  });
+  it("March 30 against a 28-day February takes all of February and says the lengths differ, never spilling into March", () => {
+    const c = cmp("month", "2026-03-30T12:00:00Z");
+    expect(iso(c.bounds.endMs)).toBe("2026-03-01T00:00:00.000Z");
+    expect(c.label).toContain("all of last month (28 days");
+    expect(c.label).toContain("not the same length");
+  });
+  it("a leap February holds 29 days, so March 29 compares evenly", () => {
+    const c = cmp("month", "2028-03-29T12:00:00Z");
+    expect(c.label).toBe("the first 29 days of last month");
+    expect(iso(c.bounds.endMs)).toBe("2028-03-01T00:00:00.000Z");
+  });
+  it("quarter to date: May 15 is day 45 of Q2, compared with Jan 1 to Feb 15", () => {
+    const c = cmp("quarter", "2026-05-15T12:00:00Z");
+    expect(c.label).toBe("the first 45 days of last quarter");
+    expect([iso(c.bounds.startMs), iso(c.bounds.endMs)]).toEqual(["2026-01-01T00:00:00.000Z", "2026-02-15T00:00:00.000Z"]);
+  });
+  it("the last day of Q2 (91 days) is capped to the 90 days of a non-leap Q1", () => {
+    const c = cmp("quarter", "2026-06-30T12:00:00Z");
+    expect(iso(c.bounds.endMs)).toBe("2026-04-01T00:00:00.000Z");
+    expect(c.label).toContain("all of last quarter (90 days");
+  });
+  it("year to date on Dec 31 of a leap year (366 days) is capped to the 365 days of the year before", () => {
+    const c = cmp("ytd", "2028-12-31T12:00:00Z");
+    expect(iso(c.bounds.endMs)).toBe("2028-01-01T00:00:00.000Z");
+    expect(c.label).toContain("all of last year (365 days");
+  });
+  it("year to date mid-year compares the same number of days: Jan 1 to Jan 5 against the year before", () => {
+    const c = cmp("ytd", "2027-01-05T12:00:00Z");
+    expect(c.label).toBe("the first 5 days of last year");
+    expect([iso(c.bounds.startMs), iso(c.bounds.endMs)]).toEqual(["2026-01-01T00:00:00.000Z", "2026-01-06T00:00:00.000Z"]);
+  });
+  it("across a daylight-saving change both spans are 7 calendar days even though one is an hour shorter", () => {
+    const now = Date.parse("2026-03-09T16:00:00Z");                 // the day after New York springs forward
+    const cur = periodBounds("last7", now, NY)!; const c = comparisonBounds("last7", now, NY)!;
+    expect(iso(cur.startMs)).toBe("2026-03-03T05:00:00.000Z");
+    expect(iso(cur.endMs)).toBe("2026-03-10T04:00:00.000Z");
+    expect((cur.endMs - cur.startMs) / 3_600_000).toBe(167);       // 7 calendar days, one of them 23 hours
+    expect((c.bounds.endMs - c.bounds.startMs) / 3_600_000).toBe(168);
+  });
+  it("tells the reader how days are counted", () => { expect(cmp("last7", "2026-12-07T17:00:00Z").note).toContain("calendar days"); });
+});
+
+describe("time zone resolution and changes", () => {
+  it("falls back to UTC for a missing or invalid zone and says so", () => {
+    expect(resolveTimezone(null)).toEqual({ tz: "UTC", isDefault: true });
+    expect(resolveTimezone("Not/AZone")).toEqual({ tz: "UTC", isDefault: true });
+    expect(resolveTimezone("")).toEqual({ tz: "UTC", isDefault: true });
+    expect(resolveTimezone("America/New_York")).toEqual({ tz: "America/New_York", isDefault: false });
+  });
+  it("changing the zone moves a boundary event between months but never changes all-history", () => {
+    const w = world({ a: [ev("revenue_collected", "2026-11-30T23:30:00Z", 4_200)] });
+    const total = (tz: string, k: "prev_month" | "month" | "all") => periodTotals(w, DEFAULT_POLICY, periodBounds(k, NOW, tz), NOW).collectedCents;
+    expect(total("America/New_York", "prev_month")).toBe(4_200);   // Nov 30, 18:30 local
+    expect(total("Asia/Tokyo", "prev_month")).toBe(0);              // Dec 1, 08:30 local
+    expect(total("Asia/Tokyo", "month")).toBe(4_200);
+    expect(total("America/New_York", "all")).toBe(total("Asia/Tokyo", "all"));
+  });
+});
+
+describe("corrections and refunds", () => {
+  const nov = periodBounds("prev_month", NOW, NY)!;
+  it("correcting a correction restores the original; both corrections are counted where recorded", () => {
+    const w = world({ a: [ev("revenue_collected", "2026-11-10T15:00:00Z", 10_000, undefined, "p"), ev("outcome_corrected", "2026-11-20T15:00:00Z", null, "p", "c1"), ev("outcome_corrected", "2026-11-25T15:00:00Z", null, "c1", "c2")] });
+    const t = periodTotals(w, DEFAULT_POLICY, nov, NOW);
+    expect([t.collectedCents, t.correctionsRecorded]).toEqual([10_000, 2]);
+  });
+  it("partial refunds add up: 100,000 collected, then 25,000 and 15,000 refunded in December", () => {
+    const w = world({ a: [ev("customer_acquired", "2026-11-02T15:00:00Z"), ev("revenue_collected", "2026-11-03T15:00:00Z", 100_000), ev("refund_issued", "2026-12-02T15:00:00Z", 25_000), ev("refund_issued", "2026-12-04T15:00:00Z", 15_000)] });
+    const dec = periodTotals(w, DEFAULT_POLICY, periodBounds("month", NOW, NY)!, NOW);
+    expect([dec.refundedCents, dec.netRecordedCents, dec.refundsRecorded]).toEqual([40_000, -40_000, 2]);
+    expect(periodTotals(w, DEFAULT_POLICY, null, NOW).netRecordedCents).toBe(60_000);
+  });
+  it("a refund after a corrected payment only reduces what is still counted: 100,000 voided, 50,000 kept, 10,000 refunded", () => {
+    const w = world({ a: [ev("revenue_collected", "2026-11-03T15:00:00Z", 100_000, undefined, "bad"), ev("revenue_collected", "2026-11-04T15:00:00Z", 50_000), ev("outcome_corrected", "2026-11-05T15:00:00Z", null, "bad"), ev("refund_issued", "2026-11-06T15:00:00Z", 10_000)] });
+    expect(periodTotals(w, DEFAULT_POLICY, nov, NOW).netRecordedCents).toBe(40_000);
+  });
+  it("a correction dated in the future does not void anything yet, and is counted as future-dated", () => {
+    const w = world({ a: [ev("revenue_collected", "2026-11-15T15:00:00Z", 9_000, undefined, "p"), ev("outcome_corrected", "2026-12-20T15:00:00Z", null, "p")] });
+    const t = periodTotals(w, DEFAULT_POLICY, nov, NOW);
+    expect([t.collectedCents, t.futureDated, t.correctionsRecorded]).toEqual([9_000, 1, 0]);
+  });
+  it("a late-recorded old sale lands in the period it was recorded, and the earlier period stays as reported", () => {
+    const w = world({ a: [ev("revenue_collected", "2026-12-05T15:00:00Z", 8_000)] });   // paid in November, recorded December 5
+    expect(periodTotals(w, DEFAULT_POLICY, nov, NOW).collectedCents).toBe(0);
+    expect(periodTotals(w, DEFAULT_POLICY, periodBounds("month", NOW, NY)!, NOW).collectedCents).toBe(8_000);
+  });
+});
+
+describe("numeric range", () => {
+  it("1,000 payments of the largest allowed size ($10,000,000 each) add exactly", () => {
+    const w = world({ a: Array.from({ length: 1000 }, () => ev("revenue_collected", "2026-11-10T15:00:00Z", 1_000_000_000)) });
+    expect(periodTotals(w, DEFAULT_POLICY, null, NOW).collectedCents).toBe(1_000_000_000_000);       // 10^12 cents, far below 2^53
+  });
+  it("a total beyond the exactly-representable range is refused, not shown wrong", () => {
+    const w = world({ a: [ev("revenue_collected", "2026-11-10T15:00:00Z", 5_000_000_000_000_000), ev("revenue_collected", "2026-11-11T15:00:00Z", 5_000_000_000_000_000)] });
+    expect(() => periodTotals(w, DEFAULT_POLICY, null, NOW)).toThrow(/outside the range/);
+  });
+});

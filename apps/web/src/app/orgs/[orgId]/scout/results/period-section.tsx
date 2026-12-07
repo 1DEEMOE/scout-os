@@ -1,4 +1,4 @@
-import { changePercent, PERIODS, type PeriodReport, type PeriodTotals } from "@wos/core";
+import { changePercent, FINANCIAL_METRICS, PERIODS, type PeriodReport, type PeriodTotals } from "@wos/core";
 import { Money } from "../../../../ui";
 
 const day = (iso: string, tz: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: tz });
@@ -45,7 +45,7 @@ export function PeriodSection({ orgId, report: r }: { orgId: string; report: Per
                 <li>Net recorded: was <Money cents={c.netRecordedCents} />. <Change now={t.netRecordedCents} before={c.netRecordedCents} label={r.comparison.label} />.</li>
                 <li>Customers recorded: was <span className="tnum">{c.customersRecorded}</span>, now <span className="tnum">{t.customersRecorded}</span>.</li>
               </ul>
-              <p className="mt-1 text-sm text-muted">Equal spans are compared, so an unfinished month is never set against a whole one.</p>
+              <p className="mt-1 text-sm text-muted">{r.comparison.note}</p>
             </div>
           )}
           {r.chart.buckets.length > 0 && (
@@ -66,6 +66,12 @@ export function PeriodSection({ orgId, report: r }: { orgId: string; report: Per
         </>
       )}
       <p className="mt-3 text-sm text-muted">{r.policyNote}</p>
+      <details className="mt-3 text-base">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-accent">How each figure is defined</summary>
+        <dl className="mt-2 grid gap-3">{FINANCIAL_METRICS.filter((m) => m.labels.results_period).map((m) => (
+          <div key={m.key}><dt className="font-medium">{m.labels.results_period}</dt><dd>{m.definition}</dd><dd className="text-sm text-muted">Where it comes from: {m.source} Limits: {m.limitations}</dd></div>
+        ))}</dl>
+      </details>
     </section>
   );
 }

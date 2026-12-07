@@ -281,4 +281,5 @@ export * from "./intelligence/shadow";
 
 export { getIcp, saveIcp, IcpFormInput } from "./intelligence/icp-service";
 export { getRadar, radarAct, importDiscoveryScan, getRevenueReport, getPeriodReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy, listOutcomeEntries, getBudget, getAutopilot, updateAutopilot, excludeBusiness, unexcludeBusiness, prepareDraftFor, decideDraftFor, sendDraftFor, runFollowUpsNow, runResearchNow, type AutopilotView, getContinuous, updateContinuous, setContinuousPaused, getDailySummary, type ContinuousView, type DailySummary, type OutcomeEntry, type BudgetView, type RevenueReport, type RadarState, type RadarItem, type RadarActionName } from "./discovery";
+export { FINANCIAL_METRICS, financialMetric, type FinancialMetric } from "./discovery/metric-registry";
 export { PERIODS, isPeriodKey, changePercent, type PeriodKey, type PeriodReport, type PeriodTotals } from "./discovery/period-report";
