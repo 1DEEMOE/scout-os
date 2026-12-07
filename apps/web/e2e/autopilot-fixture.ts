@@ -6,7 +6,7 @@ import { guardedCleanup } from "./disposable-guard";
 /**
  * SYNTHETIC populated Autopilot state for the Scout test workspace: one approved category, drafts in every status, and recorded activity.
  * Contacts use the reserved ".example" domain; no provider is involved and nothing is sent. Every business name says "(synthetic)".
- * Run after radar-seed.ts. `--cleanup` removes exactly these rows (admin role, triggers off for one transaction, disposable e2e database only)
+ * Run after radar-seed.ts. `--with-permission` also records one tagged permission for the waiting draft's recipient. `--cleanup` removes exactly these rows (admin role, triggers off for one transaction, disposable e2e database only)
  * and puts the settings back to their defaults.
  */
 const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { scoutOrgId: string };
@@ -18,8 +18,9 @@ if (cleanup) {
     adminUrl: admin,
     tenants: [seed.scoutOrgId],
     tables: [
+      { table: "communication_permissions", where: "recorded_by = 'fixture'" },
       { table: "autopilot_mock_sends", where: "draft_id IN (SELECT id FROM autopilot_drafts WHERE prepared_by = 'fixture')" },
-      { table: "autopilot_events", where: "actor = 'fixture'" },
+      { table: "autopilot_events", where: "actor = 'fixture' OR draft_id IN (SELECT id FROM autopilot_drafts WHERE prepared_by = 'fixture')" },
       { table: "autopilot_drafts", where: "prepared_by = 'fixture'" },
     ],
     after: "UPDATE autopilot_settings SET research_automation = false, message_preparation = false, communication_execution = false, followup_automation = false, approved_categories = '{}' WHERE tenant_id = '" + seed.scoutOrgId + "'",
@@ -46,6 +47,11 @@ if (cleanup) {
     const lapsed = await draft("Metro", "introduction", "approved", "Fleet glass service for Metro Auto Sales (synthetic)", body("Metro Auto Sales (synthetic)"), { decidedDaysAgo: 9, preparedDaysAgo: 10 });
     const sent = await draft("Fulton", "introduction", "sent_mock", "Fleet glass service for Fulton Car Rental (synthetic)", body("Fulton Car Rental (synthetic)"), { decidedDaysAgo: 4, preparedDaysAgo: 5, reason: "Handed to the test provider. Nothing reached the business." });
     const blocked = await draft("Peachtree", "follow_up", "blocked", "Following up: fleet glass service for Peachtree Cab Co (synthetic)", body("Peachtree Cab Co (synthetic)"), { decidedDaysAgo: 1, preparedDaysAgo: 2, reason: "Blocked at send time: this business is on your do-not-contact list." });
+    if (process.argv.includes("--with-permission")) {
+      // Only on request: one recorded permission for the waiting draft's recipient, so approval can succeed in a phone workflow. Tagged recorded_by = 'fixture' and removed by --cleanup.
+      const to = String((await tx.raw.query("SELECT recipient FROM autopilot_drafts WHERE id = $1", [waiting])).rows[0]!.recipient);
+      await tx.raw.query("INSERT INTO communication_permissions (tenant_id, channel, value, basis, evidence, recorded_by) VALUES (current_setting('app.tenant_id')::uuid, 'email', $1, 'inbound_inquiry', 'Synthetic fixture: pretend inbound inquiry (not a real person)', 'fixture') ON CONFLICT DO NOTHING", [to]);
+    }
     await tx.raw.query("INSERT INTO autopilot_mock_sends (tenant_id, draft_id, to_hash) VALUES (current_setting('app.tenant_id')::uuid, $1, $2)", [sent, "b".repeat(64)]);
     const ev = (control: string, action: string, outcome: string, reason: string, biz: string | null, d: string | null, ago: number) => tx.raw.query("INSERT INTO autopilot_events (tenant_id, control, action, outcome, reason, entity_id, draft_id, actor, at) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4, $5, $6, 'fixture', $7)", [control, action, outcome, reason, biz ? id(biz) : null, d, day(ago)]);
     await ev("settings", "update", "performed", "You changed: communicationExecution", null, null, 6);

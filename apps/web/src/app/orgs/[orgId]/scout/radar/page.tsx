@@ -1,3 +1,4 @@
+import { RememberSelected, RestoreRowFocus } from "./focus";
 import Link from "next/link";
 import { getBusinessProfile, getRadar, listOutcomeEntries, planSummary, type RadarItem, type RadarState } from "@wos/core";
 import { orgContext } from "@/server/org-context";
@@ -73,7 +74,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
 
       {radar.emptyState && (() => { const e = EMPTY[radar.emptyState]!; return <StateNotice tone={e.warn ? "warn" : "neutral"} title={e.title} what={e.what} why={e.why} next={e.next} />; })()}
 
-      {all.length > 0 && (
+      {(all.length > 0 || filtered) && (
         <>
           <section aria-label="Summary" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-base text-muted">
             <span><strong className="font-semibold tabular-nums text-ink">{radar.counts.total}</strong> {paged ? "in total" : "showing"}</span>
@@ -103,6 +104,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
           </div>
           <div className="xl:grid xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:items-start xl:gap-6">
             <section aria-label="Businesses" className={`min-w-0 ${selected ? "hidden xl:block" : ""}`}>
+              {!selected && <RestoreRowFocus />}
               {items.length === 0 ? <StateNotice title="No businesses match these filters" why="Nothing was removed. The filters are narrowing the list." next={<a className="underline" href="?">Clear filters</a>} /> : (
                 <ul className="divide-y divide-hairline overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface xl:max-h-[calc(100vh-14rem)] xl:overflow-y-auto" aria-label="Businesses found">
                   {items.map((i) => <Row key={i.id} i={i} on={selected?.id === i.id} href={keep({ selected: i.id })} />)}
@@ -179,6 +181,7 @@ function Panel({ i, orgId, canAct, entries, back, noun }: { i: RadarItem; orgId:
     <article aria-labelledby="biz-title" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-1)] sm:p-6 xl:sticky xl:top-20">
       <Link href={back} scroll={false} className="mb-3 inline-flex min-h-11 items-center text-base text-accent underline xl:hidden">← Back to businesses</Link>
       <header>
+        <RememberSelected id={i.id} />
         <FocusHeading id="biz-title" className="break-words text-xl font-semibold">{i.name}</FocusHeading>
         <p className="mt-1 text-base text-muted">{i.categoryLabel} · {i.place}{i.distanceMiles !== null ? ` · ${i.distanceMiles} miles away` : ""}</p>
         <div className="mt-2 flex flex-wrap gap-2">{i.isNew && <Badge tone="accent">New</Badge>}{STATE_TAG[i.ownerState] && <Badge>{STATE_TAG[i.ownerState]}</Badge>}</div>

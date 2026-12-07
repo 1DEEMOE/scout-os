@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { errorMessage, trpc } from "@/lib/trpc";
 import { ErrorText, inputCls } from "../../../../ui";
@@ -21,6 +21,9 @@ const btn = "inline-flex min-h-11 items-center rounded-full border border-line p
  */
 export function Drafts({ orgId, drafts, businesses, approvalDays, liveSending, canWork, now }: { orgId: string; drafts: Draft[]; businesses: { id: string; name: string }[]; approvalDays: number; liveSending: boolean; canWork: boolean; now: number }) {
   const router = useRouter(); const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  // A decision moves the card to another list, so the control that was tapped disappears. Focus moves to the result message instead of being lost to the page.
+  useEffect(() => { if (note) noteRef.current?.focus(); }, [note]);
   const run = async (fn: () => Promise<string | null>) => { setError(null); setNote(null); setBusy(true); try { setNote(await fn()); router.refresh(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); } };
   const waiting = drafts.filter((d) => d.status === "prepared"), rest = drafts.filter((d) => d.status !== "prepared");
   const card = (d: Draft) => {
@@ -67,7 +70,7 @@ export function Drafts({ orgId, drafts, businesses, approvalDays, liveSending, c
         </form>
       )}
       <ErrorText message={error} />
-      {note && <p role="status" className="text-sm text-accent">{note}</p>}
+      {note && <p ref={noteRef} tabIndex={-1} role="status" className="rounded-sm text-sm text-accent">{note}</p>}
       {drafts.length === 0 ? <p className="text-base text-muted">No drafts yet. Drafts appear only when preparing drafts is on and the safeguards pass.</p> : (
         <>
           <section aria-labelledby="dr-wait"><h3 id="dr-wait" className="mb-2 font-medium">Needs your decision ({waiting.length})</h3>{waiting.length === 0 ? <p className="text-base text-muted">No draft is waiting for your decision.</p> : <ul className="grid gap-3">{waiting.map(card)}</ul>}</section>

@@ -121,10 +121,12 @@ test.describe("Live Opportunity Radar (synthetic seed data; proves the page repo
     await page.screenshot({ path: path.join(shots, "radar-empty-mobile.png"), fullPage: true });
   });
 
-  test("a viewer gets the same 404 as the rest of Lead Finder (existing policy), not a partial page", async ({ page }) => {
+  test("a viewer gets the same not-available page as the rest of Lead Finder (existing policy), inside the shell, not a partial page", async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page, "viewer@e2e.test");
     await page.goto(`/orgs/${seed.scoutOrgId}/scout/radar`);
-    await expect(page.getByRole("heading", { name: "This page could not be found." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This page isn't available to you" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Businesses found" })).toHaveCount(0);   // no part of the radar is shown
+    await expect(page.getByRole("link", { name: "Back to Command Center" })).toBeVisible();   // and the person is not stranded
   });
 });
