@@ -35,7 +35,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
       {empty && <Empty><strong className="block text-ink">Nothing to report yet</strong>Results are built from businesses on your Radar and what you record about them. Once a scan has results, use “Record what happened” on a business to start. Until then there are no numbers, and none are estimated.</Empty>}
 
       <section aria-labelledby="summary" className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
-        <h2 id="summary" className="text-xl font-semibold">At a glance</h2>
+        <h2 id="summary" className="text-xl font-semibold">At a glance, all time</h2>
         <dl className="mt-3 grid gap-x-8 gap-y-4 sm:grid-cols-3">
           <div className="sm:col-span-1"><dt className="text-sm text-muted">Net collected, as recorded</dt><dd className="text-3xl font-semibold"><MoneyUsd usd={r.revenue.netCollectedUsd} /></dd><dd className="text-sm text-muted">Money you recorded as received, minus refunds. Entered by you, not read from a bank.</dd></div>
           <div><dt className="text-sm text-muted">Customers recorded</dt><dd className="text-3xl font-semibold tnum">{f.customers}</dd><dd className="text-sm text-muted">Businesses you marked as customers.</dd></div>
@@ -53,7 +53,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Money recorded">
+        <Card title="Money recorded, all time">
           <dl className="grid gap-1 text-base">
             <Row label="Booked (promised)"><MoneyUsd usd={r.revenue.bookedUsd} /></Row>
             <Row label="Invoiced"><MoneyUsd usd={r.revenue.invoicedUsd} /></Row>

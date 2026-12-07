@@ -153,7 +153,7 @@ export function EngineSummary({ orgId, e }: { orgId: string; e: EngineSummaryDat
           </dl>
           {e.evaluated > 0 && (
             <p className="mt-2 text-sm text-muted">
-              {CLASSES.filter((c) => e.counts[c] > 0).map((c, i) => <span key={c}>{i > 0 && " · "}<a className="underline decoration-line underline-offset-4 hover:decoration-accent" href={`${base}/leads?class=${c}`}>{e.counts[c]} {CLASS_LABEL[c]}</a></span>)}
+              <span>Evaluated leads by priority: </span>{CLASSES.filter((c) => e.counts[c] > 0).map((c, i) => <span key={c}>{i > 0 && " · "}<a className="underline decoration-line underline-offset-4 hover:decoration-accent" href={`${base}/leads?class=${c}`}>{e.counts[c]} {CLASS_LABEL[c]}</a></span>)}
             </p>
           )}
         </>
