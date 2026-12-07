@@ -1,9 +1,10 @@
-import { getBudget, getRevenueReport, planSummary, type RevenueReport } from "@wos/core";
+import { getBudget, getPeriodReport, getRevenueReport, isPeriodKey, planSummary, type RevenueReport } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { Badge, Card, Empty, MoneyUsd, PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { humanCategory } from "../autopilot/status";
 import { AttributionBar } from "./attribution-bar";
+import { PeriodSection } from "./period-section";
 import { PolicyForm } from "./policy-form";
 
 export const dynamic = "force-dynamic";
@@ -12,14 +13,16 @@ const Row = ({ label, children, strong }: { label: string; children: React.React
   <div className={`flex items-baseline justify-between gap-4 ${strong ? "border-t border-line pt-1 font-semibold" : ""}`}><dt>{label}</dt><dd className="text-right">{children}</dd></div>
 );
 
-export default async function ResultsPage({ params }: { params: Promise<{ orgId: string }> }) {
+export default async function ResultsPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ period?: string }> }) {
   const { orgId } = await params;
+  const sp = await searchParams; const period = isPeriodKey(sp.period) ? sp.period : "all";
   const { userId, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
   const title = <PageTitle sub="What you have recorded, what it cost, and what it does and does not show. Nothing here is predicted.">Results</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
   const r = await getRevenueReport({ actorUserId: userId, orgId });
   const b = await getBudget({ actorUserId: userId, orgId });
+  const pr = await getPeriodReport({ actorUserId: userId, orgId, period });
   const canPolicy = org.role === "owner" || org.role === "admin";
   const f = r.funnel; const empty = f.discovered === 0;
   const steps: [string, number][] = [["Businesses found", f.discovered], ["Researched", f.researched], ["Contacted with permission", f.contacted], ["Replied", f.responded], ["Quotes requested", f.quoted], ["Appointments booked", f.appointments], ["Customers", f.customers], ["Customers who paid", f.withRevenue]];
@@ -40,6 +43,8 @@ export default async function ResultsPage({ params }: { params: Promise<{ orgId:
         </dl>
         <p className="mt-4 text-sm text-muted">This is every outcome recorded so far, with no date range applied. Totals are not forecasts and are not profit.</p>
       </section>
+
+      <PeriodSection orgId={orgId} report={pr} />
 
       <section aria-labelledby="funnel" className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
         <h2 id="funnel" className="text-xl font-semibold">From finding a business to getting paid</h2>

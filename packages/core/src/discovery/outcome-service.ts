@@ -4,12 +4,25 @@ import { recordAudit } from "../audit";
 import { requireFeature } from "../billing/plans";
 import { AppError } from "../errors";
 import { ANY_ROLE, inOrg, requireRole, STAFF } from "../org/access";
+import { buildPeriodReport, type PeriodKey, type PeriodReport } from "./period-report";
 import { loadEvents, voidedIds, loadPolicy, loadRevenueReport, appendManualOutcome, OWNER_KINDS, type Policy, type RevenueReport } from "./outcomes";
 import type { SqlDb } from "./persist";
 
 type User = { actorUserId: string; orgId: string };
 const db = (tx: Tx): SqlDb => (tx as unknown as { raw: SqlDb }).raw;
 const gate = async (tx: Tx, input: User, roles: typeof STAFF, action: string) => { await requireRole(tx, input.orgId, input.actorUserId, roles, action); await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, action); };
+
+/** Read-only period report. Same gate as the all-history report; the workspace time zone comes from the organization, falling back to UTC (and says so). */
+export async function getPeriodReport(input: User & { period: PeriodKey; now?: Date }): Promise<PeriodReport> {
+  return inOrg(input.orgId, async (tx) => {
+    await gate(tx, input, ANY_ROLE, "scout.results");
+    const q = db(tx);
+    const tzRow = (await q.query("SELECT timezone FROM organizations WHERE id = current_setting('app.tenant_id')::uuid")).rows[0] as { timezone: string | null } | undefined;
+    let tz = tzRow?.timezone ?? "UTC"; let isDefault = !tzRow?.timezone;
+    try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); } catch { tz = "UTC"; isDefault = true; }
+    return buildPeriodReport(await loadEvents(q), await loadPolicy(q), input.period, (input.now ?? new Date()).getTime(), tz, isDefault);
+  });
+}
 
 export async function getRevenueReport(input: User): Promise<RevenueReport> {
   return inOrg(input.orgId, async (tx) => { await gate(tx, input, ANY_ROLE, "scout.results"); return loadRevenueReport(db(tx)); });
