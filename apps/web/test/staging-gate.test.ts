@@ -46,7 +46,8 @@ describe("staging gate decision", () => {
       const env = { NODE_ENV: "production", ...relaxed };
       for (const p of PATHS) expect(await decideGate(p, "GET", null, env), p).toEqual({ action: "deny", reason: "relaxed_mode_without_gate" });
       expect(await decideGate("/api/healthz", "GET", null, env)).toEqual({ action: "allow" });
-      expect(await decideGate("/", "GET", null, { ...env, WOS_ALLOW_PUBLIC_RELAXED_MODE: "yes" })).toEqual({ action: "allow" });
+      expect(await decideGate("/", "GET", null, { ...env, WOS_ALLOW_PUBLIC_RELAXED_MODE: "yes", APP_ORIGIN: "http://localhost:3100" })).toEqual({ action: "allow" });   // local test run only
+      for (const origin of [undefined, "", "not a url", "https://app.nodwright.com", "https://staging.example.test", "http://localhost.evil.example", "https://127.0.0.1.nip.io"]) expect(await decideGate("/", "GET", null, { ...env, WOS_ALLOW_PUBLIC_RELAXED_MODE: "yes", APP_ORIGIN: origin }), String(origin)).toEqual({ action: "deny", reason: "relaxed_mode_without_gate" });   // production cannot inherit the test override
       expect(await decideGate("/", "GET", null, { ...env, WOS_ALLOW_PUBLIC_RELAXED_MODE: "true" })).toEqual({ action: "deny", reason: "relaxed_mode_without_gate" });
     }
   });
