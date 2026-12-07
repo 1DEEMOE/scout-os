@@ -1,3 +1,6 @@
+import { money, usdToCents } from "./money";
+export { microsToCents, money, usdToCents } from "./money";
+
 /* Controls are at least 44px tall: comfortable on phones, well over the 24px AA minimum. */
 export const inputCls =
   "min-h-11 w-full rounded-[var(--radius-control)] border border-control bg-surface px-4 py-2.5 text-base text-ink placeholder:text-muted outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent focus:ring-4 focus:ring-accent/15";
@@ -144,8 +147,11 @@ export function Money({ cents, currency = "usd", className = "" }: { cents: numb
   return <span data-numeric className={`tnum ${className}`.trim()}>{money(cents, currency)}</span>;
 }
 
-export const money = (cents: number | null | undefined, currency = "usd") =>
-  cents === null || cents === undefined ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
+/** Money for a report figure held in dollars. Same formatting as Money, so figures line up everywhere. */
+export function MoneyUsd({ usd, className = "" }: { usd: number | null | undefined; className?: string }) {
+  return <Money cents={usd === null || usd === undefined ? null : usdToCents(usd)} className={className} />;
+}
+
 
 /** Friendly CRM stage labels for SMB owners. */
 export function stageLabel(stage: string): string {

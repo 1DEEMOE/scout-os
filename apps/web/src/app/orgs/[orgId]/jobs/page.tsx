@@ -1,7 +1,7 @@
 import { ACTIVE_STATUSES, jobFormConfig, listJobs, type JobStatus, type JobView } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { AppError } from "@wos/core";
-import { Badge, Card, Empty, money, PageTitle, quietButtonCls, When } from "../../../ui";
+import { Badge, Card, Empty, PageTitle, quietButtonCls, When , Money} from "../../../ui";
 import { JobsPricingBanner } from "./pricing-banner";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,7 @@ function JobCard({ orgId, job }: { orgId: string; job: JobView }) {
     >
       <span className="flex items-center justify-between gap-2">
         <span className="min-w-0 flex-1 truncate font-medium">{job.customerName}</span>
-        <span className="shrink-0 text-base font-semibold">{money(job.estimate.totalCents)}</span>
+        <span className="shrink-0 text-base font-semibold"><Money cents={job.estimate.totalCents} /></span>
       </span>
       <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
         {job.scheduledFor ? <When date={job.scheduledFor} /> : <span>Unscheduled</span>}
@@ -107,7 +107,7 @@ export default async function JobsPage({ params }: { params: Promise<{ orgId: st
                       <span className="min-w-0 flex-1 truncate">{j.customerName}</span>
                       <span className="flex items-center gap-3 text-base text-muted">
                         <Badge tone={j.status === "done" ? "accent" : "muted"}>{STAGE_LABEL[j.status]}</Badge>
-                        {money(j.estimate.totalCents)}
+                        <Money cents={j.estimate.totalCents} />
                       </span>
                     </a>
                   </li>

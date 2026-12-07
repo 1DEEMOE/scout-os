@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorMessage, trpc } from "@/lib/trpc";
-import { ErrorText, money, quietButtonCls } from "../../../ui";
+import { ErrorText, quietButtonCls , Money} from "../../../ui";
 
 type BoardJob = {
   id: string;
@@ -64,7 +64,7 @@ export function DispatchBoard({ orgId, role, members, jobs }: { orgId: string; r
       <li className="flex flex-col gap-2 rounded-2xl border border-line bg-canvas px-4 py-3">
         <a href={`/orgs/${orgId}/jobs/${job.id}`} className="flex items-center justify-between gap-2">
           <span className="min-w-0 flex-1 truncate font-medium">{job.customerName}</span>
-          <span className="shrink-0 text-base">{money(job.totalCents)}</span>
+          <span className="shrink-0 text-base"><Money cents={job.totalCents} /></span>
         </a>
         <span className="flex items-center justify-between gap-2">
           <span className="text-sm text-muted">{STATUS_LABEL[job.status] ?? job.status}</span>

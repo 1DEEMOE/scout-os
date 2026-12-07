@@ -207,8 +207,7 @@ function WorkspaceLinks({ d, onNavigate }: { d: ShellData; onNavigate?: () => vo
       )}
       {shown.map((o) => (
         <a key={o.orgId} href={`/orgs/${o.orgId}`} onClick={onNavigate} aria-current={o.orgId === d.orgId ? "page" : undefined} className={`${menuItem} justify-between gap-3 ${o.orgId === d.orgId ? "bg-soft font-medium" : ""}`}>
-          <span className="min-w-0 break-words py-2 leading-snug">{o.name}</span>
-          {o.orgId === d.orgId && <span className="shrink-0 text-sm text-muted"><span aria-hidden>✓ </span>Current</span>}
+          <span className="min-w-0 py-2 leading-snug"><span className="block break-words">{o.name}</span>{o.orgId === d.orgId && <span className="block text-sm font-normal text-muted"><span aria-hidden>✓ </span>Current</span>}</span>
         </a>
       ))}
       {many && shown.length === 0 && <p className="px-3 py-2 text-small text-muted">No workspace matches “{q}”.</p>}

@@ -1,7 +1,7 @@
 import { flagOn, FLAGS, listInvoices, partitionInvoices, paymentFraudByInvoice } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
-import { Badge, Card, Empty, money, PageTitle, When } from "../../../ui";
+import { Badge, Card, Empty, money, PageTitle, When , Money} from "../../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
                       <div className="text-base text-muted">{i.customerName || i.customerEmail}</div>
                       {fraud[i.id] && <p className="text-sm text-warn">Payment check {fraud[i.id]!.riskScore}/100{fraud[i.id]!.reasons.length ? `: ${fraud[i.id]!.reasons.join("; ")}` : ""}</p>}
                     </div>
-                    <div className="text-lg font-semibold tabular-nums">{money(i.amountDueCents, i.currency)}</div>
+                    <div className="text-lg font-semibold tabular-nums"><Money cents={i.amountDueCents} currency={i.currency} /></div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="danger">overdue</Badge>
@@ -74,7 +74,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
                         <Badge tone="danger">overdue</Badge>
                         {i.lastReminderAt && <span className="ml-2 text-sm text-muted">reminded <When date={i.lastReminderAt} /></span>}
                       </td>
-                      <td className="py-4 text-right tabular-nums">{money(i.amountDueCents, i.currency)}</td>
+                      <td className="py-4 text-right tabular-nums"><Money cents={i.amountDueCents} currency={i.currency} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -94,7 +94,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
                     <div className="text-base text-muted">{i.customerName || i.customerEmail}</div>
                     {fraud[i.id] && <p className="text-sm text-warn">Payment check {fraud[i.id]!.riskScore}/100{fraud[i.id]!.reasons.length ? `: ${fraud[i.id]!.reasons.join("; ")}` : ""}</p>}
                   </div>
-                  <div className="text-lg font-semibold tabular-nums">{money(i.amountDueCents, i.currency)}</div>
+                  <div className="text-lg font-semibold tabular-nums"><Money cents={i.amountDueCents} currency={i.currency} /></div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={i.status === "paid" ? "accent" : "muted"}>{i.status}</Badge>
@@ -125,7 +125,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
                       <Badge tone={i.status === "paid" ? "accent" : "muted"}>{i.status}</Badge>
                       {i.lastReminderAt && <span className="ml-2 text-sm text-muted">reminded <When date={i.lastReminderAt} /></span>}
                     </td>
-                    <td className="py-4 text-right tabular-nums">{money(i.amountDueCents, i.currency)}</td>
+                    <td className="py-4 text-right tabular-nums"><Money cents={i.amountDueCents} currency={i.currency} /></td>
                   </tr>
                 ))}
               </tbody>

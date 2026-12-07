@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { orgContext } from "@/server/org-context";
 import { AppError } from "@wos/core";
 import { ActionButton, ActionForm } from "../../../../actions";
-import { Badge, Card, inputCls, money, PageTitle, When } from "../../../../ui";
+import { Badge, Card, inputCls, PageTitle, When , Money} from "../../../../ui";
 import { ClaimPacketPanel } from "../../claim-packet-panel";
 import { JobActions } from "./job-actions";
 
@@ -66,16 +66,16 @@ export default async function JobDetailPage({ params }: { params: Promise<{ orgI
                 {job.estimate.lines.map((l) => (
                   <li key={l.id} className="flex items-baseline justify-between gap-4">
                     <span>{l.label} <span className="text-sm text-muted">({l.detail})</span></span>
-                    <span className="shrink-0 font-medium">{money(l.cents)}</span>
+                    <span className="shrink-0 font-medium"><Money cents={l.cents} /></span>
                   </li>
                 ))}
               </ul>
               <div className="mt-3 flex flex-col gap-1 border-t border-line pt-3 text-base">
-                <div className="flex justify-between"><span className="text-muted">Subtotal</span><span>{money(job.estimate.subtotalCents)}</span></div>
-                <div className="flex justify-between"><span className="text-muted">Tax</span><span>{money(job.estimate.taxCents)}</span></div>
-                <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{money(job.estimate.totalCents)}</span></div>
+                <div className="flex justify-between"><span className="text-muted">Subtotal</span><span><Money cents={job.estimate.subtotalCents} /></span></div>
+                <div className="flex justify-between"><span className="text-muted">Tax</span><span><Money cents={job.estimate.taxCents} /></span></div>
+                <div className="flex justify-between text-lg font-semibold"><span>Total</span><span><Money cents={job.estimate.totalCents} /></span></div>
                 {job.estimate.depositCents > 0 && (
-                  <div className="flex justify-between"><span className="text-muted">Deposit (request only)</span><span>{money(job.estimate.depositCents)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted">Deposit (request only)</span><span><Money cents={job.estimate.depositCents} /></span></div>
                 )}
               </div>
             </>

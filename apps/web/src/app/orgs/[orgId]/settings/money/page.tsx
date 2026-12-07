@@ -1,7 +1,7 @@
 import { moneySnapshot } from "@wos/core";
 import { ActionForm } from "../../../../actions";
 import { orgContext } from "@/server/org-context";
-import { Card, inputCls, money, PageTitle } from "../../../../ui";
+import { Card, inputCls, money, PageTitle , Money} from "../../../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -16,15 +16,15 @@ export default async function MoneySettingsPage({ params }: { params: Promise<{ 
         <dl className="grid gap-4 sm:grid-cols-3">
           <div>
             <dt className="text-base text-muted">Open</dt>
-            <dd className="text-2xl font-semibold">{money(digest.openCents)}</dd>
+            <dd className="text-2xl font-semibold"><Money cents={digest.openCents} /></dd>
           </div>
           <div>
             <dt className="text-base text-muted">Collected</dt>
-            <dd className="text-2xl font-semibold">{money(digest.collectedCents)}</dd>
+            <dd className="text-2xl font-semibold"><Money cents={digest.collectedCents} /></dd>
           </div>
           <div>
             <dt className="text-base text-muted">Outstanding</dt>
-            <dd className="text-2xl font-semibold">{money(digest.outstandingCents)}</dd>
+            <dd className="text-2xl font-semibold"><Money cents={digest.outstandingCents} /></dd>
           </div>
         </dl>
         <p className="mt-6 text-base">{digest.weeklyCapNote}</p>

@@ -1,11 +1,10 @@
 import { COMMERCIAL_PLANS, foundingStatus, formatMonthlyPrice, getSubscription, listAgents, planSummary, pricingCards, usageCapSummary, usageSummary, type Metric } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton, ActionForm } from "../../../actions";
-import { Badge, Card, Empty, inputCls, PageTitle, When } from "../../../ui";
+import { Badge, Card, Empty, inputCls, microsToCents, Money, PageTitle, When } from "../../../ui";
 
 export const dynamic = "force-dynamic";
 
-const usd = (micros: number) => `$${(micros / 1e6).toFixed(2)}`;
 
 const QUOTA_ROWS: { metric: Metric; label: string }[] = [
   { metric: "tasks", label: "Tasks" },
@@ -82,8 +81,8 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
       {q.checkout === "success" && <p role="status" className="text-sm text-accent">Thanks. Your subscription will show here once Stripe confirms it.</p>}
       <Card title="AI spend this month">
         <div className="mb-2 flex items-baseline justify-between text-sm">
-          <span className="text-2xl font-semibold">{usd(usage.spentMicros)}</span>
-          <span className="text-muted">of {usd(usage.budgetMicros)} budget</span>
+          <span className="text-2xl font-semibold"><Money cents={microsToCents(usage.spentMicros)} /></span>
+          <span className="text-muted">of <Money cents={microsToCents(usage.budgetMicros)} /> budget</span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">
           <div className={`h-full ${pct >= 90 ? "bg-danger" : "bg-accent"}`} style={{ width: `${pct}%` }} />
@@ -92,7 +91,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
         {usage.byAgent.length > 0 && (
           <ul className="mt-4 divide-y divide-line text-sm">
             {usage.byAgent.map((a) => (
-              <li key={a.agentId ?? "none"} className="flex justify-between py-2"><span>{name(a.agentId)}</span><span>{usd(a.costMicros)} · {a.calls} calls</span></li>
+              <li key={a.agentId ?? "none"} className="flex justify-between py-2"><span>{name(a.agentId)}</span><span><Money cents={microsToCents(a.costMicros)} /> · {a.calls} calls</span></li>
             ))}
           </ul>
         )}

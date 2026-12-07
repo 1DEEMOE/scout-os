@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 function fmt(m: AnalyticsMetric) {
   if (m.value === null) return "—";
   if (m.unit === "cents") return money(m.value);
-  if (m.unit === "micros") return `$${(m.value / 1e6).toFixed(2)}`;
+  if (m.unit === "micros") return money(Math.round(m.value / 10_000));
   return m.value.toLocaleString("en-US");
 }
 

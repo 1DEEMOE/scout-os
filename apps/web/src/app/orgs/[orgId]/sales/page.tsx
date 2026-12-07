@@ -2,7 +2,7 @@ import Link from "next/link";
 import { findDuplicateContacts, listContactsEnriched, listDeals, listFeatureFlags, listPipeline, OPEN_STAGES, pipelineForecast, type ContactScore, type DealView, type DuplicateGroup } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
-import { Badge, Card, Empty, money, PageTitle, stageLabel } from "../../../ui";
+import { Badge, Card, Empty, PageTitle, stageLabel , Money} from "../../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +64,7 @@ function DealCard({ orgId, deal }: { orgId: string; deal: DealView }) {
           <div className="truncate font-medium">{deal.name}</div>
           <div className="truncate text-sm text-muted">{deal.contactName || deal.contactEmail || "No contact"}</div>
         </div>
-        <div className="shrink-0 text-right font-semibold tabular-nums">{money(deal.amountCents)}</div>
+        <div className="shrink-0 text-right font-semibold tabular-nums"><Money cents={deal.amountCents} /></div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
         <span>{Math.round(deal.probabilityBps / 100)}%</span>
@@ -101,15 +101,15 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card title="Open pipeline">
-          <p className="text-2xl font-semibold tabular-nums">{money(forecast.open.totalCents)}</p>
+          <p className="text-2xl font-semibold tabular-nums"><Money cents={forecast.open.totalCents} /></p>
           <p className="mt-1 text-sm text-muted">{forecast.open.count} open {forecast.open.count === 1 ? "deal" : "deals"}</p>
         </Card>
         <Card title="Weighted forecast">
-          <p className="text-2xl font-semibold tabular-nums">{money(forecast.open.weightedCents)}</p>
+          <p className="text-2xl font-semibold tabular-nums"><Money cents={forecast.open.weightedCents} /></p>
           <p className="mt-1 text-sm text-muted">Adjusted by each stage&apos;s win probability</p>
         </Card>
         <Card title="Won this month">
-          <p className="text-2xl font-semibold tabular-nums">{money(forecast.wonThisMonth.totalCents)}</p>
+          <p className="text-2xl font-semibold tabular-nums"><Money cents={forecast.wonThisMonth.totalCents} /></p>
           <p className="mt-1 text-sm text-muted">
             {forecast.wonThisMonth.count} won · {forecast.lostThisMonth.count} lost
           </p>
@@ -144,7 +144,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
                 <header className="flex items-baseline justify-between gap-2 px-1">
                   <h3 className="font-medium">{stageLabel(stage)}</h3>
                   <span className="text-sm text-muted tabular-nums">
-                    {inStage.length} · {money(stageInfo?.totalCents ?? 0)}
+                    {inStage.length} · <Money cents={stageInfo?.totalCents ?? 0} />
                   </span>
                 </header>
                 <div className="flex flex-col gap-3">
@@ -168,7 +168,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
                 </Link>
                 <span className="flex items-center gap-3">
                   <Badge tone={d.stage === "won" ? "accent" : "muted"}>{stageLabel(d.stage)}</Badge>
-                  <span className="tabular-nums">{money(d.amountCents)}</span>
+                  <span className="tabular-nums"><Money cents={d.amountCents} /></span>
                 </span>
               </li>
             ))}
@@ -210,7 +210,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
                 <span className="flex items-center gap-2">
                   <Badge>{stageLabel(deal.stage)}</Badge>
                   {deal.provider === "fake" && <Badge tone="warn">MOCK</Badge>}
-                  <span className="tabular-nums">{money(deal.amountCents)}</span>
+                  <span className="tabular-nums"><Money cents={deal.amountCents} /></span>
                 </span>
               </li>
             ))}

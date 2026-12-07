@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorMessage, trpc } from "@/lib/trpc";
-import { buttonCls, ErrorText, inputCls } from "../../../../ui";
+import { buttonCls, ErrorText, inputCls, MoneyUsd } from "../../../../ui";
 
 export type Entry = { id: string; kind: string; amountUsd: number | null; at: string; source: "manual" | "payment_confirmed"; voided: boolean };
 const KINDS: { kind: string; label: string; money?: boolean; note?: boolean }[] = [
@@ -20,7 +20,6 @@ const KINDS: { kind: string; label: string; money?: boolean; note?: boolean }[] 
   { kind: "customer_reported_source", label: "They told me how they found me", note: true },
 ];
 const LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label]));
-const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 /** Records what happened with a business. Entries are never edited: a mistake is marked and stays visible. Nothing here contacts anyone. */
 export function OutcomePanel({ orgId, entityId, name, entries }: { orgId: string; entityId: string; name: string; entries: Entry[] }) {
@@ -53,7 +52,7 @@ export function OutcomePanel({ orgId, entityId, name, entries }: { orgId: string
           <ul className="grid gap-2" aria-label={`Recorded for ${name}`}>
             {entries.map((en) => (
               <li key={en.id} className="rounded-md border border-line p-3">
-                <p className={en.voided ? "text-muted line-through" : ""}>{LABEL[en.kind] ?? en.kind}{en.amountUsd !== null ? `: ${usd(en.amountUsd)}` : ""}</p>
+                <p className={en.voided ? "text-muted line-through" : ""}>{LABEL[en.kind] ?? en.kind}{en.amountUsd !== null ? <>: <MoneyUsd usd={en.amountUsd} /></> : ""}</p>
                 <p className="text-sm text-muted">{new Date(en.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {en.source === "payment_confirmed" ? "Confirmed by payment record" : "Entered by hand"}{en.voided ? " · Marked as a mistake" : ""}</p>
                 {!en.voided && fixing !== en.id && <button type="button" className="mt-1 inline-flex min-h-11 items-center text-sm text-accent underline" onClick={() => setFixing(en.id)}>Mark as a mistake</button>}
                 {fixing === en.id && (

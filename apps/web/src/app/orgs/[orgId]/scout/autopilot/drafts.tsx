@@ -29,7 +29,8 @@ export function Drafts({ orgId, drafts, businesses, approvalDays, liveSending, c
     return (
       <li key={d.id} className="rounded-md border border-line p-4" data-draft={d.id}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><strong>{d.business}</strong><span className="text-muted">{KIND[d.kind] ?? d.kind}</span><StatusMark kind={st.kind}>{st.label}</StatusMark></div>
-        <p className="mt-1 text-sm text-muted">Prepared {when(d.preparedAt)} · {d.recipient ? `To ${d.recipient}` : "Internal note, not addressed to anyone"}{left !== null ? ` · Approval valid for ${left} more day${left === 1 ? "" : "s"}` : ""}</p>
+        <p className="mt-1 text-sm text-muted">Prepared {when(d.preparedAt)} · {d.recipient ? `To ${d.recipient}` : "Internal note, not addressed to anyone"}{left !== null ? (left === 0 ? " · Approval period ended" : ` · Approval valid for ${left} more day${left === 1 ? "" : "s"}`) : ""}</p>
+        {d.status === "approved" && left === 0 && <p className="mt-1 text-sm text-warn">The {approvalDays}-day approval has ended, so this draft will not be sent.</p>}
         {d.status === "sent_mock" && <p className="mt-1 text-sm text-warn">Test communication. This went to a test provider and nothing reached the business.</p>}
         {d.statusReason && <p className="mt-1 text-sm text-muted">{d.statusReason}</p>}
         <details className="mt-1"><summary className="inline-flex min-h-11 cursor-pointer items-center text-base">Read the draft{d.recipient ? ` (to ${d.recipient})` : " (internal, not sent to anyone)"}</summary>
@@ -47,7 +48,7 @@ export function Drafts({ orgId, drafts, businesses, approvalDays, liveSending, c
           </div>
         )}
         {canWork && d.status === "prepared" && d.recipient === null && <p className="mt-2 text-sm text-muted">This is an internal note. It has no recipient, so there is nothing to approve or send.</p>}
-        {canWork && d.status === "approved" && (
+        {canWork && d.status === "approved" && left !== 0 && (
           <div className="mt-2 grid gap-1">
             {!liveSending && <p className="text-sm text-muted">Live sending is unavailable in this release. The next step hands the draft to a test provider.</p>}
             <button type="button" disabled={busy} className={`${btn} justify-self-start`} onClick={() => void run(async () => { const r = await trpc.scout.testSendDraft.mutate({ orgId, draftId: d.id }); return r.state === "sent_mock" ? "Handed to the test provider. Nothing reached the business." : (r.reason ?? r.state); })}>Send to test provider</button>

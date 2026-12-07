@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppError, contact360 } from "@wos/core";
 import { orgContext } from "@/server/org-context";
-import { Badge, Card, money, PageTitle, When } from "../../../../../ui";
+import { Badge, Card, PageTitle, When , Money} from "../../../../../ui";
 import { ContactNotes } from "./contact-notes";
 
 export const dynamic = "force-dynamic";
@@ -105,7 +105,7 @@ export default async function ContactPage({ params }: { params: Promise<{ orgId:
                     <Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/deals/${d.id}`}>
                       {d.name}
                     </Link>
-                    <span className="tabular-nums">{money(d.amountCents)}</span>
+                    <span className="tabular-nums"><Money cents={d.amountCents} /></span>
                   </li>
                 ))}
               </ul>
@@ -121,7 +121,7 @@ export default async function ContactPage({ params }: { params: Promise<{ orgId:
                     </Link>
                     <span className="flex items-center gap-2">
                       <Badge tone={d.stage === "won" ? "accent" : "muted"}>{d.stage}</Badge>
-                      <span className="tabular-nums">{money(d.amountCents)}</span>
+                      <span className="tabular-nums"><Money cents={d.amountCents} /></span>
                     </span>
                   </li>
                 ))}
