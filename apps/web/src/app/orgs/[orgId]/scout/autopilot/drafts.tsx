@@ -41,7 +41,7 @@ export function Drafts({ orgId, drafts, businesses, canWork }: { orgId: string; 
                 </div>
               )}
               {canWork && d.status === "approved" && (
-                <button type="button" disabled={busy} className="mt-2 inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base" onClick={() => void run(async () => { const r = await trpc.scout.sendDraft.mutate({ orgId, draftId: d.id }); return r.state === "sent_mock" ? "Handed to the test provider. Nothing reached the business." : (r.reason ?? r.state); })}>Send to test provider</button>
+                <button type="button" disabled={busy} className="mt-2 inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base" onClick={() => void run(async () => { const r = await trpc.scout.testSendDraft.mutate({ orgId, draftId: d.id }); return r.state === "sent_mock" ? "Handed to the test provider. Nothing reached the business." : (r.reason ?? r.state); })}>Send to test provider</button>
               )}
             </li>
           ))}
