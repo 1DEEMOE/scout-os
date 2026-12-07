@@ -17,15 +17,15 @@ function Allowance({ label, used, limit }: { label: string; used: number; limit:
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
     <div>
-      <dt className="flex justify-between text-muted">
-        <span>{label}</span>
-        <span className="text-ink">{used.toLocaleString("en-US")} {limit === null ? "· no limit" : `of ${limit.toLocaleString("en-US")}`}</span>
-      </dt>
-      {limit !== null && (
-        <dd className="mt-1 h-1.5 w-full overflow-hidden rounded bg-line" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <div className={`h-full ${pct >= 90 ? "bg-danger" : "bg-accent"}`} style={{ width: `${pct}%` }} />
-        </dd>
-      )}
+      <dt className="text-muted">{label}</dt>
+      <dd>
+        <span className="tnum text-ink">{used.toLocaleString("en-US")} {limit === null ? "· no limit" : `of ${limit.toLocaleString("en-US")}`}</span>
+        {limit !== null && (
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded bg-line" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className={`h-full ${pct >= 90 ? "bg-danger" : "bg-accent"}`} style={{ width: `${pct}%` }} />
+          </div>
+        )}
+      </dd>
     </div>
   );
 }
