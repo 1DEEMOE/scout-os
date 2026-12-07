@@ -1,0 +1,103 @@
+{
+ "when": "2026-12-07T22:39:05.666Z",
+ "business": "Metro Auto Sales (synthetic)",
+ "synthetic": true,
+ "stages": [
+  {
+   "stage": "Business profile",
+   "driver": "ENGINE-SEEDED",
+   "result": "shown in UI",
+   "note": "Profile and reviewed strategy come from the seed (proposeStrategy → reviewStrategy → strategyToProfile). Typing a description into the onboarding form was not part of this run. Plan page text begins: Demo mode: no live AI model is connected. Agents use a scripted MOCK model and propose no real actions. Lead Engine setup Pick your industry"
+  },
+  {
+   "stage": "Acquisition strategy",
+   "driver": "ENGINE-SEEDED",
+   "result": "shown in UI",
+   "note": "The plan is reviewed by a named person in the seed. The scans carry its summary ('Mobile auto glass (synthetic example)')."
+  },
+  {
+   "stage": "Opportunity discovery",
+   "driver": "BLOCKED",
+   "result": "scans exist (synthetic)",
+   "note": "No live discovery source: 'Start a scan' is disabled and says it needs the hosted data connection. The businesses were written by the seed from synthetic place rows. No genuine opportunity was discovered."
+  },
+  {
+   "stage": "Opportunity review",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Opened from the Radar list."
+  },
+  {
+   "stage": "Business research",
+   "driver": "ENGINE-SEEDED",
+   "result": "shown in UI",
+   "note": "The research result was produced by the real research engine over a fake synthetic page and stored by the seed. Requesting research from the UI only queues it; nothing fetches live websites here."
+  },
+  {
+   "stage": "Supporting evidence",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Source, match reason and unknowns are visible."
+  },
+  {
+   "stage": "Recommended action",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Shown: Next best action |  | Review this opportunity"
+  },
+  {
+   "stage": "Draft preparation, first attempt",
+   "driver": "UI",
+   "result": "FAILED CLOSED (intended)",
+   "note": "Refused: A public email address was found, but finding it is not permission to contact. No permission is recorded for it. A public email address on the business's own site is not permission to contact."
+  },
+  {
+   "stage": "Communication permission",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Recorded by a person with a basis and evidence (synthetic). Only after this could a draft be prepared."
+  },
+  {
+   "stage": "Draft preparation",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Prepared from the business's own published words by the labelled template writer (no AI). Recipient: fleet@metro-auto.example."
+  },
+  {
+   "stage": "Approval",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Approved the exact text; the page says approving does not send."
+  },
+  {
+   "stage": "Simulated execution",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Handed to the labelled test provider. Live sending does not exist in this release; nothing reached anyone."
+  },
+  {
+   "stage": "Recorded outcome",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Contact, reply, customer, booked $2,750 and paid $2,750 were typed in by a person. These are synthetic entries, not real revenue."
+  },
+  {
+   "stage": "Revenue Intelligence",
+   "driver": "UI",
+   "result": "pass",
+   "note": "Net collected moved from $0 to $2750: exactly the $2750 recorded. The page labels it recorded by hand, assisted rather than incremental, and shows costs 'Not measured'."
+  },
+  {
+   "stage": "Strategy observations",
+   "driver": "UI",
+   "result": "shown",
+   "note": "Section text: What is working so far Only 9 businesses so far. Nothing is learned automatically. Things worth a look Nothing stands out yet. A group is mentioned only when at least 30 businesses and 5 outcomes back it and its rate is . One synthetic customer is far too few to draw a conclusion; the page is expected to say so."
+  },
+  {
+   "stage": "Correction",
+   "driver": "UI",
+   "result": "pass",
+   "note": "The payment and booking were marked as mistakes; totals returned to the earlier value and the history was kept."
+  }
+ ]
+}
