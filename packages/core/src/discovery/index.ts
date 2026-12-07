@@ -24,9 +24,10 @@ export { loadCostReport, type CostReport, type Metric } from "./cost";
 export { loadBudget, reserveBudget, DENIAL_TEXT, type BudgetView, type BudgetLimits, type ReserveResult } from "./budget";
 export { getBudget, updateBudget, grantBudgetOverride } from "./budget-service";
 
-export { attribute, rate, loadRevenueReport, outcomeProblem, effective, money, loadEvents, loadPolicy, DEFAULT_POLICY, OWNER_KINDS, ATTRIBUTION_WINDOW_DAYS, MIN_SAMPLE, type RevenueReport, type Group, type Rate } from "./outcomes";
+export { attribute, rate, loadRevenueReport, outcomeProblem, effective, money, loadEvents, loadPolicy, DEFAULT_POLICY, OWNER_KINDS, ATTRIBUTION_WINDOW_DAYS, MIN_SAMPLE, type Ev, type RevenueReport, type Group, type Rate } from "./outcomes";
 export { getRevenueReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy, listOutcomeEntries, type OutcomeEntry } from "./outcome-service";
 export { nextRun, loadSchedule, saveSchedule, pauseSchedule, resumeSchedule, runDueSchedule, detectScanChanges, detectEvidenceChanges, buildDailySummary, healthOf, HOSTED_ACTIVATION, DETECTABLE_CHANGES, UNAVAILABLE_CHANGES, LEASE_MINUTES, MAX_ATTEMPTS_PER_SLOT, AUTO_PAUSE_AFTER, type Schedule, type SchedulePatch, type ScanSource, type ScheduleRunOutcome, type DailySummary, type Frequency, type Health } from "./continuous";
 export { getContinuous, updateContinuous, setContinuousPaused, getDailySummary, type ContinuousView } from "./continuous-service";
 export { CONTROLS, LIVE_SENDING_AVAILABLE, APPROVAL_VALID_DAYS, OUTBOUND, loadSettings, saveSettings, addExclusion, removeExclusion, logEvent, takeSlot, sqlSafeguards, templateComposer, prepareDraft, decideDraft, executeDraft, proposeFollowUps, runResearchAutomation, createMockProvider, loadCtx, type Settings as AutopilotSettings, type SettingsPatch as AutopilotPatch, type Safeguards, type DraftKind, type PrepareResult, type ExecuteResult, type MockProvider, type Composer, type Composed, type Ctx } from "./autopilot";
 export { getAutopilot, updateAutopilot, excludeBusiness, unexcludeBusiness, prepareDraftFor, decideDraftFor, sendDraftFor, runFollowUpsNow, runResearchNow, type AutopilotView } from "./autopilot-service";
+export { observe, MIN_OUTCOMES, type Observation } from "./observations";
