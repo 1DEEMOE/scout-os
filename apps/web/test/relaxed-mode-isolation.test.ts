@@ -5,7 +5,7 @@ import { isLoopbackOrigin } from "../src/server/staging-gate";
 
 // Proves the test-only relaxed override cannot ride into a deployment: it is absent from every deploy/config file, and the one place that sets it pairs it with a loopback origin.
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const walk = (d: string, out: string[] = []): string[] => { for (const n of readdirSync(d)) { if (["node_modules", ".next", ".git", "test-results", "evidence"].includes(n)) continue; const p = path.join(d, n); statSync(p).isDirectory() ? walk(p, out) : out.push(p); } return out; };
+const walk = (d: string, out: string[] = []): string[] => { for (const n of readdirSync(d)) { if (["node_modules", ".next", ".git", "test-results", "evidence"].includes(n)) continue; const p = path.join(d, n); if (statSync(p).isDirectory()) walk(p, out); else out.push(p); } return out; };
 const files = walk(ROOT);
 describe("relaxed-mode override stays test-only", () => {
   it("is not set in any deployment blueprint, env template, Dockerfile or workflow", () => {
