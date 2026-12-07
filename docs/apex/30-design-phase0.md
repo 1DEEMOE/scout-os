@@ -118,3 +118,9 @@ Findings that change the proposal: the proposed borders (#24332A, #34473B) fail 
 /sign-up/page.tsx
 /trust/page.tsx
 ```
+
+## Phase 1 status (owner answers: emerald accent, regroup and rename navigation, keep 16 px floor with denser desktop tables)
+Done on `apex/design-transform` [tested]: app theme tokens moved to the proposed near-black and emerald in dark mode and deep emerald in light mode, flat accent instead of a gradient, control borders raised to meet 3:1 (`#61776a`: 4.08 on canvas, 3.68 on surface, 3.41 on interactive surface). Full Vitest for the web app passes (758). Full Playwright: 63 of 65 on first run; the 2 failures pinned the old background colour (`rgb(11,31,23)`) and were updated to the new token value, then pass; axe still runs on the same pages in both themes.
+Known: `chat-first.spec.ts` "phone Today" depends on seed order. Run alone, it sees 3 visible approvals and fails; in the full run it passes. It does not touch colour, and I believe it predates this branch, but I have not re-run it on the baseline [unverified].
+Known pre-existing: the light-theme border `#d5e0d6` is 1.36:1 against white, below the 3:1 non-text minimum for control boundaries [measured]. Not yet changed.
+Not yet done: navigation regroup and rename (touches about 15 specs and the phone tab bar), typeface decision, Command Center, Live Opportunity Engine overview, Radar, opportunity detail, Autopilot and Results restyle, onboarding, supporting pages, public site, screenshots before and after, performance baseline, reference research.
