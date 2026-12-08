@@ -73,7 +73,7 @@ export function capabilitiesFor(industry: IndustryRow, universal = false): Capab
   const first = industry.packId === "salon";
   return [
     hasPack
-      ? { area: "Acquisition strategy", state: "available", plain: "A ready-made plan exists for this kind of business. It was written by the product team and is not yet reviewed by an industry expert, so check it." }
+      ? { area: "Acquisition strategy", state: "available", plain: "A ready-made plan exists for this kind of business. It was drafted with AI assistance and has not yet been reviewed by an industry expert, so check it." }
       : universal
         ? { area: "Acquisition strategy", state: "partial", plain: "A general plan is built from your own description. It has no industry-specific knowledge, and it never invents categories: the exact business categories are chosen from the real list once a source is connected." }
         : { area: "Acquisition strategy", state: "partial", plain: "Nodwright could not yet tell who your customers are from what you wrote. Say whether they are businesses, households or government and a general plan can be built. It will not invent categories it cannot check." },
@@ -260,7 +260,7 @@ export function buildPlanReview(input: unknown, opts: { confirmed?: boolean } = 
     "No public listing source is connected, so nothing has been searched and no businesses have been found.",
     "A business being listed publicly is not a sign that it wants to buy.",
     "Nothing is sent to anyone. Permission to contact is recorded separately, one business at a time.",
-    ...(pack ? ["The plan's categories were written by the product team and are not yet reviewed by an industry expert."] : []),
+    ...(pack ? ["The plan's categories were drafted with AI assistance and have not yet been reviewed by an industry expert."] : []),
     ...(universal ? ["This is a general plan. It has no industry-specific knowledge, so check who it looks for.", "Business categories are not chosen yet. They are picked from the real list when a listing source is connected, so it cannot search until then."] : []),
   ];
   const canActivate = blockers.length === 0 && !!strategy && area.ok;

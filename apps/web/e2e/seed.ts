@@ -1,5 +1,5 @@
 import { closePool } from "@wos/db";
-import { addSuppression, configureEngine, createAgent, importProspects, reviewBusinessProfile, runEngineScan, saveBusinessProfile, saveEngineConfig, setFeatureFlag, uploadStormReports, createOrg, createTask, inviteMember, loadScoutDemo, MockLedger, mockTools, ModelRouter, operatorSetPlan, runTask, scoutTools, stopBoss, ToolRegistry, UnconfiguredProvider } from "@wos/core";
+import { chooseIndustry, confirmJobsPricing, createJob, prepareEstimate, scheduleJob, addSuppression, configureEngine, createAgent, importProspects, reviewBusinessProfile, runEngineScan, saveBusinessProfile, saveEngineConfig, setFeatureFlag, uploadStormReports, createOrg, createTask, inviteMember, loadScoutDemo, MockLedger, mockTools, ModelRouter, operatorSetPlan, runTask, scoutTools, stopBoss, ToolRegistry, UnconfiguredProvider } from "@wos/core";
 import { getAuth } from "../src/server/auth";
 import { seedMorningBriefing } from "./briefing-seed";
 import { ownerQuery, resetDb } from "../../../packages/db/test/helpers";
@@ -71,6 +71,21 @@ await runEngineScan({ actorUserId: userId, orgId: intel.orgId });
 // An empty org on Pro: the empty state with nothing invented.
 const empty = await createOrg({ actorUserId: userId, name: "E2E Empty Finder (synthetic)" });
 await operatorSetPlan(empty.orgId, "scout_pro", "e2e seed");
+// A fifth org in a supported operational industry (HVAC), with synthetic jobs created through the real services, so jobs, quotes and dispatch have real screens to audit.
+// All HVAC prices come from the pack and are labelled "example" by the pack itself.
+const ops = await createOrg({ actorUserId: userId, name: "E2E HVAC Operations (synthetic)" });
+await operatorSetPlan(ops.orgId, "scout_pro", "e2e seed");
+await chooseIndustry({ actorUserId: userId, orgId: ops.orgId, industry: "hvac" });
+await confirmJobsPricing({ actorUserId: userId, orgId: ops.orgId });
+const when = new Date(Date.now() + 2 * 86_400_000); when.setHours(10, 0, 0, 0);
+const opsJobs: { name: string; answers: Record<string, string | number | boolean> }[] = [
+  { name: "Synthetic Customer A", answers: { visit_kind: "repair", system_type: "central_ac", issue: "Not cooling", property_type: "house", systems_count: 1, preferred_date: when.toISOString().slice(0, 10), after_hours: false } },
+  { name: "Synthetic Customer B", answers: { visit_kind: "tuneup", system_type: "furnace", property_type: "townhome", systems_count: 2, preferred_date: when.toISOString().slice(0, 10) } },
+  { name: "Synthetic Customer C", answers: { visit_kind: "repair", system_type: "heat_pump", issue: "No heat", property_type: "house", systems_count: 1, preferred_date: when.toISOString().slice(0, 10), after_hours: true } },
+];
+const opsJobIds: string[] = [];
+for (const j of opsJobs) { const { jobId } = await createJob({ actorUserId: userId, orgId: ops.orgId, customerName: j.name, customerEmail: `${j.name.split(" ").pop()!.toLowerCase()}@example.test`, answers: j.answers as never }); opsJobIds.push(jobId); await prepareEstimate({ actorUserId: userId, orgId: ops.orgId, jobId }); }
+await scheduleJob({ actorUserId: userId, orgId: ops.orgId, jobId: opsJobIds[0]!, scheduledFor: when });
 await stopBoss();
 await closePool();
-console.log(JSON.stringify({ orgId, scoutOrgId: scout.orgId, intelOrgId: intel.orgId, emptyOrgId: empty.orgId, emailTaskId: email.taskId, deleteTaskId: del.taskId, password: PASSWORD }));
+console.log(JSON.stringify({ orgId, scoutOrgId: scout.orgId, intelOrgId: intel.orgId, emptyOrgId: empty.orgId, opsOrgId: ops.orgId, emailTaskId: email.taskId, deleteTaskId: del.taskId, password: PASSWORD }));

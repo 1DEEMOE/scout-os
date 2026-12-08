@@ -110,4 +110,57 @@ describe("acquisition onboarding service", () => {
     const v = await getAcquisitionSetup({ actorUserId: "owner", orgId: orgA });
     expect(v.plan?.looksFor.join(" ")).not.toMatch(/Government/);
   });
+
+  describe("storage review: concurrency, versioning, retention, erasure (Phase 5)", () => {
+    const count = async (ref: string) => Number((await adminQuery<{ n: string }>("SELECT count(*)::int AS n FROM memory_records WHERE layer = 'org' AND scope_ref = $1", [ref]))[0]!.n);
+
+    it("simultaneous saves from two devices leave exactly one draft record, and the last write wins deterministically", async () => {
+      await Promise.all(Array.from({ length: 8 }, (_, i) => saveAcquisitionDraft({ actorUserId: "owner", orgId: orgA, step: i % 4, answers: { ...glass, businessName: `Device ${i}` } })));
+      expect(await count("acquisition-setup:draft:v1")).toBe(1);
+      const v1 = await getAcquisitionSetup({ actorUserId: "owner", orgId: orgA });
+      const v2 = await getAcquisitionSetup({ actorUserId: "owner", orgId: orgA });
+      expect(v1.answers.businessName).toMatch(/^Device \d$/); expect(v2.answers.businessName).toBe(v1.answers.businessName);
+    });
+
+    it("simultaneous activations leave exactly one reviewed plan", async () => {
+      const results = await Promise.all(Array.from({ length: 6 }, () => activateAcquisitionPlan({ actorUserId: "owner", orgId: orgA, answers: glass, confirmReplace: true })));
+      expect(results.every((r) => r.ok)).toBe(true);
+      expect(await count("acquisition-setup:plan:v1")).toBe(1);
+    });
+
+    it("without confirmation, only one of two simultaneous first activations succeeds; the other is asked to confirm", async () => {
+      const results = await Promise.all([activateAcquisitionPlan({ actorUserId: "owner", orgId: orgA, answers: glass }), activateAcquisitionPlan({ actorUserId: "admin", orgId: orgA, answers: { ...glass, area: { mode: "radius", city: "Marietta", state: "GA", radiusMiles: 10 } } })]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.filter((r) => !r.ok && "needsConfirmation" in r)).toHaveLength(1);
+      expect(await count("acquisition-setup:plan:v1")).toBe(1);
+    });
+
+    it("a reviewed plan survives later draft edits and is only unconfirmed in the view, never silently changed", async () => {
+      await activateAcquisitionPlan({ actorUserId: "owner", orgId: orgA, answers: glass });
+      await saveAcquisitionDraft({ actorUserId: "owner", orgId: orgA, step: 1, answers: { ...glass, area: { mode: "radius", city: "Marietta", state: "GA", radiusMiles: 10 } } });
+      const v = await getAcquisitionSetup({ actorUserId: "owner", orgId: orgA });
+      expect(v.plan?.area).toMatch(/25 miles around Atlanta/);
+      expect(v.review.readiness.find((r) => r.id === "strategy_confirmed")!.state).toBe("no");
+    });
+
+    it("records keep to their own workspace, hold only the reviewed answers, and are removed with the workspace's data", async () => {
+      await activateAcquisitionPlan({ actorUserId: "owner", orgId: orgA, answers: glass });
+      const rows = await adminQuery<{ tenant_id: string; content: string; trust: string }>("SELECT tenant_id, content, trust FROM memory_records WHERE scope_ref LIKE 'acquisition-setup:%'");
+      expect(rows.every((r) => r.tenant_id === orgA && r.trust === "user" && r.content.length <= 2000)).toBe(true);
+      expect(rows.map((r) => r.content).join(" ")).not.toMatch(/password|secret|token|@/i);
+      // Erasure: deleting the setup records returns the workspace to "never set up" without touching anything else.
+      await adminQuery("DELETE FROM memory_records WHERE tenant_id = $1 AND scope_ref LIKE 'acquisition-setup:%'", [orgA]);
+      const v = await getAcquisitionSetup({ actorUserId: "owner", orgId: orgA });
+      expect(v.plan).toBeNull(); expect(v.existing.plan).toBe(false); expect(v.answers.businessName).toBe("Ascend Auto Glass");
+    });
+
+    it("audit entries carry counts and step names only, and none exist for a refused write", async () => {
+      await expect(saveAcquisitionDraft({ actorUserId: "viewer", orgId: orgA, step: 1, answers: glass })).rejects.toBeInstanceOf(AppError);
+      expect((await listAuditEvents({ actorUserId: "owner", orgId: orgA })).filter((e) => String(e.action).startsWith("acquisition.onboarding"))).toHaveLength(0);
+      await saveAcquisitionDraft({ actorUserId: "owner", orgId: orgA, step: 1, answers: { ...glass, businessName: "Private Name Ltd" } });
+      const evs = (await listAuditEvents({ actorUserId: "owner", orgId: orgA })).filter((e) => String(e.action).startsWith("acquisition.onboarding"));
+      expect(evs.length).toBeGreaterThan(0);
+      expect(JSON.stringify(evs)).not.toContain("Private Name Ltd");
+    });
+  });
 });

@@ -33,8 +33,13 @@ function planView(p: PlanRecord): { strategy: AcquisitionStrategy | null; stale:
 /** Confirmed means the stored reviewed plan was made from exactly these answers. Any later edit makes it unconfirmed again. */
 const sameAnswers = (a: unknown, b: unknown): boolean => JSON.stringify(normalizeAnswers(a)) === JSON.stringify(normalizeAnswers(b));
 
+/** Serializes setup writes per workspace. memory_records has no unique key, so without this two devices saving at once left duplicate records and let two first activations both succeed. */
+async function lockSetup(tx: Tx, tenantId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`acquisition-setup:${tenantId}`}, 0))`);
+}
+
 async function readJson<T extends { v: 1 }>(tx: Tx, ref: string): Promise<T | null> {
-  const [row] = await tx.select({ content: memoryRecords.content }).from(memoryRecords).where(sql`${memoryRecords.layer} = 'org' AND ${memoryRecords.scopeRef} = ${ref}`).limit(1);
+  const [row] = await tx.select({ content: memoryRecords.content }).from(memoryRecords).where(sql`${memoryRecords.layer} = 'org' AND ${memoryRecords.scopeRef} = ${ref}`).orderBy(sql`${memoryRecords.createdAt} DESC`).limit(1);
   if (!row) return null;
   try { const p = JSON.parse(row.content) as T; return p && p.v === 1 ? p : null; } catch { return null; }
 }
@@ -126,6 +131,7 @@ export async function saveAcquisitionDraft(input: User & { answers: unknown; ste
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "scout.onboarding.save");
     await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "scout.onboarding.save");
+    await lockSetup(tx, input.orgId);
     const step = Number.isInteger(input.step) ? Math.min(Math.max(input.step, 0), 4) : 0;
     const answers = normalizeAnswers(input.answers);
     const prev = await readJson<DraftRecord>(tx, DRAFT_REF);
@@ -142,6 +148,7 @@ export async function activateAcquisitionPlan(input: User & { answers: unknown; 
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "scout.onboarding.activate");
     await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "scout.onboarding.activate");
+    await lockSetup(tx, input.orgId);
     const answers = normalizeAnswers(input.answers);
     const review = buildPlanReview(answers);
     const reviewed = reviewedStrategyFrom(review, input.actorUserId);
