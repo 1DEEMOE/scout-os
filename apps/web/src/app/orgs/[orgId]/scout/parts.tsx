@@ -125,7 +125,7 @@ export function UpgradeNotice({ orgId, planLabel }: { orgId: string; planLabel: 
   );
 }
 
-type ScoutKey = "overview" | "feed" | "leads" | "radar" | "results" | "autopilot" | "signals" | "setup" | "contacts" | "territory" | "onboarding" | "identity" | "intelligence";
+type ScoutKey = "overview" | "feed" | "leads" | "radar" | "results" | "autopilot" | "signals" | "setup" | "contacts" | "territory" | "onboarding" | "identity" | "intelligence" | "start";
 type ScoutLink = { key: ScoutKey; label: string; href: string; staffOnly?: boolean };
 type ScoutGroup = { id: string; label: string; purpose: string; items: ScoutLink[] };
 
@@ -142,6 +142,7 @@ export const SCOUT_GROUPS: ScoutGroup[] = [
     { key: "identity", label: "Identity review", href: "/identity", staffOnly: true },
   ] },
   { id: "strategy", label: "Strategy", purpose: "Who you want and where", items: [
+    { key: "start", label: "Acquisition setup", href: "/start", staffOnly: true },
     { key: "setup", label: "Setup", href: "/setup" },
     { key: "onboarding", label: "Lead Engine plan", href: "/onboarding" },
     { key: "territory", label: "Territory", href: "/territory" },

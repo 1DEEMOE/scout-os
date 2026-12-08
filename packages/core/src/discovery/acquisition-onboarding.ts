@@ -106,6 +106,8 @@ const CITY_CENTERS: Record<string, { lat: number; lon: number; name: string }> =
   "seattle,WA": { lat: 47.606, lon: -122.332, name: "Seattle" }, "new york,NY": { lat: 40.713, lon: -74.006, name: "New York" }, "boston,MA": { lat: 42.36, lon: -71.059, name: "Boston" },
 };
 export const PLACED_CITIES: readonly string[] = Object.values(CITY_CENTERS).map((c) => c.name).sort();
+/** "Atlanta, GA" style labels for the places Nodwright can locate, for suggestions in the form. */
+export const PLACED_AREAS: readonly { label: string; city: string; state: string }[] = Object.entries(CITY_CENTERS).map(([k, c]) => ({ label: `${c.name}, ${k.split(",")[1]}`, city: c.name, state: k.split(",")[1]! })).sort((a, b) => a.label.localeCompare(b.label));
 export const RADIUS_CHOICES = [10, 25, 50, 75] as const;
 
 export function resolveServiceArea(a: AreaInput): AreaResult {

@@ -5,7 +5,7 @@ import { requireFeature } from "../billing/plans";
 import { AppError } from "../errors";
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import {
-  buildPlanReview, CUSTOM_INDUSTRY, EMPTY_ANSWERS, INDUSTRIES, LIMITS, normalizeAnswers, OBJECTIVES, PLACED_CITIES, RADIUS_CHOICES,
+  buildPlanReview, CUSTOM_INDUSTRY, EMPTY_ANSWERS, INDUSTRIES, LIMITS, normalizeAnswers, OBJECTIVES, PLACED_AREAS, RADIUS_CHOICES,
   reviewedStrategyFrom, capabilitiesFor, type CapabilityRow, type OnboardingAnswers, type PlanReview,
 } from "./acquisition-onboarding";
 import type { AcquisitionStrategy } from "./strategy-engine";
@@ -49,7 +49,7 @@ export interface AcquisitionSetupView {
   plan: { industryId: string; activatedAt: string; looksFor: string[]; area: string | null; needsReview: boolean } | null;
   prefill: { businessName: string; industry: string | null; services: string | null; website: string | null };
   milestones: Milestone[];
-  choices: { industries: { id: string; label: string; support: "strategy" | "custom" }[]; objectives: { id: string; label: string }[]; radius: readonly number[]; cities: readonly string[]; limits: typeof LIMITS };
+  choices: { industries: { id: string; label: string; support: "strategy" | "custom" }[]; objectives: { id: string; label: string }[]; radius: readonly number[]; areas: readonly { label: string; city: string; state: string }[]; limits: typeof LIMITS };
   /** Always the same words: onboarding never turns contact on. */
   contactNote: string;
 }
@@ -103,7 +103,7 @@ export async function getAcquisitionSetup(input: User): Promise<AcquisitionSetup
       step: Math.min(Math.max(draft?.step ?? 0, 0), 4), answers: seed, review,
       plan: plan ? ((): AcquisitionSetupView["plan"] => { const pv = planView(plan); return { industryId: plan.industryId, activatedAt: plan.activatedAt, looksFor: (pv.strategy?.categories ?? []).filter((c) => c.enabled || c.status === "needs_taxonomy").map((c) => c.label), area: pv.strategy?.territory ? `${pv.strategy.territory.radiusMiles} miles around ${plan.answers.area.city || plan.answers.area.zip || "your area"}` : null, needsReview: pv.stale }; })() : null,
       prefill, milestones: await milestonesFor(tx, draft, plan),
-      choices: { industries: [...INDUSTRIES, CUSTOM_INDUSTRY].map((i) => ({ id: i.id, label: i.label, support: i.packId ? "strategy" as const : "custom" as const })), objectives: OBJECTIVES.map((o) => ({ id: o.id, label: o.label })), radius: RADIUS_CHOICES, cities: PLACED_CITIES, limits: LIMITS },
+      choices: { industries: [...INDUSTRIES, CUSTOM_INDUSTRY].map((i) => ({ id: i.id, label: i.label, support: i.packId ? "strategy" as const : "custom" as const })), objectives: OBJECTIVES.map((o) => ({ id: o.id, label: o.label })), radius: RADIUS_CHOICES, areas: PLACED_AREAS, limits: LIMITS },
       contactNote: CONTACT_NOTE,
     };
   });
