@@ -24,7 +24,7 @@ export function Stat({ label, value, hint, tone = "ink", compact = false }: { la
   return (
     <div className="flex min-w-0 flex-col gap-1 bg-surface px-5 py-5">
       <p className="text-sm text-muted">{label}</p>
-      <p className={`${compact ? "text-lg" : "whitespace-nowrap text-xl sm:text-2xl"} font-semibold tracking-tight tabular-nums ${color}`}>{value}</p>
+      <p className={`${compact ? "text-lg" : "text-xl [overflow-wrap:anywhere] sm:text-2xl"} font-semibold tracking-tight tabular-nums ${color}`}>{value}</p>
       {hint && <p className="text-sm text-muted">{hint}</p>}
     </div>
   );

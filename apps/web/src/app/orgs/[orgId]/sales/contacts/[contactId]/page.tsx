@@ -90,7 +90,7 @@ export default async function ContactPage({ params }: { params: Promise<{ orgId:
       <header className="flex flex-wrap items-center gap-4">
         <Avatar name={name} size="lg" />
         <div className="min-w-0">
-          <h1 className="break-words text-3xl font-semibold tracking-tight">{name}</h1>
+          <h1 className="break-words text-display font-semibold">{name}</h1>
           <p className="mt-1 text-base text-muted">
             <Link href={`/orgs/${orgId}/sales`} className="text-accent underline">
               Customers
