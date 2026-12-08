@@ -4,7 +4,7 @@ Branch `apex/design-transform`, baseline `39b3d90`, closing commit recorded by `
 deployed or migrated.** Production remains unauthorized.
 
 ## Result
-Local engineering gate passes at the final candidate (doc 47 §9): Vitest 209 files / 2,542 tests, 0 failures;
+Local engineering gate evidence (doc 47 §9) is split across two commits and is NOT a complete single-commit regression: Vitest, typecheck, ESLint and build ran at d7361b2 and Playwright ran at 913819e (which differs from d7361b2 only in e2e sign-in helpers). Results: Vitest 209 files / 2,542 tests, 0 failures;
 typecheck, ESLint and build clean; Playwright 88 passed, 0 failed, 10 label-gated evidence specs skipped. The
 regression found and fixed four things (type-scale violation, a real axe defect on two loading skeletons, a journey
 spec that was not idempotent, sign-in rate-limit sensitivity in three specs). No test was weakened.

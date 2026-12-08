@@ -71,9 +71,10 @@ data migration was performed, so there is nothing to roll back in any database. 
 5. Provide AscendTaxes reference access, or retire that item.
 6. Approve push/merge (not done) and any production step (unauthorized).
 
-## 9. Exact-candidate regression record
-Final code candidate: `d7361b2` (code identical at `913819e`, which only changes three e2e sign-in helpers). Results come from
-runs started at these commits, not from earlier checkpoints.
+## 9. Regression record (split across two commits; not a complete single-commit regression)
+Batch G code candidate: `d7361b2` (code identical at `913819e`, which only changes three e2e sign-in helpers). Results come from
+runs started at these commits, not from earlier checkpoints. The evidence is split: no single commit has the full set run against it.
+The complete regression is re-run at one Phase 4 candidate commit (doc 53).
 
 | Check | Commit | Result |
 |---|---|---|

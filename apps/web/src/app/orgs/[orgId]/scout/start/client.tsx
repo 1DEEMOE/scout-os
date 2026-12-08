@@ -30,9 +30,13 @@ export function StartClient({ orgId, isManager, initial }: { orgId: string; isMa
   const [done, setDone] = useState<string[] | null>(null);
   const head = useRef<HTMLSpanElement>(null);
   const first = useRef(true);
+  const alertBox = useRef<HTMLDivElement>(null);
   const base = `/orgs/${orgId}/scout`;
   const lim = initial.choices.limits;
   useEffect(() => { if (first.current) { first.current = false; return; } head.current?.focus(); }, [step, done]);
+
+  // A failed Continue on a phone leaves the message above the button, so bring it into view and announce it.
+  useEffect(() => { if (problems.length) { alertBox.current?.scrollIntoView({ block: "center" }); alertBox.current?.focus(); } }, [problems]);
 
   const set = (patch: Partial<OnboardingAnswers>) => setA((p) => ({ ...p, ...patch }));
   const setArea = (patch: Partial<OnboardingAnswers["area"]>) => setA((p) => ({ ...p, area: { ...p.area, ...patch } }));
@@ -115,7 +119,7 @@ export function StartClient({ orgId, isManager, initial }: { orgId: string; isMa
       <div aria-live="polite" className="contents">
         <ErrorText message={error} />
         {problems.length > 0 && (
-          <div role="alert" className="rounded-[var(--radius-control)] border border-danger/40 bg-danger/5 p-4 text-base text-danger">
+          <div ref={alertBox} tabIndex={-1} role="alert" className="rounded-[var(--radius-control)] border border-danger/40 bg-danger/5 p-4 text-base text-danger outline-none">
             <p className="font-medium">{problems.length === 1 ? "One thing to fix:" : "A few things to fix:"}</p>
             <ul className="mt-1 list-disc pl-5">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
           </div>
