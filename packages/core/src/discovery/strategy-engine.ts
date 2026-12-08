@@ -24,7 +24,7 @@ export interface IndustryPack {
   defaultGroups: Group[]; categories: CategoryRule[]; exclusions: string[];
   naicsHints: { code: string; title: string; verified: false }[];
 }
-const KNOWLEDGE_STATUS = "assistant-authored, not yet human-reviewed" as const;
+export const KNOWLEDGE_STATUS = "assistant-authored, not yet human-reviewed" as const;
 
 export const INDUSTRY_PACKS: readonly IndustryPack[] = [
   { id: "auto_glass", displayName: "Mobile auto glass", keywords: ["windshield", "auto glass", "autoglass", "windscreen", "glass replacement"], model: "commercial_account", defaultGroups: ["account", "partner", "procurement"],
@@ -85,7 +85,7 @@ export interface AcquisitionStrategy {
   taxonomy: { source: "none" | "observed" | "official_csv"; release: string | null };
 }
 
-const GROUP_WORDS: [Group, RegExp][] = [
+export const GROUP_WORDS: [Group, RegExp][] = [
   ["account", /\b(commercial|fleet|business(es)?|b2b|corporate|companies|accounts?)\b/i], ["partner", /\b(partner(ship)?s?|referral partners?)\b/i],
   ["procurement", /\b(contracts?|government|bids?|procurement|municipal|federal)\b/i], ["retention", /\b(rebook\w*|retention|returning|regular clients|repeat)\b/i],
   ["consumer", /\b(homeowners?|residential|individuals?|consumers?|new clients|appointments?)\b/i],

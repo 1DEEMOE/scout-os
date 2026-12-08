@@ -1,3 +1,4 @@
+import { inferGroups, INDUSTRY_GROUP_HINTS, proposeUniversalStrategy } from "./universal-strategy";
 import { lookupZip } from "../onboarding/zip-to-county";
 import {
   detectIndustry, proposeStrategy, reviewStrategy, INDUSTRY_PACKS,
@@ -66,21 +67,24 @@ export type CapabilityState = "available" | "partial" | "requires_authorization"
 export interface CapabilityRow { area: "Acquisition strategy" | "Business listings" | "Research" | "Monitoring" | "Automation"; state: CapabilityState; plain: string }
 
 /** What really works for an industry today. Never more than the code does: no live listing source is connected and live sending does not exist. */
-export function capabilitiesFor(industry: IndustryRow): CapabilityRow[] {
+export function capabilitiesFor(industry: IndustryRow, universal = false): CapabilityRow[] {
   const hasPack = industry.packId !== null;
+  const plan = hasPack || universal;
   const first = industry.packId === "salon";
   return [
     hasPack
       ? { area: "Acquisition strategy", state: "available", plain: "A ready-made plan exists for this kind of business. It was written by the product team and is not yet reviewed by an industry expert, so check it." }
-      : { area: "Acquisition strategy", state: "partial", plain: "No ready-made plan exists yet for this kind of business. You can describe it, and Nodwright keeps your description, but it will not invent categories it cannot check." },
+      : universal
+        ? { area: "Acquisition strategy", state: "partial", plain: "A general plan is built from your own description. It has no industry-specific knowledge, and it never invents categories: the exact business categories are chosen from the real list once a source is connected." }
+        : { area: "Acquisition strategy", state: "partial", plain: "Nodwright could not yet tell who your customers are from what you wrote. Say whether they are businesses, households or government and a general plan can be built. It will not invent categories it cannot check." },
     first
       ? { area: "Business listings", state: "available", plain: "This plan works from your own client records and inquiries, not from public business listings." }
-      : hasPack
+      : plan
         ? { area: "Business listings", state: "requires_authorization", plain: "Public business listings need a data source that has not been connected yet. Until then you can load a finished scan or add businesses yourself." }
-        : { area: "Business listings", state: "unavailable", plain: "Public business listings need a plan for your industry first. Your own records and imports still work." },
-    hasPack
+        : { area: "Business listings", state: "unavailable", plain: "Public business listings need a plan first. Your own records and imports still work." },
+    plan
       ? { area: "Research", state: "partial", plain: "Research reads a business's own public pages for the categories you approve. It is built, but it is not connected to live pages in this release." }
-      : { area: "Research", state: "unavailable", plain: "Research follows an approved plan, so it is not available for this industry yet." },
+      : { area: "Research", state: "unavailable", plain: "Research follows an approved plan, so it is not available until there is one." },
     { area: "Monitoring", state: "unavailable", plain: "Scheduled scanning is switched off. Nothing is watched between scans you start." },
     { area: "Automation", state: "partial", plain: "Nodwright can prepare drafts for you to approve. Sending goes only to a labelled test provider, and nothing reaches a business." },
   ];
@@ -167,9 +171,10 @@ export function normalizeAnswers(raw: unknown): OnboardingAnswers {
 }
 
 export interface Clarifications { required: string[]; improves: string[]; later: string[] }
-export interface PlanTarget { label: string; plain: string; state: "ready_when_source_connected" | "your_own_records" | "needs_your_own_key" | "switched_off" | "not_available"; }
+export interface PlanTarget { label: string; plain: string; state: "ready_when_source_connected" | "categories_to_choose" | "your_own_records" | "needs_your_own_key" | "switched_off" | "not_available"; }
+export interface ReadinessRow { id: "profile" | "strategy_valid" | "strategy_confirmed" | "source" | "research" | "monitoring" | "communication" | "operational"; label: string; state: "yes" | "no" | "not_connected" | "off" | "not_needed" | "separate"; plain: string }
 export interface PlanReview {
-  industry: { id: string; label: string; support: "strategy" | "custom" };
+  industry: { id: string; label: string; support: "strategy" | "universal" | "custom" };
   headline: string;
   understanding: string;
   targets: PlanTarget[];
@@ -179,10 +184,13 @@ export interface PlanReview {
   capabilities: CapabilityRow[]; clarifications: Clarifications;
   canActivate: boolean; activationBlockers: string[];
   strategy: AcquisitionStrategy | null;
+  /** Eight separate answers instead of one misleading status. */
+  readiness: ReadinessRow[];
 }
 
 const STATE_PLAIN: Record<string, PlanTarget["state"]> = { validated: "ready_when_source_connected", needs_taxonomy: "ready_when_source_connected", unavailable: "not_available", first_party: "your_own_records", procurement: "needs_your_own_key" };
 const TARGET_PLAIN: Record<string, string> = {
+  categories_to_choose: "A listing source must be connected first. Then you pick the exact business categories from the real list. Not searched yet.",
   ready_when_source_connected: "Will be searched in public business listings once a listing source is connected. Not searched yet.",
   your_own_records: "Uses your own client records and inquiries. Nothing is looked up about people outside your records.",
   needs_your_own_key: "Looks at public bid notices once you add your own access key. Not switched on.",
@@ -190,7 +198,7 @@ const TARGET_PLAIN: Record<string, string> = {
   not_available: "No matching category exists in the data source, so this is left out rather than guessed.",
 };
 
-export function buildPlanReview(input: unknown): PlanReview {
+export function buildPlanReview(input: unknown, opts: { confirmed?: boolean } = {}): PlanReview {
   const a = normalizeAnswers(input);
   const text = [a.description, a.services].filter(Boolean).join(". ");
   const industry = matchIndustry(text);
@@ -220,11 +228,28 @@ export function buildPlanReview(input: unknown): PlanReview {
       strategy = draft;
     }
   }
+  let universal = false;
+  if (!pack && a.description.length >= 10) {
+    // No ready-made pack: build a general plan from the customer's own words. Who the customers are comes from what they wrote and the goals
+    // they chose; only if neither says, from a stated starting assumption about the kind of business.
+    const said = inferGroups([text, a.idealCustomers].filter(Boolean).join(". "));
+    const chosen = OBJECTIVES.filter((o) => a.objectives.includes(o.id)).flatMap((o) => o.groups);
+    const named = [...new Set<Group>([...said, ...chosen])];
+    const assumed = named.length === 0 ? [...(INDUSTRY_GROUP_HINTS[industry.id] ?? [])] : [];
+    const draft = proposeUniversalStrategy({ description: text, territory: area.ok ? area.territory : undefined, groups: named.length ? named : assumed, assumed: named.length === 0 && assumed.length > 0, industryLabel: industry.id === "custom" ? undefined : industry.label });
+    if (draft) {
+      universal = true;
+      const groups = new Set<Group>(chosen);
+      if (groups.size) for (const c of draft.categories) if (!groups.has(c.group)) c.enabled = false;
+      const ex = a.exclusions.split(/[;\n]+/).map((x) => x.trim()).filter(Boolean).slice(0, LIMITS.exclusionLines);
+      if (ex.length) draft.exclusions = [...draft.exclusions, ...ex.map((x) => x.slice(0, 200))];
+      strategy = draft;
+    } else blockers.push("Nodwright could not tell who your customers are. Say whether they are businesses, households or government, in your description or in who you want.");
+  }
   if (pack && !strategy && a.description.length >= 10) blockers.push("Your description does not clearly match a ready-made plan. Add a little about what you sell or who you serve.");
-  if (!pack && a.description.length >= 10) blockers.push("There is no ready-made plan for this kind of business yet, so a plan cannot be activated. Your answers are saved, and nothing is made up for you.");
 
   const targets: PlanTarget[] = strategy ? strategy.categories.map((c) => {
-    const state = !c.enabled && c.status !== "unavailable" && !objectiveKept(c.group, a.objectives) ? "switched_off" : STATE_PLAIN[c.status] ?? "not_available";
+    const state = !c.enabled && c.status !== "unavailable" && !objectiveKept(c.group, a.objectives) ? "switched_off" : universal && c.status === "needs_taxonomy" ? "categories_to_choose" : STATE_PLAIN[c.status] ?? "not_available";
     return { label: c.label, plain: `${c.rationale} ${TARGET_PLAIN[state]}`, state };
   }) : [];
   const objectives = a.objectives.length ? OBJECTIVES.filter((o) => a.objectives.includes(o.id)).map((o) => {
@@ -236,18 +261,36 @@ export function buildPlanReview(input: unknown): PlanReview {
     "A business being listed publicly is not a sign that it wants to buy.",
     "Nothing is sent to anyone. Permission to contact is recorded separately, one business at a time.",
     ...(pack ? ["The plan's categories were written by the product team and are not yet reviewed by an industry expert."] : []),
+    ...(universal ? ["This is a general plan. It has no industry-specific knowledge, so check who it looks for.", "Business categories are not chosen yet. They are picked from the real list when a listing source is connected, so it cannot search until then."] : []),
   ];
   const canActivate = blockers.length === 0 && !!strategy && area.ok;
   const label = INDUSTRIES.find((i) => i.id === industry.id)?.label ?? industry.label;
   return {
-    industry: { id: industry.id, label, support: pack ? "strategy" : "custom" },
+    industry: { id: industry.id, label, support: pack ? "strategy" : universal ? "universal" : "custom" },
     headline: strategy ? `Looking for ${targets.filter((t) => t.state !== "switched_off" && t.state !== "not_available").map((t) => t.label.toLowerCase()).slice(0, 4).join(", ") || "customers from your own records"}` : "Your plan is not ready to review yet",
     understanding: strategy ? strategy.understanding : pack ? "Add a little more about what you do." : a.description ? `You described a business of its own kind: “${a.description.slice(0, 160)}”. Nodwright has no ready-made plan for it.` : "Describe your business to begin.",
     targets, area: { ok: area.ok, label: area.ok ? area.label : "Not set", note: area.ok ? area.note : area.reason }, objectives,
     qualification: strategy ? strategy.qualificationCriteria : [], exclusions: strategy ? strategy.exclusions : [],
     approach: strategy ? approachFor(strategy) : "Once a plan is reviewed, Nodwright can look for matching businesses from a connected source, show the evidence for each, and recommend one next step. You decide who, if anyone, is contacted.",
-    limitations, capabilities: capabilitiesFor(industry), clarifications: clar, canActivate, activationBlockers: blockers, strategy,
+    limitations, capabilities: capabilitiesFor(industry, universal), clarifications: clar, canActivate, activationBlockers: blockers, strategy,
+    readiness: readinessFor({ a, area, strategy, canActivate, blockers, confirmed: !!opts.confirmed }),
   };
+}
+function readinessFor(i: { a: OnboardingAnswers; area: AreaResult; strategy: AcquisitionStrategy | null; canActivate: boolean; blockers: string[]; confirmed: boolean }): ReadinessRow[] {
+  const profile = i.a.businessName.length >= 2 && i.a.description.length >= 10 && i.area.ok;
+  const ownOnly = !!i.strategy && i.strategy.categories.filter((c) => c.enabled).every((c) => c.source.startsWith("first_party"));
+  const dir = !!i.strategy && i.strategy.categories.some((c) => c.enabled && c.source === "overture_places");
+  const missing = [...(dir ? ["a connected listing source", "categories chosen from the real list"] : []), "your confirmation"].filter((m) => m !== "your confirmation" || !i.confirmed);
+  return [
+    { id: "profile", label: "Business profile complete", state: profile ? "yes" : "no", plain: profile ? "Name, description and place are set." : "Name, description or place is still missing." },
+    { id: "strategy_valid", label: "Strategy valid", state: i.canActivate ? "yes" : "no", plain: i.canActivate ? "It passed Nodwright's checks. Valid means it makes sense, not that it can search yet." : (i.blockers[0] ?? "Not valid yet.") },
+    { id: "strategy_confirmed", label: "Strategy confirmed by you", state: i.confirmed ? "yes" : "no", plain: i.confirmed ? "You confirmed it." : "Not yet. You confirm on this screen." },
+    { id: "source", label: "Discovery source available", state: ownOnly ? "not_needed" : "not_connected", plain: ownOnly ? "Not needed. This plan uses your own records." : "No public listing source is connected. Connecting one needs separate authorization." },
+    { id: "research", label: "Research available", state: "not_connected", plain: "Built, but not connected to live pages in this release." },
+    { id: "monitoring", label: "Monitoring available", state: "off", plain: "Scheduled scanning is off. Nothing is watched between scans you start." },
+    { id: "communication", label: "Communication authorized", state: "separate", plain: "Decided separately, one business at a time, in Autopilot. Setup never changes it." },
+    { id: "operational", label: "Acquisition operational", state: "no", plain: `Not yet. Still needed: ${missing.join("; ") || "a scan"}.` },
+  ];
 }
 const objectiveKept = (group: Group, ids: string[]) => ids.length === 0 || OBJECTIVES.some((o) => ids.includes(o.id) && o.groups.includes(group));
 function approachFor(s: AcquisitionStrategy): string {

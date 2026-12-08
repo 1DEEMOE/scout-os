@@ -89,12 +89,19 @@ describe("plan review", () => {
     const r = reviewedStrategyFrom(p, "user-1"); expect(r.ok).toBe(true);
     if (r.ok) { expect(r.strategy.status).toBe("reviewed"); expect(r.strategy.reviewedBy).toBe("user-1"); expect(strategyToProfile(r.strategy, "Ascend").ok).toBe(false); }
   });
-  it("treats an industry with no pack as a custom setup that cannot be activated and invents no category", () => {
-    for (const d of ["dog walking and pet sitting for busy families", "roof repair and replacement after storms", "digital marketing agency for dentists"]) {
+  it("a business whose customers cannot be told is not confirmable and gets no invented category", () => {
+    const p = buildPlanReview(glass({ description: "dog walking and pet sitting for busy families", services: "", idealCustomers: "" }));
+    expect(p.industry.support).toBe("custom"); expect(p.strategy).toBeNull(); expect(p.targets).toEqual([]); expect(p.canActivate).toBe(false);
+    expect(p.activationBlockers.join(" ")).toMatch(/could not tell who your customers are/);
+    expect(reviewedStrategyFrom(p, "u").ok).toBe(false);
+  });
+  it("an industry with no pack gets a general plan that never claims a validated category", () => {
+    for (const d of ["roof repair and replacement after storms", "digital marketing agency for dentists"]) {
       const p = buildPlanReview(glass({ description: d, services: "", idealCustomers: "" }));
-      expect(p.industry.support).toBe("custom"); expect(p.strategy).toBeNull(); expect(p.targets).toEqual([]); expect(p.canActivate).toBe(false);
-      expect(p.activationBlockers.join(" ")).toMatch(/no ready-made plan/);
-      expect(reviewedStrategyFrom(p, "u").ok).toBe(false);
+      expect(p.industry.support).toBe("universal"); expect(p.canActivate).toBe(true);
+      expect(p.strategy!.categories.every((c) => c.categoryId.startsWith("custom_") && c.validatedLabels.length === 0)).toBe(true);
+      expect(p.strategy!.categories.some((c) => c.status === "validated")).toBe(false);
+      expect(p.capabilities.find((c) => c.area === "Acquisition strategy")!.state).not.toBe("available");
     }
   });
   it("lets the objectives narrow the plan and says what is switched off", () => {

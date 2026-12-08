@@ -30,6 +30,9 @@ function planView(p: PlanRecord): { strategy: AcquisitionStrategy | null; stale:
   return { strategy: r.strategy, stale: r.strategy.categories.map((c) => c.categoryId).join(",") !== p.categoryIds.join(",") };
 }
 
+/** Confirmed means the stored reviewed plan was made from exactly these answers. Any later edit makes it unconfirmed again. */
+const sameAnswers = (a: unknown, b: unknown): boolean => JSON.stringify(normalizeAnswers(a)) === JSON.stringify(normalizeAnswers(b));
+
 async function readJson<T extends { v: 1 }>(tx: Tx, ref: string): Promise<T | null> {
   const [row] = await tx.select({ content: memoryRecords.content }).from(memoryRecords).where(sql`${memoryRecords.layer} = 'org' AND ${memoryRecords.scopeRef} = ${ref}`).limit(1);
   if (!row) return null;
@@ -96,7 +99,7 @@ export async function getAcquisitionSetup(input: User): Promise<AcquisitionSetup
     const prefill = { businessName: org?.name ?? "", industry: bp?.vertical ?? null, services: bp?.services?.length ? bp.services.join(", ") : null, website: bp?.website ?? null };
     // Saved answers win; otherwise the existing workspace information fills in what the person already told Nodwright.
     const seed: OnboardingAnswers = draft?.answers ?? plan?.answers ?? { ...EMPTY_ANSWERS, businessName: normalizeAnswers({ businessName: prefill.businessName }).businessName, services: normalizeAnswers({ services: prefill.services }).services, website: normalizeAnswers({ website: prefill.website }).website };
-    const review = buildPlanReview(seed);
+    const review = buildPlanReview(seed, { confirmed: !!plan && sameAnswers(seed, plan.answers) });
     return {
       existing: { plan: !!plan, profile: !!bp, scans: scanCount > 0 },
       step: Math.min(Math.max(draft?.step ?? 0, 0), 4), answers: seed, review,
@@ -113,7 +116,8 @@ export async function previewAcquisitionPlan(input: User & { answers: unknown })
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, STAFF, "scout.onboarding.preview");
     await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "scout.onboarding.preview");
-    return buildPlanReview(input.answers);
+    const stored = await readJson<PlanRecord>(tx, PLAN_REF);
+    return buildPlanReview(input.answers, { confirmed: !!stored && sameAnswers(input.answers, stored.answers) });
   });
 }
 

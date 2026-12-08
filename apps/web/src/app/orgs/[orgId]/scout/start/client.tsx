@@ -14,7 +14,7 @@ const STEPS = ["Your business", "Where you work", "Who you want", "Review and co
 const MODES: [OnboardingAnswers["area"]["mode"], string][] = [["radius", "Near a place I work from"], ["remote", "I work remotely"], ["regional", "A whole region"], ["national", "Across the country"]];
 const STATE_LABEL: Record<string, string> = { available: "Ready", partial: "Partly available", requires_authorization: "Needs authorization", demonstration_only: "Demonstration only", unavailable: "Not available yet" };
 const STATE_TONE: Record<string, "muted" | "accent" | "danger" | "warn"> = { available: "accent", partial: "warn", requires_authorization: "warn", demonstration_only: "warn", unavailable: "muted" };
-const TARGET_LABEL: Record<string, string> = { ready_when_source_connected: "Waiting for a listing source", your_own_records: "Your own records", needs_your_own_key: "Needs your own key", switched_off: "Switched off", not_available: "Left out" };
+const TARGET_LABEL: Record<string, string> = { categories_to_choose: "Categories to choose later", ready_when_source_connected: "Waiting for a listing source", your_own_records: "Your own records", needs_your_own_key: "Needs your own key", switched_off: "Switched off", not_available: "Left out" };
 
 export function StartClient({ orgId, isManager, initial }: { orgId: string; isManager: boolean; initial: AcquisitionSetupView }) {
   const startAtReview = initial.existing.plan && initial.step === 0;
@@ -81,7 +81,7 @@ export function StartClient({ orgId, isManager, initial }: { orgId: string; isMa
       if (r.ok) {
         setDone(r.looksFor);
         const fresh = await trpc.scout.acquisitionSetup.query({ orgId });
-        setPlan(fresh.plan); setMilestones(fresh.milestones);
+        setPlan(fresh.plan); setMilestones(fresh.milestones); setReview(fresh.review as PlanReview);
       } else if ("needsConfirmation" in r) setConfirmReplace(r.message);
       else setProblems(r.errors);
     } catch (err) { setError(`${errorMessage(err)} Your answers are still on this screen. Try again.`); }
@@ -251,11 +251,14 @@ export function StartClient({ orgId, isManager, initial }: { orgId: string; isMa
 }
 
 function Interpretation({ review }: { review: PlanReview }) {
-  if (!review.understanding || review.industry.id === "custom" && !review.understanding.includes("own kind")) return null;
+  if (!review.understanding) return null;
+  const i = review.industry;
+  const text = i.support === "strategy" ? `${i.label}. A ready-made plan exists for this kind of business.`
+    : i.support === "universal" ? `${i.label === "Your kind of business" ? "A business of its own kind" : i.label}. There is no ready-made plan for it, so a general plan is built from your own description.`
+    : "Nodwright cannot tell yet who your customers are. Say whether they are businesses, households or government, and a general plan can be built.";
   return (
     <p className="text-base text-muted" role="status" data-testid="interpretation">
-      <span className="font-medium text-ink">What we understood so far: </span>
-      {review.industry.support === "strategy" ? `${review.industry.label}. A ready-made plan exists for this kind of business.` : `${review.industry.label}. There is no ready-made plan for this kind of business yet. You can finish describing it, but a plan cannot be confirmed.`}
+      <span className="font-medium text-ink">What we understood so far: </span>{text}
     </p>
   );
 }
@@ -323,6 +326,10 @@ function ReviewStep(p: { review: PlanReview; a: OnboardingAnswers; head: React.R
         </Card>
       )}
 
+      <Card title="Where this stands, one step at a time">
+        <Readiness rows={r.readiness} />
+      </Card>
+
       <Card title="What works today for this kind of business">
         <Capabilities rows={r.capabilities} />
       </Card>
@@ -346,6 +353,20 @@ function ReviewStep(p: { review: PlanReview; a: OnboardingAnswers; head: React.R
         {!r.canActivate && <p id="blockers-hint" className="text-base text-muted">Fix the items above to continue.</p>}
       </div>
     </div>
+  );
+}
+
+const READY_LABEL: Record<string, string> = { yes: "Yes", no: "Not yet", not_connected: "Not connected", off: "Off", not_needed: "Not needed", separate: "Decided separately" };
+function Readiness({ rows }: { rows: PlanReview["readiness"] }) {
+  return (
+    <ul className="flex flex-col gap-3" data-testid="readiness">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{r.label}</span><Badge tone={r.state === "yes" ? "accent" : "muted"}>{READY_LABEL[r.state]}</Badge></div>
+          <p className="mt-1 text-base text-muted">{r.plain}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -380,6 +401,9 @@ function Finished({ base, looksFor, milestones, head, review }: { base: string; 
         <ul className="flex flex-col gap-2 text-base" data-testid="milestones">
           {milestones.map((m) => <li key={m.id} className="flex flex-wrap items-center gap-2"><Badge tone={m.done ? "accent" : "muted"}>{m.done === null ? "Not recorded" : m.done ? "Done" : "Not yet"}</Badge><span>{m.label}</span></li>)}
         </ul>
+      </Card>
+      <Card title="Where this stands, one step at a time">
+        <Readiness rows={review.readiness} />
       </Card>
       <Card title="Where businesses would come from">
         <Capabilities rows={review.capabilities.filter((c) => c.area === "Business listings" || c.area === "Research")} />

@@ -37,6 +37,7 @@ async function describeBusiness(page: Page, name: string, description: string) {
   const bn = page.getByLabel("Business name");
   if (!(await bn.isVisible().catch(() => false))) await page.getByRole("button", { name: "1. Your business" }).click();
   await page.getByLabel("Business name").fill(name);
+  await page.getByLabel(/Services you offer/).fill("");   // a workspace may prefill services from its profile; scenarios start from their own words
   await page.getByLabel("What does your business do?").fill(description);
   await continueBtn(page).click();
 }
@@ -153,21 +154,48 @@ test.describe("Acquisition onboarding (synthetic input; proves the flow reports 
     await ctx2.close();
   });
 
-  test("an industry with no ready-made plan is described as custom, can be saved as answers, and cannot be confirmed", async ({ page }) => {
+  test("a business whose customers cannot be told is asked a plain question, saved as answers, and not confirmable", async ({ page }) => {
     test.setTimeout(240_000);
     await signIn(page, "owner@e2e.test");
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto(url(seed.scoutOrgId));
     await describeBusiness(page, "Happy Tails (synthetic)", "Dog walking and pet sitting for busy families.");
-    await expect(page.getByTestId("interpretation")).toContainText("no ready-made plan");
+    await expect(page.getByTestId("interpretation")).toContainText("cannot tell yet who your customers are");
     await chooseAtlanta(page);
     await continueBtn(page).click();
     await expect(page.getByRole("heading", { name: "Your plan, for you to check" })).toBeVisible();
-    await expect(page.getByTestId("blockers")).toContainText("no ready-made plan");
+    await expect(page.getByTestId("blockers")).toContainText("could not tell who your customers are");
     await expect(page.getByText("Nothing yet. Nodwright will not invent customer categories it cannot check.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Confirm this plan" })).toBeDisabled();
-    await expect(page.getByTestId("capabilities")).toContainText("No ready-made plan exists yet");
-    await expectAccessible(page, "custom industry review");
+    await expect(page.getByTestId("capabilities")).toContainText("could not yet tell who your customers are");
+    await expect(page.getByTestId("readiness")).toContainText("Strategy valid");
+    await expectAccessible(page, "unclear-customer review");
+  });
+
+  test("an industry with no ready-made plan gets a general plan that is valid, confirmable and honest about not being operational", async ({ page }) => {
+    test.setTimeout(240_000);
+    await signIn(page, "owner@e2e.test");
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(url(seed.scoutOrgId));
+    await describeBusiness(page, "Hale Roofing (synthetic)", "Commercial roofing repair and replacement.");
+    await expect(page.getByTestId("interpretation")).toContainText("general plan is built from your own description");
+    await chooseAtlanta(page);
+    await page.getByLabel(/Who would you most like as customers/).fill("property managers and businesses");
+    await continueBtn(page).click();
+    await expect(page.getByRole("heading", { name: "Your plan, for you to check" })).toBeVisible();
+    await expect(page.getByTestId("blockers")).toHaveCount(0);
+    await expect(page.getByText("Categories to choose later").first()).toBeVisible();
+    const ready = page.getByTestId("readiness");
+    await expect(ready.getByText("Strategy valid").locator("..")).toContainText("Yes");
+    await expect(ready.getByText("Strategy confirmed by you").locator("..")).toContainText("Not yet");
+    await expect(ready.getByText("Acquisition operational").locator("..")).toContainText("Not yet");
+    await expect(ready).toContainText("categories chosen from the real list");
+    await expectAccessible(page, "general plan review");
+    await page.getByRole("button", { name: "Confirm this plan" }).click();
+    await expect(page.getByTestId("finished")).toBeVisible();
+    await expect(page.getByTestId("readiness").getByText("Strategy confirmed by you").locator("..")).toContainText("Yes");
+    await expect(page.getByTestId("readiness").getByText("Acquisition operational").locator("..")).toContainText("Not yet");
+    await expectAccessible(page, "general plan finished");
   });
 
   test("remote and national work is explained as not able to drive a search yet", async ({ page }) => {

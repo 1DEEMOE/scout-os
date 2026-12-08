@@ -52,7 +52,7 @@ describe("acquisition onboarding service", () => {
 
   it("refuses to activate what cannot be validated and stores no plan", async () => {
     const custom = await activateAcquisitionPlan({ actorUserId: "owner", orgId: orgA, answers: { ...glass, description: "dog walking and pet sitting", services: "", idealCustomers: "" } });
-    expect(custom).toMatchObject({ ok: false }); if (!custom.ok && "errors" in custom) expect(custom.errors.join(" ")).toMatch(/no ready-made plan/);
+    expect(custom).toMatchObject({ ok: false }); if (!custom.ok && "errors" in custom) expect(custom.errors.join(" ")).toMatch(/could not tell who your customers are/);
     const noArea = await activateAcquisitionPlan({ actorUserId: "owner", orgId: orgA, answers: { ...glass, area: { mode: "national" } } });
     expect(noArea.ok).toBe(false);
     expect((await getAcquisitionSetup({ actorUserId: "owner", orgId: orgA })).plan).toBeNull();
