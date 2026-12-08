@@ -38,6 +38,8 @@ function build() {
       : {}),
     emailAndPassword: {
       enabled: true,
+      // Private staging: set WOS_DISABLE_SIGNUP=1 once the owner has registered, so nobody else can create an account.
+      disableSignUp: process.env.WOS_DISABLE_SIGNUP === "1",
       minPasswordLength: 12,
       autoSignIn: true,
       // Off by default so existing deployments don't strand unverified users;

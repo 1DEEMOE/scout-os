@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { contacts, crmRecords } from "@wos/db";
 import { recordAudit } from "../audit";
+import { AppError } from "../errors";
 import { createTask } from "../engine/tasks";
 import { upsertConnection } from "../integrations/connections";
 import { getConversation } from "../inbox/service";
@@ -10,6 +11,7 @@ import { filterMergedOut } from "./dedupe";
 
 /** Stores a HubSpot private-app token, encrypted. Owners and admins only. */
 export async function connectHubSpot(input: { actorUserId: string; orgId: string; accessToken: string; label: string }) {
+  if (process.env.WOS_STAGING_GATE === "on") throw new AppError("FORBIDDEN", "Private staging: connecting a real CRM account is turned off here.");
   const token = z.string().trim().min(10).max(500).parse(input.accessToken);
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "integration.connect");
