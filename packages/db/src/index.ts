@@ -8,3 +8,4 @@ export { createIngestStore, createWorkerStore, createReconcilerStore } from "./s
 export { createEvalStore, EvalStoreError, type EvalStore, type EvalWork, type EvalCommitInput, type EvalCommitOutcome } from "./intelligence";
 export { createIdentityStore, IdentityStoreError, type IdentityStore, type CandidateRow, type CommitInput, type IdentityFailure, type EventFactsRow, type OpportunityRow } from "./identity";
 export type { IngestStore, WorkerStore, ReconcilerStore, ResolvedEndpoint, EndpointVerdict, CounterOutcome, AcceptInput, AcceptResult, ClaimedWork, ReconcileRunInput } from "./signal-ingest";
+export { and, eq } from "drizzle-orm";

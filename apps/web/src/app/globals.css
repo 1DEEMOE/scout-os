@@ -18,7 +18,7 @@
  * Checked by apps/web/test/contrast.test.ts.
  * Theme: data-theme="light" | "dark" on <html>, or follow the system when unset.
  * Reading size: data-text="large" | "larger" (default is 18px).
- * Industry: data-accent shifts only the accent. Status still has words.
+ * One emerald identity in every workspace. Industry shows up in wording and workflow, never in hue.
  * --color-signal is not a Tailwind text color on purpose.
  */
 @theme {
@@ -174,40 +174,9 @@
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
     --shadow-overlay: 0 24px 60px -20px rgb(0 0 0 / 0.8);
   }
-  :root:not([data-theme="light"])[data-accent="home"] { --color-accent: #7ddec0; --color-accent-soft: #143028; --color-on-accent: #1a0a14; --color-accent-from: #7ddec0; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="shops"] { --color-accent: #ffb086; --color-accent-soft: #3a2418; --color-on-accent: #1a0a14; --color-accent-from: #ffb086; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="beauty"] { --color-accent: #ffb0cc; --color-accent-soft: #3a1828; --color-on-accent: #1a0a14; --color-accent-from: #ffb0cc; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="health"] { --color-accent: #7ee0d6; --color-accent-soft: #12302c; --color-on-accent: #1a0a14; --color-accent-from: #7ee0d6; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="pets"] { --color-accent: #f0c36a; --color-accent-soft: #3a2c12; --color-on-accent: #1a0a14; --color-accent-from: #f0c36a; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="food"] { --color-accent: #ffb0a4; --color-accent-soft: #3a1c18; --color-on-accent: #1a0a14; --color-accent-from: #ffb0a4; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="retail"] { --color-accent: #c6e07a; --color-accent-soft: #243014; --color-on-accent: #1a0a14; --color-accent-from: #c6e07a; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="professional"] { --color-accent: #a8c4ff; --color-accent-soft: #1a2444; --color-on-accent: #1a0a14; --color-accent-from: #a8c4ff; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="education"] { --color-accent: #d2b4ff; --color-accent-soft: #2a1844; --color-on-accent: #1a0a14; --color-accent-from: #d2b4ff; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="events"] { --color-accent: #f0a0e8; --color-accent-soft: #3a1840; --color-on-accent: #1a0a14; --color-accent-from: #f0a0e8; --color-accent-to: #fda4af; }
 }
 
-/* Industry accents. Words still name the status. Only the accent hue moves. */
-html[data-accent="home"] { --color-accent: #0b6a3c; --color-accent-soft: #d8f3e4; --color-on-accent: #ffffff; --color-accent-from: #0b6a3c; --color-accent-to: #e11d48; }
-html[data-accent="shops"] { --color-accent: #a83208; --color-accent-soft: #ffe8dc; --color-on-accent: #ffffff; --color-accent-from: #a83208; --color-accent-to: #e11d48; }
-html[data-accent="beauty"] { --color-accent: #a81450; --color-accent-soft: #fde4f0; --color-on-accent: #ffffff; --color-accent-from: #a81450; --color-accent-to: #e11d48; }
-html[data-accent="health"] { --color-accent: #0c6860; --color-accent-soft: #d4f4f0; --color-on-accent: #ffffff; --color-accent-from: #0c6860; --color-accent-to: #e11d48; }
-html[data-accent="pets"] { --color-accent: #8a4e04; --color-accent-soft: #feefd0; --color-on-accent: #ffffff; --color-accent-from: #8a4e04; --color-accent-to: #e11d48; }
-html[data-accent="food"] { --color-accent: #b01c14; --color-accent-soft: #fde4de; --color-on-accent: #ffffff; --color-accent-from: #b01c14; --color-accent-to: #e11d48; }
-html[data-accent="retail"] { --color-accent: #3f6a0c; --color-accent-soft: #e8f5cc; --color-on-accent: #ffffff; --color-accent-from: #3f6a0c; --color-accent-to: #e11d48; }
-html[data-accent="professional"] { --color-accent: #1d4ed8; --color-accent-soft: #dce8ff; --color-on-accent: #ffffff; --color-accent-from: #1d4ed8; --color-accent-to: #e11d48; }
-html[data-accent="education"] { --color-accent: #6d28d9; --color-accent-soft: #f0e6ff; --color-on-accent: #ffffff; --color-accent-from: #6d28d9; --color-accent-to: #e11d48; }
-html[data-accent="events"] { --color-accent: #8e1898; --color-accent-soft: #f8e4ff; --color-on-accent: #ffffff; --color-accent-from: #8e1898; --color-accent-to: #e11d48; }
 
-:root[data-theme="dark"][data-accent="home"] { --color-accent: #7ddec0; --color-accent-soft: #143028; --color-on-accent: #1a0a14; --color-accent-from: #7ddec0; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="shops"] { --color-accent: #ffb086; --color-accent-soft: #3a2418; --color-on-accent: #1a0a14; --color-accent-from: #ffb086; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="beauty"] { --color-accent: #ffb0cc; --color-accent-soft: #3a1828; --color-on-accent: #1a0a14; --color-accent-from: #ffb0cc; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="health"] { --color-accent: #7ee0d6; --color-accent-soft: #12302c; --color-on-accent: #1a0a14; --color-accent-from: #7ee0d6; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="pets"] { --color-accent: #f0c36a; --color-accent-soft: #3a2c12; --color-on-accent: #1a0a14; --color-accent-from: #f0c36a; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="food"] { --color-accent: #ffb0a4; --color-accent-soft: #3a1c18; --color-on-accent: #1a0a14; --color-accent-from: #ffb0a4; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="retail"] { --color-accent: #c6e07a; --color-accent-soft: #243014; --color-on-accent: #1a0a14; --color-accent-from: #c6e07a; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="professional"] { --color-accent: #a8c4ff; --color-accent-soft: #1a2444; --color-on-accent: #1a0a14; --color-accent-from: #a8c4ff; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="education"] { --color-accent: #d2b4ff; --color-accent-soft: #2a1844; --color-on-accent: #1a0a14; --color-accent-from: #d2b4ff; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="events"] { --color-accent: #f0a0e8; --color-accent-soft: #3a1840; --color-on-accent: #1a0a14; --color-accent-from: #f0a0e8; --color-accent-to: #fda4af; }
 
 /* Primary buttons and links only. Badges, meters, and charts stay a flat accent. */
 .accent-fill {

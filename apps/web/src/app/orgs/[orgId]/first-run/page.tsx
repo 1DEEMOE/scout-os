@@ -19,7 +19,7 @@ export default async function FirstRunPage({ params }: { params: Promise<{ orgId
           <MockBadge />
           <h2 className="text-xl font-semibold">A new lead</h2>
           <p className="text-lg">{script.lead.text}</p>
-          <p className="rounded-2xl border border-line bg-canvas px-5 py-4 text-lg">{script.lead.draft}</p>
+          <p className="rounded-2xl border border-line bg-surface px-5 py-4 text-lg">{script.lead.draft}</p>
           <p className="text-base text-muted">This stays a draft until you approve it on Approvals. Approve once sends a MOCK reply only.</p>
         </div>
       </Card>
@@ -60,7 +60,7 @@ export default async function FirstRunPage({ params }: { params: Promise<{ orgId
           <MockBadge />
           <h2 className="text-xl font-semibold">Text Nodwright — demo</h2>
           <p className="text-lg text-muted">This panel does not use your phone. SMS stays MOCK.</p>
-          <p className="rounded-2xl bg-canvas px-5 py-4 text-lg">{script.textDemo.reply}</p>
+          <p className="rounded-2xl bg-surface px-5 py-4 text-lg">{script.textDemo.reply}</p>
         </div>
       </Card>
     </div>

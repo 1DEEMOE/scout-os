@@ -54,7 +54,7 @@ export default async function ContactPage({ params }: { params: Promise<{ orgId:
         sub={
           <>
             <Link href={`/orgs/${orgId}/sales`} className="text-accent underline">
-              Sales
+              Customers
             </Link>{" "}
             · everything we know about this person
           </>
@@ -105,7 +105,7 @@ export default async function ContactPage({ params }: { params: Promise<{ orgId:
                     <Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/deals/${d.id}`}>
                       {d.name}
                     </Link>
-                    <span className="tabular-nums"><Money cents={d.amountCents} /></span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums"><Money cents={d.amountCents} /></span>
                   </li>
                 ))}
               </ul>
@@ -119,9 +119,9 @@ export default async function ContactPage({ params }: { params: Promise<{ orgId:
                     <Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/deals/${d.id}`}>
                       {d.name}
                     </Link>
-                    <span className="flex items-center gap-2">
+                    <span className="flex shrink-0 items-center gap-2">
                       <Badge tone={d.stage === "won" ? "accent" : "muted"}>{d.stage}</Badge>
-                      <span className="tabular-nums"><Money cents={d.amountCents} /></span>
+                      <span className="whitespace-nowrap tabular-nums"><Money cents={d.amountCents} /></span>
                     </span>
                   </li>
                 ))}
