@@ -49,7 +49,7 @@ Each is separate. "Pass" means the stated scope only. Production is unauthorized
 
 | # | Decision | Verdict | Basis |
 |---|---|---|---|
-| 1 | Local engineering readiness | See doc 47 for the exact-commit result | typecheck, lint, build, Vitest, Playwright at the candidate |
+| 1 | Local engineering readiness | **Pass** (local scope) | doc 47 §9: Vitest 2,542/2,542, typecheck, lint, build, Playwright 88 passed / 0 failed / 10 label-gated skips |
 | 2 | Visual design readiness | Conditional: developer-reviewed only | doc 43 |
 | 3 | Financial correctness | Pass for locally tested rules | doc 38; owner-entered data only |
 | 4 | Accessibility | Not established for screen readers; no conformance claim | doc 41, 44 |

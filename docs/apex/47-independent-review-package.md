@@ -72,4 +72,34 @@ data migration was performed, so there is nothing to roll back in any database. 
 6. Approve push/merge (not done) and any production step (unauthorized).
 
 ## 9. Exact-candidate regression record
-(Filled in below from the run logs.)
+Final code candidate: `d7361b2` (code identical at `913819e`, which only changes three e2e sign-in helpers). Results come from
+runs started at these commits, not from earlier checkpoints.
+
+| Check | Commit | Result |
+|---|---|---|
+| Vitest, full run | d7361b2 | 209 files passed, 2,542 tests passed, 0 failed, 0 skipped |
+| TypeScript (`apps/web`) | d7361b2; e2e re-checked at 913819e | exit 0 |
+| ESLint (`npx eslint .`) | d7361b2; `eslint e2e` re-run at 913819e | exit 0 |
+| `next build` | d7361b2 (no source change since) | exit 0 |
+| Playwright, full run | 913819e | **88 passed, 0 failed, 10 skipped** (24.2 min) |
+
+Skipped Playwright tests (all label-gated evidence/measurement specs; they do not assert product behaviour and are
+run on demand with `FINAL_LABEL`, `AUDIT_LABEL` or similar): `autopilot-capture`, `command-center-capture`,
+`command-center-metrics` (2 tests), `component-audit`, `final-capture-extra`, `final-capture`, `results-capture`,
+`scout-capture`, `visual-capture`. The component audit and final captures were run separately on this batch
+(doc 43); they predate three small final changes (named 12 px tab-label token with the same rendered size,
+expired-approval status label, `role="status"` on two loading skeletons) and were not re-captured.
+
+### What the regression found and what was done (no test weakened)
+1. First run: `type-scale.test.ts` rejected a one-off `text-[12px]` in the tab bar → added a named `--text-tab` token.
+2. `autopilot.spec` axe: `aria-prohibited-attr` on the Autopilot (and Results) loading skeletons → added `role="status"`.
+   A real accessibility defect.
+3. `integrated-journey.spec` failed because the failed autopilot spec had left "Prepare drafts" switched on →
+   the journey now switches a capability on only when it is off, and asserts it is on.
+4. Sign-in failures in `approvals`, `routines` and `verify` specs: the sign-in limit is 10 per minute, and the
+   preceding axe/keyboard specs used the window up. The product behaviour is correct. These specs now wait out
+   the window and retry (3 retries of 61 s). The assertions are unchanged.
+5. Unchanged coverage: all other specs passed in the failing runs as well; a first run with these four failures is kept
+   in `/tmp` only and is not claimed as a pass.
+
+Not run in this regression: independent review, field performance, screen reader, hosted environment, live provider.

@@ -43,3 +43,8 @@ Limit: "extensive activity histories" and "expired approvals" use the existing f
 `e2e/layout-stability.spec.ts`: Layout Instability API, shifts with recent input excluded, 5 fresh browser contexts per case, desktop 1280×800 and phone 390×844.
 Cold loads: Command Center, Command Center in an empty workspace, Live Opportunity Engine, opportunity list, Radar, Autopilot, Revenue Intelligence. Interactions (1.5 s after the action): record selection, reporting-period change, workspace switch.
 Result: median CLS 0 in all 20 cases. Maximum single run: 0.01 (Command Center on a phone, the bottom navigation, 1 run in 5). The earlier conditional setup-card shift stays resolved (Command Center loads at 0 in both workspaces). No remaining instability above the "good" threshold (0.1) was observed. Not field data; slower networks and devices can differ.
+
+## Addendum: bottom tab-bar label defect (found during native-resolution screenshot review)
+At 320–390 px the mobile tab labels broke mid-word. Cause: an `overflow-wrap:anywhere` I had added. Fix: no mid-word
+breaking, 12 px labels under 400 px (named `--text-tab` type token), shrinkable tabs. Guard: `e2e/tabbar.spec.ts`
+(passes in the full run, doc 47). One 0.01 CLS shift on the phone navigation remains documented.
