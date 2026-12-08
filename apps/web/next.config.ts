@@ -17,10 +17,17 @@ export const SECURITY_HEADERS = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
 ];
 
+// Render's build host exposes every CPU of its machine (the failed deploy logged
+// "Collecting page data using 47 workers"), and each page-data worker holds
+// ~0.5 GB. Cap build parallelism to keep the build well under memory limits.
+// Override with NEXT_BUILD_CPUS if a bigger build machine is ever used.
+const buildCpus = Number(process.env.NEXT_BUILD_CPUS) > 0 ? Number(process.env.NEXT_BUILD_CPUS) : 2;
+
 const config: NextConfig = {
   transpilePackages: ["@wos/core", "@wos/db"],
   serverExternalPackages: ["pg", "pino", "@opentelemetry/sdk-node"],
   poweredByHeader: false,
+  experimental: { cpus: buildCpus },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
