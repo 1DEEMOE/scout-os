@@ -105,7 +105,7 @@ export default async function FinancePage({ params }: { params: Promise<{ orgId:
       )}
 
       <section className="flex flex-col gap-4" aria-labelledby="overdue-heading">
-        <SectionHeader title={<span id="overdue-heading">Overdue · {overdue.length} · <Money cents={overdueTotal} /></span>} />
+        <SectionHeader title={<span id="overdue-heading">{invoices.length === 0 ? "Invoices" : <>Overdue · {overdue.length} · <Money cents={overdueTotal} /></>}</span>} />
         {overdue.length === 0 && invoices.length === 0 ? (
           <Empty action={staff ? <span className="text-base text-muted">Connect Stripe in Settings, then refresh.</span> : undefined}>
             No invoices yet. When overdue bills appear, you can prepare reminders in one tap.

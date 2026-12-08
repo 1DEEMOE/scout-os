@@ -1,7 +1,8 @@
 import { moneySnapshot } from "@wos/core";
 import { ActionForm } from "../../../../actions";
 import { orgContext } from "@/server/org-context";
-import { Card, inputCls, money, PageTitle , Money} from "../../../../ui";
+import { Card, inputCls, money, PageTitle, Money } from "../../../../ui";
+import { Notice, Stat, StatStrip } from "../../../../ops-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,24 +13,15 @@ export default async function MoneySettingsPage({ params }: { params: Promise<{ 
   return (
     <div className="flex flex-col gap-8">
       <PageTitle sub="Invoices from the last 7 days, in dollars. Nothing here pays a bill. Auto-pay stays off.">Money digest</PageTitle>
-      <Card title="This week">
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <dt className="text-base text-muted">Open</dt>
-            <dd className="text-2xl font-semibold"><Money cents={digest.openCents} /></dd>
-          </div>
-          <div>
-            <dt className="text-base text-muted">Collected</dt>
-            <dd className="text-2xl font-semibold"><Money cents={digest.collectedCents} /></dd>
-          </div>
-          <div>
-            <dt className="text-base text-muted">Outstanding</dt>
-            <dd className="text-2xl font-semibold"><Money cents={digest.outstandingCents} /></dd>
-          </div>
-        </dl>
-        <p className="mt-6 text-base">{digest.weeklyCapNote}</p>
-        <p className="mt-2 text-base text-muted">Last 7 days. Weekly cap: {digest.weeklyCapCents === null ? "not set" : money(digest.weeklyCapCents)}. Auto-pay is off.</p>
-      </Card>
+      <StatStrip label="Last 7 days">
+        <Stat label="Open" value={<Money cents={digest.openCents} />} hint="Invoices still open" />
+        <Stat label="Collected" value={<Money cents={digest.collectedCents} />} hint="As reported by billing" />
+        <Stat label="Outstanding" value={<Money cents={digest.outstandingCents} />} hint="Still to be paid" />
+        <Stat label="Weekly cap" value={digest.weeklyCapCents === null ? "Not set" : money(digest.weeklyCapCents)} hint="Auto-pay is off" />
+      </StatStrip>
+      <Notice title="Auto-pay is off">
+        {digest.weeklyCapNote}
+      </Notice>
       {isManager && (
         <Card title="Weekly cap">
           <ActionForm path="kimi.moneyCap" fixed={{ orgId }} submitLabel="Save cap">

@@ -24,7 +24,7 @@ export function Stat({ label, value, hint, tone = "ink", compact = false }: { la
   return (
     <div className="flex min-w-0 flex-col gap-1 bg-surface px-5 py-5">
       <p className="text-sm text-muted">{label}</p>
-      <p className={`${compact ? "text-lg" : "truncate text-2xl"} font-semibold tracking-tight tabular-nums ${color}`}>{value}</p>
+      <p className={`${compact ? "text-lg" : "whitespace-nowrap text-xl sm:text-2xl"} font-semibold tracking-tight tabular-nums ${color}`}>{value}</p>
       {hint && <p className="text-sm text-muted">{hint}</p>}
     </div>
   );
@@ -79,6 +79,21 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
     <div className="flex flex-col gap-0.5">
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="min-w-0 break-words text-base">{children}</dd>
+    </div>
+  );
+}
+
+/** Static placeholder shown while a page loads. No animation; fixed heights so the page does not jump. */
+export function PageLoading({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={`Loading ${label}`} className="flex flex-col gap-8">
+      <div>
+        <div className="h-9 w-56 rounded bg-soft" />
+        <div className="mt-3 h-5 w-80 max-w-full rounded bg-soft" />
+      </div>
+      <div className="h-32 rounded-[var(--radius-card)] border border-line bg-soft" />
+      <div className="h-64 rounded-[var(--radius-card)] border border-line bg-soft" />
+      <span className="sr-only">Loading {label}</span>
     </div>
   );
 }

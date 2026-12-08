@@ -144,7 +144,7 @@ export function When({ date }: { date: Date | string | null | undefined }) {
 
 /** A currency figure in tabular numerals, so columns of money line up. */
 export function Money({ cents, currency = "usd", className = "" }: { cents: number | null | undefined; currency?: string; className?: string }) {
-  return <span data-numeric className={`tnum [overflow-wrap:anywhere] ${className}`.trim()}>{money(cents, currency)}</span>;
+  return <span data-numeric className={`tnum whitespace-nowrap ${className}`.trim()}>{money(cents, currency)}</span>;
 }
 
 /** Money for a report figure held in dollars. Same formatting as Money, so figures line up everywhere. */

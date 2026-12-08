@@ -39,13 +39,13 @@ export function ContactDirectory({ contacts }: { contacts: DirectoryContact[] })
             const title = c.name || c.email || "Unnamed";
             return (
               <li key={c.id}>
-                <Link href={c.href} className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-soft focus-visible:bg-soft">
+                <Link href={c.href} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-soft focus-visible:bg-soft">
                   <Avatar name={title} />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 basis-40">
                     <span className="block truncate text-base font-medium">{title}</span>
                     <span className="block truncate text-sm text-muted">{[c.company, c.email, c.phone].filter(Boolean).join(" · ") || "No contact details yet"}</span>
                   </span>
-                  <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  <span className="flex shrink-0 basis-full flex-wrap items-center gap-2 pl-14 sm:basis-auto sm:justify-end sm:pl-0">
                     {c.openDealCount > 0 && <Badge tone="accent">{c.openDealCount} open {c.openDealCount === 1 ? "deal" : "deals"}</Badge>}
                     <Badge tone={c.grade === "hot" ? "accent" : c.grade === "warm" ? "warn" : "muted"}>{c.grade} · {c.score}</Badge>
                   </span>

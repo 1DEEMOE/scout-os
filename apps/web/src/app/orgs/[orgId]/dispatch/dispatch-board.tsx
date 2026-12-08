@@ -65,7 +65,7 @@ export function DispatchBoard({ orgId, role, members, jobs }: { orgId: string; r
       <li className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 shadow-[var(--shadow-raised)]">
         <a href={`/orgs/${orgId}/jobs/${job.id}`} className="flex items-center gap-3">
           <Avatar name={job.customerName} />
-          <span className="min-w-0 flex-1 truncate font-medium">{job.customerName}</span>
+          <span className="min-w-0 flex-1 break-words font-medium">{job.customerName}</span>
           <span className="shrink-0 text-base font-semibold tabular-nums"><Money cents={job.totalCents} /></span>
         </a>
         <span className="flex items-center justify-between gap-2">

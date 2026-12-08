@@ -1,5 +1,5 @@
 import { and, closePool, contacts, conversations, emailIdentities, integrationConnections, invoices, memoryRecords, messages, eq, withTenant } from "@wos/db";
-import { assignCrew, chooseIndustry, confirmJobsPricing, createDeal, createJob, prepareEstimate, scheduleJob, addSuppression, configureEngine, createAgent, importProspects, reviewBusinessProfile, runEngineScan, saveBusinessProfile, saveEngineConfig, setFeatureFlag, uploadStormReports, createOrg, createTask, inviteMember, loadScoutDemo, MockLedger, mockTools, ModelRouter, operatorSetPlan, runTask, scoutTools, stopBoss, ToolRegistry, UnconfiguredProvider } from "@wos/core";
+import { assignCrew, chooseIndustry, confirmJobsPricing, createDeal, createJob, prepareEstimate, scheduleJob, addSuppression, configureEngine, createAgent, importProspects, reviewBusinessProfile, runEngineScan, saveBusinessProfile, saveEngineConfig, setFeatureFlag, configureReviewLink, uploadStormReports, createOrg, createTask, inviteMember, loadScoutDemo, MockLedger, mockTools, ModelRouter, operatorSetPlan, runTask, scoutTools, stopBoss, ToolRegistry, UnconfiguredProvider } from "@wos/core";
 import { getAuth } from "../src/server/auth";
 import { seedMorningBriefing } from "./briefing-seed";
 import { ownerQuery, resetDb } from "../../../packages/db/test/helpers";
@@ -77,6 +77,9 @@ const ops = await createOrg({ actorUserId: userId, name: "E2E HVAC Operations (s
 await operatorSetPlan(ops.orgId, "scout_pro", "e2e seed");
 await chooseIndustry({ actorUserId: userId, orgId: ops.orgId, industry: "hvac" });
 await confirmJobsPricing({ actorUserId: userId, orgId: ops.orgId });
+// Reviews enabled with a synthetic link so the review desk is shown in its enabled state (no requests are fabricated).
+await setFeatureFlag({ actorUserId: userId, orgId: ops.orgId, flag: "review_requests", enabled: true });
+await configureReviewLink({ actorUserId: userId, orgId: ops.orgId, reviewUrl: "https://example.test/synthetic-review-link" });
 const when = new Date(Date.now() + 2 * 86_400_000); when.setHours(10, 0, 0, 0);
 const opsJobs: { name: string; answers: Record<string, string | number | boolean> }[] = [
   { name: "Synthetic Customer A", answers: { visit_kind: "repair", system_type: "central_ac", issue: "Not cooling", property_type: "house", systems_count: 1, preferred_date: when.toISOString().slice(0, 10), after_hours: false } },

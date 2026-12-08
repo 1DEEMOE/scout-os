@@ -43,19 +43,19 @@ export default async function InboxPage({ params }: { params: Promise<{ orgId: s
           A draft is only a saved reply. It becomes a sent message after you approve it, and a sent message is marked as sent in the thread.
         </Notice>
       )}
-      {convs.length === 0 && box ? (
+      {!box ? null : convs.length === 0 ? (
         <Empty>No conversations yet. Refresh mail after connecting a mailbox.</Empty>
       ) : (
         <ListShell label="Conversations">
           {convs.map((c) => (
             <li key={c.id}>
-              <a href={`/orgs/${orgId}/inbox/${c.id}`} className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-soft focus-visible:bg-soft">
+              <a href={`/orgs/${orgId}/inbox/${c.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-soft focus-visible:bg-soft">
                 <Avatar name={c.subject || "?"} />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-40">
                   <span className="block truncate text-base font-medium">{c.subject || "(no subject)"}</span>
                   {c.summary && <span className="block truncate text-sm text-muted">{c.summary}</span>}
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-1.5 text-sm text-muted sm:flex-row sm:items-center sm:gap-3">
+                <span className="flex shrink-0 basis-full flex-wrap items-center gap-2 pl-14 text-sm text-muted sm:basis-auto sm:gap-3 sm:pl-0">
                   {c.category && <Badge>{c.category.replace("_", " ")}</Badge>}
                   {c.draftBody && <Badge tone="accent">draft saved, not sent</Badge>}
                   <span className="tabular-nums"><When date={c.lastMessageAt} /></span>
