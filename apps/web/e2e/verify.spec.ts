@@ -15,7 +15,7 @@ async function signIn(page: Page, email: string, password = seed.password) {
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     try { await expect(page).toHaveURL(/\/orgs$/, { timeout: 5000 }); return; }
-    catch (err) { if (attempt >= 4) throw err; await page.waitForTimeout(11_000); }
+    catch (err) { if (attempt >= 3) throw err; await page.waitForTimeout(61_000); }
   }
 }
 

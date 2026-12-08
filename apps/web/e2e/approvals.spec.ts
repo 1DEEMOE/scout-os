@@ -14,11 +14,15 @@ async function signIn(page: Page, email: string) {
     await page.context().addCookies(saved);
     return;
   }
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(seed.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/orgs$/);
+  // Sign-in is rate limited (10 per minute); earlier specs in a full run can use the window up, so wait and retry.
+  for (let attempt = 0; ; attempt++) {
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(seed.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    try { await expect(page).toHaveURL(/\/orgs$/, { timeout: 5000 }); break; }
+    catch (err) { if (attempt >= 3) throw err; await page.waitForTimeout(61_000); }
+  }
   sessions.set(email, await page.context().cookies());
 }
 

@@ -5,11 +5,15 @@ import { expect, test, type Page } from "@playwright/test";
 const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { orgId: string; password: string };
 
 async function signIn(page: Page, email: string) {
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(seed.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/orgs$/);
+  // Sign-in is rate limited (10 per minute); earlier specs in a full run can use the window up, so wait and retry.
+  for (let attempt = 0; ; attempt++) {
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(seed.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    try { await expect(page).toHaveURL(/\/orgs$/, { timeout: 5000 }); return; }
+    catch (err) { if (attempt >= 3) throw err; await page.waitForTimeout(61_000); }
+  }
 }
 
 test("owner creates a Morning Briefing, runs it now, the worker writes it, and it shows the pending approvals", async ({ page }) => {
