@@ -63,7 +63,8 @@ services:
     autoDeployTrigger: "off"
     healthCheckPath: /api/healthz
     buildCommand: corepack enable && corepack prepare pnpm@10.28.0 --activate && pnpm install --frozen-lockfile && pnpm --filter @wos/web build
-    startCommand: pnpm --filter @wos/web start
+    # Call Next directly: `pnpm ...` makes Corepack download pnpm on every start.
+    startCommand: cd apps/web && node node_modules/next/dist/bin/next start
     envVars:
       - fromGroup: nodwright-shared
       # app_user connection string (NOT the database's default connectionString).
@@ -104,7 +105,8 @@ services:
     region: oregon
     autoDeployTrigger: "off"
     buildCommand: corepack enable && corepack prepare pnpm@10.28.0 --activate && pnpm install --frozen-lockfile
-    startCommand: pnpm --filter @wos/web worker
+    # Call tsx directly: `pnpm ...` makes Corepack download pnpm on every start/restart.
+    startCommand: cd apps/web && node node_modules/tsx/dist/cli.mjs worker.ts
     envVars:
       - fromGroup: nodwright-shared
       # app_user connection string, as for the web service.
