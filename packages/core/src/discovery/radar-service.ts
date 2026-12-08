@@ -42,3 +42,15 @@ export async function radarAct(input: User & { entityId: string; action: string 
     return { ok: true, research };
   });
 }
+
+/** Tables that Acquisition Autopilot and Results read. They arrive with migrations 0056 to 0059; a deployment built from the accepted
+ *  migrations alone does not have them, and those pages must say so instead of failing. */
+const DISCOVERY_TABLES = ["discovery_scans", "discovery_budgets", "discovery_schedules", "discovery_attribution_policies", "autopilot_settings", "autopilot_drafts"] as const;
+export async function getDiscoveryStorage(input: User): Promise<{ ready: boolean; missing: string[] }> {
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "scout.storage");
+    const rows = (await db(tx).query(`SELECT t AS name, to_regclass('public.' || t) IS NOT NULL AS ok FROM unnest($1::text[]) AS t`, [[...DISCOVERY_TABLES]])).rows as { name: string; ok: boolean }[];
+    const missing = rows.filter((r) => !r.ok).map((r) => r.name);
+    return { ready: missing.length === 0, missing };
+  });
+}

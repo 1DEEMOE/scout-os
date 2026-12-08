@@ -1,7 +1,8 @@
-import { getBudget, getPeriodReport, getRevenueReport, isPeriodKey, planSummary, type RevenueReport } from "@wos/core";
+import { getBudget, getDiscoveryStorage, getPeriodReport, getRevenueReport, isPeriodKey, planSummary, type RevenueReport } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { Badge, Card, Empty, MoneyUsd, PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
+import { StorageOff } from "../storage-off";
 import { humanCategory } from "../autopilot/status";
 import { AttributionBar } from "./attribution-bar";
 import { PeriodSection } from "./period-section";
@@ -20,6 +21,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
   const plan = await planSummary({ actorUserId: userId, orgId });
   const title = <PageTitle sub="What you have recorded, what it cost, and what it does and does not show. Nothing here is predicted.">Results</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
+  if (!(await getDiscoveryStorage({ actorUserId: userId, orgId })).ready) return <div>{title}<ScoutTabs orgId={orgId} active="results" role={org.role} /><StorageOff what="Results" /></div>;
   const r = await getRevenueReport({ actorUserId: userId, orgId });
   const b = await getBudget({ actorUserId: userId, orgId });
   const pr = await getPeriodReport({ actorUserId: userId, orgId, period });

@@ -23,8 +23,10 @@ if [ "$LOCAL" = 1 ]; then OWNER_PW=owner_dev_pw; APP_PW=app_dev_pw; fi   # local
 adm() { "$PSQL" -v ON_ERROR_STOP=1 -q "$ADMIN_URL" "$@"; }
 # Emptiness guard (owner approval is conditional on an EMPTY, isolated database): refuse before changing anything if public already has tables.
 if [ "$LOCAL" != 1 ]; then
-  EXISTING="$(adm -Atc "select count(*) from information_schema.tables where table_schema='public'")"
-  [ "$EXISTING" = "0" ] || { echo "refusing: database '$DB' is not empty ($EXISTING tables in public). Nothing was changed. This script only initializes an empty staging database." >&2; exit 2; }
+  EXISTING="$(adm -Atc "select count(*) from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p')")"
+  HAS_RUNNER="$(adm -Atc "select (to_regclass('public.schema_migrations') is not null)::int")"
+  # Re-running after an interrupted run is safe (the runner applies each file once); any OTHER non-empty database is refused.
+  { [ "$EXISTING" = "0" ] || [ "$HAS_RUNNER" = "1" ]; } || { echo "refusing: database '$DB' is not empty ($EXISTING tables in public). Nothing was changed. This script only initializes an empty staging database." >&2; exit 2; }
 fi
 adm_db() { adm "$@"; }
 ownerurl() { echo "postgres://wos_owner:${OWNER_PW}@${HOST}/${DB}"; }
@@ -32,11 +34,14 @@ asowner() { "$PSQL" -v ON_ERROR_STOP=1 --single-transaction -q "$(ownerurl)" -f 
 asadmin_file() { adm -f "$1"; }
 echo "[1/5] restricted roles (wos_owner migration login, app_user runtime login, wos_backup backup-only)"
 if [ "$LOCAL" = 0 ]; then
-  adm -c "CREATE ROLE wos_owner LOGIN PASSWORD '${OWNER_PW}' NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE" \
-      -c "CREATE ROLE app_user LOGIN PASSWORD '${APP_PW}' NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE" \
-      -c "CREATE ROLE wos_backup LOGIN PASSWORD '${BACKUP_PW}' BYPASSRLS CREATEDB" \
-      -c "GRANT pg_read_all_data TO wos_backup" -c "GRANT ALL ON SCHEMA public TO wos_owner" -c "GRANT USAGE ON SCHEMA public TO app_user" \
-      -c "GRANT ALL ON DATABASE ${DB} TO wos_owner" -c "GRANT CONNECT ON DATABASE ${DB} TO app_user, wos_backup"
+  # Hosted Postgres: the default user is NOT a superuser, so it cannot create a BYPASSRLS backup role or grant pg_read_all_data.
+  # The backup role is therefore NOT created here; use Render's own database backups. Role creation is idempotent (safe to re-run).
+  adm -v ownpw="${OWNER_PW}" -v apppw="${APP_PW}" <<'SQL'
+SELECT format('CREATE ROLE wos_owner LOGIN PASSWORD %L NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE', :'ownpw') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'wos_owner') \gexec
+SELECT format('CREATE ROLE app_user LOGIN PASSWORD %L NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE', :'apppw') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') \gexec
+SQL
+  adm -c "GRANT ALL ON SCHEMA public TO wos_owner" -c "GRANT USAGE ON SCHEMA public TO app_user" \
+      -c "GRANT ALL ON DATABASE ${DB} TO wos_owner" -c "GRANT CONNECT ON DATABASE ${DB} TO app_user"
 else echo "    (local test: roles already exist)"; fi
 echo "[2/5] accepted migrations 0001-0029 as wos_owner (real runner, includes the pg-boss schema)"
 ( cd "$ROOT/packages/db" && DATABASE_URL_OWNER="$(ownerurl)" npx tsx src/migrate.ts ) 2>&1 | tail -n 3
@@ -52,7 +57,7 @@ if [ "$ACCEPTED_ONLY" = 0 ]; then
   fi
 else echo "[3/5][4/5] skipped (--accepted-only)"; fi
 echo "[5/5] verification"
-adm -Atc "select 'tables=' || count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'" -c "select 'rls_forced=' || count(*) from pg_class where relnamespace='public'::regnamespace and relkind='r' and relforcerowsecurity" -c "select 'app_user_can_bypass_rls=' || rolbypassrls from pg_roles where rolname='app_user'"
+adm -Atc "select 'tables=' || count(*) from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p')" -c "select 'rls_forced=' || count(*) from pg_class where relnamespace='public'::regnamespace and relkind='r' and relforcerowsecurity" -c "select 'app_user_can_bypass_rls=' || rolbypassrls from pg_roles where rolname='app_user'"
 OUT="$SEC_DIR/render-env.txt"
 { echo "# Paste into Render (never commit). Internal host used for services; confirm it under the database's Connect > Internal tab."
   echo "DATABASE_URL=postgres://app_user:${APP_PW}@${INTERNAL_HOST}/${DB}"

@@ -1,4 +1,4 @@
-# 67. Private staging: owner runbook (the only steps that need you)
+# 67. Private staging: owner runbook (superseded by doc 68 for the beginner-friendly Windows steps)
 
 Candidate: branch `apex/design-transform`, commit `d902d9b` (already pushed; `main` untouched). Independent review: done, verdict SAFE WITH FIXES, fixes applied in `d902d9b` (real Stripe/HubSpot keys blocked while the gate is on; `WOS_DISABLE_SIGNUP` kill switch). Database `nodwright-db` confirmed EMPTY (read-only query). Only the accepted migrations 0001 to 0029 are applied (`--accepted-only`); no proposed migration is used.
 

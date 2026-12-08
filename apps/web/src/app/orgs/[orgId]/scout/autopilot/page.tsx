@@ -1,7 +1,8 @@
-import { getAutopilot, getContinuous, getDailySummary, planSummary } from "@wos/core";
+import { getAutopilot, getContinuous, getDailySummary, getDiscoveryStorage, planSummary } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { Card, Empty, Money, PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
+import { StorageOff } from "../storage-off";
 import { Capabilities, Rules, type CapabilityRow } from "./control-center";
 import { Drafts } from "./drafts";
 import { ScheduleForm } from "./schedule-form";
@@ -26,6 +27,7 @@ export default async function AutopilotPage({ params }: { params: Promise<{ orgI
   const plan = await planSummary({ actorUserId: userId, orgId });
   const title = <PageTitle sub="What Nodwright is set up to do for you, what it did, and why. It never contacts anyone.">Autopilot</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
+  if (!(await getDiscoveryStorage({ actorUserId: userId, orgId })).ready) return <div>{title}<ScoutTabs orgId={orgId} active="autopilot" role={org.role} /><StorageOff what="Autopilot" /></div>;
   const [c, d, ap] = await Promise.all([getContinuous({ actorUserId: userId, orgId }), getDailySummary({ actorUserId: userId, orgId }), getAutopilot({ actorUserId: userId, orgId })]);
   const canWork = org.role !== "viewer";
   const canControl = org.role === "owner" || org.role === "admin";

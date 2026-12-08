@@ -11,7 +11,7 @@ export { proposeStrategy, summarizeStrategy, validateAiProposal, reviewStrategy,
 export { buildSamRequest, redactKey, parseSamResponse, noticeKind, evaluateNotice, reconcileNotices, fetchAllNotices, contentHash, parseDeadline, DEFAULT_PTYPES, SAM_HOST, type SamNotice, type SamProfile, type SamOpportunity, type SamQuery, type NoticeEvent, type HttpFn, type FetchOutcome, type FetchPlan, type Verdict } from "./sam-gov";
 export { persistScan, strategyHash, loadDismissed, recordOutcome, ScanInProgressError, type SqlDb, type PersistInput, type PersistOutcome, type OwnerAction } from "./persist";
 export { loadRadar, shapeItem, describeScan, type RadarState, type RadarItem, type RadarEmptyState, type RadarScanLine, type RadarCoverage } from "./radar";
-export { getRadar, radarAct, type RadarActionName } from "./radar-service";
+export { getRadar, radarAct, getDiscoveryStorage, type RadarActionName } from "./radar-service";
 export { enqueueResearch, RESEARCH_BUDGET_USD, type EnqueueResult } from "./research-enqueue";
 export { researchVersionFor, RESEARCH_STALE_DAYS, type ResearchView, type ResearchState } from "./radar";
 export { researchBusiness, runResearchTask, claimResearchTask, cancelResearchTask, isPermanentFailure, MAX_ATTEMPTS, type Claim, type RunOutcome, guardedFetch, checkUrlShape, isPublicIp, parseRobots, extractPage, extractFacts, quoteInPages, DEFAULT_LIMITS, RESEARCH_UA, type ResearchResult, type Deps as ResearchDeps, type Limits as ResearchLimits } from "./research";

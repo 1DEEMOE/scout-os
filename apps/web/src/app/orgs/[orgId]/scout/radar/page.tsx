@@ -18,7 +18,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?
 const DONE = new Set(["completed", "incomplete", "outdated"]);
 /** Every discovery situation the data can express, each saying what happened and what to do. */
 const EMPTY: Record<string, { title: string; what: string; why: string; next: string; warn?: boolean }> = {
-  storage_off: { title: "Discovery is not switched on for this workspace", what: "Discovery finds businesses near you that match your plan.", why: "It is off here, so nothing is being scanned.", next: "Ask an administrator to switch it on, or load a finished scan for testing below." },
+  storage_off: { title: "Discovery is not switched on for this workspace", what: "Discovery finds businesses near you that match your plan.", why: "It is off here, so nothing is being scanned.", next: "This preview's database does not include the discovery tables yet, so scanning and loading results are both unavailable here." },
   no_scan_yet: { title: "No scan has been run yet", what: "A scan looks for businesses near you that match your plan.", why: "None has finished, so there is nothing to show.", next: "Review your plan in Strategy, then have an administrator load or start a scan." },
   scan_running: { title: "A scan is running", what: "Results appear here when it finishes.", why: "This page shows finished results only, never partial ones.", next: "Check back in a few minutes." },
   scan_failed_no_results: { title: "The scan did not complete", what: "No results were produced, so nothing is shown.", why: "Nothing is wrong with your account.", next: "Read the reason in the status above, then ask for another scan.", warn: true },
@@ -137,7 +137,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
           </Card>
         )}
       </div>
-      {canAct && (
+      {canAct && radar.storage !== "not_enabled" && (
         <details className="mt-8 rounded-[var(--radius-card)] border border-line bg-surface p-5">
           <summary className="cursor-pointer text-base font-medium">Load results from a file (for testing discovery)</summary>
           <div className="mt-4"><ImportPanel orgId={orgId} /></div>
