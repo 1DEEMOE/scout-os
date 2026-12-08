@@ -22,7 +22,7 @@ export const LIMITS = { name: 80, description: 400, services: 200, website: 150,
 export function cleanText(raw: unknown, max: number): string {
   if (typeof raw !== "string") return "";
   // eslint-disable-next-line no-control-regex
-  return raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  return raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 // ---- Industries and capability transparency

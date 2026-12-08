@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import { businessProfiles, memoryRecords, organizations, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
 import { requireFeature } from "../billing/plans";
-import { AppError } from "../errors";
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import {
   buildPlanReview, CUSTOM_INDUSTRY, EMPTY_ANSWERS, INDUSTRIES, LIMITS, normalizeAnswers, OBJECTIVES, PLACED_AREAS, RADIUS_CHOICES,
