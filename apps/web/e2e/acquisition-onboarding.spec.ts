@@ -71,7 +71,7 @@ test.describe("Acquisition onboarding (synthetic input; proves the flow reports 
     await describeBusiness(page, "Ascend Auto Glass (synthetic)", "I run a mobile windshield repair and replacement service. I want more commercial customers.");
     await expect(page.getByText("Step 2 of 4: Where you work")).toBeVisible();
     await expect(page.getByTestId("interpretation")).toContainText("A ready-made plan exists");
-    await expect(page.getByRole("heading", { name: "Where do you work?" }).locator("[tabindex=\'-1\']")).toBeFocused();   // focus moves to the new step's heading
+    await expect(page.getByRole("heading", { name: "Where do you work?" }).locator("[tabindex='-1']")).toBeFocused();   // focus moves to the new step's heading
     await expectAccessible(page, "step 2");
 
     // A place Nodwright cannot place is explained, never guessed.
@@ -83,7 +83,7 @@ test.describe("Acquisition onboarding (synthetic input; proves the flow reports 
     await expect(page.getByRole("status").filter({ hasText: "cannot place Smalltown" })).toBeVisible();
     await chooseAtlanta(page);
 
-    await expect(page.getByRole("heading", { name: "Who do you want, and what do you want?" }).locator("[tabindex=\'-1\']")).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Who do you want, and what do you want?" }).locator("[tabindex='-1']")).toBeFocused();
     await page.getByLabel(/Who would you most like as customers/).fill("dealerships and fleet managers");
     await page.getByLabel("Build commercial relationships").check();
     await page.getByLabel(/Anyone you do not want/).fill("competitors; the Smith Group");
@@ -91,7 +91,7 @@ test.describe("Acquisition onboarding (synthetic input; proves the flow reports 
     await continueBtn(page).click();
 
     // Review
-    await expect(page.getByRole("heading", { name: "Your plan, for you to check" }).locator("[tabindex=\'-1\']")).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Your plan, for you to check" }).locator("[tabindex='-1']")).toBeFocused();
     await expect(page.getByTestId("plan-headline")).toContainText(/Looking for commercial fleets/i);
     await expect(page.getByText("Automotive dealerships").first()).toBeVisible();
     await expect(page.getByText("25 miles around Atlanta, GA")).toBeVisible();
@@ -105,7 +105,7 @@ test.describe("Acquisition onboarding (synthetic input; proves the flow reports 
 
     await page.getByRole("button", { name: "Confirm this plan" }).click();
     await expect(page.getByTestId("finished")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Your plan is saved" }).locator("[tabindex=\'-1\']")).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Your plan is saved" }).locator("[tabindex='-1']")).toBeFocused();
     await expect(page.getByText("No scan has run and no business has been found")).toBeVisible();
     const ms = page.getByTestId("milestones");
     await expect(ms.getByText("Plan reviewed").locator("..")).toContainText("Done");
