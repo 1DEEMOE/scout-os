@@ -244,7 +244,7 @@ export function NewJobForm({ orgId, intake }: { orgId: string; intake: EliteInta
 
       <ErrorText message={error} />
       <p className="text-sm text-muted">Creating a job saves it and opens it for review. Nothing is sent to the customer from this form.</p>
-      <div className="sticky bottom-20 flex flex-wrap items-center gap-3 lg:bottom-4">
+      <div className="flex flex-wrap items-center gap-3 pb-2">
         <button type="submit" disabled={busy} className={`${buttonCls} w-full sm:w-auto`}>
           {busy ? "Creating…" : "Create job"}
         </button>
