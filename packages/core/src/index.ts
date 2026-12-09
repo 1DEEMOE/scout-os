@@ -261,3 +261,30 @@ export { registerReportTools, reportTools } from "./tools/report";
 export type { MonthlyReport } from "./reports/monthly";
 
 export * from "./lead-engine";
+export { sendPlatformMail, sendCustomerMail, MailBlocked, type CustomerMailPurpose, type PlatformMailPurpose } from "./mail/dispatch";
+export { releaseDispatchHold, dispatchHeld } from "./compliance/dispatch-hold";
+
+export { loadSignalKeyrings, type SignalKeyrings } from "./signals/gateway/keyring-config";
+export { ingestTwilioSms, ingestTwilioSmsRequest, type SmsRequestInput, endpointHmacs, endpointHmacsForActivation, type GatewayResult, type SmsGatewayDeps, type SmsGatewayInput } from "./signals/gateway/twilio-sms";
+export { buildFormSignalRow, recordFormSignalTx, loadContactKeyring, type FormSignalInput } from "./signals/gateway/web-form";
+export { processSignalsOnce, type Handler as SignalHandler, type Outcome as SignalOutcome, type PassResult as SignalPassResult } from "./signals/gateway/processing";
+export { reconcileInboundSms, resolveUncertainDeliveries, releaseDispatchHoldVerified, type ProviderListingPort, type SuppressionPort, type ReconcileDeps, type ReconcileResult, type InboundItem } from "./signals/gateway/reconciliation";
+export { signalOpsSnapshot, type SignalOpsSnapshot, type Querier as SignalQuerier } from "./signals/gateway/ops";
+export { resolveIdentity, mayAssociate, RULE_VERSION as IDENTITY_RULE_VERSION, VERIFIED_BASES, type CandidateRel, type EventFacts, type Resolution as IdentityResolution, type IdentityOutcome, type ConflictReason as IdentityConflictReason, type Suppression as IdentitySuppression } from "./identity/resolver";
+export { associateOpportunity, type OpportunityFacts, type OpportunityAssociation, type OpportunityDisposition } from "./identity/opportunity";
+export { createIdentityHandler, COMMITTED as IDENTITY_COMMITTED, type IdentityWorkerDeps } from "./identity/worker";
+export { listIdentityReviewCases, decideIdentityCase, type ReviewCase, type ReviewCandidate, type ReviewList } from "./identity/review-service";
+export * from "./intelligence/config";
+
+export * from "./intelligence/icp";
+export * from "./intelligence/worker";
+export { evaluateOpportunity, canonicalResult, CHANNELS, type Channel, type EvaluationRequest, type Evaluation, type EvidenceRow, type FirstPartyEvent, type PublicRecord, type PublicKind, type IdentityState, type AuthState, type ActionRec, type Classification as IntelClassification, type Confidence as IntelConfidence } from "./intelligence/evaluate";
+export * from "./identity/confirmation";
+export * from "./intelligence/finder-service";
+export * from "./intelligence/shadow";
+
+export { getIcp, saveIcp, IcpFormInput } from "./intelligence/icp-service";
+export { getRadar, radarAct, getDiscoveryStorage, importDiscoveryScan, getRevenueReport, getPeriodReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy, listOutcomeEntries, getBudget, getAutopilot, updateAutopilot, excludeBusiness, unexcludeBusiness, prepareDraftFor, decideDraftFor, sendDraftFor, runFollowUpsNow, runResearchNow, type AutopilotView, getContinuous, updateContinuous, setContinuousPaused, getDailySummary, type ContinuousView, type DailySummary, type OutcomeEntry, type BudgetView, type RevenueReport, type RadarState, type RadarItem, type RadarActionName } from "./discovery";
+export { FINANCIAL_METRICS, financialMetric, type FinancialMetric } from "./discovery/metric-registry";
+export { PERIODS, isPeriodKey, changePercent, type PeriodKey, type PeriodReport, type PeriodTotals } from "./discovery/period-report";
+export { getAcquisitionSetup, previewAcquisitionPlan, saveAcquisitionDraft, activateAcquisitionPlan, buildPlanReview, normalizeAnswers, resolveServiceArea, matchIndustry, industryCapabilities, ONBOARDING_INDUSTRIES, ONBOARDING_OBJECTIVES, CONTACT_NOTE, EMPTY_ANSWERS, type OnboardingAnswers, type PlanReview, type AreaInput, type CapabilityRow, type AcquisitionSetupView, type ActivateResult, type Milestone } from "./discovery";
