@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  createContact,
   addContactNote,
   connectHubSpot,
   contact360,
@@ -30,6 +31,9 @@ export const crmRouter = router({
   connectHubSpot: protectedProcedure
     .input(z.object({ orgId, accessToken: z.string().max(500), label: z.string().max(120) }))
     .mutation(({ ctx, input }) => connectHubSpot({ actorUserId: ctx.userId, ...input })),
+  createContact: protectedProcedure
+    .input(z.object({ orgId, name: z.string().max(120), email: z.string().max(254).optional(), phone: z.string().max(40).optional(), company: z.string().max(120).optional() }))
+    .mutation(({ ctx, input }) => createContact({ actorUserId: ctx.userId, ...input })),
   contacts: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listContacts({ actorUserId: ctx.userId, ...input })),
   deals: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listDeals({ actorUserId: ctx.userId, ...input })),
   qualifyLead: protectedProcedure

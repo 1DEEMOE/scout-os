@@ -118,7 +118,7 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
           <p className="text-sm text-muted">Picks agent defaults, the Morning Briefing, and plan entitlements. Approval rules stay the same. This step is part of a setup that stays under ten minutes.</p>
           <label className="flex flex-col gap-1 text-sm">
             Search
-            <input className={inputCls} value={packQuery} onChange={(e) => setPackQuery(e.target.value)} placeholder="Plumbing, yoga, cafe…" />
+            <input className={inputCls} value={packQuery} onChange={(e) => setPackQuery(e.target.value)} placeholder="e.g. Plumbing, yoga, cafe…" />
           </label>
           <div className="grid max-h-80 gap-3 overflow-y-auto sm:grid-cols-2">
             {packChoices.map((p) => (
@@ -138,7 +138,7 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
           <div className="flex flex-col gap-2 rounded-md border border-line p-4">
             <div className="font-medium">Other / custom</div>
             <p className="text-sm text-muted">Describe the business. Nodwright starts from the closest pack.</p>
-            <input className={inputCls} value={customTrade} onChange={(e) => setCustomTrade(e.target.value)} maxLength={200} placeholder="Mobile dog wash" />
+            <input className={inputCls} value={customTrade} onChange={(e) => setCustomTrade(e.target.value)} maxLength={200} placeholder="e.g. Mobile dog wash" />
             <button
               type="button"
               disabled={busy || customTrade.trim().length < 2}
@@ -171,7 +171,7 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
             <>
               <label className="flex flex-col gap-1 text-sm">
                 Service-area ZIP
-                <input className={inputCls} value={zip} onChange={(e) => setZip(e.target.value)} inputMode="numeric" maxLength={10} placeholder="80202" />
+                <input className={inputCls} value={zip} onChange={(e) => setZip(e.target.value)} inputMode="numeric" maxLength={10} placeholder="e.g. 80202" />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-sm">
@@ -180,7 +180,7 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
                   State
-                  <input className={inputCls} value={st} onChange={(e) => setSt(e.target.value.toUpperCase())} maxLength={2} placeholder="CO" />
+                  <input className={inputCls} value={st} onChange={(e) => setSt(e.target.value.toUpperCase())} maxLength={2} placeholder="e.g. CO" />
                 </label>
               </div>
             </>

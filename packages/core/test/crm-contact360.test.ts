@@ -3,9 +3,11 @@ import { closePool, contacts, conversations, crmRecords, invoices, memoryRecords
 import {
   addContactNote,
   contact360,
+  createContact,
   createDeal,
   createOrg,
   inviteMember,
+  listContacts,
   listContactsEnriched,
   scoreContact,
   stopBoss,
@@ -188,5 +190,24 @@ describe("contact 360", () => {
     expect(row.score.reasons.map((r) => r.id)).toContain("open_deal");
 
     await expect(listContactsEnriched({ actorUserId: OUTSIDER, orgId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("createContact (a customer added by hand)", () => {
+  it("creates a real manual contact, dedupes on email, and keeps viewers and outsiders out", async () => {
+    const made = await createContact({ actorUserId: MEMBER, orgId, name: "Maria Chen", email: "Maria@Example.test", phone: "404-555-0123" });
+    expect(made.existing).toBe(false);
+    const again = await createContact({ actorUserId: OWNER, orgId, name: "Maria C.", email: "maria@example.test" });
+    expect(again).toEqual({ contactId: made.contactId, existing: true });
+    const list = await listContacts({ actorUserId: OWNER, orgId });
+    const row = list.find((c) => c.id === made.contactId);
+    expect(row).toMatchObject({ name: "Maria Chen", source: "manual" });
+    // Name only is enough, and a second customer with no email is its own contact.
+    const a = await createContact({ actorUserId: OWNER, orgId, name: "Walk-in" });
+    const b = await createContact({ actorUserId: OWNER, orgId, name: "Walk-in" });
+    expect(a.contactId).not.toBe(b.contactId);
+    await expect(createContact({ actorUserId: VIEWER, orgId, name: "No" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(createContact({ actorUserId: OUTSIDER, orgId, name: "No" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(createContact({ actorUserId: OWNER, orgId, name: "   " })).rejects.toBeTruthy();
   });
 });

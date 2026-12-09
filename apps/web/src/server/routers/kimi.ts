@@ -19,7 +19,6 @@ import {
   saveSuggestedRule,
   startChipAction,
   takeOverDraft,
-  undoPracticeMemory,
   watchTask,
 } from "@wos/core";
 import { protectedProcedure, router } from "../trpc";
@@ -46,6 +45,5 @@ export const kimiRouter = router({
   goal: protectedProcedure.input(z.object({ orgId, text: z.string().max(200).optional() })).mutation(({ ctx, input }) => saveGoal({ actorUserId: ctx.userId, orgId: input.orgId, text: input.text || "Fill Thursday afternoon" })),
   artifacts: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listArtifacts({ actorUserId: ctx.userId, orgId: input.orgId })),
   artifact: protectedProcedure.input(z.object({ orgId, title: z.string().max(120).optional() })).mutation(({ ctx, input }) => saveArtifact({ actorUserId: ctx.userId, orgId: input.orgId, title: input.title || "Weekly note" })),
-  undoPractice: protectedProcedure.input(z.object({ orgId, memoryId: z.string().max(64).optional() })).mutation(({ ctx, input }) => undoPracticeMemory({ actorUserId: ctx.userId, orgId: input.orgId, memoryId: input.memoryId })),
   artifactRead: protectedProcedure.input(z.object({ orgId, token: z.string().max(80).optional() })).query(({ ctx, input }) => readArtifactByToken({ actorUserId: ctx.userId, orgId: input.orgId, token: input.token || "missing" })),
 });

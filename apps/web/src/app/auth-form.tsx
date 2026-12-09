@@ -30,6 +30,8 @@ function Form({ mode, requireVerification, emailConfigured, supportEmail = null 
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const linkError = verifyLinkErrorMessage(params.get("error"));
+  // A reset only helps when it can reach someone: a real mailer, or a contact to ask.
+  const canReset = emailConfigured || !!supportEmail;
   const passwordReset = mode === "sign-in" && params.get("reset") === "1";
   const [error, setError] = useState<string | null>(null);
   const [accountExists, setAccountExists] = useState(false);
@@ -58,7 +60,7 @@ function Form({ mode, requireVerification, emailConfigured, supportEmail = null 
         return;
       }
       if (mode === "sign-up" && isAccountExists(res.error)) setAccountExists(true);
-      setError(friendlyAuthError(res.error, mode));
+      setError(friendlyAuthError(res.error, mode, { canReset }));
       return;
     }
     // Verification on: the account exists but has no session until the link is opened.
@@ -134,7 +136,7 @@ function Form({ mode, requireVerification, emailConfigured, supportEmail = null 
       <ErrorText message={error} />
       {accountExists && (
         <p className="-mt-2 text-sm">
-          <a className="underline" href={signInHref}>Sign in instead</a> · <a className="underline" href="/forgot-password">Reset password</a>
+          <a className="underline" href={signInHref}>Sign in instead</a>{canReset && <> · <a className="underline" href="/forgot-password">Reset password</a></>}
         </p>
       )}
       <button disabled={busy} className={buttonCls}>

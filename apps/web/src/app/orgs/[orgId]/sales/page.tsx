@@ -95,9 +95,9 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
   return (
     <div className="flex flex-col gap-8">
       <PageTitle
-        sub="Your pipeline, weighted forecast, and every customer in one place. Web-form leads land here automatically."
+        sub="Every customer, and the work you're tracking for them. Web-form leads land here automatically."
       >
-        Sales
+        Customers
       </PageTitle>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -115,20 +115,28 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
             {forecast.wonThisMonth.count} won · {forecast.lostThisMonth.count} lost
           </p>
         </Card>
-        <Card title="Contacts">
+        <Card title="Customers">
           <p className="text-2xl font-semibold tabular-nums">{contacts.length}</p>
           <p className="mt-1 text-sm text-muted">{contacts.filter((c) => c.score.grade === "hot").length} hot right now</p>
         </Card>
       </div>
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Pipeline</h2>
+        <span className="flex flex-wrap items-center gap-3">
+        <Link
+          href={`/orgs/${orgId}/sales/contacts/new`}
+          className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-5 py-2.5 text-base font-medium transition-colors duration-150 hover:bg-soft"
+        >
+          + Add customer
+        </Link>
         <Link
           href={`/orgs/${orgId}/sales/new`}
           className="accent-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-base font-medium text-on-accent transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98]"
         >
           + New deal
         </Link>
+        </span>
       </div>
 
       {open.length === 0 ? (
@@ -179,9 +187,9 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
 
       {duplicates && <DuplicatesCard orgId={orgId} groups={duplicates.groups} isManager={isManager} />}
 
-      <Card title="Contacts">
+      <Card title="Customers">
         {contacts.length === 0 ? (
-          <Empty>No contacts yet. They appear from deals, the lead form, and the inbox.</Empty>
+          <Empty action={<Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/contacts/new`}>Add your first customer</Link>}>No customers yet. Add one yourself, or they appear from deals, the lead form and the inbox.</Empty>
         ) : (
           <ul className="divide-y divide-line">
             {contacts.map((c) => (

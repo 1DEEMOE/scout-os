@@ -159,7 +159,7 @@ export function AcceptInvite({
         setError("You already have an account with that email. Enter its password to continue.");
         return;
       }
-      setError(friendlyAuthError(res.error, mode === "create" ? "sign-up" : "sign-in"));
+      setError(friendlyAuthError(res.error, mode === "create" ? "sign-up" : "sign-in", { canReset: emailConfigured || !!supportEmail }));
       return;
     }
     // Verification on: no session yet. The link in the email brings them back here signed in.

@@ -1,5 +1,6 @@
 import { modelStatus } from "@/server/engine";
 import { GettingStarted } from "./getting-started";
+import { gettingStartedDone } from "./getting-started-progress";
 import { emailStepAvailable } from "./welcome/email-step";
 import { AI_OFF_MESSAGE } from "@/lib/ai-status";
 import {
@@ -89,6 +90,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
     speedSummary(who).catch(() => ({ leads: 0, within60: 0, label: "respond-in-60s" as const })),
     readPilotMetrics(who).catch(() => null),
   ]);
+  const gettingStartedState = staff ? await gettingStartedDone(who, org.role === "owner" || org.role === "admin", emailStepAvailable()) : null;
   const open = review.open;
   const delivery = await deliverNotifications({
     actorUserId: userId,
@@ -98,6 +100,14 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const nowApprovals = delivery.now.map((row) => row.item);
   const briefApprovals = delivery.brief.map((row) => row.item);
   const briefing = latest?.run.output as Briefing | undefined;
+  const pilotLines: string[] = [];
+  if (pilot) {
+    if (pilot.firstReplySeconds != null) pilotLines.push(`First reply approved ${Math.max(1, Math.round(pilot.firstReplySeconds / 60))} min after you started. Approving is your OK; nothing sends by itself.`);
+    if (pilot.bookingsRecovered > 0) pilotLines.push(`Bookings recovered: ${pilot.bookingsRecovered} (a missed or late-cancelled visit that was booked again).`);
+    // One or two briefings say nothing about time saved, so wait for a week's worth.
+    if (pilot.briefingRuns >= 5) pilotLines.push(`Time saved: about ${Math.round(pilot.hoursSavedMinutes / 60)} hours so far, an estimate of 6 minutes for each morning briefing (${pilot.briefingRuns} so far).`);
+    if (pilotLines.length > 0 && pilot.setupSeconds != null) pilotLines.unshift(`You set up in ${Math.max(1, Math.round(pilot.setupSeconds / 60))} min.`);
+  }
   const sections = briefing?.sections.filter((s) => s.status === "ok" && s.count > 0).slice(0, 4) ?? [];
   const attention = tasks.filter((t) => t.state === "ESCALATED" || t.state === "FAILED").slice(0, 5);
   const overdueTotal = overdue.reduce((s, i) => s + i.amountDueCents, 0);
@@ -107,15 +117,15 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col">
-      <header className="mb-10">
+      <header className="mb-6 sm:mb-10">
         <p className="text-muted">{today}</p>
         <h1 className="mt-1 text-display font-semibold">Today</h1>
-        <p className="mt-2 text-lg text-muted">Here&apos;s what Nodwright has for {org.name}.</p>
+        <p className="mt-2 hidden text-lg text-muted sm:block">Here&apos;s what Nodwright has for {org.name}.</p>
       </header>
 
       {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
 
-      {staff && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} aiOff={aiOff} />}
+      {staff && gettingStartedState && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} aiOff={aiOff} done={gettingStartedState} />}
 
       {staff ? (
         <div className="mb-14">
@@ -159,27 +169,20 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
           </ScoutMessage>
         )}
 
-        {/* Right after setup, keep Today short: pilot metrics and pace notes come back on the next visit. */}
-        {pilot && !justSetUp && (org.role === "owner" || org.role === "admin") && (
-          <ScoutMessage id="pilot" title="How setup is going">
+        {/* Day one stays quiet: numbers appear only once there is real data behind them. */}
+        {pilotLines.length > 0 && !justSetUp && (org.role === "owner" || org.role === "admin") && (
+          <ScoutMessage id="pilot" title="Your numbers so far">
             <ul className="flex flex-col gap-2 text-lg leading-relaxed">
-              <li>Setup time: {pilot.setupSeconds == null ? "not finished yet" : `${Math.max(1, Math.round(pilot.setupSeconds / 60))} min`}. The welcome steps are budgeted under 10 minutes.</li>
-              <li>First reply approved: {pilot.firstReplySeconds == null ? "not yet" : `${Math.max(1, Math.round(pilot.firstReplySeconds / 60))} min after setup started`}. Approving a template is the human OK. It does not send by itself.</li>
-              <li>Bookings recovered: {pilot.bookingsRecovered}. Counted when a missed or late-cancelled visit is booked again.</li>
-              <li>Hours saved: about {pilot.hoursSavedMinutes} minutes. That is an estimate of 6 minutes for each morning briefing that ran ({pilot.briefingRuns}), not a timesheet.</li>
+              {pilotLines.map((l) => <li key={l}>{l}</li>)}
             </ul>
           </ScoutMessage>
         )}
 
-{!justSetUp && (
-                <ScoutMessage id="pace" title="Respond in 60 seconds">
-          <p className="text-lg leading-relaxed">
-            {pace.leads === 0
-              ? "No new leads timed yet. When one arrives, the first reply is measured from that moment."
-              : `${pace.within60} of ${pace.leads} first replies went out within a minute.`}
-          </p>
-          <p className="mt-3 text-small text-muted">Texts need a recorded yes, honor STOP, and stay between 8am and 9pm in the recipient&apos;s time zone. A pre-approved template is the human OK. Anything else waits in Approvals. Nothing is paid automatically.</p>
-        </ScoutMessage>
+        {!justSetUp && pace.leads > 0 && (
+          <ScoutMessage id="pace" title="How fast you reply">
+            <p className="text-lg leading-relaxed">{pace.within60} of {pace.leads} first replies went out within a minute.</p>
+            <p className="mt-3 text-small text-muted">Texts only go to people who said yes, honor STOP, and stay between 8am and 9pm in the customer&apos;s time zone. Anything that isn&apos;t pre-approved waits in Approvals. Nothing is paid automatically.</p>
+          </ScoutMessage>
         )}
 
         {justSetUp && (

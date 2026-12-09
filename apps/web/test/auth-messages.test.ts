@@ -40,6 +40,16 @@ describe("auth error messages", () => {
     expect(friendlyAuthError({ code: "EMAIL_NOT_VERIFIED" })).toMatch(/confirm your email/i);
   });
 
+  it("suggests a password reset only when one can work", () => {
+    const wrong = { code: "INVALID_EMAIL_OR_PASSWORD" };
+    expect(friendlyAuthError(wrong)).toMatch(/reset your password/i);
+    expect(friendlyAuthError(wrong, "sign-in", { canReset: true })).toMatch(/reset your password/i);
+    expect(friendlyAuthError(wrong, "sign-in", { canReset: false })).not.toMatch(/reset/i);
+    const exists = { code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" };
+    expect(friendlyAuthError(exists, "sign-up", { canReset: false })).not.toMatch(/reset/i);
+    expect(friendlyAuthError(exists, "sign-up", { canReset: true })).toMatch(/reset/i);
+  });
+
   it("explains rate limits and resend failures", () => {
     expect(friendlyAuthError({ status: 429, message: "Too many requests" })).toMatch(/wait a minute/i);
     expect(friendlyAuthError({ code: "SOMETHING_ELSE", message: "boom" }, "resend")).toMatch(/couldn't send a new link/i);

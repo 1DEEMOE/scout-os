@@ -18,7 +18,7 @@ const ACTIONS = [
   "features.set", "claims.saveSubject", "agentBook.setAutoConfirm",
   "reviews.configure", "reviews.recordWork", "reviews.record", "reviews.decide", "reviews.retry", "reviews.recordPaid",
   "onboarding.clearDemo",
-  "kimi.pause", "kimi.handBack", "kimi.saveRule", "kimi.takeOver", "kimi.goal", "kimi.artifact", "kimi.notifySave", "kimi.moneyCap", "kimi.undoPractice", "kimi.chip", "kimi.firstRun",
+  "kimi.pause", "kimi.handBack", "kimi.saveRule", "kimi.takeOver", "kimi.goal", "kimi.artifact", "kimi.notifySave", "kimi.moneyCap", "kimi.chip", "kimi.firstRun",
   "batch2.assessPayment", "batch2.clearPayment", "batch2.markPaid", "batch2.saveServiceArea", "batch2.noteWeatherConsent", "batch2.draftWeather", "batch2.approveWeather", "batch2.queueReportEmail", "batch2.requestUpgrade", "batch2.claimFounding",
   "leadEngine.runAssignment", "leadEngine.saveAssignmentConfig", "leadEngine.mergeContacts", "leadEngine.unmergeContact", "leadEngine.saveDealHealthConfig",
 ] as const;

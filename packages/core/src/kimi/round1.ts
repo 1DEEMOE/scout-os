@@ -398,8 +398,6 @@ export async function saveChatRoutine(input: { actorUserId: string; orgId: strin
   return { id: created.id, plain: parsed.plain, daysOfWeek: parsed.daysOfWeek, hour: parsed.hour, maxTier: 0, sends: false, scheduled: true };
 }
 
-const PRACTICE_FACT = "Example prices are not quotes.";
-const PRACTICE_DISMISS = "kimi:practice-dismissed";
 
 export interface ChatCommandResult {
   reply: string;
@@ -536,79 +534,38 @@ export interface FirstRunScript {
   textDemo: { label: "DEMO"; reply: string };
 }
 
-export async function firstRunFor(input: { actorUserId: string; orgId: string; businessName: string; packId: string }): Promise<FirstRunScript & { practiceMemoryId: string | null }> {
+/** The practice lead's key. Starting the practice run is the only thing that creates it. */
+const PRACTICE_LEAD_KEY = "kimi-practice-lead";
+
+export async function firstRunFor(input: { actorUserId: string; orgId: string; businessName: string; packId: string }): Promise<FirstRunScript> {
   const script = firstRunScript({ businessName: input.businessName, packId: input.packId });
   const role = await inOrg(input.orgId, (tx) => requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "kimi.firstRun"));
-  if (role === "viewer") return { ...script, practiceMemoryId: null };
+  if (role === "viewer") return script;
   await ingestLead({
     actorUserId: input.actorUserId,
     orgId: input.orgId,
     source: "web_form",
-    externalKey: "kimi-practice-lead",
+    externalKey: PRACTICE_LEAD_KEY,
     name: "MOCK neighbor",
     email: "mock-lead@example.test",
     customBody: script.lead.draft,
   });
-  const practiceMemoryId = await ensurePracticeFact(input.actorUserId, input.orgId);
-  return { ...script, practiceMemoryId };
+  // Nothing is stored as a remembered fact: "example prices are not quotes" is plain text on the page,
+  // not something a person wrote, and it must not reach the AI as one.
+  return script;
 }
 
 /**
  * What /first-run shows on a plain visit. Read-only: opening the page never
- * creates the practice lead or the remembered fact; `firstRunFor` (a button)
- * does that. `started` is true once the practice run has been started.
+ * creates the practice lead; `firstRunFor` (a button) does that. `started` is
+ * true once the practice run has been started.
  */
-export async function firstRunPreview(input: { actorUserId: string; orgId: string; businessName: string; packId: string }): Promise<FirstRunScript & { practiceMemoryId: string | null; started: boolean; canStart: boolean }> {
+export async function firstRunPreview(input: { actorUserId: string; orgId: string; businessName: string; packId: string }): Promise<FirstRunScript & { started: boolean; canStart: boolean }> {
   const script = firstRunScript({ businessName: input.businessName, packId: input.packId });
   return inOrg(input.orgId, async (tx) => {
     const role = await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "kimi.firstRun");
-    const [dismissed] = await tx.select({ id: memoryRecords.id }).from(memoryRecords).where(eq(memoryRecords.scopeRef, PRACTICE_DISMISS)).limit(1);
-    const [fact] = await tx
-      .select({ id: memoryRecords.id })
-      .from(memoryRecords)
-      .where(and(eq(memoryRecords.scopeRef, "org"), eq(memoryRecords.content, PRACTICE_FACT)))
-      .limit(1);
-    return { ...script, practiceMemoryId: fact?.id ?? null, started: !!fact || !!dismissed, canStart: role !== "viewer" };
-  });
-}
-
-async function ensurePracticeFact(actorUserId: string, orgId: string): Promise<string | null> {
-  return inOrg(orgId, async (tx) => {
-    const [dismissed] = await tx.select({ id: memoryRecords.id }).from(memoryRecords).where(eq(memoryRecords.scopeRef, PRACTICE_DISMISS)).limit(1);
-    if (dismissed) return null;
-    const [existing] = await tx
-      .select({ id: memoryRecords.id })
-      .from(memoryRecords)
-      .where(and(eq(memoryRecords.scopeRef, "org"), eq(memoryRecords.content, PRACTICE_FACT)))
-      .limit(1);
-    return existing?.id ?? null;
-  }).then(async (id) => {
-    if (id) return id;
-    const dismissed = await inOrg(orgId, async (tx) => {
-      const [row] = await tx.select({ id: memoryRecords.id }).from(memoryRecords).where(eq(memoryRecords.scopeRef, PRACTICE_DISMISS)).limit(1);
-      return !!row;
-    });
-    if (dismissed) return null;
-    const row = await rememberFact({ actorUserId, orgId, content: PRACTICE_FACT });
-    return row.id;
-  });
-}
-
-/** Undo on the first-run card. Removes the fact and does not put it back on the next visit. */
-export async function undoPracticeMemory(input: { actorUserId: string; orgId: string; memoryId?: string }) {
-  if (input.memoryId) {
-    try {
-      await forgetMemory({ actorUserId: input.actorUserId, orgId: input.orgId, memoryId: input.memoryId });
-    } catch (err) {
-      if (!(err instanceof AppError) || err.code !== "NOT_FOUND") throw err;
-    }
-  }
-  return inOrg(input.orgId, async (tx) => {
-    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "kimi.practice.undo");
-    const [already] = await tx.select({ id: memoryRecords.id }).from(memoryRecords).where(eq(memoryRecords.scopeRef, PRACTICE_DISMISS)).limit(1);
-    if (!already) await putJson(tx, input.orgId, input.actorUserId, PRACTICE_DISMISS, { at: new Date().toISOString() });
-    await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "kimi.practice.undo", target: input.memoryId ? `memory:${input.memoryId}` : "memory:practice", tier: 4, outcome: "success", metadata: { sent: false } });
-    return { undone: true };
+    const [lead] = await tx.select({ id: memoryRecords.id }).from(memoryRecords).where(eq(memoryRecords.scopeRef, `speed:lead:${PRACTICE_LEAD_KEY}`)).limit(1);
+    return { ...script, started: !!lead, canStart: role !== "viewer" };
   });
 }
 

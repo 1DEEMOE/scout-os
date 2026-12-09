@@ -9,6 +9,17 @@ import { JobActions } from "./job-actions";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({ params }: { params: Promise<{ orgId: string; jobId: string }> }) {
+  const { orgId, jobId } = await params;
+  try {
+    const { userId } = await orgContext(orgId);
+    const job = await getJob({ actorUserId: userId, orgId, jobId });
+    return { title: `Job: ${job.customerName}` };
+  } catch {
+    return { title: "Job" };
+  }
+}
+
 export default async function JobDetailPage({ params }: { params: Promise<{ orgId: string; jobId: string }> }) {
   const { orgId, jobId } = await params;
   const { userId, org, isManager } = await orgContext(orgId);
@@ -31,10 +42,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ orgI
   const fraud = flagOn(FLAGS.paymentFraud) ? await paymentFraudForJob({ actorUserId: userId, orgId, jobId }) : null;
   const crewMembers = members.filter((m) => job.crew.includes(m.userId));
   const labels = new Map(config.intake.map((f) => [f.id, f.label]));
+  // Pick-lists are stored as their codes ("quote", "condo"); show the words the form showed.
+  const optionLabel = (id: string, v: unknown) => config.intake.find((f) => f.id === id)?.options?.find((o) => o.value === String(v))?.label ?? String(v);
 
   return (
     <div className="flex flex-col gap-8">
-      <PageTitle sub={`${job.customerName} · created `}>
+      <PageTitle sub={<>{job.customerName} · created <When date={job.createdAt} /></>}>
         Job
       </PageTitle>
 
@@ -48,7 +61,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ orgI
             {Object.entries(job.answers).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
                 <dt className="text-muted">{labels.get(k) ?? k}</dt>
-                <dd className="text-right">{v === true ? "Yes" : v === false ? "No" : String(v)}</dd>
+                <dd className="text-right">{v === true ? "Yes" : v === false ? "No" : optionLabel(k, v)}</dd>
               </div>
             ))}
           </dl>

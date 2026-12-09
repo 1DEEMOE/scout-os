@@ -45,10 +45,10 @@ test("signed-in pages stay up on a phone and a desktop", async ({ page }) => {
   await page.getByLabel("Workspace name").fill(`Round2 ${Date.now()}`);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/orgs\/[^/]+\/welcome/, { timeout: 15_000 });
-  await page.getByPlaceholder("Plumbing, yoga, cafe…").fill("yoga");
+  await page.getByPlaceholder("e.g. Plumbing, yoga, cafe…").fill("yoga");
   await expect(page.getByRole("radio", { name: /Yoga studio/ })).toBeVisible();
-  await page.getByPlaceholder("Plumbing, yoga, cafe…").fill("");
-  await page.getByPlaceholder("Mobile dog wash").fill("mobile dog wash");
+  await page.getByPlaceholder("e.g. Plumbing, yoga, cafe…").fill("");
+  await page.getByPlaceholder("e.g. Mobile dog wash").fill("mobile dog wash");
   await page.getByRole("button", { name: "Use the closest match" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Starting from" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);

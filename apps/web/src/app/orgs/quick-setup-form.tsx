@@ -73,7 +73,7 @@ export function QuickSetupForm({ packs, popular }: { packs: QuickPack[]; popular
       <h2 className="text-xl font-semibold">Your business</h2>
       <label className="flex flex-col gap-1 text-base font-medium">
         Business name
-        <input name="name" required maxLength={120} autoComplete="organization" autoFocus className={inputCls} placeholder="Peachtree Roofing" />
+        <input name="name" required maxLength={120} autoComplete="organization" autoFocus className={inputCls} placeholder="e.g. Peachtree Roofing" />
       </label>
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-base font-medium">What kind of business?</legend>
@@ -93,7 +93,7 @@ export function QuickSetupForm({ packs, popular }: { packs: QuickPack[]; popular
         </div>
         <label className="flex flex-col gap-1 text-sm">
           Not listed? Type it
-          <input value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} placeholder="Plumbing, yoga, cafe…" className={inputCls} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} placeholder="e.g. Plumbing, yoga, cafe…" className={inputCls} />
         </label>
         {matches.length > 0 && (
           <ul aria-label="Matching business types" className="flex flex-wrap gap-2">
@@ -114,7 +114,7 @@ export function QuickSetupForm({ packs, popular }: { packs: QuickPack[]; popular
       {selected?.weather && (
         <label className="flex flex-col gap-1 text-base font-medium">
           Service-area ZIP <span className="text-sm font-normal text-muted">(optional; finds storm leads near you)</span>
-          <input name="zip" inputMode="numeric" maxLength={10} placeholder="30303" className={inputCls} />
+          <input name="zip" inputMode="numeric" maxLength={10} placeholder="e.g. 30303" className={inputCls} />
         </label>
       )}
       <ErrorText message={error} />

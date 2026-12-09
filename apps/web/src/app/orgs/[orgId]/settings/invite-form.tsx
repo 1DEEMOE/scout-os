@@ -51,7 +51,7 @@ export function InviteForm({ orgId, canGrantOwner, emailConfigured = false }: { 
       <div className="flex flex-col gap-3 sm:flex-row">
         <label className="flex flex-1 flex-col gap-1 text-sm">
           Their email
-          <input name="email" type="email" required placeholder="name@company.com" autoComplete="off" className={inputCls} />
+          <input name="email" type="email" required placeholder="e.g. name@company.com" autoComplete="off" className={inputCls} />
         </label>
         <label className="flex flex-col gap-1 text-sm sm:w-40">
           Role

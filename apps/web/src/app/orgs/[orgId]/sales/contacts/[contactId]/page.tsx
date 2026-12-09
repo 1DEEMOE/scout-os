@@ -54,13 +54,13 @@ export default async function ContactPage({ params }: { params: Promise<{ orgId:
         sub={
           <>
             <Link href={`/orgs/${orgId}/sales`} className="text-accent underline">
-              Sales
+              Customers
             </Link>{" "}
             · everything we know about this person
           </>
         }
       >
-        {c.name || c.email || "Unnamed contact"}
+        {c.name || c.email || "Unnamed customer"}
       </PageTitle>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

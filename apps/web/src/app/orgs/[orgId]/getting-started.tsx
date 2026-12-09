@@ -1,14 +1,29 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { GettingStartedDone } from "./getting-started-progress";
 
-type Item = { href: string; label: string; detail: string };
+type Item = { key: keyof GettingStartedDone; href: string; label: string; detail: string };
 
 /**
  * The post-setup checklist on Today. Setup itself is one screen; everything
  * optional (customers, teammates, email) lives here instead of blocking it.
- * Shown right after setup and kept until dismissed (per browser, per workspace).
+ * Each item ticks itself off from what the workspace really has, the heading
+ * always names the next undone step, and a finished list says so. Shown right
+ * after setup and kept until hidden (per browser, per workspace).
  */
-export function GettingStarted({ orgId, justSetUp, emailAvailable, aiOff = false }: { orgId: string; justSetUp: boolean; emailAvailable: boolean; aiOff?: boolean }) {
+export function GettingStarted({
+  orgId,
+  justSetUp,
+  emailAvailable,
+  aiOff = false,
+  done,
+}: {
+  orgId: string;
+  justSetUp: boolean;
+  emailAvailable: boolean;
+  aiOff?: boolean;
+  done: GettingStartedDone;
+}) {
   const key = `nodwright:getting-started:${orgId}`;
   const [open, setOpen] = useState(justSetUp);
 
@@ -25,25 +40,32 @@ export function GettingStarted({ orgId, justSetUp, emailAvailable, aiOff = false
   if (!open) return null;
 
   const items: Item[] = [
-    { href: `/orgs/${orgId}/sales/new?customer=1`, label: "Add your first customer", detail: "So Nodwright can follow up for you." },
-    { href: `/orgs/${orgId}/settings#team`, label: "Invite a teammate", detail: "You get a link to send them yourself." },
-    ...(emailAvailable ? [{ href: `/orgs/${orgId}/settings#connections`, label: "Connect your email", detail: "Read-only until you say otherwise." }] : []),
+    { key: "customer", href: `/orgs/${orgId}/sales/contacts/new${done.customer ? "" : "?first=1"}`, label: done.customer ? "Add another customer" : "Add your first customer", detail: "So Nodwright can follow up for you." },
+    { key: "teammate", href: `/orgs/${orgId}/settings#team`, label: "Invite a teammate", detail: "You get a link to send them yourself." },
+    ...(emailAvailable ? [{ key: "email" as const, href: `/orgs/${orgId}/settings#connections`, label: "Connect your email", detail: "Read-only until you say otherwise." }] : []),
   ];
+  const next = items.find((i) => !done[i.key]);
+  const allDone = !next;
+
+  let heading: string;
+  let sub: string | null = null;
+  if (allDone) {
+    heading = "You're all set.";
+    sub = aiOff ? "Everything on the list is done." : "Everything on the list is done. Ask Nodwright for something below whenever you like.";
+  } else if (!aiOff && !done.customer) {
+    heading = "You're set up. Your next step: ask Nodwright for something.";
+    sub = "Type a request below, or tap a suggestion. Nothing goes out to customers without your OK.";
+  } else {
+    heading = done.customer ? `Nice, your first customer is in. Next: ${next.label.charAt(0).toLowerCase()}${next.label.slice(1)}.` : "You're set up. Your next step: add your first customer.";
+    if (!aiOff) sub = "Type a request below, or tap a suggestion. Nothing goes out to customers without your OK.";
+  }
 
   return (
     <section aria-label="Getting started" className="motion-rise mb-6 rounded-[var(--radius-card)] border border-accent/40 bg-accent-soft px-5 py-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          {aiOff ? (
-            <>
-              <h2 className="font-semibold">You&apos;re set up. Your next step: add your first customer.</h2>
-            </>
-          ) : (
-            <>
-              <h2 className="font-semibold">You&apos;re set up. Your next step: ask Nodwright for something.</h2>
-              <p className="mt-1 text-muted">Type a request below, or tap a suggestion. Nothing goes out to customers without your OK.</p>
-            </>
-          )}
+          <h2 className="font-semibold">{heading}</h2>
+          {sub && <p className="mt-1 text-muted">{sub}</p>}
         </div>
         <button
           type="button"
@@ -60,16 +82,22 @@ export function GettingStarted({ orgId, justSetUp, emailAvailable, aiOff = false
           Hide
         </button>
       </div>
-      <p className="mt-4 text-sm font-medium text-muted">{aiOff ? "Next:" : "When you have a minute (all optional):"}</p>
-      <ul className="mt-2 flex flex-col gap-2">
-        {items.map((i) => (
-          <li key={i.href}>
-            <a href={i.href} className="inline-flex min-h-11 flex-col justify-center text-base">
-              <span className="text-accent underline underline-offset-4">{i.label}</span>
-              <span className="hidden text-sm text-muted sm:inline">{i.detail}</span>
-            </a>
-          </li>
-        ))}
+      <ul className="mt-3 flex flex-col gap-1" aria-label="Checklist">
+          {items.map((i) => {
+            const isDone = done[i.key];
+            return (
+              <li key={i.key} data-done={isDone ? "true" : "false"}>
+                <a href={i.href} className="inline-flex min-h-11 flex-col justify-center text-base">
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden className={isDone ? "text-accent" : "text-muted"}>{isDone ? "✓" : "○"}</span>
+                    <span className={isDone ? "text-muted line-through" : "text-accent underline underline-offset-4"}>{i.label}</span>
+                    {isDone && <span className="text-sm text-muted">Done</span>}
+                  </span>
+                  {!isDone && <span className="hidden pl-6 text-sm text-muted sm:inline">{i.detail}</span>}
+                </a>
+              </li>
+            );
+          })}
       </ul>
     </section>
   );

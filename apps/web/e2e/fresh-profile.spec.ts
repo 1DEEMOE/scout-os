@@ -67,6 +67,9 @@ test("signed-in demo user enters a fresh organization at 390x844 on a slow netwo
       await page.waitForTimeout(11_000);
     }
   }
+  // The sign-in limiter is shared by every spec in this run; a 429 while retrying the sign-in above is
+  // expected and says nothing about the page under test, so only count errors from here on.
+  consoleErrors.length = 0;
   await page.getByLabel("Workspace name").fill(`Fresh ${Date.now()}`);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]+\/welcome/, { timeout: 20_000 });

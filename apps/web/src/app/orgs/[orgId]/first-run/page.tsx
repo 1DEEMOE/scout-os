@@ -50,14 +50,7 @@ export default async function FirstRunPage({ params }: { params: Promise<{ orgId
         <ul className="mt-4 flex flex-col gap-2 text-lg">
           {script.business.lines.map((line) => <li key={line}>{line}</li>)}
         </ul>
-        {script.practiceMemoryId ? (
-          <p className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex min-h-10 items-center rounded-full border border-accent/40 bg-accent-soft px-4 text-base">Remembered: example prices are not quotes</span>
-            <ActionButton path="kimi.undoPractice" input={{ orgId, memoryId: script.practiceMemoryId }} label="Undo" variant="quiet" confirm="Forget that example prices are not quotes?" />
-          </p>
-        ) : (
-          <p className="mt-4 text-base text-muted">Example prices are not quotes.</p>
-        )}
+        <p className="mt-4 text-base text-muted">Example prices are not quotes.</p>
       </Card>
       <Card>
         <h2 className="text-xl font-semibold">Today&apos;s brief</h2>

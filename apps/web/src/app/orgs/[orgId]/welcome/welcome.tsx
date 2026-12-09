@@ -154,7 +154,7 @@ export function Welcome(props: {
             </p>
             <label className={label}>
               Search industries
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Plumbing, yoga, cafe…" className={inputCls} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. Plumbing, yoga, cafe…" className={inputCls} />
             </label>
             {groups.map((group) => {
               const items = visible.filter((p) => p.group === group);
@@ -183,7 +183,7 @@ export function Welcome(props: {
             <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface px-5 py-4">
               <h2 className="text-sm font-semibold text-muted">Not listed?</h2>
               <p className="text-small text-muted">Describe the business in a few words and Nodwright picks the closest match. You can change the services later.</p>
-              <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={200} placeholder="Mobile dog wash" className={inputCls} />
+              <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={200} placeholder="e.g. Mobile dog wash" className={inputCls} />
               <button
                 type="button"
                 disabled={busy || custom.trim().length < 2}
@@ -202,7 +202,7 @@ export function Welcome(props: {
           {selected?.weather && (
             <label className={label}>
               Service-area ZIP <span className="font-normal text-muted">(the area you serve)</span>
-              <input name="zip" defaultValue={props.zip} inputMode="numeric" maxLength={10} placeholder="30303" className={inputCls} />
+              <input name="zip" defaultValue={props.zip} inputMode="numeric" maxLength={10} placeholder="e.g. 30303" className={inputCls} />
             </label>
           )}
           <p className="text-small text-muted">Time zone: {timezone}, from this device.</p>

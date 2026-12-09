@@ -26,14 +26,16 @@ export function isRateLimited(err: AuthErrorLike | null | undefined): boolean {
   return err?.status === 429;
 }
 
-export function friendlyAuthError(err: AuthErrorLike | null | undefined, context: "sign-in" | "sign-up" | "resend" | "reset" = "sign-in"): string {
+export function friendlyAuthError(err: AuthErrorLike | null | undefined, context: "sign-in" | "sign-up" | "resend" | "reset" = "sign-in", opts: { canReset?: boolean } = {}): string {
+  // Only suggest a reset when one can actually work (a mailer, or a support contact to ask).
+  const canReset = opts.canReset ?? true;
   if (!err) return "That didn't work. Check your details and try again.";
   if (isRateLimited(err)) return "Too many attempts in a short time. Wait a minute, then try again.";
   if (isEmailNotVerified(err)) return "Confirm your email address first. Use the link we emailed you, or send a new one below.";
-  if (isAccountExists(err)) return "There's already an account with this email. Sign in instead, or reset your password if you've forgotten it.";
+  if (isAccountExists(err)) return "There's already an account with this email. Sign in instead." + (canReset ? " If you've forgotten your password, reset it." : "");
   switch (err.code) {
     case "INVALID_EMAIL_OR_PASSWORD":
-      return "That email and password don't match. Try again, or reset your password.";
+      return canReset ? "That email and password don't match. Try again, or reset your password." : "That email and password don't match. Check them and try again.";
     case "INVALID_EMAIL":
       return "Enter a valid email address.";
     case "PASSWORD_TOO_SHORT":
