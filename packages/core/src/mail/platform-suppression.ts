@@ -21,7 +21,7 @@ async function tableExists(): Promise<boolean> {
   if (tableReady !== undefined) return tableReady;
   try {
     tableReady = await withGlobal(async (tx) => {
-      const r = await tx.raw.query(`SELECT to_regclass('platform_mail_suppressions') AS t`);
+      const r = await tx.raw.query(`SELECT to_regprocedure('platform_mail_is_suppressed(text)') AS t`);
       return (r.rows[0] as { t: string | null }).t !== null;
     });
   } catch (err) {
@@ -40,26 +40,18 @@ export async function platformSuppressionDurable(): Promise<boolean> {
 class DbStore implements SuppressionStore {
   async isSuppressed(address: string): Promise<boolean> {
     return withGlobal(async (tx) => {
-      const r = await tx.raw.query(`SELECT 1 FROM platform_mail_suppressions WHERE address = $1`, [norm(address)]);
-      return r.rows.length > 0;
+      const r = await tx.raw.query(`SELECT platform_mail_is_suppressed($1) AS s`, [norm(address)]);
+      return (r.rows[0] as { s: boolean }).s === true;
     });
   }
   async suppress(address: string, reason: "bounce" | "complaint"): Promise<void> {
     await withGlobal(async (tx) => {
-      await tx.raw.query(
-        `INSERT INTO platform_mail_suppressions (address, reason, source) VALUES ($1, $2, 'platform') ON CONFLICT (address) DO NOTHING`,
-        [norm(address), reason],
-      );
+      await tx.raw.query(`SELECT platform_mail_suppress($1, $2, 'platform')`, [norm(address), reason]);
     });
   }
   async recordSoftBounce(address: string): Promise<number> {
     return withGlobal(async (tx) => {
-      const r = await tx.raw.query(
-        `INSERT INTO platform_mail_soft_bounces (address, count) VALUES ($1, 1)
-         ON CONFLICT (address) DO UPDATE SET count = platform_mail_soft_bounces.count + 1, updated_at = now()
-         RETURNING count`,
-        [norm(address)],
-      );
+      const r = await tx.raw.query(`SELECT platform_mail_soft_bounce($1) AS count`, [norm(address)]);
       return (r.rows[0] as { count: number }).count;
     });
   }
