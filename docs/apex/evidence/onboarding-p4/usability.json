@@ -1,0 +1,126 @@
+{
+  "kind": "SCRIPTED DEVELOPER RUN at machine speed. Not human timing. Not customer testing.",
+  "viewport": "390x844 touch",
+  "results": [
+    {
+      "scenario": "mobile-auto-glass",
+      "fieldsFilled": 4,
+      "interactions": 10,
+      "planConfirmable": true,
+      "confirmed": true,
+      "blockersShown": false,
+      "validationAlertsAtEnd": 1,
+      "pageLoadMs": 190,
+      "continueResponseMs": [
+        84,
+        71
+      ],
+      "totalScriptedMs": 1121,
+      "headline": "Looking for commercial fleets, automotive dealerships, rental vehicle businesses, transportation companies",
+      "capabilities": [
+        "Acquisition strategyReadyA ready-made plan exists for this kind of bus",
+        "Business listingsNeeds authorizationPublic business listings need a da",
+        "ResearchPartly availableResearch reads a business's own public pages f",
+        "MonitoringNot available yetScheduled scanning is switched off. Nothing",
+        "AutomationPartly availableNodwright can prepare drafts for you to appr"
+      ],
+      "representsAs": "ready-made plan, confirmable"
+    },
+    {
+      "scenario": "commercial-cleaning",
+      "fieldsFilled": 4,
+      "interactions": 9,
+      "planConfirmable": true,
+      "confirmed": true,
+      "blockersShown": false,
+      "validationAlertsAtEnd": 1,
+      "pageLoadMs": 254,
+      "continueResponseMs": [
+        89,
+        66
+      ],
+      "totalScriptedMs": 884,
+      "headline": "Looking for property managers and offices, medical and dental offices, public janitorial solicitations",
+      "capabilities": [
+        "Acquisition strategyReadyA ready-made plan exists for this kind of bus",
+        "Business listingsNeeds authorizationPublic business listings need a da",
+        "ResearchPartly availableResearch reads a business's own public pages f",
+        "MonitoringNot available yetScheduled scanning is switched off. Nothing",
+        "AutomationPartly availableNodwright can prepare drafts for you to appr"
+      ],
+      "representsAs": "ready-made plan, confirmable"
+    },
+    {
+      "scenario": "salon",
+      "fieldsFilled": 3,
+      "interactions": 8,
+      "planConfirmable": true,
+      "confirmed": true,
+      "blockersShown": false,
+      "validationAlertsAtEnd": 1,
+      "pageLoadMs": 136,
+      "continueResponseMs": [
+        72,
+        135
+      ],
+      "totalScriptedMs": 845,
+      "headline": "Looking for lapsed and due-for-rebooking clients, inbound inquiries and booking requests, referrals from existing clients",
+      "capabilities": [
+        "Acquisition strategyReadyA ready-made plan exists for this kind of bus",
+        "Business listingsReadyThis plan works from your own client records and",
+        "ResearchPartly availableResearch reads a business's own public pages f",
+        "MonitoringNot available yetScheduled scanning is switched off. Nothing",
+        "AutomationPartly availableNodwright can prepare drafts for you to appr"
+      ],
+      "representsAs": "ready-made plan, confirmable"
+    },
+    {
+      "scenario": "professional-service",
+      "fieldsFilled": 5,
+      "interactions": 9,
+      "planConfirmable": false,
+      "confirmed": false,
+      "blockersShown": true,
+      "validationAlertsAtEnd": 1,
+      "pageLoadMs": 188,
+      "continueResponseMs": [
+        109,
+        104
+      ],
+      "totalScriptedMs": 903,
+      "headline": "Your plan is not ready to review yet",
+      "capabilities": [
+        "Acquisition strategyPartly availableNo ready-made plan exists yet for ",
+        "Business listingsNot available yetPublic business listings need a plan",
+        "ResearchNot available yetResearch follows an approved plan, so it is n",
+        "MonitoringNot available yetScheduled scanning is switched off. Nothing",
+        "AutomationPartly availableNodwright can prepare drafts for you to appr"
+      ],
+      "representsAs": "no ready-made plan: answers saved, plan not confirmable"
+    },
+    {
+      "scenario": "custom",
+      "fieldsFilled": 4,
+      "interactions": 8,
+      "planConfirmable": false,
+      "confirmed": false,
+      "blockersShown": true,
+      "validationAlertsAtEnd": 1,
+      "pageLoadMs": 149,
+      "continueResponseMs": [
+        101,
+        158
+      ],
+      "totalScriptedMs": 839,
+      "headline": "Your plan is not ready to review yet",
+      "capabilities": [
+        "Acquisition strategyPartly availableNo ready-made plan exists yet for ",
+        "Business listingsNot available yetPublic business listings need a plan",
+        "ResearchNot available yetResearch follows an approved plan, so it is n",
+        "MonitoringNot available yetScheduled scanning is switched off. Nothing",
+        "AutomationPartly availableNodwright can prepare drafts for you to appr"
+      ],
+      "representsAs": "no ready-made plan: answers saved, plan not confirmable"
+    }
+  ]
+}

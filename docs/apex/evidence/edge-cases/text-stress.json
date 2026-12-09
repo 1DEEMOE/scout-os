@@ -1,0 +1,531 @@
+{
+ "when": "2026-12-07T22:00:58.938Z",
+ "method": "DOM text substitution on rendered pages; layout stress only",
+ "rows": [
+  {
+   "page": "command-center",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Executive overview Executive overview",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Ask Nodwright to do something Ask Nodwri",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "command-center",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Executive overview Executive overview",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Ask Nodwright to do something Ask Nodwri",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "command-center",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Atlanta-Metropolitan-Commercial-Fleet-Wi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Live Opportunity Engine Live Opportunity",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Opportunities Opportunities",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Acquisition Autopilot Acquisition Autopi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Invoices and payments Invoices and payme",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "radar-list",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "radar-list",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "radar-list",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Atlanta-Metropolitan-Commercial-Fleet-Wi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Live Opportunity Engine Live Opportunity",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Opportunities Opportunities",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Acquisition Autopilot Acquisition Autopi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Invoices and payments Invoices and payme",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "autopilot",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Scheduled discovery settings Scheduled d",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "autopilot",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Scheduled discovery settings Scheduled d",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "autopilot",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Atlanta-Metropolitan-Commercial-Fleet-Wi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Live Opportunity Engine Live Opportunity",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Opportunities Opportunities",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Acquisition Autopilot Acquisition Autopi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Invoices and payments Invoices and payme",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "results",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Bar, drawn to the largest figure Bar, dr",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "results",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Bar, drawn to the largest figure Bar, dr",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "results",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Atlanta-Metropolitan-Commercial-Fleet-Wi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Live Opportunity Engine Live Opportunity",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Opportunities Opportunities",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Acquisition Autopilot Acquisition Autopi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Invoices and payments Invoices and payme",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "settings",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "settings",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "settings",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Atlanta-Metropolitan-Commercial-Fleet-Wi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Live Opportunity Engine Live Opportunity",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Opportunities Opportunities",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Acquisition Autopilot Acquisition Autopi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Invoices and payments Invoices and payme",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Integrations Integrations",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "billing",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "billing",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "The Peachtree Corridor Commercial Automo",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "billing",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Atlanta-Metropolitan-Commercial-Fleet-Wi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Live Opportunity Engine Live Opportunity",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Opportunities Opportunities",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Acquisition Autopilot Acquisition Autopi",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Invoices and payments Invoices and payme",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Integrations Integrations",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "radar-record-long-text",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "page": "radar-record-long-text",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [],
+   "moneyTruncated": false
+  },
+  {
+   "page": "radar-record-long-text",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  }
+ ]
+}

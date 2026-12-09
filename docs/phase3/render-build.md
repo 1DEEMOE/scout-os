@@ -1,0 +1,3 @@
+# Render build failure (S15)
+
+Evidence [V]: build log stops silently after "Collecting page data using 47 workers" with no error line; the builder reports the host's 47 cores. Root cause is **not provable from the logs** [U]; best hypothesis [A]: Next's page-data collection spawns one worker per reported core and exhausts the small builder. Mitigation applied in source [V]: `apps/web/next.config.ts` bounds `experimental.cpus` via `WOS_BUILD_CPUS` (default 2, max 8). Build-time only; no runtime effect. Render configuration was not changed and nothing was deployed; no green deployment is claimed. Local production-equivalent build result: see the final report.

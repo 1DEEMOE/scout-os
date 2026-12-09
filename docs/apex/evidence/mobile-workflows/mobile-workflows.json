@@ -1,0 +1,87 @@
+{
+ "when": "2026-12-07T21:46:38.960Z",
+ "viewport": "390x844 touch",
+ "fixtures": "synthetic",
+ "steps": [
+  {
+   "n": 1,
+   "task": "Understand daily priorities",
+   "result": "pass",
+   "notes": "Heading, priority content and the primary tab bar are visible without horizontal scroll."
+  },
+  {
+   "n": 2,
+   "task": "Browse relevant opportunities",
+   "result": "pass"
+  },
+  {
+   "n": 3,
+   "task": "Inspect a business record",
+   "result": "pass",
+   "notes": "On a phone the list is replaced by the record; focus moves to the record heading."
+  },
+  {
+   "n": 4,
+   "task": "Review research",
+   "result": "pass"
+  },
+  {
+   "n": 5,
+   "task": "Understand supporting evidence",
+   "result": "pass",
+   "notes": "The disclosure opens by tap and names what is still unknown."
+  },
+  {
+   "n": 6,
+   "task": "Review a recommended action",
+   "result": "pass"
+  },
+  {
+   "n": 7,
+   "task": "Inspect communication restrictions",
+   "result": "pass"
+  },
+  {
+   "n": 3.5,
+   "task": "Return from record to list",
+   "result": "pass",
+   "notes": "list is visible again and focus is back on the row that was open (Peachtree Cab Co (synthetic))"
+  },
+  {
+   "n": 8,
+   "task": "Review a prepared draft",
+   "result": "pass",
+   "notes": "Draft text opens by tap; the approval explanation states approving does not send."
+  },
+  {
+   "n": 9,
+   "task": "Make an approval decision",
+   "result": "pass",
+   "notes": "Approved by tap; the page announced \"Approved. Not sent.\" Nothing was sent. Blocked before that: []. Element focused afterwards: p[role=status]."
+  },
+  {
+   "n": 10,
+   "task": "Review recorded acquisition activity",
+   "result": "pass",
+   "notes": "The decided-and-recorded list shows the new decision."
+  },
+  {
+   "n": 11,
+   "task": "Change financial reporting periods",
+   "result": "pass",
+   "notes": "Tapping a period navigates, keeps the page context and changes the figures."
+  },
+  {
+   "n": 12,
+   "task": "Understand financial outcomes",
+   "result": "pass",
+   "notes": "Totals are shown with the plain statements that they are recorded amounts, not forecasts or profit. Reading the long page takes substantial scrolling on a phone."
+  },
+  {
+   "n": 13,
+   "task": "Switch workspaces",
+   "result": "pass",
+   "notes": "More sheet → All workspaces → another workspace; the other workspace's money is not shown."
+  }
+ ]
+}
