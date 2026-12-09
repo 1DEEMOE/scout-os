@@ -14,7 +14,7 @@ Method: module inventory, the capability map (doc 91), grep of production caller
 | Live Opportunity Engine | `lead-engine/` | existing tests | the second matcher problem: **I6** LOE consumes `demand.matchRecord` eligibility gates (suppression, expiry, compatibility), not its own |
 | Discovery / research | `discovery/` | existing tests | **I7** call `requireSuppressionClear(…, "research", …)` in `runResearchTask` before fetching; cancel with a recorded reason when blocked |
 | Demand matching | `demand/match.ts` | gates tested | wired through I4 |
-| CRM | `crm/` | existing tests | **I8** conversion action `convertOpportunityToContact` calls `requireSuppressionClear(…, "crm_convert", …)`; a blocked record never becomes a deal |
+| CRM | `crm/` | existing tests | **I8** the opportunity → CRM conversion path (added with I4) calls `requireSuppressionClear(…, "crm_convert", …)`; a blocked record never becomes a deal |
 | First-party signals | `signals/` + `speed/missed-call` | existing tests | **I9** map each first-party event to a `demand` record (tier A, consented) via `toIngest`; today they are separate paths |
 | Suppression | communication ledger (0050) via `compliance/ledger-adapter` + `demand/suppression` resolver | doc 95 and tests on disposable databases | backfill + freeze are proposed, not applied; **I10** production keyring wiring (`setContactKeyring`) before adoption |
 | Communication authorization | `compliance/authorization`, `gateway`, `suppression-gate` | comms boundary tests restored (A+1) | **I11** `communicate` guard in the send path calls `requireSuppressionClear` *and* the consent gate; consent alone never suffices |
