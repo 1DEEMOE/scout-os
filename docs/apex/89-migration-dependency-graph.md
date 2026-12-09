@@ -15,3 +15,6 @@ Applied on main and branch (identical): 0001–0023, 0028, 0029 (61 public table
 ## Proposed apply order (for a later, separately authorized step)
 applied 0001–0023,0028,0029 → 0024–0027 → 0030,0031 → 0040–0048 → bootstrap roles (operator) → 0049_lead_signal_events → 0050 → 0051_signal_ingestion → 0052–0060, with 0060 (`demand_suppressions`) revisited per doc 92 before any apply.
 Down migrations exist for all but 0030. Preservation proof for removing/projecting redundant suppression storage is required first (doc 92).
+
+## Isolation lesson (recorded because it invalidated one regression run)
+The bootstrap files create **cluster-level roles** (`wos_signal_ingest`, `wos_signal_worker`, `wos_signal_reconciler`). My first disposable apply ran against the shared scratch cluster; dropping the scratch database did not remove those roles, and 160 DB tests asserting "no leaked roles" then failed. The roles were removed and the regression re-run. Future migration rehearsals must use a separate disposable cluster (or drop the roles in teardown); the role-leak tests did their job.
