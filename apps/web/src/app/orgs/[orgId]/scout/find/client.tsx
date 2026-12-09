@@ -112,7 +112,7 @@ export function FindClient({ orgId, isManager, initial }: { orgId: string; isMan
       </Card>
 
       <div ref={resultsRef} tabIndex={-1} className="outline-none" aria-live="polite" data-testid="results">
-        {outcome && <Results outcome={outcome} base={base} />}
+        {outcome && <Results outcome={outcome} orgId={orgId} onChanged={() => void search(outcome.mode === "demonstration")} />}
       </div>
 
       <Card title="Where Nodwright looks">
@@ -125,7 +125,7 @@ export function FindClient({ orgId, isManager, initial }: { orgId: string; isMan
   );
 }
 
-function Results({ outcome, base }: { outcome: SearchOutcome; base: string }) {
+function Results({ outcome, orgId, onChanged }: { outcome: SearchOutcome; orgId: string; onChanged: () => void }) {
   const total = Object.values(outcome.counts).reduce((a, b) => a + b, 0);
   return (
     <div className="flex flex-col gap-5">
@@ -144,7 +144,7 @@ function Results({ outcome, base }: { outcome: SearchOutcome; base: string }) {
         <section key={b.id} aria-labelledby={`h-${b.id}`} data-testid={`bucket-${b.id}`}>
           <h2 id={`h-${b.id}`} className="text-lg font-semibold">{b.title} <span className="text-muted">({outcome.buckets[b.id].length})</span></h2>
           <p className="mb-3 text-base text-muted">{b.blurb}</p>
-          <ul className="flex flex-col gap-3">{outcome.buckets[b.id].map((o) => <li key={o.id}><OpportunityCard o={o} base={base} /></li>)}</ul>
+          <ul className="flex flex-col gap-3">{outcome.buckets[b.id].map((o) => <li key={o.id}><OpportunityCard o={o} orgId={orgId} onChanged={onChanged} /></li>)}</ul>
         </section>
       ))}
       {total > 0 && Object.keys(outcome.excluded).length > 0 && <p className="text-sm text-muted" data-testid="excluded">Not shown: {Object.entries(outcome.excluded).map(([k, n]) => `${n} ${k.replace(/_/g, " ")}`).join(", ")}.</p>}
@@ -155,8 +155,17 @@ function Results({ outcome, base }: { outcome: SearchOutcome; base: string }) {
 const STRENGTH = { strong: "Strong match", good: "Good match", possible: "Possible match" } as const;
 const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "Not stated");
 
-function OpportunityCard({ o }: { o: OpportunityView; base: string }) {
+function OpportunityCard({ o, orgId, onChanged }: { o: OpportunityView; orgId: string; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(o.saved ?? null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [next, setNext] = useState(""); const [due, setDue] = useState(""); const [nextSaved, setNextSaved] = useState(o.saved?.nextAction ?? null);
+  const [notFit, setNotFit] = useState(false); const [reason, setReason] = useState("");
+  async function run<T>(key: string, f: () => Promise<T>): Promise<T | null> { setBusy(key); setErr(null); try { return await f(); } catch (e) { setErr(errorMessage(e)); return null; } finally { setBusy(null); } }
+  const save = () => run("save", async () => { const r = await trpc.scout.saveProspect.mutate({ orgId, opportunityId: o.id }); setSaved({ contactId: r.contactId, dealId: r.dealId, nextAction: null }); });
+  const saveNext = () => run("next", async () => { const r = await trpc.scout.prospectNextAction.mutate({ orgId, opportunityId: o.id, text: next, due: due || null }); setNextSaved(r.nextAction); setNext(""); setDue(""); });
+  const decline = () => run("decline", async () => { await trpc.scout.disqualifyProspect.mutate({ orgId, opportunityId: o.id, reason }); onChanged(); });
   return (
     <article className="rounded-[var(--radius-card)] border border-line bg-surface p-4" data-testid="opportunity">
       <div className="flex flex-wrap items-center gap-2">
@@ -167,7 +176,29 @@ function OpportunityCard({ o }: { o: OpportunityView; base: string }) {
       <p className="mt-2 text-base">{o.whyMatches}</p>
       <p className="mt-2 text-base"><span className="font-medium">Next step:</span> {o.nextAction}</p>
       <p className="mt-2 text-sm text-muted">{o.caution}</p>
-      <button type="button" className={`${quietButtonCls} mt-3`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "See evidence and details"}</button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={quietButtonCls} aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "See evidence and details"}</button>
+        {!saved && o.canSave && <button type="button" className={buttonCls} disabled={busy !== null} onClick={() => void save()} data-testid="save-prospect">{busy === "save" ? "Saving…" : "Save as prospect"}</button>}
+        {!saved && <button type="button" className={quietButtonCls} onClick={() => setNotFit((v) => !v)} aria-expanded={notFit}>Not a fit</button>}
+      </div>
+      {!o.canSave && o.saveBlockedReason && <p className="mt-2 text-sm text-muted">{o.saveBlockedReason}</p>}
+      {notFit && !saved && (
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input className={inputCls} aria-label="Why is this not a fit?" placeholder="Why is this not a fit?" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className={quietButtonCls} disabled={busy !== null || !reason.trim()} onClick={() => void decline()}>Remove from my results</button></div>
+      )}
+      {saved && (
+        <div className="mt-3 rounded-[var(--radius-control)] border border-accent/40 bg-accent-soft p-3 text-base" data-testid="saved-box">
+          <p className="font-medium">Saved to your customers. Not a confirmed buyer; nobody has been contacted.</p>
+          <p className="mt-1"><a className="text-accent underline" href={`/orgs/${orgId}/sales/contacts/${saved.contactId}`} data-testid="open-crm">Open the customer record</a>{saved.dealId ? <> · <a className="text-accent underline" href={`/orgs/${orgId}/sales/deals/${saved.dealId}`} data-testid="open-deal">Open the deal to prepare a quote</a></> : null}</p>
+          {nextSaved && <p className="mt-1" data-testid="next-saved">Next step: {nextSaved}</p>}
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input className={inputCls} aria-label="Next step" placeholder="Next step, for example: call to confirm the vehicle" value={next} onChange={(e) => setNext(e.target.value)} data-testid="next-input" />
+            <input className={`${inputCls} sm:max-w-44`} type="date" aria-label="Due date (optional)" value={due} onChange={(e) => setDue(e.target.value)} />
+            <button type="button" className={quietButtonCls} disabled={busy !== null || !next.trim()} onClick={() => void saveNext()} data-testid="save-next">Record next step</button>
+          </div>
+        </div>
+      )}
+      {err && <p role="alert" className="mt-2 text-base text-danger">{err}</p>}
       {open && (
         <dl className="mt-3 grid gap-2 text-base sm:grid-cols-[10rem_1fr]" data-testid="opportunity-details">
           <dt className="text-muted">Published</dt><dd>{fmt(o.publishedAt)}</dd>

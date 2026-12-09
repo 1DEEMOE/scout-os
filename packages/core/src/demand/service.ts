@@ -18,6 +18,7 @@ import { keyringSuppressionKeys } from "./suppression-keys";
 import type { DemandBucket } from "./types";
 import { toOpportunityView, type OpportunityView } from "./opportunity-view";
 import { writeSetupJson, lockSetup } from "../discovery/acquisition-onboarding-service";
+import { declinedIds, savedLinks } from "./conversion";
 
 /**
  * Client Search Engine service ("Find customers looking for my services"). The pipeline, in order:
@@ -126,42 +127,59 @@ export function authorityFor(tx: Tx, orgId: string): SuppressionAuthority {
   return ledgerAuthority(txLedgerPort(tx, orgId), orgId, keys);
 }
 
-export async function runClientSearch(input: User & { demonstration: boolean; request?: string; now?: string }): Promise<SearchOutcome> {
+/** The shared, transaction-scoped search used by the page and by every action that must re-verify an opportunity (save, disqualify). Declined opportunities are removed here, once. */
+export async function searchTx(tx: Tx, orgId: string, opts: { demonstration: boolean; request?: string; now: string; authority?: SuppressionAuthority }): Promise<
+  | { kind: "incomplete"; profile: ProfileResult | null; hasPlan: boolean }
+  | { kind: "no_live_source"; profile: ProfileResult }
+  | { kind: "failed"; profile: ProfileResult }
+  | { kind: "page"; profile: ProfileResult; page: AuthorizedResultsPage; declined: number }
+> {
+  const { plan, conf } = await loadPlan(tx);
+  const stale = !!plan && !!conf && conf.planHash !== hashOf(plan);
+  const profile = plan ? buildSearchProfile(plan.answers, conf && !stale ? conf.confirmation : null) : null;
+  if (!plan || !profile || !profile.ready) return { kind: "incomplete", profile, hasPlan: !!plan };
+  const supply = profile.supply;
+  const request = (opts.request ?? "").trim().slice(0, 300) || `${supply.services[0]} near ${supply.areaText ?? ""}`;
+  const authority = opts.authority ?? authorityFor(tx, orgId);
+  const p = planSearch(request, { profile: supply, mode: opts.demonstration ? "fixture" : "live", centerFor: (n) => PLACES[n.toLowerCase()] ?? supply.center });
+  // The profile's confirmed territory always wins over place names found in free text.
+  p.location = { ...p.location, center: supply.center, radiusMiles: supply.radiusMiles ?? p.location.radiusMiles };
+  if (!opts.demonstration && !p.executable) return { kind: "no_live_source", profile };
+  try {
+    const idx = buildDemoIndex(supply, orgId, opts.now);
+    const page = await runAuthorizedSearch(idx, authority, orgId, supply, p, opts.now, { legacyOf: (m: MatchResult) => (m.record.sourceId.startsWith("fixture_") ? false : undefined) });
+    // Opportunities the owner already declined stay out of the results (and are counted, never silently dropped).
+    const declined = await declinedIds(tx);
+    let n = 0;
+    for (const b of Object.keys(page.buckets) as DemandBucket[]) { const kept = page.buckets[b].filter((m) => !declined.has(m.record.id)); n += page.buckets[b].length - kept.length; page.buckets[b] = kept; }
+    if (n > 0) page.excluded.declined_by_you = n;
+    return { kind: "page", profile, page, declined: n };
+  } catch { return { kind: "failed", profile }; }
+}
+
+/** `authority` is an injection point for tests only; no router passes it. */
+export async function runClientSearch(input: User & { demonstration: boolean; request?: string; now?: string; authority?: SuppressionAuthority }): Promise<SearchOutcome> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, STAFF, "demand.find.search");
     await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "demand.find.search");
     const now = input.now ?? new Date().toISOString();
-    const { plan, conf } = await loadPlan(tx);
     const base = { sourcesUnavailable: sourceStates(), buckets: EMPTY_BUCKETS(), counts: ZERO(), excluded: {}, suppression: { withheld: 0, failedClosed: false }, sourcesUsed: [], alternatives: [] as string[] };
     const mode = input.demonstration ? "demonstration" as const : "live" as const;
-    const stale = !!plan && !!conf && conf.planHash !== hashOf(plan);
-    const profile = plan ? buildSearchProfile(plan.answers, conf && !stale ? conf.confirmation : null) : null;
-    if (!plan || !profile || !profile.ready) {
-      return { ...base, state: "profile_incomplete", mode, banner: null, summary: profile?.summary ?? "Set up your business first.", empty: null, blockers: plan ? profile!.blockers : ["Set up your business first."] };
+    const r = await searchTx(tx, input.orgId, { demonstration: input.demonstration, request: input.request, now, authority: input.authority });
+    if (r.kind === "incomplete") return { ...base, state: "profile_incomplete", mode, banner: null, summary: r.profile?.summary ?? "Set up your business first.", empty: null, blockers: r.hasPlan ? r.profile!.blockers : ["Set up your business first."] };
+    if (r.kind === "no_live_source") {
+      await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "demand.find.search", tier: 1, outcome: "success", metadata: { mode, state: "no_live_source" } });
+      return { ...base, state: "no_live_source", mode, banner: null, summary: r.profile.summary, empty: { reason: "no_usable_source", detail: "No live source is connected, so Nodwright did not look anything up, and nothing was invented." }, blockers: [], alternatives: ALTERNATIVES };
     }
-    const supply = profile.supply;
-    const request = (input.request ?? "").trim().slice(0, 300) || `${supply.services[0]} near ${supply.areaText ?? ""}`;
-    const authority = authorityFor(tx, input.orgId);
-    const plan2 = planSearch(request, { profile: supply, mode: input.demonstration ? "fixture" : "live", centerFor: (p) => PLACES[p.toLowerCase()] ?? supply.center });
-    // The profile's confirmed territory always wins over place names found in free text.
-    plan2.location = { ...plan2.location, center: supply.center, radiusMiles: supply.radiusMiles ?? plan2.location.radiusMiles };
-    let page: AuthorizedResultsPage;
-    try {
-      if (!input.demonstration && !plan2.executable) {
-        await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "demand.find.search", tier: 1, outcome: "success", metadata: { mode, state: "no_live_source" } });
-        return { ...base, state: "no_live_source", mode, banner: null, summary: profile.summary, empty: { reason: "no_usable_source", detail: "No live source is connected, so Nodwright did not look anything up, and nothing was invented." }, blockers: [], alternatives: ALTERNATIVES };
-      }
-      const idx = buildDemoIndex(supply, input.orgId, now);
-      // Live records come from the PostgreSQL index once 0060 is installed; until then there is nothing real to search, and the page says so.
-      page = await runAuthorizedSearch(idx, authority, input.orgId, supply, plan2, now, { legacyOf: (m: MatchResult) => (m.record.sourceId.startsWith("fixture_") ? false : undefined) });
-    } catch {
-      return { ...base, state: "failed", mode, banner: null, summary: profile.summary, empty: { reason: "search_failed", detail: "The search could not be completed. Nothing was shown. Try again." }, blockers: [] };
-    }
+    if (r.kind === "failed") return { ...base, state: "failed", mode, banner: null, summary: r.profile.summary, empty: { reason: "search_failed", detail: "The search could not be completed. Nothing was shown. Try again." }, blockers: [] };
+    const { page, profile } = r;
     const buckets = EMPTY_BUCKETS(); const counts = ZERO();
     for (const b of Object.keys(page.buckets) as DemandBucket[]) { buckets[b] = page.buckets[b].map((m) => toOpportunityView(m, b, now)); counts[b] = buckets[b].length; }
     const total = Object.values(counts).reduce((n, x) => n + x, 0);
     const state: SearchState = page.empty?.reason === "suppression_unavailable" ? "suppression_unavailable" : total > 0 ? "results" : "empty";
     const used = [...new Set(Object.values(buckets).flat().map((o) => o.source.id))].map((id) => { const s = SOURCE_REGISTRY.find((x) => x.id === id); return { id, label: s?.label ?? id, synthetic: id.startsWith("fixture_") }; });
+    const saved = await savedLinks(tx);
+    for (const b of Object.keys(buckets) as DemandBucket[]) for (const o of buckets[b]) { const l = saved.get(o.id); if (l) o.saved = { contactId: l.contactId, dealId: l.dealId, nextAction: l.nextAction?.text ?? null }; }
     await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "demand.find.search", tier: 1, outcome: "success", metadata: { mode, state, results: total, withheld: page.suppression.withheld } });
     return {
       ...base, state, mode, banner: input.demonstration ? DEMO_LABEL : null, summary: profile.summary, buckets, counts, empty: page.empty, excluded: page.excluded, blockers: [], sourcesUsed: used,

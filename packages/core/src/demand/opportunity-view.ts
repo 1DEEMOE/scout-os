@@ -19,6 +19,8 @@ export interface OpportunityView {
   /** What this is NOT, said plainly, so a prospect is never read as a confirmed buyer. */
   caution: string;
   canSave: boolean; saveBlockedReason: string | null;
+  /** Present once the owner has saved this opportunity into the CRM. */
+  saved?: { contactId: string; dealId: string | null; nextAction: string | null };
 }
 
 const CLASS: Record<DemandTier, { cls: EvidenceClass; label: string; caution: string }> = {
