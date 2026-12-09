@@ -1,0 +1,16 @@
+{
+  "rows": 20000,
+  "hit1": {
+    "p50": 0.54,
+    "p95": 1.04
+  },
+  "miss1": {
+    "p50": 0.24,
+    "p95": 1.19
+  },
+  "miss4": {
+    "p50": 0.56,
+    "p95": 0.94
+  },
+  "plan": "Result  (cost=0.41..8.43 rows=1 width=32) |   One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '69f15098-bdfc-4c1b-bc82-20a2cbe2ed35'::uuid) |   ->  Index Scan using communication_ledger_lookup on communication_ledger  (cost=0.41..8.43 rows=1 width=32) |         Index Cond: ((tenant_id = '69f15098-bdfc-4c1b-bc82-20a2cbe2ed35'::uuid) AND (contact_key = ANY ('{aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}'::text[])))"
+}
