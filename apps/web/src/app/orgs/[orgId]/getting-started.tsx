@@ -40,7 +40,7 @@ export function GettingStarted({
   if (!open) return null;
 
   const items: Item[] = [
-    { key: "customer", href: `/orgs/${orgId}/sales/contacts/new${done.customer ? "" : "?first=1"}`, label: done.customer ? "Add another customer" : "Add your first customer", detail: "So Nodwright can follow up for you." },
+    { key: "customer", href: `/orgs/${orgId}/sales/contacts/new${done.customer ? "" : "?first=1"}`, label: "Add your first customer", detail: "So Nodwright can follow up for you." },
     { key: "teammate", href: `/orgs/${orgId}/settings#team`, label: "Invite a teammate", detail: "You get a link to send them yourself." },
     ...(emailAvailable ? [{ key: "email" as const, href: `/orgs/${orgId}/settings#connections`, label: "Connect your email", detail: "Read-only until you say otherwise." }] : []),
   ];
@@ -61,11 +61,11 @@ export function GettingStarted({
   }
 
   return (
-    <section aria-label="Getting started" className="motion-rise mb-6 rounded-[var(--radius-card)] border border-accent/40 bg-accent-soft px-5 py-4">
+    <section aria-label="Getting started" className="motion-rise mb-4 rounded-[var(--radius-card)] border border-accent/40 bg-accent-soft px-5 py-3 sm:mb-6 sm:py-4">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">{heading}</h2>
-          {sub && <p className="mt-1 text-muted">{sub}</p>}
+          {sub && <p className="mt-1 hidden text-muted sm:block">{sub}</p>}
         </div>
         <button
           type="button"
@@ -82,7 +82,7 @@ export function GettingStarted({
           Hide
         </button>
       </div>
-      <ul className="mt-3 flex flex-col gap-1" aria-label="Checklist">
+      <ul className="mt-2 flex flex-col sm:mt-3 sm:gap-1" aria-label="Checklist">
           {items.map((i) => {
             const isDone = done[i.key];
             return (
@@ -90,8 +90,8 @@ export function GettingStarted({
                 <a href={i.href} className="inline-flex min-h-11 flex-col justify-center text-base">
                   <span className="flex items-center gap-2">
                     <span aria-hidden className={isDone ? "text-accent" : "text-muted"}>{isDone ? "✓" : "○"}</span>
-                    <span className={isDone ? "text-muted line-through" : "text-accent underline underline-offset-4"}>{i.label}</span>
-                    {isDone && <span className="text-sm text-muted">Done</span>}
+                    <span className={isDone ? "text-ink" : "text-accent underline underline-offset-4"}>{i.label}</span>
+                    {isDone && <span className="text-sm text-muted">· Done</span>}
                   </span>
                   {!isDone && <span className="hidden pl-6 text-sm text-muted sm:inline">{i.detail}</span>}
                 </a>

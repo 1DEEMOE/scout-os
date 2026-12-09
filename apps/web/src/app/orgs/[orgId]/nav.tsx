@@ -454,7 +454,7 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
       </header>
       {sheet && <MoreSheet d={data} path={path} onClose={close} />}
 
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 pt-8 pb-32 outline-none sm:px-10 lg:pt-12 lg:pb-16">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 pt-5 pb-32 outline-none sm:px-10 sm:pt-8 lg:pt-12 lg:pb-16">
         {/* Banners line up with the page: the narrow conversation column, or full width elsewhere. */}
         <div className={conversation ? "mx-auto max-w-3xl" : ""}>{banners}</div>
         {children}

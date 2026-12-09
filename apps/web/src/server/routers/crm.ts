@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   createContact,
+  updateContact,
   addContactNote,
   connectHubSpot,
   contact360,
@@ -32,8 +33,11 @@ export const crmRouter = router({
     .input(z.object({ orgId, accessToken: z.string().max(500), label: z.string().max(120) }))
     .mutation(({ ctx, input }) => connectHubSpot({ actorUserId: ctx.userId, ...input })),
   createContact: protectedProcedure
-    .input(z.object({ orgId, name: z.string().max(120), email: z.string().max(254).optional(), phone: z.string().max(40).optional(), company: z.string().max(120).optional() }))
+    .input(z.object({ orgId, name: z.string().max(120), email: z.string().max(254).optional(), phone: z.string().max(40).optional(), company: z.string().max(120).optional(), work: z.string().max(120).optional() }))
     .mutation(({ ctx, input }) => createContact({ actorUserId: ctx.userId, ...input })),
+  updateContact: protectedProcedure
+    .input(z.object({ orgId, contactId: z.string().max(64), name: z.string().max(120), email: z.string().max(254).optional(), phone: z.string().max(40).optional(), company: z.string().max(120).optional() }))
+    .mutation(({ ctx, input }) => updateContact({ actorUserId: ctx.userId, ...input })),
   contacts: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listContacts({ actorUserId: ctx.userId, ...input })),
   deals: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listDeals({ actorUserId: ctx.userId, ...input })),
   qualifyLead: protectedProcedure

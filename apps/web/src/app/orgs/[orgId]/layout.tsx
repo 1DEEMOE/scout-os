@@ -30,7 +30,7 @@ export default async function OrgLayout({ children, params }: { children: React.
   const packId = await withTenant(orgId, (tx) => readPackId(tx));
   const accent = accentForGroup(getPack(packId ?? "general").group);
   const banners = (
-    <div className="mb-6 flex flex-col gap-3 empty:hidden sm:mb-8">
+    <div className="mb-4 flex flex-col gap-3 empty:hidden sm:mb-8">
       {pause.paused && (
         <div role="alert" className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-danger/40 bg-danger/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <span>

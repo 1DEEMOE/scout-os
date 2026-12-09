@@ -79,7 +79,8 @@ function DealCard({ orgId, deal }: { orgId: string; deal: DealView }) {
 
 export default async function SalesPage({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;
-  const { userId, isManager } = await orgContext(orgId);
+  const { userId, isManager, org } = await orgContext(orgId);
+  const staff = org.role !== "viewer";
   const [pipeline, forecast, contacts, external, flags] = await Promise.all([
     listPipeline({ actorUserId: userId, orgId }),
     pipelineForecast({ actorUserId: userId, orgId }),
@@ -124,12 +125,12 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Pipeline</h2>
         <span className="flex flex-wrap items-center gap-3">
-        <Link
+        {staff && <Link
           href={`/orgs/${orgId}/sales/contacts/new`}
           className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-5 py-2.5 text-base font-medium transition-colors duration-150 hover:bg-soft"
         >
           + Add customer
-        </Link>
+        </Link>}
         <Link
           href={`/orgs/${orgId}/sales/new`}
           className="accent-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-base font-medium text-on-accent transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98]"
@@ -189,7 +190,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
 
       <Card title="Customers">
         {contacts.length === 0 ? (
-          <Empty action={<Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/contacts/new`}>Add your first customer</Link>}>No customers yet. Add one yourself, or they appear from deals, the lead form and the inbox.</Empty>
+          <Empty action={staff ? <Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/contacts/new`}>Add your first customer</Link> : undefined}>{staff ? "No customers yet. Add one yourself, or they appear from deals, the lead form and the inbox." : "No customers yet."}</Empty>
         ) : (
           <ul className="divide-y divide-line">
             {contacts.map((c) => (

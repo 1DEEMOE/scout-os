@@ -117,8 +117,8 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col">
-      <header className="mb-6 sm:mb-10">
-        <p className="text-muted">{today}</p>
+      <header className="mb-4 sm:mb-10">
+        <p className="hidden text-muted sm:block">{today}</p>
         <h1 className="mt-1 text-display font-semibold">Today</h1>
         <p className="mt-2 hidden text-lg text-muted sm:block">Here&apos;s what Nodwright has for {org.name}.</p>
       </header>
@@ -126,6 +126,10 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
       {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
 
       {staff && gettingStartedState && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} aiOff={aiOff} done={gettingStartedState} />}
+
+      {org.role === "member" && (
+        <p className="mb-4 text-muted">You&apos;re on the {org.name} team. Add customers under Customers, and see anything waiting for you under Approvals.</p>
+      )}
 
       {staff ? (
         <div className="mb-14">

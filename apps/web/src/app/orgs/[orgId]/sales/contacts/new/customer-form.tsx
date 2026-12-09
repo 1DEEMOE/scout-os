@@ -9,15 +9,16 @@ export function CustomerForm({ orgId }: { orgId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(form: FormData) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
     setError(null);
     setBusy(true);
     const text = (k: string) => String(form.get(k) ?? "").trim();
     try {
-      const c = await trpc.crm.createContact.mutate({ orgId, name: text("name"), email: text("email") || undefined, phone: text("phone") || undefined });
-      // Only when they say what the work is: a first deal, so it shows on the pipeline too.
-      const work = text("work");
-      if (work) await trpc.crm.createDeal.mutate({ orgId, name: work, contactId: c.contactId });
+      // One call: the customer and the optional first job are saved together or not at all,
+      // so a failure and a retry can never leave a second copy of the customer.
+      const c = await trpc.crm.createContact.mutate({ orgId, name: text("name"), email: text("email") || undefined, phone: text("phone") || undefined, work: text("work") || undefined });
       router.push(`/orgs/${orgId}/sales/contacts/${c.contactId}`);
     } catch (err) {
       setError(errorMessage(err));
@@ -26,7 +27,7 @@ export function CustomerForm({ orgId }: { orgId: string }) {
   }
 
   return (
-    <form action={submit} className="flex max-w-xl flex-col gap-5">
+    <form onSubmit={submit} className="flex max-w-xl flex-col gap-5">
       <label className="flex flex-col gap-2">
         <span className="font-medium">Name <span aria-hidden className="text-danger">*</span></span>
         <input name="name" required maxLength={120} autoComplete="off" autoFocus className={inputCls} placeholder="e.g. Maria Chen" />

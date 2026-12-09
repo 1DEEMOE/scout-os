@@ -13,7 +13,7 @@ export default async function MemoryPage({ params }: { params: Promise<{ orgId: 
   return (
     <div className="flex flex-col gap-8">
       <PageTitle sub={`Facts a person saved. Nodwright cannot change these on its own.${isManager ? " Use Forget to remove one." : " An owner or admin can remove one."}`}>What Nodwright knows</PageTitle>
-      {facts.length === 0 ? <Empty>Nothing saved yet. A correction during setup shows up here with who wrote it.</Empty> : (
+      {facts.length === 0 ? <Empty>Nothing saved yet. Facts people add show up here with who wrote them.</Empty> : (
         <ul className="flex flex-col gap-4">
           {facts.map((fact) => (
             <li key={fact.id}>

@@ -39,9 +39,22 @@ function ScoreCard({ score }: { score: { score: number; grade: string; reasons: 
   );
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ orgId: string; contactId: string }> }) {
+  const { orgId, contactId } = await params;
+  try {
+    const { userId } = await orgContext(orgId);
+    const data = await contact360({ actorUserId: userId, orgId, contactId });
+    const c = data.contact;
+    return { title: c.name || c.email || "Customer" };
+  } catch {
+    return { title: "Customer" };
+  }
+}
+
 export default async function ContactPage({ params }: { params: Promise<{ orgId: string; contactId: string }> }) {
   const { orgId, contactId } = await params;
   const { userId, org } = await orgContext(orgId);
+  const staff = org.role !== "viewer";
   const data = await contact360({ actorUserId: userId, orgId, contactId }).catch((e) => {
     if (e instanceof AppError && e.code === "NOT_FOUND") notFound();
     throw e;
@@ -90,6 +103,16 @@ export default async function ContactPage({ params }: { params: Promise<{ orgId:
                 </dd>
               </div>
             </dl>
+            {staff && (
+              <div className="mt-4 flex flex-wrap gap-3 border-t border-line pt-4">
+                <Link href={`/orgs/${orgId}/sales/contacts/${contactId}/edit`} className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base font-medium hover:bg-soft">
+                  Edit details
+                </Link>
+                <Link href={`/orgs/${orgId}/sales/new?contact=${contactId}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base font-medium hover:bg-soft">
+                  Add a deal
+                </Link>
+              </div>
+            )}
           </Card>
           <ScoreCard score={data.score} />
         </div>

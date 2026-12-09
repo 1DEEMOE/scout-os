@@ -82,7 +82,11 @@ test.describe("no AI key (production's setting)", () => {
     const after = page.getByRole("region", { name: "Getting started" });
     await expect(after).toContainText("Nice, your first customer is in");
     await expect(after.locator('li[data-done="true"]')).toHaveCount(1);
-    await expect(after.getByRole("link", { name: "Add your first customer" })).toHaveCount(0);
+    // The done item keeps its plain name and says "· Done" (no strikethrough, no "Add another customer").
+    const doneItem = after.locator('li[data-done="true"]');
+    await expect(doneItem).toContainText("Add your first customer");
+    await expect(doneItem).toContainText("· Done");
+    await expect(after.getByText("Add another customer")).toHaveCount(0);
 
     // A customer is business data, not a remembered fact, and Forget has nothing to delete.
     await page.goto(`${BASE}/orgs/${orgId}/agents`);
@@ -128,11 +132,45 @@ test.describe("no AI key (production's setting)", () => {
     const banner = await page.getByText(/AI assistant is off for now/).first().boundingBox();
     expect(banner, "AI-off banner is rendered").not.toBeNull();
     expect(banner!.height, "banner is one or two lines on a phone").toBeLessThan(664 * 0.12);
-    const box = await page.getByLabel("Ask Nodwright to do something").boundingBox();
+    // The whole input box, not just the text area inside it, must sit above the tab bar.
+    const box = await page.locator("#composer form").boundingBox();
     expect(box, "composer is rendered").not.toBeNull();
-    expect(box!.y, "composer top is above the tab bar").toBeLessThan(nav!.y);
+    expect(box!.y + box!.height, "composer bottom is above the tab bar").toBeLessThanOrEqual(nav!.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await context.close();
+  });
+
+  test("bad customer details get a friendly field message, and the customer page can be corrected", async ({ page }) => {
+    test.setTimeout(150_000);
+    await signUp(page, unique("cust-val"));
+    const orgId = await quickSetup(page, "Validate Roofing (synthetic)");
+    await page.goto(`${BASE}/orgs/${orgId}/sales/contacts/new`);
+    await page.getByLabel(/^Name/).fill("   ");
+    await page.getByRole("button", { name: "Save customer" }).click();
+    await expect(page.getByText("Enter the customer's name")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Something went wrong/)).toHaveCount(0);
+
+    await page.getByLabel(/^Name/).fill("Tom Example (synthetic)");
+    // The browser accepts this address; the server does not.
+    await page.getByLabel(/^Email/).evaluate((el: HTMLInputElement) => { el.type = "text"; });
+    await page.getByLabel(/^Email/).fill("tom@example");
+    await page.getByRole("button", { name: "Save customer" }).click();
+    await expect(page.getByText("Enter a valid email address")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Something went wrong/)).toHaveCount(0);
+
+    await page.getByLabel(/^Email/).fill("tom@example.com");
+    await page.getByRole("button", { name: "Save customer" }).click();
+    await expect(page).toHaveURL(new RegExp(`/orgs/${orgId}/sales/contacts/[0-9a-f-]+$`), { timeout: 20_000 });
+    await expect(page).toHaveTitle(/Tom Example/);
+
+    // Correct a typo.
+    await page.getByRole("link", { name: "Edit details" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit customer" })).toBeVisible();
+    await page.getByLabel(/^Name/).fill("Thomas Example (synthetic)");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(new RegExp(`/orgs/${orgId}/sales/contacts/[0-9a-f-]+$`), { timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Thomas Example (synthetic)" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("link", { name: "Add a deal" })).toBeVisible();
   });
 
   test("a second workspace offers the optional email step, and Skip carries on", async ({ page }) => {

@@ -8,6 +8,8 @@ import {
   createOrg,
   inviteMember,
   listContacts,
+  listPipeline,
+  updateContact,
   listContactsEnriched,
   scoreContact,
   stopBoss,
@@ -198,7 +200,7 @@ describe("createContact (a customer added by hand)", () => {
     const made = await createContact({ actorUserId: MEMBER, orgId, name: "Maria Chen", email: "Maria@Example.test", phone: "404-555-0123" });
     expect(made.existing).toBe(false);
     const again = await createContact({ actorUserId: OWNER, orgId, name: "Maria C.", email: "maria@example.test" });
-    expect(again).toEqual({ contactId: made.contactId, existing: true });
+    expect(again).toMatchObject({ contactId: made.contactId, existing: true });
     const list = await listContacts({ actorUserId: OWNER, orgId });
     const row = list.find((c) => c.id === made.contactId);
     expect(row).toMatchObject({ name: "Maria Chen", source: "manual" });
@@ -208,6 +210,37 @@ describe("createContact (a customer added by hand)", () => {
     expect(a.contactId).not.toBe(b.contactId);
     await expect(createContact({ actorUserId: VIEWER, orgId, name: "No" })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(createContact({ actorUserId: OUTSIDER, orgId, name: "No" })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(createContact({ actorUserId: OWNER, orgId, name: "   " })).rejects.toBeTruthy();
+    await expect(createContact({ actorUserId: OWNER, orgId, name: "   " })).rejects.toMatchObject({ code: "VALIDATION", message: "Enter the customer's name" });
+    await expect(createContact({ actorUserId: OWNER, orgId, name: "Tom", email: "tom@example" })).rejects.toMatchObject({ code: "VALIDATION", message: "Enter a valid email address" });
+  });
+});
+
+describe("add a customer with an optional first job, in one step", () => {
+  it("saves the customer and the job together, and a bad job name saves neither", async () => {
+    const made = await createContact({ actorUserId: OWNER, orgId, name: "Dana", work: "Roof replacement" });
+    expect(made.dealId).toBeTruthy();
+    const pipeline = await listPipeline({ actorUserId: OWNER, orgId });
+    expect(JSON.stringify(pipeline)).toContain("Roof replacement");
+    const before = (await listContacts({ actorUserId: OWNER, orgId })).length;
+    // A validation failure on the job rolls the customer back too, so retrying can't duplicate it.
+    await expect(createContact({ actorUserId: OWNER, orgId, name: "Nobody", work: "x".repeat(121) })).rejects.toMatchObject({ code: "VALIDATION" });
+    expect((await listContacts({ actorUserId: OWNER, orgId })).length).toBe(before);
+  });
+});
+
+describe("updateContact", () => {
+  it("corrects details, validates, blocks viewers, and won't take another customer's email", async () => {
+    const a = await createContact({ actorUserId: OWNER, orgId, name: "Typo Nmae", phone: "111" });
+    await updateContact({ actorUserId: MEMBER, orgId, contactId: a.contactId, name: "Right Name", phone: "404-555-0100", email: "right@example.test" });
+    const row = (await listContacts({ actorUserId: OWNER, orgId })).find((c) => c.id === a.contactId);
+    expect(row).toMatchObject({ name: "Right Name", phone: "404-555-0100", email: "right@example.test" });
+    await updateContact({ actorUserId: OWNER, orgId, contactId: a.contactId, name: "Right Name", email: "" });
+    expect((await listContacts({ actorUserId: OWNER, orgId })).find((c) => c.id === a.contactId)?.email).toBeNull();
+    const b = await createContact({ actorUserId: OWNER, orgId, name: "Other", email: "other@example.test" });
+    await expect(updateContact({ actorUserId: OWNER, orgId, contactId: a.contactId, name: "Right Name", email: "other@example.test" })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(b.contactId).toBeTruthy();
+    await expect(updateContact({ actorUserId: OWNER, orgId, contactId: a.contactId, name: "  " })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(updateContact({ actorUserId: VIEWER, orgId, contactId: a.contactId, name: "X" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(updateContact({ actorUserId: OUTSIDER, orgId, contactId: a.contactId, name: "X" })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
