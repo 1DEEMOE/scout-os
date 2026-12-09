@@ -29,3 +29,6 @@ Status vocabulary: implemented / tested / proposed / blocked / unavailable.
 
 ## Not done in Convergence A so far
 Batches 4–8 (core modifications main also edited, web UI conflicts, e2e). Reason: scope ordered 0–3; 4+ need the 16 conflicts resolved with tests, which is the next authorized step.
+
+## Final exact-commit regression (commit a0e4b007bd9f2915a8cf20ea3c242648dbc4c012, clean tree, one run, root config)
+202 files: 198 passed, 3 failed, 1 skipped · 2,580 tests: 2,568 passed, 11 failed, 1 skipped. The 11 failures are exactly the deferred dependency failures listed above (lead-intelligence-scan 8, staging-connector-block 2, comms-boundary-ast 1). The 5,000-record timing failure and all functional/DB tests pass. This is **not** a release-grade green: batches 4–8 are not integrated, so the candidate is not yet release-eligible. (A first run of this commit's predecessor failed 182 tests because my disposable migration rehearsal leaked cluster roles; see doc 89.)
