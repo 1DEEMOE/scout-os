@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { Empty, PageTitle } from "../../../../ui";
 import { BriefingView, fmtIn } from "../parts";
 
+export const metadata = { title: "Morning briefing" };
 export const dynamic = "force-dynamic";
 
 export default async function BriefingPage({ params }: { params: Promise<{ orgId: string }> }) {

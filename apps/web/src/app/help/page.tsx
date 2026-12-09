@@ -1,5 +1,7 @@
 import { BRAND } from "@/brand";
+import { supportEmail } from "@/server/support";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Help & install" };
 
 const h2 = "text-xl font-semibold";
@@ -8,6 +10,7 @@ const steps = "list-decimal space-y-2 pl-5";
 
 /** Help: nothing to install, optional home-screen and desktop shortcuts, and keyboard shortcuts. */
 export default function HelpPage() {
+  const contact = supportEmail();
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-10">
       <header>
@@ -56,6 +59,15 @@ export default function HelpPage() {
           <dd>Move between controls; the first stop skips straight to the page</dd>
         </dl>
       </section>
+
+      {contact && (
+        <section aria-labelledby="contact" className={card}>
+          <h2 id="contact" className={h2}>Need a hand?</h2>
+          <p>
+            Email <a className="font-medium text-accent underline underline-offset-4" href={`mailto:${contact}`}>{contact}</a>. If it&apos;s about signing in, say which email address you signed up with.
+          </p>
+        </section>
+      )}
 
       <p className="flex flex-col gap-3">
         <a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href="/trust">How decisions are kept</a>

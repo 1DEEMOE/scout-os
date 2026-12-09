@@ -84,7 +84,7 @@ export function Composer({ orgId, threadId, suggestions = [], disabledReason }: 
           maxLength={4000}
           value={text}
           disabled={!!disabledReason}
-          placeholder={disabledReason ?? (threadId ? "Reply to Nodwright" : "Ask Nodwright to do something…")}
+          placeholder={disabledReason ? "AI assistant is off for now" : (threadId ? "Reply to Nodwright" : "Ask Nodwright to do something…")}
           onChange={(e) => {
             setText(e.target.value);
             grow(e.target);
@@ -105,7 +105,9 @@ export function Composer({ orgId, threadId, suggestions = [], disabledReason }: 
           {busy ? "Sending…" : "Send"}
         </button>
       </form>
+      {!disabledReason && (
       <p className="mt-2 px-2 text-sm text-muted">Nodwright hands work to your teammates. Say “remember …” or “forget …” to change what Nodwright knows. “Every Friday …” schedules a read-only routine. Anything that sends, charges or changes something waits for your OK.</p>
+      )}
       <div className="mt-2"><ErrorText message={error} /></div>
     </div>
   );

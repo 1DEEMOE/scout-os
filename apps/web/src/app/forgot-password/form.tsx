@@ -4,7 +4,7 @@ import { authClient } from "@/lib/auth-client";
 import { friendlyAuthError } from "@/lib/auth-messages";
 import { buttonCls, ErrorText, inputCls } from "../ui";
 
-export function ForgotPasswordForm({ emailConfigured }: { emailConfigured: boolean }) {
+export function ForgotPasswordForm({ emailConfigured, supportEmail = null }: { emailConfigured: boolean; supportEmail?: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,8 +35,17 @@ export function ForgotPasswordForm({ emailConfigured }: { emailConfigured: boole
           would never arrive.
         </p>
         <p className="text-base">
-          Contact Nodwright support from the <a className="underline" href="/help">Help page</a> and we&apos;ll reset it for
-          you. If you remember it, you can sign in as usual.
+          If you remember your password, <a className="underline" href="/sign-in">sign in as usual</a>.
+          {supportEmail ? (
+            <>
+              {" "}Otherwise email <a className="underline" href={`mailto:${supportEmail}`}>{supportEmail}</a> and say which
+              address you signed up with. It can&apos;t be reset from this screen.
+            </>
+          ) : (
+            <>
+              {" "}There&apos;s no way to reset it from this screen yet. If someone invited you or runs this workspace for you, ask them for help.
+            </>
+          )}
         </p>
         <p className="text-sm text-muted"><a className="underline" href="/sign-in">Back to sign in</a></p>
       </section>

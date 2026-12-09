@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { notFound } from "next/navigation";
 import { Badge, Empty, inputCls, PageTitle, quietButtonCls, TierBadge, When } from "../../../ui";
 
+export const metadata = { title: "Audit log" };
 export const dynamic = "force-dynamic";
 
 type Search = { action?: string; actor?: string; outcome?: string; before?: string };

@@ -9,11 +9,13 @@ export function DealForm({
   contacts,
   members,
   currentUserId,
+  asCustomer = false,
 }: {
   orgId: string;
   contacts: { id: string; name: string; email: string | null }[];
   members: { userId: string; name: string }[];
   currentUserId: string;
+  asCustomer?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -52,7 +54,7 @@ export function DealForm({
   return (
     <form onSubmit={submit} className="flex max-w-xl flex-col gap-5">
       <label className="flex flex-col gap-2">
-        <span className="font-medium">Deal name</span>
+        <span className="font-medium">{asCustomer ? "Customer or job name" : "Deal name"}</span>
         <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required placeholder="e.g. Roof replacement — Chen" />
       </label>
       <label className="flex flex-col gap-2">
@@ -89,7 +91,7 @@ export function DealForm({
       <ErrorText message={error} />
       <div className="sticky bottom-20 lg:bottom-4">
         <button type="submit" className={buttonCls} disabled={busy || !name.trim()}>
-          {busy ? "Creating…" : "Create deal"}
+          {busy ? "Saving…" : asCustomer ? "Save customer" : "Create deal"}
         </button>
       </div>
     </form>

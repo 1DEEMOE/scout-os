@@ -20,6 +20,7 @@ export function CheckEmail({
   backLabel = "Use a different email",
   signInHref = "/sign-in",
   headingLevel = 1,
+  supportEmail = null,
 }: {
   email: string;
   /** Same-site path the verification link lands on. */
@@ -27,6 +28,8 @@ export function CheckEmail({
   /** False when this server has no mailer (MOCK sender): nothing is delivered. */
   emailConfigured: boolean;
   reason: "signed-up" | "sign-in-blocked";
+  /** Optional contact for when no email can be sent. */
+  supportEmail?: string | null;
   onBack?: () => void;
   backLabel?: string;
   /** Where "Back to sign in" goes; null hides it (the invite screen has its own). */
@@ -76,8 +79,12 @@ export function CheckEmail({
       ) : (
         <p role="note" className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-base">
           This account needs a confirmed email before it can sign in, but Nodwright can&apos;t send email right now, so no
-          confirmation link could be sent to <strong className="break-all">{email}</strong>. Contact Nodwright support from the{" "}
-          <a className="underline" href="/help">Help page</a> and we&apos;ll confirm your account.
+          confirmation link could be sent to <strong className="break-all">{email}</strong>.
+          {supportEmail ? (
+            <> Email <a className="underline" href={`mailto:${supportEmail}`}>{supportEmail}</a> from that address and ask for it to be confirmed.</>
+          ) : (
+            <> Ask whoever invited you or runs this workspace to confirm it.</>
+          )}
         </p>
       )}
       {emailConfigured && (

@@ -3,6 +3,7 @@ import { ActionForm } from "../../../../actions";
 import { orgContext } from "@/server/org-context";
 import { Card, inputCls, money, PageTitle } from "../../../../ui";
 
+export const metadata = { title: "Money limits" };
 export const dynamic = "force-dynamic";
 
 export default async function MoneySettingsPage({ params }: { params: Promise<{ orgId: string }> }) {

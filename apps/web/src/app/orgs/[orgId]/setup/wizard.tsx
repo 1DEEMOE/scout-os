@@ -148,7 +148,7 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
                 return trpc.onboarding.chooseIndustry.mutate({ orgId, industry: hit.packId });
               }, "basics")}
             >
-              Use the closest pack
+              Use the closest match
             </button>
           </div>
         </section>

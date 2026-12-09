@@ -21,9 +21,11 @@ export interface AuthFormProps {
   requireVerification: boolean;
   /** A real mailer is configured (not the MOCK console sender). */
   emailConfigured: boolean;
+  /** Optional contact shown when no email can be sent (WOS_SUPPORT_EMAIL). */
+  supportEmail?: string | null;
 }
 
-function Form({ mode, requireVerification, emailConfigured }: AuthFormProps) {
+function Form({ mode, requireVerification, emailConfigured, supportEmail = null }: AuthFormProps) {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
@@ -77,6 +79,7 @@ function Form({ mode, requireVerification, emailConfigured }: AuthFormProps) {
           email={pending.email}
           callbackURL={verificationCallbackURL(next)}
           emailConfigured={emailConfigured}
+          supportEmail={supportEmail}
           reason={pending.reason}
           signInHref={pending.reason === "signed-up" ? signInHref : null}
           backLabel={pending.reason === "signed-up" ? "Use a different email" : "Try a different account"}

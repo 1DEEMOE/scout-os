@@ -49,7 +49,7 @@ test("signed-in pages stay up on a phone and a desktop", async ({ page }) => {
   await expect(page.getByRole("radio", { name: /Yoga studio/ })).toBeVisible();
   await page.getByPlaceholder("Plumbing, yoga, cafe…").fill("");
   await page.getByPlaceholder("Mobile dog wash").fill("mobile dog wash");
-  await page.getByRole("button", { name: "Use the closest pack" }).click();
+  await page.getByRole("button", { name: "Use the closest match" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Starting from" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
 });

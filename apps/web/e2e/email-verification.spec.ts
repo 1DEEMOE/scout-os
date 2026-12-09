@@ -232,3 +232,16 @@ test.describe("verification on, SMTP sink", () => {
     await expect(page).toHaveURL(/\/orgs\/[^/]+\/welcome/, { timeout: 30_000 });
   });
 });
+
+test.describe("no mailer and no support contact set (the main e2e server)", () => {
+  test("forgot password gives neutral, honest wording and promises no reset", async ({ page }) => {
+    await page.goto(`${OFF}/forgot-password`);
+    await expect(page).toHaveTitle(/Reset your password/);
+    await expect(page.getByRole("note")).toContainText("isn't available right now");
+    await expect(page.getByText(/no way to reset it from this screen yet/i)).toBeVisible();
+    await expect(page.getByText(/we'll reset it for you/i)).toHaveCount(0);
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+    await page.goto(`${OFF}/help`);
+    await expect(page.getByRole("heading", { name: "Need a hand?" })).toHaveCount(0);
+  });
+});

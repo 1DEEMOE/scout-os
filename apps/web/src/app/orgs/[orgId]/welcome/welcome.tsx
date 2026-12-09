@@ -150,7 +150,7 @@ export function Welcome(props: {
             <p className="text-small text-muted">
               {selfServe
                 ? "This sets up the right lists and replies for you. You can change it later in Settings."
-                : "Already chosen for this workspace. Change it only if the operator picked the wrong trade. Prices in the pack are examples."}
+                : "Already chosen for this workspace. Change it only if the trade is wrong. Example prices are not quotes."}
             </p>
             <label className={label}>
               Search industries
@@ -194,7 +194,7 @@ export function Welcome(props: {
                   setHint(`Starting from ${hit.label}. Example prices are not a quote.`);
                 }, () => undefined)}
               >
-                Use the closest pack
+                Use the closest match
               </button>
               {hint && <p role="status" className="text-small">{hint}</p>}
             </div>
@@ -270,7 +270,7 @@ export function Welcome(props: {
             <input type="checkbox" name="approve" defaultChecked className="mt-1 h-5 w-5 accent-[var(--color-accent)]" />
             <span className="flex flex-col">
               <span className="font-medium">Approve the ready-to-send replies</span>
-              <span className="text-small text-muted">One tap approves the pack&apos;s templates. That is the human OK. Anything that isn&apos;t one of those templates still waits in Approvals. Example prices are not a quote.</span>
+              <span className="text-small text-muted">One tap approves the starter message templates. That is the human OK. Anything that isn&apos;t one of those templates still waits in Approvals. Example prices are not a quote.</span>
             </span>
           </label>
           <ErrorText message={error} />

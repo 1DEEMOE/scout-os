@@ -115,7 +115,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
 
       {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
 
-      {staff && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} />}
+      {staff && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} aiOff={aiOff} />}
 
       {staff ? (
         <div className="mb-14">
@@ -160,8 +160,8 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
         )}
 
         {/* Right after setup, keep Today short: pilot metrics and pace notes come back on the next visit. */}
-        {pilot && !justSetUp && (
-          <ScoutMessage id="pilot" title="Pilot numbers">
+        {pilot && !justSetUp && (org.role === "owner" || org.role === "admin") && (
+          <ScoutMessage id="pilot" title="How setup is going">
             <ul className="flex flex-col gap-2 text-lg leading-relaxed">
               <li>Setup time: {pilot.setupSeconds == null ? "not finished yet" : `${Math.max(1, Math.round(pilot.setupSeconds / 60))} min`}. The welcome steps are budgeted under 10 minutes.</li>
               <li>First reply approved: {pilot.firstReplySeconds == null ? "not yet" : `${Math.max(1, Math.round(pilot.firstReplySeconds / 60))} min after setup started`}. Approving a template is the human OK. It does not send by itself.</li>

@@ -70,6 +70,22 @@ const verifySmtpEnv = {
   MAIL_FROM: "Nodwright E2E <noreply@e2e.test>",
 };
 
+// One more web server that looks like production today: no AI key, no mailer, verification
+// off, Gmail connect configured (fake client id; nothing is ever sent to Google) and a support
+// contact set. WOS_MOCK_MODE is "0" on this one server only (env, no code change), so the
+// model status is "none" like the real deployment. Used by e2e/ai-off.spec.ts.
+const NOAI_PORT = process.env.E2E_NOAI_PORT ?? "3103";
+const noAiEnv = {
+  ...env,
+  BETTER_AUTH_URL: `http://localhost:${NOAI_PORT}`,
+  APP_ORIGIN: `http://localhost:${NOAI_PORT}`,
+  WOS_MOCK_MODE: "0",
+  ANTHROPIC_API_KEY: "",
+  GOOGLE_CLIENT_ID: "e2e-fake-client-id.apps.googleusercontent.com",
+  GOOGLE_CLIENT_SECRET: "e2e-fake-client-secret",
+  WOS_SUPPORT_EMAIL: "help@e2e.test",
+};
+
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
@@ -85,6 +101,7 @@ export default defineConfig({
     { command: `npx next start -p ${VERIFY_MOCK_PORT}`, url: `http://localhost:${VERIFY_MOCK_PORT}/sign-in`, env: verifyMockEnv, reuseExistingServer: false, timeout: 60_000 },
     { command: "npx tsx e2e/smtp-sink.ts", env: { ...env, E2E_SMTP_PORT: smtpPort }, wait: { stdout: /smtp sink listening/ }, reuseExistingServer: false, timeout: 30_000 },
     { command: `npx next start -p ${VERIFY_SMTP_PORT}`, url: `http://localhost:${VERIFY_SMTP_PORT}/sign-in`, env: verifySmtpEnv, reuseExistingServer: false, timeout: 60_000 },
+    { command: `npx next start -p ${NOAI_PORT}`, url: `http://localhost:${NOAI_PORT}/sign-in`, env: noAiEnv, reuseExistingServer: false, timeout: 60_000 },
     { command: "npx tsx worker.ts", env: { ...env, LOG_LEVEL: "info" }, wait: { stdout: /task worker started/ }, reuseExistingServer: false, timeout: 60_000 },
   ],
 });

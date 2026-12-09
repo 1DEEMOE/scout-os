@@ -36,6 +36,8 @@ test("first run, activity, memory, and opportunities stay spacious and labelled"
 
   await page.goto(`/orgs/${seed.orgId}/approvals`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The practice reply is asked for by the system, never by a "Former member".
+  await expect(page.getByText("Former member")).toHaveCount(0);
   await page.screenshot({ path: path.join(shots, "approvals.png"), fullPage: true });
 
   await page.goto(`/orgs/${seed.orgId}/activity`);

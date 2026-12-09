@@ -13,12 +13,14 @@ export function AcceptInvite({
   google,
   requireVerification = false,
   emailConfigured = false,
+  supportEmail = null,
 }: {
   google: boolean;
   /** WOS_REQUIRE_EMAIL_VERIFICATION=1: a new account has no session until its email is confirmed. */
   requireVerification?: boolean;
   /** A real mailer is configured (not the MOCK console sender). */
   emailConfigured?: boolean;
+  supportEmail?: string | null;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -177,6 +179,7 @@ export function AcceptInvite({
           email={pendingEmail.email}
           callbackURL={returnPath}
           emailConfigured={emailConfigured}
+          supportEmail={supportEmail}
           reason={pendingEmail.reason}
           signInHref={null}
           headingLevel={2}
