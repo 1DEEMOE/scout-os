@@ -4,6 +4,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
 import { Badge, Card, Empty, money, PageTitle, stageLabel } from "../../../ui";
 
+export const metadata = { title: "Customers" };
 export const dynamic = "force-dynamic";
 
 function ScoreChip({ score }: { score: ContactScore }) {

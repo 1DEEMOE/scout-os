@@ -4,6 +4,7 @@ import { ActionButton } from "../../../actions";
 import { Card, Empty, PageTitle, When } from "../../../ui";
 import { DemoBadge, ScoreCell, ScoutTabs, StageBadge, STAGE_LABEL, UpgradeNotice } from "./parts";
 
+export const metadata = { title: "Lead Finder" };
 export const dynamic = "force-dynamic";
 
 const STAGES = ["prospect", "engaged", "qualified", "opportunity", "disqualified"] as const;

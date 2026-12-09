@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { approvalRequests, closePool, invoices, routines, tasks, withTenant } from "@wos/db";
+import { approvalRequests, closePool, invoices, memoryRecords, routines, tasks, withTenant } from "@wos/db";
 import {
   activityFeed,
   approvalCard,
@@ -16,6 +16,8 @@ import {
   denyStopsRetry,
   feedGroupKey,
   firstRunFor,
+  firstRunPreview,
+  listOrgMemory,
   firstRunScript,
   handBack,
   ingestLead,
@@ -164,6 +166,30 @@ describe("rules, routines, opportunities, notifications", () => {
     await undoPracticeMemory({ actorUserId: "owner", orgId, memoryId: first.practiceMemoryId! });
     const again = await firstRunFor({ actorUserId: "owner", orgId, businessName: "Practice Co", packId: "general" });
     expect(again.practiceMemoryId).toBeNull();
+  });
+
+  it("opening the first-run page creates nothing until the practice run is started", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Preview Co" });
+    const before = await firstRunPreview({ actorUserId: "owner", orgId, businessName: "Preview Co", packId: "general" });
+    expect(before).toMatchObject({ started: false, practiceMemoryId: null, canStart: true });
+    expect(await listOrgMemory({ actorUserId: "owner", orgId })).toHaveLength(0);
+    await firstRunFor({ actorUserId: "owner", orgId, businessName: "Preview Co", packId: "general" });
+    const after = await firstRunPreview({ actorUserId: "owner", orgId, businessName: "Preview Co", packId: "general" });
+    expect(after.started).toBe(true);
+    expect(after.practiceMemoryId).toBeTruthy();
+  });
+
+  it("keeps internal bookkeeping records out of what the agents know", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Bookkeeping Co" });
+    await withTenant(orgId, (tx) =>
+      tx.insert(memoryRecords).values([
+        { tenantId: orgId, layer: "org", scopeRef: "pilot:metrics", content: '{"setupStartedAt":"x"}', trust: "user", createdByUser: "owner" },
+        { tenantId: orgId, layer: "org", scopeRef: "kimi:notify", content: '{"on":true}', trust: "user", createdByUser: "owner" },
+        { tenantId: orgId, layer: "org", scopeRef: "org", content: "We close on Sundays", trust: "user", createdByUser: "owner" },
+      ]),
+    );
+    const listed = await listOrgMemory({ actorUserId: "owner", orgId });
+    expect(listed.map((r) => r.content)).toEqual(["We close on Sundays"]);
   });
 
   it("redacts emails and provider keys on library titles", async () => {

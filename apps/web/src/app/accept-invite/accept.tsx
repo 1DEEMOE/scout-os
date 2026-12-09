@@ -109,8 +109,30 @@ export function AcceptInvite({
       <>
         {heading}
         <p role="status" className="text-muted">{busy ? "Opening your workspace…" : "Ready."}</p>
-        <ErrorText message={error} />
-        {error && <button type="button" className={`${buttonCls} self-start`} onClick={() => void accept()}>Try again</button>}
+        {error && /different email/i.test(error) ? (
+          <>
+            <p role="alert" className="text-danger">
+              You&apos;re signed in as <strong>{session.user.email}</strong>, but this invitation was sent to a different email address.
+            </p>
+            <button
+              type="button"
+              className={`${buttonCls} self-start`}
+              onClick={async () => {
+                await authClient.signOut();
+                accepting.current = false;
+                setError(null);
+                router.refresh();
+              }}
+            >
+              Sign out and use the invited email
+            </button>
+          </>
+        ) : (
+          <>
+            <ErrorText message={error} />
+            {error && <button type="button" className={`${buttonCls} self-start`} onClick={() => void accept()}>Try again</button>}
+          </>
+        )}
       </>
     );
   }

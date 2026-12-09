@@ -4,6 +4,7 @@ import { AppError } from "@wos/core";
 import { Badge, Card, Empty, money, PageTitle, quietButtonCls, When } from "../../../ui";
 import { JobsPricingBanner } from "./pricing-banner";
 
+export const metadata = { title: "Jobs" };
 export const dynamic = "force-dynamic";
 
 const STAGE_LABEL: Record<JobStatus, string> = {

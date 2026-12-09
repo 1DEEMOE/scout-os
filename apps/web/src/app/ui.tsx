@@ -133,11 +133,7 @@ export function TaskStatus({ state, noActions }: { state: string; noActions: boo
   return <StateBadge state={state} />;
 }
 
-export function When({ date }: { date: Date | string | null | undefined }) {
-  if (!date) return <span className="text-muted">—</span>;
-  const d = typeof date === "string" ? new Date(date) : date;
-  return <time dateTime={d.toISOString()} title={d.toISOString()}>{d.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</time>;
-}
+export { When } from "./when";
 
 export const money = (cents: number | null | undefined, currency = "usd") =>
   cents === null || cents === undefined ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);

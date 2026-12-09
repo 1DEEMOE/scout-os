@@ -1,4 +1,4 @@
-import { getPauseState, handoffReliability, listFeatureFlags, listIntegrations, listInvitations, listMailboxes, listMembers } from "@wos/core";
+import { platformEmailConfigured, getPauseState, handoffReliability, listFeatureFlags, listIntegrations, listInvitations, listMailboxes, listMembers } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { TextSizeToggle, ThemeToggle } from "../../../theme";
 import { ActionButton, ActionForm } from "../../../actions";
@@ -6,6 +6,7 @@ import { Badge, Card, Empty, inputCls, PageTitle, quietButtonCls, When } from ".
 import { InviteForm } from "./invite-form";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Settings" };
 
 export default async function SettingsPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ connected?: string; error?: string }> }) {
   const { orgId } = await params;
@@ -127,7 +128,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
                     {canManage ? (
                       <ActionForm path="org.setMemberRole" fixed={{ orgId, userId: m.userId }} submitLabel="Change role">
                         <div className="flex items-center gap-2">
-                          <select name="role" defaultValue={m.role} className={`${inputCls} w-32`}>
+                          <select name="role" defaultValue={m.role} aria-label={`Role for ${m.name || "this member"}`} className={`${inputCls} w-32`}>
                             {isOwner && <option value="owner">Owner</option>}
                             {isOwner && <option value="admin">Admin</option>}
                             <option value="member">Member</option>
@@ -152,7 +153,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
         </div>
       </Card>
       </div>
-      {isManager && <InviteForm orgId={orgId} canGrantOwner={isOwner} />}
+      {isManager && <InviteForm orgId={orgId} canGrantOwner={isOwner} emailConfigured={platformEmailConfigured()} />}
       {isManager && invitations.length > 0 && (
         <Card title="Invitations">
           <ul className="divide-y divide-line text-sm">
@@ -202,8 +203,14 @@ export default async function SettingsPage({ params, searchParams }: { params: P
           <div className="flex flex-col gap-4">
             <div>
               <h3 className="mb-2 text-sm font-medium">Google mailbox (Gmail)</h3>
-              <a className={quietButtonCls} href={`/api/integrations/google/start?orgId=${orgId}`}>{has("google") ? "Reconnect Google" : "Connect Google"}</a>
-              <p className="mt-1 text-xs text-muted">Read and draft access. Starts in draft-only mode.</p>
+              {process.env.GOOGLE_CLIENT_ID ? (
+                <>
+                  <a className={quietButtonCls} href={`/api/integrations/google/start?orgId=${orgId}`}>{has("google") ? "Reconnect Google" : "Connect Google"}</a>
+                  <p className="mt-1 text-xs text-muted">Read and draft access. Starts in draft-only mode.</p>
+                </>
+              ) : (
+                <p className="text-sm text-muted">Gmail connection isn&apos;t available yet. We&apos;ll show a Connect button here as soon as it is.</p>
+              )}
             </div>
             <div>
               <h3 className="mb-2 text-sm font-medium">HubSpot</h3>

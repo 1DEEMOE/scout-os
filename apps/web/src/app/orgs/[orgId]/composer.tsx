@@ -49,7 +49,7 @@ export function Composer({ orgId, threadId, suggestions = [], disabledReason }: 
 
   return (
     <div id="composer" className="flex scroll-mt-24 flex-col">
-      {suggestions.length > 0 && !text && (
+      {suggestions.length > 0 && !text && !disabledReason && (
         <ul aria-label="Suggestions" className="order-last mt-3 flex flex-wrap gap-2">
           {suggestions.map((s) => (
             <li key={s}>

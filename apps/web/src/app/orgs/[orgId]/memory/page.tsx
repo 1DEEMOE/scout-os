@@ -2,6 +2,7 @@ import { memoryPanel } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { Card, Empty, PageTitle } from "../../../ui";
 
+export const metadata = { title: "What Nodwright knows" };
 export const dynamic = "force-dynamic";
 
 export default async function MemoryPage({ params }: { params: Promise<{ orgId: string }> }) {

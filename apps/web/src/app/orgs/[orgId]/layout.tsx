@@ -5,6 +5,7 @@ import { getSessionUser } from "@/server/auth";
 import { isPlatformAdmin } from "@/server/platform-admin";
 import { orgContext } from "@/server/org-context";
 import { modelStatus } from "@/server/engine";
+import { AI_OFF_MESSAGE } from "@/lib/ai-status";
 import { accentForGroup } from "../../accents";
 import { PackAccent } from "../../pack-accent";
 import { Shell } from "./nav";
@@ -42,7 +43,7 @@ export default async function OrgLayout({ children, params }: { children: React.
         <div role="status" className="rounded-[var(--radius-card)] border border-warn/40 bg-warn/5 px-5 py-4">
           {model === "mock"
             ? "Demo mode: no live AI model is connected. Agents use a scripted MOCK model and propose no real actions."
-            : "No AI model is configured on this server (ANTHROPIC_API_KEY), so agents can't plan tasks yet."}
+            : AI_OFF_MESSAGE}
         </div>
       )}
     </div>

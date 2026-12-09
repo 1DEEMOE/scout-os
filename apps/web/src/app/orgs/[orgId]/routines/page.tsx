@@ -5,6 +5,7 @@ import { Badge, Card, Empty, PageTitle } from "../../../ui";
 import { NewRoutineForm, RunNowButton } from "./forms";
 import { fmtIn, RunStatus } from "./parts";
 
+export const metadata = { title: "Routines" };
 export const dynamic = "force-dynamic";
 
 export default async function RoutinesPage({ params }: { params: Promise<{ orgId: string }> }) {

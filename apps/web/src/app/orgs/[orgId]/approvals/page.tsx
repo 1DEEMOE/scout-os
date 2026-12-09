@@ -4,6 +4,7 @@ import { ActionButton } from "../../../actions";
 import { fieldList } from "../../../field-labels";
 import { Badge, Card, Empty, MockBadge, NeedOkBadge, PageTitle, TierBadge, When } from "../../../ui";
 
+export const metadata = { title: "Approvals" };
 export const dynamic = "force-dynamic";
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

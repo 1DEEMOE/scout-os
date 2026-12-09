@@ -4,6 +4,7 @@ import { orgContext } from "@/server/org-context";
 import { notFound } from "next/navigation";
 import { Badge, Card, MockBadge, PageTitle } from "../../../ui";
 
+export const metadata = { title: "Opportunities" };
 export const dynamic = "force-dynamic";
 
 export default async function OpportunitiesPage({ params }: { params: Promise<{ orgId: string }> }) {

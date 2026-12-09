@@ -63,7 +63,7 @@ export function CheckEmail({
   return (
     <section aria-labelledby="check-email-heading" className="flex flex-col gap-4">
       <Heading id="check-email-heading" className={headingLevel === 1 ? "text-display font-semibold" : "text-xl font-semibold"}>
-        {emailConfigured ? "Check your email" : "Confirm your email"}
+        {emailConfigured && reason === "signed-up" ? "Check your email" : "Confirm your email"}
       </Heading>
       {emailConfigured ? (
         <p className="text-base">
@@ -75,9 +75,9 @@ export function CheckEmail({
         </p>
       ) : (
         <p role="note" className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-base">
-          This account needs a confirmed email before it can sign in, but email isn&apos;t set up on this server yet, so no
-          confirmation link could be sent to <strong className="break-all">{email}</strong>. Ask whoever runs this Nodwright
-          install to confirm your account.
+          This account needs a confirmed email before it can sign in, but Nodwright can&apos;t send email right now, so no
+          confirmation link could be sent to <strong className="break-all">{email}</strong>. Contact Nodwright support from the{" "}
+          <a className="underline" href="/help">Help page</a> and we&apos;ll confirm your account.
         </p>
       )}
       {emailConfigured && (

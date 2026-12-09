@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { orgContext } from "@/server/org-context";
 import { Card, Empty, PageTitle } from "../../../ui";
 
+export const metadata = { title: "Outbound receipts" };
 export const dynamic = "force-dynamic";
 
 export default async function CompliancePage({ params }: { params: Promise<{ orgId: string }> }) {

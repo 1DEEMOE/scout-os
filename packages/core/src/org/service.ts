@@ -76,9 +76,17 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function acceptUrlFor(orgId: string, token: string): string {
+/**
+ * The invite link. `hints` (invited email, workspace name) are display-only so
+ * the accept page can pre-fill the right email and say which workspace; the
+ * token stays the only secret and acceptance still checks the signed-in email.
+ */
+export function acceptUrlFor(orgId: string, token: string, hints?: { email?: string; ws?: string }): string {
   const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
-  return `${base}/accept-invite?org=${orgId}&token=${encodeURIComponent(token)}`;
+  let url = `${base}/accept-invite?org=${orgId}&token=${encodeURIComponent(token)}`;
+  if (hints?.email) url += `&email=${encodeURIComponent(hints.email)}`;
+  if (hints?.ws) url += `&ws=${encodeURIComponent(hints.ws)}`;
+  return url;
 }
 
 export type InviteResult =
@@ -166,7 +174,8 @@ export async function inviteMember(input: { actorUserId: string; orgId: string; 
         metadata: { email, role },
       });
 
-      const acceptUrl = acceptUrlFor(input.orgId, token);
+      const [org] = await tx.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, input.orgId));
+      const acceptUrl = acceptUrlFor(input.orgId, token, { email, ws: org?.name });
       const sender = getMailSender();
       // The MOCK console sender "succeeds" without delivering anything, so it
       // must never be reported as emailed (Law 2).

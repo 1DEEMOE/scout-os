@@ -315,7 +315,6 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
       </nav>
 
       <div className="mt-auto flex flex-col gap-3">
-        <span className="px-3 text-sm text-chrome-muted rail:hidden">Development build</span>
         <FooterRow d={d} />
       </div>
     </div>

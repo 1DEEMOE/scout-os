@@ -31,11 +31,11 @@ export function ForgotPasswordForm({ emailConfigured }: { emailConfigured: boole
       <section aria-labelledby="reset-heading" className="mx-auto flex max-w-sm flex-col gap-4">
         <h1 id="reset-heading" className="text-display font-semibold">Reset your password</h1>
         <p role="note" className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-base">
-          Password reset by email isn&apos;t available yet: this Nodwright server can&apos;t send email, so a reset link
+          Password reset by email isn&apos;t available right now: Nodwright can&apos;t send email yet, so a reset link
           would never arrive.
         </p>
         <p className="text-base">
-          Ask whoever runs this Nodwright install (your workspace owner or the Nodwright team) to reset your password for
+          Contact Nodwright support from the <a className="underline" href="/help">Help page</a> and we&apos;ll reset it for
           you. If you remember it, you can sign in as usual.
         </p>
         <p className="text-sm text-muted"><a className="underline" href="/sign-in">Back to sign in</a></p>

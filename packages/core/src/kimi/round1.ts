@@ -553,6 +553,25 @@ export async function firstRunFor(input: { actorUserId: string; orgId: string; b
   return { ...script, practiceMemoryId };
 }
 
+/**
+ * What /first-run shows on a plain visit. Read-only: opening the page never
+ * creates the practice lead or the remembered fact; `firstRunFor` (a button)
+ * does that. `started` is true once the practice run has been started.
+ */
+export async function firstRunPreview(input: { actorUserId: string; orgId: string; businessName: string; packId: string }): Promise<FirstRunScript & { practiceMemoryId: string | null; started: boolean; canStart: boolean }> {
+  const script = firstRunScript({ businessName: input.businessName, packId: input.packId });
+  return inOrg(input.orgId, async (tx) => {
+    const role = await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "kimi.firstRun");
+    const [dismissed] = await tx.select({ id: memoryRecords.id }).from(memoryRecords).where(eq(memoryRecords.scopeRef, PRACTICE_DISMISS)).limit(1);
+    const [fact] = await tx
+      .select({ id: memoryRecords.id })
+      .from(memoryRecords)
+      .where(and(eq(memoryRecords.scopeRef, "org"), eq(memoryRecords.content, PRACTICE_FACT)))
+      .limit(1);
+    return { ...script, practiceMemoryId: fact?.id ?? null, started: !!fact || !!dismissed, canStart: role !== "viewer" };
+  });
+}
+
 async function ensurePracticeFact(actorUserId: string, orgId: string): Promise<string | null> {
   return inOrg(orgId, async (tx) => {
     const [dismissed] = await tx.select({ id: memoryRecords.id }).from(memoryRecords).where(eq(memoryRecords.scopeRef, PRACTICE_DISMISS)).limit(1);

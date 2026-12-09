@@ -23,11 +23,21 @@ export async function rememberFact(input: { actorUserId: string; orgId: string; 
   });
 }
 
+/**
+ * Rows the app stores in memory_records for its own bookkeeping (speed:*,
+ * pilot:*, and kimi:* state other than the owner's rules). They are not facts
+ * about the business: never list them as "what your agents know" and never
+ * hand them to the model as background.
+ */
+export function notInternal() {
+  return sql`NOT (${memoryRecords.scopeRef} LIKE 'speed:%' OR ${memoryRecords.scopeRef} LIKE 'pilot:%' OR (${memoryRecords.scopeRef} LIKE 'kimi:%' AND ${memoryRecords.scopeRef} NOT LIKE 'kimi:rule:%'))`;
+}
+
 export async function listOrgMemory(input: { actorUserId: string; orgId: string }) {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "memory.list");
-    // speed:* rows are operational records (templates, lead timing), not memories a person wrote.
-    return tx.select().from(memoryRecords).where(and(eq(memoryRecords.layer, "org"), sql`${memoryRecords.scopeRef} NOT LIKE 'speed:%'`)).orderBy(desc(memoryRecords.createdAt)).limit(500);
+    // Operational records (templates, lead timing, pilot metrics, practice/notify/draft state) are not memories a person wrote.
+    return tx.select().from(memoryRecords).where(and(eq(memoryRecords.layer, "org"), notInternal())).orderBy(desc(memoryRecords.createdAt)).limit(500);
   });
 }
 
@@ -56,7 +66,7 @@ export async function recallMemory(tx: Tx, q: { query: string; taskId: string; l
     ? await tx
         .select()
         .from(memoryRecords)
-        .where(and(eq(memoryRecords.layer, "org"), inArray(memoryRecords.trust, ["user", "verified"]), sql`search @@ ${tsq}`))
+        .where(and(eq(memoryRecords.layer, "org"), inArray(memoryRecords.trust, ["user", "verified"]), notInternal(), sql`search @@ ${tsq}`))
         .orderBy(sql`ts_rank(search, ${tsq}) DESC`, desc(memoryRecords.createdAt))
         .limit(limit)
     : [];

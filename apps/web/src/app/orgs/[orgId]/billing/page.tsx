@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionButton, ActionForm } from "../../../actions";
 import { Badge, Card, Empty, inputCls, PageTitle, When } from "../../../ui";
 
+export const metadata = { title: "Plan & billing" };
 export const dynamic = "force-dynamic";
 
 const usd = (micros: number) => `$${(micros / 1e6).toFixed(2)}`;

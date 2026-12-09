@@ -27,7 +27,7 @@ import { protectedProcedure, router } from "../trpc";
 const orgId = z.string().max(64);
 
 export const kimiRouter = router({
-  firstRun: protectedProcedure.input(z.object({ orgId, businessName: z.string().max(120).optional(), packId: z.string().max(40).optional() })).query(({ ctx, input }) => firstRunFor({ actorUserId: ctx.userId, orgId: input.orgId, businessName: input.businessName || "Your business", packId: input.packId || "general" })),
+  firstRun: protectedProcedure.input(z.object({ orgId, businessName: z.string().max(120).optional(), packId: z.string().max(40).optional() })).mutation(({ ctx, input }) => firstRunFor({ actorUserId: ctx.userId, orgId: input.orgId, businessName: input.businessName || "Your business", packId: input.packId || "general" })),
   feed: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => activityFeed({ actorUserId: ctx.userId, orgId: input.orgId })),
   watch: protectedProcedure.input(z.object({ orgId, taskId: z.string().max(64).optional() })).query(({ ctx, input }) => watchTask({ actorUserId: ctx.userId, orgId: input.orgId, taskId: input.taskId || "00000000-0000-4000-8000-000000000000" })),
   pause: protectedProcedure.input(z.object({ orgId, taskId: z.string().max(64).optional() })).mutation(({ ctx, input }) => pauseTask({ actorUserId: ctx.userId, orgId: input.orgId, taskId: input.taskId || "00000000-0000-4000-8000-000000000000" })),
