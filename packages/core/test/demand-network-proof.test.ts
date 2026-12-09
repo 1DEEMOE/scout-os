@@ -179,20 +179,17 @@ describe("measured on documented synthetic fixtures (not commercial-effectivenes
     const o = runAll();
     for (const x of o) { expect(x.precision).toBeGreaterThanOrEqual(0.95); expect(x.recall).toBeGreaterThanOrEqual(0.95); expect(x.ndcg).toBeGreaterThanOrEqual(0.95); expect(x.mrr).toBe(1); }
   });
-  it("latency and memory on a 5,000-record tenant index", () => {
+  // Functional: correctness at scale. Performance assertions live in the opt-in
+  // benchmark (packages/core/bench/demand-index.bench.test.ts), never in this suite.
+  it("a 5,000-record tenant index ingests and answers correctly (functional, no timing assertions)", () => {
     const ix = new DemandIndex(); const T = "perf";
-    const noise = backgroundNoise(5000, 11);
-    const t0 = performance.now(); let ok = 0;
-    for (const n of noise) if (ix.ingest({ ...n, tenantId: T, retrievedAt: NOW }).ok) ok++;
-    const ingestMs = performance.now() - t0;
+    let ok = 0;
+    for (const n of backgroundNoise(5000, 11)) if (ix.ingest({ ...n, tenantId: T, retrievedAt: NOW }).ok) ok++;
+    expect(ok).toBeGreaterThan(4000);
     const supply = parseSupply("We do elevator modernization for buildings within 40 miles of Atlanta, GA.", { center: ATLANTA, confirmedBy: "o" });
     const plan = planSearch("find elevator modernization requests within 40 miles of Atlanta, GA", { profile: supply, centerFor: () => ATLANTA });
-    const runs: number[] = [];
-    for (let i = 0; i < 20; i++) { const s = performance.now(); runSearch(ix, T, supply, plan, NOW); runs.push(performance.now() - s); }
-    runs.sort((a, b) => a - b);
-    const p95 = runs[Math.floor(runs.length * 0.95) - 1]!;
-    console.log(`PERF records=${ok} ingestMs=${ingestMs.toFixed(0)} searchP50=${runs[10]!.toFixed(1)}ms searchP95=${p95.toFixed(1)}ms heapMB=${(process.memoryUsage().heapUsed / 1048576).toFixed(0)}`);
-    expect(ok).toBeGreaterThan(4000);
-    expect(p95).toBeLessThan(750);
-  });
+    const a = runSearch(ix, T, supply, plan, NOW), b = runSearch(ix, T, supply, plan, NOW);
+    expect(Object.values(b.buckets).flat().map((m) => m.record.id)).toEqual(Object.values(a.buckets).flat().map((m) => m.record.id));
+    for (const m of Object.values(a.buckets).flat()) expect(m.record.tenantId).toBe(T);
+  }, 30_000);
 });

@@ -5,6 +5,7 @@ export default defineConfig({
   // The web app's "@/..." import alias, so route handlers can be tested directly.
   resolve: { alias: [{ find: /^@\//, replacement: fileURLToPath(new URL("./apps/web/src/", import.meta.url)) }] },
   test: {
+    globalSetup: ["./tools/vitest-db-lock.ts"],
     include: ["packages/*/test/**/*.test.ts", "apps/web/test/**/*.test.ts"],
     // Tests share one Postgres database, so files run one at a time. Defaults
     // match scripts/setup-local-db.sql and `pnpm --filter @wos/db migrate:test`.
