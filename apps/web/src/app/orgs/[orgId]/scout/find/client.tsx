@@ -77,7 +77,7 @@ export function FindClient({ orgId, isManager, initial }: { orgId: string; isMan
             <div className="flex flex-wrap gap-2">
               {typeChoices.map(([id, label]) => (
                 <label key={id} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-base ${types.includes(id) ? "border-accent text-accent" : "border-line text-muted"}`}>
-                  <input type="checkbox" className="size-4" checked={types.includes(id)} disabled={!isManager} onChange={() => setTypes((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]))} />{label}
+                  <input type="checkbox" className="size-6 shrink-0" checked={types.includes(id)} disabled={!isManager} onChange={() => setTypes((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]))} />{label}
                 </label>
               ))}
             </div>
@@ -92,7 +92,7 @@ export function FindClient({ orgId, isManager, initial }: { orgId: string; isMan
           <div className="rounded-[var(--radius-control)] border border-line p-3 text-base" data-testid="territory">
             <p className="font-medium">Where you work</p>
             <p className={view.proposed?.territory.ok ? "text-muted" : "text-danger"}>{view.proposed?.territory.ok ? `${view.proposed.territory.label}. ${view.proposed.territory.note}` : view.proposed?.territory.note}</p>
-            <p className="mt-1"><a className="text-accent underline" href={`${base}/start`}>Change where you work</a></p>
+            <p className="mt-1"><a className="inline-flex min-h-11 items-center text-accent underline" href={`${base}/start`}>Change where you work</a></p>
           </div>
           {problems.length > 0 && <div role="alert" tabIndex={-1} className="text-base text-danger">{problems.map((p) => <p key={p}>{p}</p>)}</div>}
           <ErrorText message={error} />
@@ -189,7 +189,7 @@ function OpportunityCard({ o, orgId, onChanged }: { o: OpportunityView; orgId: s
       {saved && (
         <div className="mt-3 rounded-[var(--radius-control)] border border-accent/40 bg-accent-soft p-3 text-base" data-testid="saved-box">
           <p className="font-medium">Saved to your customers. Not a confirmed buyer; nobody has been contacted.</p>
-          <p className="mt-1"><a className="text-accent underline" href={`/orgs/${orgId}/sales/contacts/${saved.contactId}`} data-testid="open-crm">Open the customer record</a>{saved.dealId ? <> · <a className="text-accent underline" href={`/orgs/${orgId}/sales/deals/${saved.dealId}`} data-testid="open-deal">Open the deal to prepare a quote</a></> : null}</p>
+          <p className="mt-1"><a className="inline-flex min-h-11 items-center text-accent underline" href={`/orgs/${orgId}/sales/contacts/${saved.contactId}`} data-testid="open-crm">Open the customer record</a>{saved.dealId ? <> · <a className="inline-flex min-h-11 items-center text-accent underline" href={`/orgs/${orgId}/sales/deals/${saved.dealId}`} data-testid="open-deal">Open the deal to prepare a quote</a></> : null}</p>
           {nextSaved && <p className="mt-1" data-testid="next-saved">Next step: {nextSaved}</p>}
           <div className="mt-2 flex flex-col gap-2 sm:flex-row">
             <input className={inputCls} aria-label="Next step" placeholder="Next step, for example: call to confirm the vehicle" value={next} onChange={(e) => setNext(e.target.value)} data-testid="next-input" />

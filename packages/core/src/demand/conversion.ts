@@ -108,9 +108,11 @@ export async function saveProspect(input: User & { opportunityId: string; now?: 
 export async function recordNextAction(input: User & { opportunityId: string; text: string; due?: string | null }): Promise<{ ok: true; nextAction: string; due: string | null }> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, STAFF, "demand.prospect.next");
+    await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "demand.prospect.next");
     await lockSetup(tx, input.orgId);
     const link = (await savedLinks(tx)).get(input.opportunityId);
     if (!link) throw new AppError("NOT_FOUND", "Save this opportunity first, then record the next step.");
+    // eslint-disable-next-line no-control-regex -- stripping control characters is the purpose
     const text = input.text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
     if (!text) throw new AppError("VALIDATION", "Describe the next step.");
     const due = input.due && /^\d{4}-\d{2}-\d{2}$/.test(input.due) ? input.due : null;
@@ -126,7 +128,9 @@ export async function recordNextAction(input: User & { opportunityId: string; te
 export async function declineOpportunity(input: User & { opportunityId: string; reason: string }): Promise<{ ok: true; closedDeal: boolean }> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, STAFF, "demand.prospect.disqualify");
+    await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "demand.prospect.disqualify");
     await lockSetup(tx, input.orgId);
+    // eslint-disable-next-line no-control-regex -- stripping control characters is the purpose
     const reason = input.reason.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
     if (!reason) throw new AppError("VALIDATION", "Say why it is not a fit.");
     const link = (await savedLinks(tx)).get(input.opportunityId);
@@ -150,6 +154,7 @@ export interface SavedProspect { opportunityId: string; title: string; organizat
 export async function listSavedProspects(input: User): Promise<SavedProspect[]> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, STAFF, "demand.prospect.list");
+    await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "demand.prospect.list");
     const out: SavedProspect[] = [];
     for (const l of (await savedLinks(tx)).values()) {
       let stage: string | null = null;

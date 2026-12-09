@@ -1,0 +1,17 @@
+{
+ "industry": "auto-glass",
+ "viewport": "390x844",
+ "interactions": 28,
+ "millisecondsFromStart": {
+  "registered": 1547,
+  "workspace": 2522,
+  "plan_confirmed": 6675,
+  "services_confirmed": 7396,
+  "first_search": 8465,
+  "first_results": 8691,
+  "saved": 10216,
+  "next_action": 11904
+ },
+ "note": "Measures account + business configuration + search over SYNTHETIC records. It says nothing about how long finding real customers takes.",
+ "pageErrors": []
+}

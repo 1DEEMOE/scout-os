@@ -18,7 +18,7 @@ let orgA: string;
 
 /** One input that satisfies every procedure's schema (extra keys are stripped). */
 const input = () => ({
-  orgId: orgA,
+  orgId: orgA, demonstration: false, services: ["probe service"], text: "every Friday, list open jobs",
   taskId: NIL,
   prospectId: NIL,
   entityId: NIL,

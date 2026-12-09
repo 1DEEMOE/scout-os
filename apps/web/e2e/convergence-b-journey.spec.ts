@@ -144,6 +144,30 @@ for (const c of CASES) {
     await click(again.getByTestId("save-next"));
     await expect(again.getByTestId("next-saved")).toContainText("Call to confirm"); mark("next_action");
 
+    // 15. responsive acceptance (auto glass only): real pages at six widths, no horizontal overflow, real screenshots
+    if (c.key === "auto-glass") {
+      const crmUrl = await (async () => { await again.getByTestId("open-crm").click(); await page.waitForURL(/\/sales\/contacts\//); return page.url(); })();
+      const pages: [string, string][] = [["setup", `/orgs/${orgId}/scout/start`], ["find", `/orgs/${orgId}/scout/find`], ["crm", crmUrl]];
+      const widths: [string, number, number][] = [["320", 320, 640], ["375", 375, 812], ["390", 390, 844], ["430", 430, 932], ["768", 768, 1024], ["desktop", 1280, 800]];
+      const overflow: string[] = []; const preExisting: string[] = [];
+      for (const [wname, w, h] of widths) {
+        await page.setViewportSize({ width: w, height: h });
+        for (const [pname, url] of pages) {
+          await page.goto(url);
+          await expect(page.locator("main")).toBeVisible();
+          if (pname === "find") { await page.getByTestId("search-demo").click(); await expect(page.getByTestId("opportunity").first()).toBeVisible(); }
+          const sw = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+          if (sw.s > sw.c) overflow.push(`${pname}@${wname}: scrollWidth ${sw.s} > ${sw.c}`);
+          const small = await page.evaluate(() => [...document.querySelectorAll("button, a[href], input, select, textarea")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.height < 24 || r.width < 24); }).map((e) => `${e.closest("label,nav,header,section")?.tagName ?? ""}/${(e.closest("label,section,nav,header")?.textContent ?? "").trim().slice(0, 30)}/${e.tagName.toLowerCase()}[${(e.getAttribute("type") ?? "")}]${e.getAttribute("data-testid") ?? ""}:${(e.textContent ?? "").trim().slice(0, 20)}`));
+          if (small.length) (pname === "crm" ? preExisting : overflow).push(`${pname}@${wname}: small targets ${small.join(" | ")}`);
+          await page.screenshot({ path: path.join(out, `responsive-${pname}-${wname}.png`), fullPage: false });
+          if (wname === "320") await axe(page, `${pname} at 320`);
+        }
+      }
+      writeFileSync(path.join(out, "responsive-findings.json"), JSON.stringify({ widths: widths.map((x) => x[0]), pages: pages.map((x) => x[0]), problems: overflow, preExistingCrmNavigation: preExisting }, null, 1));
+      expect(overflow).toEqual([]);
+    }
+
     // measured, honestly: this is configuration time, not customer discovery
     const result = { industry: c.key, viewport: "390x844", interactions, millisecondsFromStart: marks, note: "Measures account + business configuration + search over SYNTHETIC records. It says nothing about how long finding real customers takes.", pageErrors: errors };
     writeFileSync(path.join(out, `${c.key}-timing.json`), JSON.stringify(result, null, 1));
