@@ -395,10 +395,15 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
   return sent;
 }
 
+/** The made-up lead from the first-run practice. It must never count as a real missed reply. */
+function isPracticeLead(l: LeadRecord): boolean {
+  return l.externalKey === "kimi-practice-lead";
+}
+
 export async function speedSummary(input: Actor): Promise<{ leads: number; within60: number; label: "respond-in-60s" }> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "speed.summary");
-    const leads = (await allScoped(tx, "speed:lead:")).map((r) => parse<LeadRecord>(r.content)).filter((l): l is LeadRecord => !!l && l.purpose === "first_response");
+    const leads = (await allScoped(tx, "speed:lead:")).map((r) => parse<LeadRecord>(r.content)).filter((l): l is LeadRecord => !!l && l.purpose === "first_response" && !isPracticeLead(l));
     const within60 = leads.filter((l) => l.firstResponseAt && Date.parse(l.firstResponseAt) - Date.parse(l.arrivedAt) <= 60_000).length;
     return { leads: leads.length, within60, label: "respond-in-60s" };
   });

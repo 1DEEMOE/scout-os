@@ -16,6 +16,17 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ orgId: string; dealId: string }> }) {
+  const { orgId, dealId } = await params;
+  try {
+    const { userId } = await orgContext(orgId);
+    const deal = await getDeal({ actorUserId: userId, orgId, dealId });
+    return { title: deal.name };
+  } catch {
+    return { title: "Deal" };
+  }
+}
+
 export default async function DealPage({ params }: { params: Promise<{ orgId: string; dealId: string }> }) {
   const { orgId, dealId } = await params;
   const { userId, org } = await orgContext(orgId);
@@ -32,7 +43,7 @@ export default async function DealPage({ params }: { params: Promise<{ orgId: st
         sub={
           <>
             <Link href={`/orgs/${orgId}/sales`} className="text-accent underline">
-              Sales
+              Customers
             </Link>{" "}
             · opened <When date={deal.createdAt} />
           </>

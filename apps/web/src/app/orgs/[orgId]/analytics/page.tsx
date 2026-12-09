@@ -4,6 +4,7 @@ import { orgContext } from "@/server/org-context";
 import { Card, money, PageTitle } from "../../../ui";
 import { BasisBadge, UpgradeNotice } from "../scout/parts";
 
+export const metadata = { title: "Analytics" };
 export const dynamic = "force-dynamic";
 
 function fmt(m: AnalyticsMetric) {

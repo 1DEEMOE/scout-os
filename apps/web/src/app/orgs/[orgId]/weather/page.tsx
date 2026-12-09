@@ -4,6 +4,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionButton, ActionForm } from "../../../actions";
 import { Badge, Card, Empty, inputCls, PageTitle } from "../../../ui";
 
+export const metadata = { title: "Weather drafts" };
 export const dynamic = "force-dynamic";
 
 export default async function WeatherPage({ params }: { params: Promise<{ orgId: string }> }) {

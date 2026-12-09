@@ -9,15 +9,17 @@ export function DealForm({
   contacts,
   members,
   currentUserId,
+  initialContactId = "",
 }: {
   orgId: string;
   contacts: { id: string; name: string; email: string | null }[];
   members: { userId: string; name: string }[];
   currentUserId: string;
+  initialContactId?: string;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [contactId, setContactId] = useState("");
+  const [contactId, setContactId] = useState(initialContactId);
   const [amount, setAmount] = useState("");
   const [expectedClose, setExpectedClose] = useState("");
   const [ownerUserId, setOwnerUserId] = useState(currentUserId);

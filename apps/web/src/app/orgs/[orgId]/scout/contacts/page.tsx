@@ -5,6 +5,7 @@ import { ActionButton, ActionForm } from "../../../../actions";
 import { Badge, Card, Empty, inputCls, PageTitle, When } from "../../../../ui";
 import { actorName, ScoutTabs } from "../parts";
 
+export const metadata = { title: "Lead Finder contacts" };
 export const dynamic = "force-dynamic";
 
 const BASIS: Record<string, string> = { existing_customer: "Existing customer", inbound_inquiry: "They contacted you", express_written_consent: "Written consent" };

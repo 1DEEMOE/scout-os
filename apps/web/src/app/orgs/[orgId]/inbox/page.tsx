@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
 import { Badge, Empty, PageTitle, When } from "../../../ui";
 
+export const metadata = { title: "Inbox" };
 export const dynamic = "force-dynamic";
 
 export default async function InboxPage({ params }: { params: Promise<{ orgId: string }> }) {

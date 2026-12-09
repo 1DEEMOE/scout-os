@@ -4,6 +4,7 @@ import { AppError } from "@wos/core";
 import { Empty, PageTitle } from "../../../ui";
 import { DispatchBoard } from "./dispatch-board";
 
+export const metadata = { title: "Dispatch" };
 export const dynamic = "force-dynamic";
 
 export default async function DispatchPage({ params }: { params: Promise<{ orgId: string }> }) {

@@ -3,6 +3,7 @@ import { ActionForm } from "../../../actions";
 import { orgContext } from "@/server/org-context";
 import { Card, Empty, inputCls, PageTitle } from "../../../ui";
 
+export const metadata = { title: "Library" };
 export const dynamic = "force-dynamic";
 
 export default async function LibraryPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ token?: string }> }) {

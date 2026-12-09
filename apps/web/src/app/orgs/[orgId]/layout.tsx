@@ -5,6 +5,7 @@ import { getSessionUser } from "@/server/auth";
 import { isPlatformAdmin } from "@/server/platform-admin";
 import { orgContext } from "@/server/org-context";
 import { modelStatus } from "@/server/engine";
+import { AI_OFF_MESSAGE, AI_OFF_SHORT } from "@/lib/ai-status";
 import { accentForGroup } from "../../accents";
 import { PackAccent } from "../../pack-accent";
 import { Shell } from "./nav";
@@ -29,7 +30,7 @@ export default async function OrgLayout({ children, params }: { children: React.
   const packId = await withTenant(orgId, (tx) => readPackId(tx));
   const accent = accentForGroup(getPack(packId ?? "general").group);
   const banners = (
-    <div className="mb-8 flex flex-col gap-3 empty:hidden">
+    <div className="mb-4 flex flex-col gap-3 empty:hidden sm:mb-8">
       {pause.paused && (
         <div role="alert" className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-danger/40 bg-danger/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <span>
@@ -39,10 +40,18 @@ export default async function OrgLayout({ children, params }: { children: React.
         </div>
       )}
       {model !== "live" && (
-        <div role="status" className="rounded-[var(--radius-card)] border border-warn/40 bg-warn/5 px-5 py-4">
-          {model === "mock"
-            ? "Demo mode: no live AI model is connected. Agents use a scripted MOCK model and propose no real actions."
-            : "No AI model is configured on this server (ANTHROPIC_API_KEY), so agents can't plan tasks yet."}
+        <div role="status" className="rounded-[var(--radius-card)] border border-warn/40 bg-warn/5 px-4 py-2.5 text-small sm:px-5 sm:py-4 sm:text-base">
+          {model === "mock" ? (
+            <>
+              <span className="sm:hidden">Demo mode: no live AI model is connected.</span>
+              <span className="hidden sm:inline">Demo mode: no live AI model is connected. Agents use a scripted MOCK model and propose no real actions.</span>
+            </>
+          ) : (
+            <>
+              <span className="sm:hidden">{AI_OFF_SHORT}</span>
+              <span className="hidden sm:inline">{AI_OFF_MESSAGE}</span>
+            </>
+          )}
         </div>
       )}
     </div>

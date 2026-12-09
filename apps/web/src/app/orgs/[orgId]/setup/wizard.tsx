@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorMessage, trpc } from "@/lib/trpc";
 import { Badge, buttonCls, ErrorText, inputCls, quietButtonCls } from "../../../ui";
+import { InviteForm } from "../settings/invite-form";
 
 type Industry = string;
 type LeadField = "fullName" | "email" | "phone" | "addressLine1" | "city" | "state" | "postalCode" | "county" | "notes" | "ignore";
@@ -42,7 +43,7 @@ function initialStep(s: State): Step {
   return "basics";
 }
 
-export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; initial: State; packs?: { id: string; label: string; group: string; summary: string; elite?: boolean }[] }) {
+export function SetupWizard({ orgId, initial, packs = [], emailConfigured = false }: { orgId: string; initial: State; packs?: { id: string; label: string; group: string; summary: string; elite?: boolean }[]; emailConfigured?: boolean }) {
   const router = useRouter();
   const [state, setState] = useState(initial);
   const [step, setStep] = useState<Step>(initialStep(initial));
@@ -62,9 +63,6 @@ export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; ini
   const [preview, setPreview] = useState<Array<Record<string, string>>>([]);
   const [missingRequired, setMissingRequired] = useState<LeadField[]>([]);
 
-  // invite
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("member");
 
   const stepIndex = STEPS.indexOf(step);
   const [packQuery, setPackQuery] = useState("");
@@ -120,7 +118,7 @@ export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; ini
           <p className="text-sm text-muted">Picks agent defaults, the Morning Briefing, and plan entitlements. Approval rules stay the same. This step is part of a setup that stays under ten minutes.</p>
           <label className="flex flex-col gap-1 text-sm">
             Search
-            <input className={inputCls} value={packQuery} onChange={(e) => setPackQuery(e.target.value)} placeholder="Plumbing, yoga, cafe…" />
+            <input className={inputCls} value={packQuery} onChange={(e) => setPackQuery(e.target.value)} placeholder="e.g. Plumbing, yoga, cafe…" />
           </label>
           <div className="grid max-h-80 gap-3 overflow-y-auto sm:grid-cols-2">
             {packChoices.map((p) => (
@@ -140,7 +138,7 @@ export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; ini
           <div className="flex flex-col gap-2 rounded-md border border-line p-4">
             <div className="font-medium">Other / custom</div>
             <p className="text-sm text-muted">Describe the business. Nodwright starts from the closest pack.</p>
-            <input className={inputCls} value={customTrade} onChange={(e) => setCustomTrade(e.target.value)} maxLength={200} placeholder="Mobile dog wash" />
+            <input className={inputCls} value={customTrade} onChange={(e) => setCustomTrade(e.target.value)} maxLength={200} placeholder="e.g. Mobile dog wash" />
             <button
               type="button"
               disabled={busy || customTrade.trim().length < 2}
@@ -150,7 +148,7 @@ export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; ini
                 return trpc.onboarding.chooseIndustry.mutate({ orgId, industry: hit.packId });
               }, "basics")}
             >
-              Use the closest pack
+              Use the closest match
             </button>
           </div>
         </section>
@@ -173,7 +171,7 @@ export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; ini
             <>
               <label className="flex flex-col gap-1 text-sm">
                 Service-area ZIP
-                <input className={inputCls} value={zip} onChange={(e) => setZip(e.target.value)} inputMode="numeric" maxLength={10} placeholder="80202" />
+                <input className={inputCls} value={zip} onChange={(e) => setZip(e.target.value)} inputMode="numeric" maxLength={10} placeholder="e.g. 80202" />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-sm">
@@ -182,7 +180,7 @@ export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; ini
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
                   State
-                  <input className={inputCls} value={st} onChange={(e) => setSt(e.target.value.toUpperCase())} maxLength={2} placeholder="CO" />
+                  <input className={inputCls} value={st} onChange={(e) => setSt(e.target.value.toUpperCase())} maxLength={2} placeholder="e.g. CO" />
                 </label>
               </div>
             </>
@@ -340,43 +338,14 @@ export function SetupWizard({ orgId, initial, packs = [] }: { orgId: string; ini
       {step === "invite" && (
         <section className="flex flex-col gap-3 rounded-md border border-line p-4">
           <h2 className="font-semibold">Invite your crew (optional)</h2>
-          <p className="text-sm text-muted">They need an account first. Roles keep approval rules intact — viewers can&apos;t approve.</p>
-          <label className="flex flex-col gap-1 text-sm">
-            Email
-            <input className={inputCls} value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} type="email" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Role
-            <select className={inputCls} value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
-              <option value="member">Member</option>
-              <option value="admin">Admin</option>
-              <option value="viewer">Viewer</option>
-            </select>
-          </label>
+          <p className="text-sm text-muted">Each invite gives you a sign-up link to share. Roles keep approval rules intact — viewers can&apos;t approve.</p>
+          {/* Same form as Settings, so the invite link is always shown (and can be copied) when email can't be sent. */}
+          <InviteForm orgId={orgId} canGrantOwner={false} emailConfigured={emailConfigured} />
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy || !inviteEmail}
-              className={buttonCls}
-              onClick={() =>
-                void run(async () => {
-                  await trpc.onboarding.invite.mutate({ orgId, email: inviteEmail, role: inviteRole });
-                  setInviteEmail("");
-                  return trpc.onboarding.state.query({ orgId });
-                })
-              }
-            >
-              Invite
-            </button>
-            <button type="button" disabled={busy} className={quietButtonCls} onClick={() => void run(() => trpc.onboarding.skipInvite.mutate({ orgId }), "finish")}>
-              Skip
+            <button type="button" disabled={busy} className={buttonCls} onClick={() => void run(() => trpc.onboarding.skipInvite.mutate({ orgId }), "finish")}>
+              Continue
             </button>
           </div>
-          {state.step === "invite" && (
-            <button type="button" disabled={busy} className={`${buttonCls} self-start`} onClick={() => setStep("finish")}>
-              Continue to finish
-            </button>
-          )}
         </section>
       )}
 

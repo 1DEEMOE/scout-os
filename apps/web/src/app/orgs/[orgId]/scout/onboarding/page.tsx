@@ -4,6 +4,7 @@ import { PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { OnboardingClient } from "./client";
 
+export const metadata = { title: "Lead Finder setup" };
 export const dynamic = "force-dynamic";
 
 export default async function LeadEngineOnboardingPage({ params }: { params: Promise<{ orgId: string }> }) {

@@ -76,6 +76,9 @@ describe("invitations", () => {
     if (r.kind !== "invitation") return;
     expect(r).toMatchObject({ emailed: true, emailDelivery: "sent" });
     expect(r.acceptUrl).toContain(`/accept-invite?org=${orgId}&token=`);
+    // Display-only hints so the accept page pre-fills (and locks) the invited email and names the workspace.
+    expect(new URL(r.acceptUrl).searchParams.get("email")).toBe("new@example.test");
+    expect(new URL(r.acceptUrl).searchParams.get("ws")).toBe("Acme");
 
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]!.to).toBe("new@example.test");

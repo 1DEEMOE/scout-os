@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
 import { Badge, Card, Empty, money, PageTitle, When } from "../../../ui";
 
+export const metadata = { title: "Invoices" };
 export const dynamic = "force-dynamic";
 
 export default async function FinancePage({ params }: { params: Promise<{ orgId: string }> }) {

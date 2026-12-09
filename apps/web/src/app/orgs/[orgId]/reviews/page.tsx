@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionButton, ActionForm } from "../../../actions";
 import { Badge, Card, Empty, inputCls, MockBadge, PageTitle } from "../../../ui";
 
+export const metadata = { title: "Reviews" };
 export const dynamic = "force-dynamic";
 
 const REASON: Record<string, string> = {

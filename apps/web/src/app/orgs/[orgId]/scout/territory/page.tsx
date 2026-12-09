@@ -4,6 +4,7 @@ import { PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { TerritoryClient } from "./client";
 
+export const metadata = { title: "Service area" };
 export const dynamic = "force-dynamic";
 
 export default async function TerritoryPage({ params }: { params: Promise<{ orgId: string }> }) {

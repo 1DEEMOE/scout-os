@@ -5,6 +5,7 @@ import { Badge, Card, Empty, PageTitle, When } from "../../../../ui";
 import { actorName, DemoBadge, ScoutTabs, UpgradeNotice } from "../parts";
 import { ProfileForm, ProspectImportForm, StormUploadForm } from "../forms";
 
+export const metadata = { title: "Lead Finder profile" };
 export const dynamic = "force-dynamic";
 
 const KIND: Record<string, string> = { noaa_spc_storm_reports: "Storm reports", customer_import: "Your list", crm_contacts: "CRM" };

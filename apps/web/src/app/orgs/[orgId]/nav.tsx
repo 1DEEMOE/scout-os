@@ -315,7 +315,6 @@ function Sidebar({ d, path }: { d: ShellData; path: string }) {
       </nav>
 
       <div className="mt-auto flex flex-col gap-3">
-        <span className="px-3 text-sm text-chrome-muted rail:hidden">Development build</span>
         <FooterRow d={d} />
       </div>
     </div>
@@ -455,7 +454,7 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
       </header>
       {sheet && <MoreSheet d={data} path={path} onClose={close} />}
 
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 pt-8 pb-32 outline-none sm:px-10 lg:pt-12 lg:pb-16">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 pt-5 pb-32 outline-none sm:px-10 sm:pt-8 lg:pt-12 lg:pb-16">
         {/* Banners line up with the page: the narrow conversation column, or full width elsewhere. */}
         <div className={conversation ? "mx-auto max-w-3xl" : ""}>{banners}</div>
         {children}

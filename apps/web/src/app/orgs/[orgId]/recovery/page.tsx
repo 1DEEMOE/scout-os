@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Empty, PageTitle } from "../../../ui";
 import { ReplayButton } from "./replay";
 
+export const metadata = { title: "Recovery" };
 export const dynamic = "force-dynamic";
 
 /** Dead letters from the event bus. Replay is a manager action and stays tier 1. */

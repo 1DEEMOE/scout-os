@@ -82,11 +82,11 @@ test("sign up, owner invites the new person, sign out ends the session", async (
   await a.getByLabel("Password").fill("nina-password-12345");
   await a.getByRole("button", { name: /Sign up|Create account/ }).click();
   await expect(a).toHaveURL(/\/orgs$/);
-  await expect(a.getByText("not in any organization")).toBeVisible();
+  await expect(a.getByText("not in any workspace")).toBeVisible();
   const o = await (await browser.newContext()).newPage();
   await signIn(o, "owner@e2e.test");
   await o.goto(`/orgs/${seed.orgId}/settings`);
-  await o.getByPlaceholder("name@company.com").fill("nina@e2e.test");
+  await o.getByPlaceholder("e.g. name@company.com").fill("nina@e2e.test");
   await o.getByRole("button", { name: /^Invite/ }).click();
   // Nina already has an account, so the invite adds her directly.
   await expect(o.getByText("nina@e2e.test added.")).toBeVisible();

@@ -12,7 +12,13 @@ export async function GET(req: Request) {
   const orgId = url.searchParams.get("orgId") ?? "";
   const me = (await listMyOrgs({ actorUserId: userId })).find((o) => o.orgId === orgId);
   if (!me || (me.role !== "owner" && me.role !== "admin")) return new NextResponse("Not found", { status: 404 });
-  if (!process.env.GOOGLE_CLIENT_ID) return new NextResponse("Google integration is not configured on this server.", { status: 501 });
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    // Back to Settings with a plain message instead of a bare error page.
+    const back = new URL(`/orgs/${orgId}/settings`, url);
+    back.searchParams.set("error", "Gmail connection isn't available yet. Nothing was changed.");
+    back.hash = "connections";
+    return NextResponse.redirect(back);
+  }
 
   const { state, nonce } = createState(orgId, userId);
   const res = NextResponse.redirect(googleAuthUrl(new URL("/api/integrations/google/callback", url).toString(), state));

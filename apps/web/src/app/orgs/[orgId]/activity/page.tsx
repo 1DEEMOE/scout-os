@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { notFound } from "next/navigation";
 import { Badge, Card, Empty, PageTitle } from "../../../ui";
 
+export const metadata = { title: "Activity" };
 export const dynamic = "force-dynamic";
 
 export default async function ActivityPage({ params }: { params: Promise<{ orgId: string }> }) {

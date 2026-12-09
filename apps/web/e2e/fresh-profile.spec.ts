@@ -28,9 +28,11 @@ test("fresh profile at 390x844 on a slow network does not crash", async ({ brows
   await signUp(page, email);
   await expect(page).toHaveURL(/\/orgs$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText("not in any organization")).toBeVisible();
+  await expect(page.getByText("not in any workspace")).toBeVisible();
   expect(crashes, consoleErrors.join("\n")).toEqual([]);
-  const noisy = consoleErrors.filter((line) => !/favicon|Download the React DevTools/i.test(line));
+  // The sign-in limiter is shared by every spec in this run, so a 429 on the sign-in request while the
+  // loop above retries is expected. Only those lines are ignored; every other console error still fails.
+  const noisy = consoleErrors.filter((line) => !/favicon|Download the React DevTools/i.test(line) && !/status of 429 \(Too Many Requests\)/.test(line));
   expect(noisy).toEqual([]);
   await context.close();
 });
@@ -67,14 +69,16 @@ test("signed-in demo user enters a fresh organization at 390x844 on a slow netwo
       await page.waitForTimeout(11_000);
     }
   }
-  await page.getByLabel("Organization name").fill(`Fresh ${Date.now()}`);
+  await page.getByLabel("Workspace name").fill(`Fresh ${Date.now()}`);
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]+\/setup/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]+\/welcome/, { timeout: 20_000 });
   const orgId = page.url().match(/orgs\/([0-9a-f-]+)/)![1];
   await page.goto(`/orgs/${orgId}`);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   expect(crashes, consoleErrors.join("\n")).toEqual([]);
-  const noisy = consoleErrors.filter((line) => !/favicon|Download the React DevTools/i.test(line));
+  // The sign-in limiter is shared by every spec in this run, so a 429 on the sign-in request while the
+  // loop above retries is expected. Only those lines are ignored; every other console error still fails.
+  const noisy = consoleErrors.filter((line) => !/favicon|Download the React DevTools/i.test(line) && !/status of 429 \(Too Many Requests\)/.test(line));
   expect(noisy).toEqual([]);
   await context.close();
 });

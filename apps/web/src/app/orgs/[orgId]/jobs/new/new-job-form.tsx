@@ -77,7 +77,7 @@ export function NewJobForm({ orgId, intake }: { orgId: string; intake: EliteInta
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-1 text-lg font-semibold">Customer</legend>
         <label className="flex flex-col gap-1 text-base">
-          Name
+          <span>Name <span aria-hidden className="text-danger">*</span></span>
           <input className={inputCls} required maxLength={120} value={customerName} onChange={(e) => setCustomerName(e.target.value)} autoComplete="off" />
         </label>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

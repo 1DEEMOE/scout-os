@@ -2,6 +2,7 @@
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { friendlyAuthError } from "@/lib/auth-messages";
 import { buttonCls, ErrorText, inputCls } from "../ui";
 
 function ResetForm() {
@@ -22,10 +23,10 @@ function ResetForm() {
     const res = await authClient.resetPassword({ newPassword: password, token });
     setBusy(false);
     if (res.error) {
-      setError(res.error.message ?? "That link didn't work. Request a fresh one.");
+      setError(friendlyAuthError(res.error, "reset"));
       return;
     }
-    router.push("/sign-in");
+    router.push("/sign-in?reset=1");
     router.refresh();
   }
 
@@ -37,12 +38,12 @@ function ResetForm() {
     <form action={onSubmit} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1 text-sm">
         New password
-        <input name="password" type="password" required minLength={12} autoComplete="new-password" className={inputCls} />
+        <input name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" className={inputCls} />
         <span className="text-xs text-muted">At least 12 characters.</span>
       </label>
       <label className="flex flex-col gap-1 text-sm">
         Repeat it
-        <input name="confirm" type="password" required minLength={12} autoComplete="new-password" className={inputCls} />
+        <input name="confirm" type="password" required minLength={12} maxLength={128} autoComplete="new-password" className={inputCls} />
       </label>
       <ErrorText message={error} />
       <button disabled={busy} className={buttonCls}>{busy ? "Saving…" : "Set new password"}</button>

@@ -1,3 +1,5 @@
+import { AI_OFF_MESSAGE } from "@/lib/ai-status";
+import { modelStatus } from "@/server/engine";
 import { notFound } from "next/navigation";
 import { AppError, approvalsForReview, finishedWithoutActions, getPauseState, getThread, taskLabel } from "@wos/core";
 import { orgContext } from "@/server/org-context";
@@ -98,7 +100,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ orgId: 
 
       {org.role !== "viewer" ? (
         <div className="sticky bottom-24 z-10 mt-12 bg-gradient-to-t from-paper from-70% to-transparent pt-6 lg:bottom-6">
-          <Composer orgId={orgId} threadId={threadId} disabledReason={pause.paused ? "Agents are paused, so Nodwright won't hand anything off until an owner resumes them." : undefined} />
+          <Composer orgId={orgId} threadId={threadId} disabledReason={pause.paused ? "Agents are paused, so Nodwright won't hand anything off until an owner resumes them." : modelStatus() === "none" ? AI_OFF_MESSAGE : undefined} />
         </div>
       ) : (
         <p className="mt-12 text-muted">You have view-only access to this conversation.</p>

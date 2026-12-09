@@ -9,3 +9,6 @@ dist/
 test-results/
 playwright-report/
 coverage/
+
+# Local job-photo uploads written by tests and dev runs
+.job-photos/

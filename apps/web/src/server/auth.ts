@@ -7,7 +7,9 @@ import { BRAND } from "../brand";
 const ts = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
 async function deliver(to: string, subject: string, text: string): Promise<void> {
-  // Mail failures must not break auth flows: the user can resend from the UI.
+  // Mail failures must not break auth flows. The "Check your email" screen
+  // (app/check-email.tsx) has a resend button, used after sign-up, after an
+  // unverified sign-in attempt, and on the invite screen.
   try {
     await getMailSender().send({ to, subject, text, html: brandEmailHtml(text) });
   } catch (err) {
@@ -26,7 +28,37 @@ export function googleSignInEnabled(): boolean {
   return process.env.WOS_GOOGLE_SIGNIN === "1" && !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
 }
 
-function build() {
+/**
+ * WOS_REQUIRE_EMAIL_VERIFICATION=1 makes people confirm their email before
+ * they can sign in. Only turn it on with a working platform mailer
+ * (SMTP_URL + MAIL_FROM, or POSTMARK_SERVER_TOKEN + MAIL_FROM): with the MOCK
+ * console sender no link is ever delivered, so new accounts can't get in.
+ */
+export function emailVerificationRequired(): boolean {
+  return process.env.WOS_REQUIRE_EMAIL_VERIFICATION === "1";
+}
+
+export interface AuthBuildOptions {
+  /** Defaults to emailVerificationRequired(). Tests pass it explicitly. */
+  requireEmailVerification?: boolean;
+}
+
+let warnedNoMailer = false;
+
+/** Builds an auth instance. The app uses getAuth(); tests may build their own. */
+export function createAuth(options: AuthBuildOptions = {}) {
+  const requireEmailVerification = options.requireEmailVerification ?? emailVerificationRequired();
+  if (requireEmailVerification && getMailSender().mock && !warnedNoMailer) {
+    warnedNoMailer = true;
+    // No address or link here: just the configuration problem.
+    logger.warn(
+      "WOS_REQUIRE_EMAIL_VERIFICATION=1 but no platform mailer is configured (SMTP_URL/MAIL_FROM unset): verification links are not delivered and new accounts cannot sign in",
+    );
+  }
+  return build(requireEmailVerification);
+}
+
+function build(requireEmailVerification: boolean) {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32) throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
   return betterAuth({
@@ -41,8 +73,19 @@ function build() {
       minPasswordLength: 12,
       autoSignIn: true,
       // Off by default so existing deployments don't strand unverified users;
-      // set WOS_REQUIRE_EMAIL_VERIFICATION=1 to enforce.
-      requireEmailVerification: process.env.WOS_REQUIRE_EMAIL_VERIFICATION === "1",
+      // set WOS_REQUIRE_EMAIL_VERIFICATION=1 to enforce (needs a working mailer).
+      requireEmailVerification,
+      // Verification on: a sign-up with an address that already has an account
+      // gets the same "check your email" answer as a new one (no account
+      // probing), so tell the real owner what happened instead of sending nothing.
+      onExistingUserSignUp: async ({ user }) => {
+        const origin = (process.env.APP_ORIGIN ?? process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, "");
+        await deliver(
+          user.email,
+          `You already have a ${BRAND.name} account`,
+          `Someone (hopefully you) tried to create a ${BRAND.name} account with this email address, but one already exists.\n\nSign in: ${origin}/sign-in\nForgot your password? ${origin}/forgot-password\n\nIf you never confirmed this address, sign in and choose "Send confirmation link". If this wasn't you, you can ignore this email.`,
+        );
+      },
       sendResetPassword: async ({ user, url }) => {
         await deliver(
           user.email,
@@ -52,7 +95,7 @@ function build() {
       },
     },
     emailVerification: {
-      sendOnSignUp: process.env.WOS_REQUIRE_EMAIL_VERIFICATION === "1",
+      sendOnSignUp: requireEmailVerification,
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => {
         await deliver(
@@ -108,7 +151,7 @@ let instance: ReturnType<typeof build> | undefined;
 
 /** Created on first use so builds don't need database credentials. */
 export function getAuth() {
-  instance ??= build();
+  instance ??= createAuth();
   return instance;
 }
 
