@@ -84,7 +84,10 @@ export function matchRecord(rec: DemandRecord, supply: SupplyProfile, ctx: Match
 
   const supplyCommercial = supply.customerCategories.some((c) => COMMERCIAL_CATS.has(c));
   const supplyConsumer = supply.customerCategories.includes("consumer");
-  const catOk = r.commercial ? supplyCommercial : supplyConsumer || supply.customerCategories.length === 0;
+  // No customer type stated means "any" (the summary says so), except for a kind the owner explicitly excluded.
+  const unstated = supply.customerCategories.length === 0;
+  const kindExcluded = supply.excludedCustomerCategories.some((c) => (r.commercial ? COMMERCIAL_CATS.has(c) : c === "consumer"));
+  const catOk = unstated ? !kindExcluded : r.commercial ? supplyCommercial : supplyConsumer;
   gate("customer_type", catOk, catOk ? "customer type is one you serve" : r.commercial ? "you do not serve commercial customers" : "you do not serve individual consumers");
 
   const minOk = !(r.budgetCents !== null && supply.minimumJobValueCents !== null && r.budgetCents < supply.minimumJobValueCents);

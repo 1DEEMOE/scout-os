@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { modelStatus } from "@/server/engine";
 import { GettingStarted } from "./getting-started";
 import { gettingStartedDone } from "./getting-started-progress";
@@ -75,6 +76,11 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const justSetUp = (await searchParams).welcome === "1";
   const { userId, org } = await orgContext(orgId);
   const staff = org.role !== "viewer";
+  // Flagship activation: a brand-new owner goes straight to describing their business and finding customers, not to an empty dashboard.
+  if (justSetUp && (org.role === "owner" || org.role === "admin")) {
+    const ps = await planSummary({ actorUserId: userId, orgId }).catch(() => null);
+    if (ps?.plan.features.includes("scout")) redirect(`/orgs/${orgId}/scout/start?welcome=1`);
+  }
   const aiOff = modelStatus() === "none";
   const who = { actorUserId: userId, orgId };
   const [review, tasks, overdue, latest, paymentFlags, frontDesk, flaggedDocs, aiCheck, samples, pace, pilot, engine] = await Promise.all([

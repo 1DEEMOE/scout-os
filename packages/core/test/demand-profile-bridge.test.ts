@@ -4,6 +4,7 @@ import { DemandIndex } from "../src/demand/index-store";
 import { NOW, PLACES } from "../src/demand/fixtures";
 import { planSearch } from "../src/demand/planner";
 import { runSearch } from "../src/demand/results";
+import { buildDemoIndex } from "../src/demand/demo-data";
 
 const area = { mode: "radius", city: "Atlanta", state: "GA", radiusMiles: 25 };
 const INDUSTRIES: Array<{ id: string; description: string; services: string; supported: boolean }> = [
@@ -82,5 +83,26 @@ describe("the confirmed profile drives a real search over synthetic records", ()
     if (r.ok) { idx.apply("t1", r.record.id, { type: "set_compatibility", value: "compatible" }, NOW); }
     const page = runSearch(idx, "t1", prof.supply, plan, NOW);
     expect(Object.values(page.buckets).flat().length + (page.empty ? 0 : 0)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("customer-type gate when the owner stated none", () => {
+  const answers = { businessName: "Brick and Brush", description: "We paint murals on storefronts.", services: "storefront murals", area, idealCustomers: "", objectives: ["new_customers"], exclusions: "" };
+  const run = (customerTypes: string[], exclusions = "") => {
+    const conf = normalizeConfirmation({ services: ["storefront murals"], customerTypes, delivery: "mobile" }, "o", NOW);
+    const { supply } = buildSearchProfile({ ...answers, exclusions }, conf);
+    const plan = planSearch("storefront murals near Atlanta", { profile: supply, mode: "fixture", centerFor: (n) => PLACES[n.toLowerCase()] ?? supply.center });
+    plan.location = { ...plan.location, center: supply.center, radiusMiles: supply.radiusMiles ?? plan.location.radiusMiles };
+    return runSearch(buildDemoIndex(supply, "t", NOW), "t", supply, plan, NOW);
+  };
+  const total = (r: ReturnType<typeof run>) => Object.values(r.buckets).reduce((n, b) => n + b.length, 0);
+  it("serves any customer type when none was chosen", () => {
+    const r = run([]);
+    expect(total(r)).toBeGreaterThan(1);
+    expect(r.excluded.customer_type ?? 0).toBe(0);
+  });
+  it("still honours an explicit choice: consumers only leaves commercial records out", () => {
+    const r = run(["consumer"]);
+    expect(r.excluded.customer_type ?? 0).toBeGreaterThan(0);
   });
 });

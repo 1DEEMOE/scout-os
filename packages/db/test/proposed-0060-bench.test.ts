@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { DemandIndex, dedupeKey, type IngestInput } from "../../core/src/demand/index-store";
 import { LEXICON } from "../../core/src/demand/lexicon";
 import { tokens } from "../../core/src/demand/index-store";
+import { SqlDemandRepository } from "../../core/src/demand/sql-repository";
 
 /**
  * SQL index validation for PROPOSED migration 0060 on a DISPOSABLE database (create it from a template, apply 0060, drop it afterwards).
@@ -111,10 +112,14 @@ describe.skipIf(!ON)("0060 on a disposable database", () => {
         const c = await pool.connect();
         try {
           for (let i = 0; i < 130; i++) { const t = performance.now(); const rows = await asTenant(c, T0, async () => (await c.query(SEARCH, args(T0, i, 50))).rows); const d = performance.now() - t; if (i >= 30) { lat.push(d); returned += rows.length; } for (const r of rows) expect(r.tenant_id).toBe(T0); }
+          // The application path: SqlDemandRepository.search (same statement shape the product uses), tenant context set per call, bounded to 50 results.
+          const repo = new SqlDemandRepository(async (text, params) => { await c.query("SELECT set_config('app.tenant_id', $1, false)", [T0]); return { rows: (await c.query(text, params as unknown[])).rows }; }, "fixture");
+          const repoLat: number[] = [];
+          for (let i = 0; i < 130; i++) { const t = performance.now(); const hits = await repo.search({ tenantId: T0, now: NOW, serviceTokens: QUERIES[i % QUERIES.length]!.split(" | "), tiers: ["A", "B"], center: ATL, radiusMiles: RADIUS, freshnessDays: { A: 14, B: 90 }, limit: 50 }); const d = performance.now() - t; if (i >= 30) repoLat.push(d); for (const h of hits) expect(h.record.tenantId).toBe(T0); }
           const plan = await asTenant(c, T0, async () => (await c.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${SEARCH}`, args(T0, 0, 50))).rows[0]["QUERY PLAN"][0]);
           const ps = planSummary(plan.Plan);
           const sz = (await admin.query(`select pg_total_relation_size('demand_records')::bigint total, pg_relation_size('demand_records')::bigint heap, (select json_object_agg(indexrelname, pg_relation_size(indexrelid)) from pg_stat_user_indexes where relname='demand_records') idx`)).rows[0];
-          (out.sizes as any)[label] = { loaded, loadMs: Math.round(loadMs), loadRowsPerSec: Math.round(loaded / (loadMs / 1000)), tenantRows: (await admin.query("select count(*)::int n from demand_records where tenant_id=$1", [T0])).rows[0].n, searches: lat.length, medianMs: +q(lat, 0.5).toFixed(2), p95Ms: +q(lat, 0.95).toFixed(2), maxMs: +Math.max(...lat).toFixed(2), avgReturned: +(returned / lat.length).toFixed(1), planExecMs: plan["Execution Time"], planningMs: plan["Planning Time"], planNodes: [...new Set(ps.nodes)], planIndexes: [...new Set(ps.indexes)], sharedHit: plan.Plan["Shared Hit Blocks"], sharedRead: plan.Plan["Shared Read Blocks"], totalMB: +(Number(sz.total) / 2 ** 20).toFixed(1), heapMB: +(Number(sz.heap) / 2 ** 20).toFixed(1), indexMB: Object.fromEntries(Object.entries(sz.idx as Record<string, number>).map(([k, v]) => [k, +(Number(v) / 2 ** 20).toFixed(2)])) };
+          (out.sizes as any)[label] = { repoSearch: { medianMs: +q(repoLat, 0.5).toFixed(2), p95Ms: +q(repoLat, 0.95).toFixed(2), samples: repoLat.length }, loaded, loadMs: Math.round(loadMs), loadRowsPerSec: Math.round(loaded / (loadMs / 1000)), tenantRows: (await admin.query("select count(*)::int n from demand_records where tenant_id=$1", [T0])).rows[0].n, searches: lat.length, medianMs: +q(lat, 0.5).toFixed(2), p95Ms: +q(lat, 0.95).toFixed(2), maxMs: +Math.max(...lat).toFixed(2), avgReturned: +(returned / lat.length).toFixed(1), planExecMs: plan["Execution Time"], planningMs: plan["Planning Time"], planNodes: [...new Set(ps.nodes)], planIndexes: [...new Set(ps.indexes)], sharedHit: plan.Plan["Shared Hit Blocks"], sharedRead: plan.Plan["Shared Read Blocks"], totalMB: +(Number(sz.total) / 2 ** 20).toFixed(1), heapMB: +(Number(sz.heap) / 2 ** 20).toFixed(1), indexMB: Object.fromEntries(Object.entries(sz.idx as Record<string, number>).map(([k, v]) => [k, +(Number(v) / 2 ** 20).toFixed(2)])) };
         } finally { c.release(); }
       }
 
