@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { getAuthPool, PGBOSS_SCHEMA } from "@wos/db";
+import { getAuthPool, PGBOSS_SCHEMA, intelligenceReadiness } from "@wos/db";
 import { integrations } from "@wos/core";
 import { missingSchema } from "@/server/schema-readiness";
 
@@ -26,11 +26,12 @@ export async function GET(req?: Request) {
     return Response.json({ ok: false }, { status: 503 });
   }
 
+  // Fail closed (review F02): a schema inspection that errors is NOT "nothing missing". It is unknown, and unknown is not healthy.
   let schema: string[];
   try {
     schema = await missingSchema(pool);
   } catch {
-    schema = [];
+    return Response.json({ ok: false }, { status: 503 });
   }
   if (schema.length) return Response.json({ ok: false }, { status: 503 });
 
@@ -47,7 +48,10 @@ export async function GET(req?: Request) {
     queueBacklog = null;
   }
   const breakers = integrations.snapshot();
+  // Token-gated only. The public body above stays { ok }. This runs the same restricted-role readiness checks as scripts/staging-readiness.ts as the web login.
+  const readiness = await intelligenceReadiness((sql, params) => pool.query(sql, params as unknown[]), "app");
   return Response.json({
+    intelligence: { ready: readiness.ready, failing: readiness.checks.filter((c) => !c.ok).map((c) => c.id) },
     ok: true,
     degraded: breakers.filter((b) => b.state === "open").map((b) => b.name),
     queueBacklog,

@@ -1,7 +1,8 @@
 import { ACTIVE_STATUSES, jobFormConfig, listJobs, type JobStatus, type JobView } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { AppError } from "@wos/core";
-import { Badge, Card, Empty, money, PageTitle, quietButtonCls, When } from "../../../ui";
+import { Badge, Card, Empty, PageTitle, quietButtonCls, When , Money} from "../../../ui";
+import { Avatar, Stat, StatStrip } from "../../../ops-ui";
 import { JobsPricingBanner } from "./pricing-banner";
 
 export const metadata = { title: "Jobs" };
@@ -26,16 +27,19 @@ function JobCard({ orgId, job }: { orgId: string; job: JobView }) {
   return (
     <a
       href={`/orgs/${orgId}/jobs/${job.id}`}
-      className="flex flex-col gap-2 rounded-2xl border border-line bg-canvas px-4 py-3 transition-colors hover:border-accent/50"
+      className="flex items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 shadow-[var(--shadow-raised)] transition-colors hover:border-accent/50 focus-visible:border-accent/50"
     >
-      <span className="flex items-center justify-between gap-2">
-        <span className="min-w-0 flex-1 truncate font-medium">{job.customerName}</span>
-        <span className="shrink-0 text-base font-semibold">{money(job.estimate.totalCents)}</span>
-      </span>
-      <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
-        {job.scheduledFor ? <When date={job.scheduledFor} /> : <span>Unscheduled</span>}
-        {job.crew.length > 0 && <span>· crew of {job.crew.length}</span>}
-        {job.estimate.priceBasis === "example" && <Badge tone="warn">example prices</Badge>}
+      <Avatar name={job.customerName} />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="min-w-0 flex-1 line-clamp-2 font-medium">{job.customerName}</span>
+          <span className="shrink-0 text-base font-semibold tabular-nums"><Money cents={job.estimate.totalCents} /></span>
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+          {job.scheduledFor ? <When date={job.scheduledFor} /> : <span>Unscheduled</span>}
+          {job.crew.length > 0 && <span>· crew of {job.crew.length}</span>}
+          {job.estimate.priceBasis === "example" && <Badge tone="warn">example prices</Badge>}
+        </span>
       </span>
     </a>
   );
@@ -69,6 +73,12 @@ export default async function JobsPage({ params }: { params: Promise<{ orgId: st
       <PageTitle sub="From first call to done: intake, estimate, approval, crew, dispatch. Nothing is sent or dispatched without a person.">
         Jobs
       </PageTitle>
+      <StatStrip label="Jobs summary">
+        <Stat label="Active jobs" value={active.length} hint="Not yet done or closed" />
+        <Stat label="Waiting on approval" value={active.filter((j) => j.status === "approval_pending").length} hint="A person must OK these" tone={active.some((j) => j.status === "approval_pending") ? "accent" : "ink"} />
+        <Stat label="Booked or underway" value={active.filter((j) => ["booked", "dispatched", "in_progress"].includes(j.status)).length} hint={`${active.filter((j) => !j.scheduledFor).length} without a date`} />
+        <Stat label="Estimated value" value={<Money cents={active.reduce((sum, j) => sum + j.estimate.totalCents, 0)} />} hint="Estimates, not invoices" />
+      </StatStrip>
       <JobsPricingBanner orgId={orgId} isOwner={org.role === "owner"} priceBasis={config.priceBasis} fields={config.requiredBusinessFields} />
       <div className="flex flex-wrap gap-3">
         {org.role !== "viewer" && (
@@ -92,7 +102,7 @@ export default async function JobsPage({ params }: { params: Promise<{ orgId: st
                 <section key={status} aria-label={STAGE_LABEL[status]} className="flex flex-col gap-3">
                   <h2 className="flex items-center gap-2 text-base font-semibold text-muted">
                     {STAGE_LABEL[status]}
-                    <span className="rounded-full bg-line px-2 text-sm">{inStage.length}</span>
+                    <span className="rounded-full border border-line bg-soft px-2 text-sm text-ink tabular-nums">{inStage.length}</span>
                   </h2>
                   {inStage.map((j) => <JobCard key={j.id} orgId={orgId} job={j} />)}
                 </section>
@@ -100,7 +110,7 @@ export default async function JobsPage({ params }: { params: Promise<{ orgId: st
             })}
           </div>
           {finished.length > 0 && (
-            <Card title="Finished">
+            <Card title="Finished and closed">
               <ul className="divide-y divide-line">
                 {finished.slice(0, 20).map((j) => (
                   <li key={j.id}>
@@ -108,7 +118,7 @@ export default async function JobsPage({ params }: { params: Promise<{ orgId: st
                       <span className="min-w-0 flex-1 truncate">{j.customerName}</span>
                       <span className="flex items-center gap-3 text-base text-muted">
                         <Badge tone={j.status === "done" ? "accent" : "muted"}>{STAGE_LABEL[j.status]}</Badge>
-                        {money(j.estimate.totalCents)}
+                        <Money cents={j.estimate.totalCents} />
                       </span>
                     </a>
                   </li>

@@ -1,3 +1,4 @@
+import { MailBlocked, sendCustomerMail } from "../mail/dispatch";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { organizations, withTenant } from "@wos/db";
@@ -100,13 +101,18 @@ export function jobsTools(): ToolDefinition[] {
           if (!decision.allowed) throw new ToolError("That estimate email was blocked by the compliance check. It was not sent.", false, "COMPLIANCE");
         }
 
-        const sender = getMailSender();
-        await sender.send({
-          to: job.customerEmail,
-          subject: `${estimate.kind === "binding" ? "Binding estimate" : "Estimate"} from ${org?.name ?? "your service provider"}`,
-          text: commercial.text,
-          headers: commercial.headers,
-        });
+        let sender: { mock: boolean };
+        try {
+          sender = await sendCustomerMail(tx, ctx.tenantId, "customer_requested", {
+            to: job.customerEmail,
+            subject: `${estimate.kind === "binding" ? "Binding estimate" : "Estimate"} from ${org?.name ?? "your service provider"}`,
+            text: commercial.text,
+            headers: commercial.headers,
+          }, { idempotencyKey: `estimate:${job.id}` });
+        } catch (e) {
+          if (e instanceof MailBlocked) throw new ToolError("That address is not allowed.", false, "SUPPRESSED");
+          throw e;
+        }
         await markEstimateSent(tx, ctx.tenantId, job.id);
         await recordAudit(tx, {
           tenantId: ctx.tenantId, actorType: "agent", actorId: ctx.agentId,

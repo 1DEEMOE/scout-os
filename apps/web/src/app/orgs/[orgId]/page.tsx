@@ -23,10 +23,10 @@ import {
 } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../actions";
-import { Badge, money, StateBadge, When } from "../../ui";
+import { Badge, Money, StateBadge, When } from "../../ui";
+import { BriefingReport, EngineSummary, ExecutiveOverview, loadEngine, money as moneyEl, RecentActivity, type Metric } from "./command-center";
 import { ApprovalCard, Panel, ScoutMessage, Transcript } from "./chat-ui";
 import { Composer } from "./composer";
-import { OnboardingChecklist } from "./onboarding-checklist";
 import { PaymentCallbackForm } from "./payment-callback-form";
 
 export const metadata = { title: "Today" };
@@ -77,7 +77,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const staff = org.role !== "viewer";
   const aiOff = modelStatus() === "none";
   const who = { actorUserId: userId, orgId };
-  const [review, tasks, overdue, latest, paymentFlags, frontDesk, flaggedDocs, aiCheck, samples, pace, pilot] = await Promise.all([
+  const [review, tasks, overdue, latest, paymentFlags, frontDesk, flaggedDocs, aiCheck, samples, pace, pilot, engine] = await Promise.all([
     approvalsForReview(who),
     listTasks({ ...who, limit: 100 }),
     findOverdue(who),
@@ -89,6 +89,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
     justSetUp ? sampleOpportunities(who, staff) : Promise.resolve([]),
     speedSummary(who).catch(() => ({ leads: 0, within60: 0, label: "respond-in-60s" as const })),
     readPilotMetrics(who).catch(() => null),
+    loadEngine(who, staff).catch(() => null),
   ]);
   const gettingStartedState = staff ? await gettingStartedDone(who, org.role === "owner" || org.role === "admin", emailStepAvailable()) : null;
   const open = review.open;
@@ -108,24 +109,35 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
     if (pilot.briefingRuns >= 5) pilotLines.push(`Time saved: about ${Math.round(pilot.hoursSavedMinutes / 60)} hours so far, an estimate of 6 minutes for each morning briefing (${pilot.briefingRuns} so far).`);
     if (pilotLines.length > 0 && pilot.setupSeconds != null) pilotLines.unshift(`You set up in ${Math.max(1, Math.round(pilot.setupSeconds / 60))} min.`);
   }
-  const sections = briefing?.sections.filter((s) => s.status === "ok" && s.count > 0).slice(0, 4) ?? [];
   const attention = tasks.filter((t) => t.state === "ESCALATED" || t.state === "FAILED").slice(0, 5);
   const overdueTotal = overdue.reduce((s, i) => s + i.amountDueCents, 0);
   // The briefing knows the business's time zone; fall back to the server's.
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: briefing?.timezone });
+  const base = `/orgs/${orgId}`;
+  const metrics: Metric[] = [
+    { key: "ok", label: "Waiting for your OK", value: open.length, note: open.length > 0 ? "Decide before anything happens" : "Nothing is waiting", href: `${base}/approvals`, tone: open.length > 0 ? "attention" : undefined },
+    { key: "overdue", label: "Overdue invoices", value: overdue.length > 0 ? moneyEl(overdueTotal) : "None", note: overdue.length > 0 ? `${overdue.length} unpaid past the due date` : "None past due on record", href: `${base}/finance`, tone: overdue.length > 0 ? "attention" : undefined },
+  ];
+  if (engine) {
+    metrics.push(
+      { key: "found", label: "Businesses found", value: engine.found === 0 ? "None yet" : engine.found, note: engine.found === 0 ? "No scan results stored" : `${engine.newBusinesses} new in 24 hours`, href: `${base}/scout/radar` },
+      { key: "collected", label: "Collected, net of refunds", value: engine.recorded.withRevenue > 0 ? moneyEl(engine.recorded.netCollectedCents) : "None recorded", note: "From outcomes you recorded. Not a forecast.", href: `${base}/scout/results` },
+    );
+  }
   const alsoToday = (frontDesk.length > 0 ? 1 : 0) + (flaggedDocs.length > 0 ? 1 : 0) + (overdue.length > 0 ? 1 : 0) + (attention.length > 0 ? 1 : 0) + (aiCheck ? 1 : 0);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col">
+    <div className="mx-auto flex max-w-4xl flex-col">
       <header className="mb-4 sm:mb-10">
         <p className="hidden text-muted sm:block">{today}</p>
-        <h1 className="mt-1 text-display font-semibold">Today</h1>
-        <p className="mt-2 hidden text-lg text-muted sm:block">Here&apos;s what Nodwright has for {org.name}.</p>
+        <h1 className="mt-1 text-display font-semibold">Command Center</h1>
+        <p className="mt-2 text-lg text-muted">{org.name}</p>
       </header>
 
-      {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
+      <ExecutiveOverview metrics={metrics} />
 
       {staff && gettingStartedState && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} aiOff={aiOff} done={gettingStartedState} />}
+      {engine && <EngineSummary orgId={orgId} e={engine} />}
 
       {org.role === "member" && (
         <p className="mb-4 text-muted">You&apos;re on the {org.name} team. Add customers under Customers, and see anything waiting for you under Approvals.</p>
@@ -140,39 +152,6 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
       )}
 
       <Transcript label="Today with Nodwright">
-        {briefing ? (
-          <ScoutMessage id="briefing" at={briefing.generatedAt} title={sections.length ? "Here's your briefing." : "Your briefing is in, and everything's clear."}>
-            {sections.length > 0 && (
-              <Panel>
-                <div className="flex flex-col gap-7">
-                  {sections.map((s) => (
-                    <section key={s.key}>
-                      <h2 className="mb-2.5 font-semibold">
-                        {s.title} <span className="font-normal text-muted">({s.count})</span>
-                      </h2>
-                      <ul className="flex flex-col gap-2">
-                        {s.items.slice(0, 3).map((it, i) => (
-                          <li key={i} className="leading-relaxed">
-                            {it.href ? <a className={inlineLink} href={it.href}>{it.label}</a> : it.label}
-                            {it.detail && <span className="text-muted"> · {it.detail}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
-                </div>
-                <a href={`/orgs/${orgId}/routines/briefing`} className={`mt-6 ${link}`}>Open the full briefing</a>
-              </Panel>
-            )}
-          </ScoutMessage>
-        ) : (
-          <ScoutMessage id="briefing" title="Each morning I can put a short briefing here: storm leads, unanswered leads, overdue invoices and approvals. Nothing is emailed.">
-            {staff && (
-              <a href={`/orgs/${orgId}/routines`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 font-medium transition-colors duration-150 hover:bg-soft">Set up the morning briefing</a>
-            )}
-          </ScoutMessage>
-        )}
-
         {/* Day one stays quiet: numbers appear only once there is real data behind them. */}
         {pilotLines.length > 0 && !justSetUp && (org.role === "owner" || org.role === "admin") && (
           <ScoutMessage id="pilot" title="Your numbers so far">
@@ -263,6 +242,18 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
           </ScoutMessage>
         )}
 
+        {briefing ? (
+          <ScoutMessage id="briefing" at={briefing.generatedAt}>
+            <BriefingReport orgId={orgId} b={briefing} now={Date.now()} />
+          </ScoutMessage>
+        ) : (
+          <ScoutMessage id="briefing" title="Each morning I can put a short briefing here: storm leads, unanswered leads, overdue invoices and approvals. Nothing is emailed.">
+            {staff && (
+              <a href={`/orgs/${orgId}/routines`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 font-medium transition-colors duration-150 hover:bg-soft">Set up the morning briefing</a>
+            )}
+          </ScoutMessage>
+        )}
+
         {alsoToday > 0 && (
           <ScoutMessage title="Also today, when you have a minute:">
             <ul aria-label="Also today" className="flex flex-col gap-3">
@@ -281,7 +272,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
                 </Update>
               )}
               {overdue.length > 0 && (
-                <Update summary={`${overdue.length === 1 ? "One invoice is" : `${overdue.length} invoices are`} overdue (${money(overdueTotal)})`}>
+                <Update summary={<>{overdue.length === 1 ? "One invoice is" : `${overdue.length} invoices are`} overdue (<Money cents={overdueTotal} />)</>}>
                   <a href={`/orgs/${orgId}/finance`} className={link}>Review invoices</a>
                 </Update>
               )}
@@ -328,6 +319,13 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
           </ScoutMessage>
         )}
       </Transcript>
+
+      {engine && <RecentActivity items={engine.changes} />}
+
+      <section aria-labelledby="ask" className="mt-10">
+        <h2 id="ask" className="mb-3 text-xl font-semibold">Ask Nodwright</h2>
+        {staff ? <Composer orgId={orgId} suggestions={SUGGESTIONS} /> : <p className="text-muted">You have view-only access, so you can read but not ask Nodwright to act.</p>}
+      </section>
     </div>
   );
 }

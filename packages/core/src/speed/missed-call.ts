@@ -2,7 +2,10 @@ import { withTenant } from "@wos/db";
 import { recordAudit } from "../audit";
 import { logger } from "../logger";
 import { getChannelByToken } from "../front-desk/service";
-import { inboundSmsReceived, missedCallReceived, type InboundSmsResult, type MissedCallResult } from "./service";
+import { clearPendingStop, markPendingStop } from "../compliance/suppression-gate";
+import { engageDispatchHold, GLOBAL_HOLD } from "../compliance/dispatch-hold";
+import { isStopKeyword, normalizePhone } from "./sms";
+import { inboundSmsReceived, missedCallReceived, systemRecordSmsStop, type InboundSmsResult, type MissedCallResult } from "./service";
 
 /**
  * Missed-call answering, Twilio edge. These handlers are called only after
@@ -143,11 +146,49 @@ export interface TwilioSmsInput {
  * out through the messaging port so idempotency, the breaker, and the MOCK
  * label stay in one place.
  */
-export async function handleInboundSms(input: TwilioSmsInput): Promise<{ twiml: string; result: InboundSmsResult | null }> {
-  const ch = await getChannelByToken(input.publicToken);
-  if (!ch || ch.status !== "active") return { twiml: EMPTY_TWIML, result: null };
+/**
+ * `accepted` is false ONLY when an opt-out (STOP) could not be durably committed. The route turns that
+ * into a non-2xx so the failure is visible and, where retries are configured, redelivered. Twilio does
+ * not retry a 5xx by default, so a pending-STOP marker also blocks sends until reconciliation.
+ */
+export async function handleInboundSms(input: TwilioSmsInput): Promise<{ twiml: string; result: InboundSmsResult | null; accepted: boolean }> {
+  let ch: Awaited<ReturnType<typeof getChannelByToken>>;
+  try {
+    ch = await getChannelByToken(input.publicToken);
+  } catch (err) {
+    // The tenant cannot be resolved (database unavailable). If this was an opt-out we cannot attribute it, so hold ALL dispatch
+    // (process-local, no I/O) until reconciled and refuse to acknowledge. A non-STOP message keeps the previous behaviour.
+    if (isStopKeyword(input.body)) {
+      engageDispatchHold(GLOBAL_HOLD, "stop_unattributed");
+      logger.error({ code: "stop_tenant_unresolved" }, "inbound STOP could not be attributed to a tenant");
+      return { twiml: EMPTY_TWIML, result: null, accepted: false };
+    }
+    throw err;
+  }
+  if (!ch || ch.status !== "active") return { twiml: EMPTY_TWIML, result: null, accepted: true };
   if (!input.messageSid || input.messageSid.length > 64 || input.body.length > 1600) {
-    return { twiml: EMPTY_TWIML, result: null };
+    return { twiml: EMPTY_TWIML, result: null, accepted: true };
+  }
+  if (isStopKeyword(input.body)) {
+    const phone = normalizePhone(input.from);
+    if (!phone) {
+      logger.warn({ orgId: ch.tenantId }, "inbound STOP with unparseable sender; nothing to suppress");
+      return { twiml: EMPTY_TWIML, result: null, accepted: true };
+    }
+    // Write-ahead marker: if this process dies mid-STOP the marker is already durable and the number stays blocked.
+    const writeAhead = await markPendingStop(ch.tenantId, phone).then(() => true, () => false);
+    try {
+      // Own transaction: committed before we acknowledge. Idempotent (repeat STOP replaces the same record).
+      await withTenant(ch.tenantId, (tx) => systemRecordSmsStop(tx, ch.tenantId, phone));
+      await clearPendingStop(ch.tenantId, phone).catch(() => undefined);
+      return { twiml: EMPTY_TWIML, result: { action: "stopped" }, accepted: true };
+    } catch {
+      // No I/O before the latch: if neither the STOP nor its write-ahead marker could be written, the tenant is held (process-local now,
+      // database row as soon as it is reachable) until reconciled. If the marker is durable, the number-level marker is the gate.
+      if (!writeAhead) engageDispatchHold(ch.tenantId, "stop_unproven");
+      logger.error({ code: writeAhead ? "stop_write_failed_marker_held" : "stop_write_failed_dispatch_held", orgId: ch.tenantId }, "inbound STOP could not be durably recorded");
+      return { twiml: EMPTY_TWIML, result: null, accepted: false };
+    }
   }
   try {
     const result = await withTenant(ch.tenantId, async (tx) =>
@@ -160,12 +201,12 @@ export async function handleInboundSms(input: TwilioSmsInput): Promise<{ twiml: 
         timezone: ch.timezone,
       }),
     );
-    return { twiml: EMPTY_TWIML, result };
+    return { twiml: EMPTY_TWIML, result, accepted: true };
   } catch (err) {
     // A failed handler must not make Twilio retry a message we may have
     // partially processed; the lead is idempotent by message ID, so log and
     // ack, and let a person resend from the thread if needed.
     logger.error({ err, orgId: ch.tenantId }, "inbound SMS handling failed");
-    return { twiml: EMPTY_TWIML, result: null };
+    return { twiml: EMPTY_TWIML, result: null, accepted: true };
   }
 }

@@ -1,3 +1,4 @@
+import { SuppressedRecipient, checkSuppression, legacyPhoneSuppressed } from "./suppression-gate";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { memoryRecords, suppressionList, withTenantOutOfBand, type Tx } from "@wos/db";
@@ -114,15 +115,8 @@ export function packLicenseOk(packId: string | null | undefined, jurisdiction: s
   return { ok: true, missing: null };
 }
 
-async function phoneOptedOut(tx: Tx, recipient: string): Promise<boolean> {
-  const phone = normalizePhone(recipient);
-  if (!phone) return true;
-  const [row] = await tx
-    .select({ scopeRef: memoryRecords.scopeRef })
-    .from(memoryRecords)
-    .where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `speed:stop:${phone}`)))
-    .limit(1);
-  return !!row;
+async function phoneOptedOut(tx: Tx, tenantId: string, recipient: string): Promise<boolean> {
+  return legacyPhoneSuppressed(tx, tenantId, recipient);
 }
 
 async function emailOptedOut(tx: Tx, recipient: string): Promise<boolean> {
@@ -170,9 +164,17 @@ export async function authorizeOutbound(
   actorId: string,
   intent: OutboundIntent,
 ): Promise<{ enforced: boolean; allowed: boolean; reason: BlockReason | null; receipt: Receipt | null }> {
+  // MANDATORY, flag-independent: authoritative suppression (SMS and voice share one phone key; email its own).
+  // Everything below this block is OPTIONAL compliance receipts, consent hints and quiet hours.
+  try {
+    await checkSuppression(tx, tenantId, intent.channel === "email" ? "email" : "sms", intent.recipient);
+  } catch (e) {
+    if (e instanceof SuppressedRecipient) return { enforced: true, allowed: false, reason: e.reason === "opted_out" ? "opted_out" : "no_consent", receipt: null };
+    throw e;
+  }
   if (!flagOn(FLAGS.complianceReceipt)) return { enforced: false, allowed: true, reason: null, receipt: null };
   const now = intent.now ?? new Date();
-  const optedOut = intent.channel === "email" ? await emailOptedOut(tx, intent.recipient) : await phoneOptedOut(tx, intent.recipient);
+  const optedOut = intent.channel === "email" ? await emailOptedOut(tx, intent.recipient) : await phoneOptedOut(tx, tenantId, intent.recipient);
   const stored = intent.channel === "email" ? null : await storedPhoneConsent(tx, intent.recipient);
   const consent = stored ?? hintedConsent(intent);
   const quiet = quietFor(intent.channel, now, intent.timezone ?? "");
@@ -228,6 +230,14 @@ export async function authorizeOutbound(
 export async function prepareCall(input: { actorUserId: string; orgId: string; to: string; templateId: string; timezone?: string; now?: Date }) {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "compliance.call.prepare");
+    // Suppression is evaluated BEFORE the feature check and shares the SMS phone key: a text STOP also blocks a call
+    // preparation to that number (conservative cross-channel policy; legal review required before production).
+    try {
+      await checkSuppression(tx, input.orgId, "sms", input.to);
+    } catch (e) {
+      if (e instanceof SuppressedRecipient) throw new AppError("CONFLICT", callBlockMessage(e.reason === "opted_out" ? "opted_out" : "no_consent"), { reason: e.reason, receiptId: null });
+      throw e;
+    }
     if (!flagOn(FLAGS.complianceReceipt)) throw new AppError("NOT_FOUND", "Compliance receipts are not enabled.");
     const decision = await authorizeOutbound(tx, input.orgId, input.actorUserId, {
       channel: "call",

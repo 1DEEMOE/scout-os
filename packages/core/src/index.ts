@@ -82,7 +82,8 @@ export {
   syncSpcDay,
   syncStormReportsAllTenants,
 } from "./scout/storm-sync";
-export { getMailSender, resetMailSenderForTests, setMailSenderForTests, platformEmailConfigured, ConsoleMailSender, type MailSender, type OutboundMail } from "./mail/sender";
+export { sendPlatformMail, sendCustomerMail, MailBlocked, type CustomerMailPurpose, type PlatformMailPurpose } from "./mail/dispatch";
+export { resetMailSenderForTests, setMailSenderForTests, platformEmailConfigured, ConsoleMailSender, type MailSender, type OutboundMail } from "./mail/sender";
 export {
   applyCommercialMail,
   commercialFooter,
@@ -94,7 +95,6 @@ export {
   suppressCommercialRecipient,
   unsubscribeToken,
 } from "./mail/commercial";
-export { SmtpMailSender } from "./mail/smtp";
 
 export * from "./routines/schedule";
 export * from "./routines/briefing";
@@ -148,14 +148,11 @@ export {
   isStartKeyword,
   isStopKeyword,
   withSmsCompliance,
-  mockSmsPort,
   normalizePhone,
   resetMockSms,
   resetSmsPorts,
   setSmsPortForTests,
-  smsPortForSend,
   twilioConfigFromEnv,
-  twilioSmsPort,
   validTwilioSignature,
   type SmsPort,
   type SmsSendResult,
@@ -194,7 +191,6 @@ export { InMemorySuppressionStore, SOFT_BOUNCE_LIMIT, handleMailEvent, parsePost
 export type { MailEvent, SuppressionStore } from "./mail/bounces";
 export { platformSuppressionStore, platformSuppressionDurable, lazyPlatformSuppressionStore, setPlatformSuppressionStoreForTests } from "./mail/platform-suppression";
 export { PRODUCT_NAME, PRODUCT_WORDMARK, PRODUCT_TAGLINE, LEAD_FINDER_LABEL, PRO_PLAN_LABEL, brandEmailHtml } from "./brand";
-export { PostmarkMailSender, SuppressingMailSender } from "./mail/postmark";
 export { evaluateDomainAuth } from "./mail/dns-auth";
 export type { DomainAuthInput, DomainAuthReport } from "./mail/dns-auth";
 export { InMemoryManagedNumberStore, ManagedNumberError, MockNumberProvisioner, TwilioNumberProvisioner, buildWebhookUrls, channelReadiness, numberProvisionerFromEnv, proposeNumbers, provisionManagedNumber, recordA2pStatus, releaseManagedNumber, repointManagedNumber } from "./speed/managed-number";
@@ -261,8 +257,8 @@ export { registerReportTools, reportTools } from "./tools/report";
 export type { MonthlyReport } from "./reports/monthly";
 
 export * from "./lead-engine";
-export { sendPlatformMail, sendCustomerMail, MailBlocked, type CustomerMailPurpose, type PlatformMailPurpose } from "./mail/dispatch";
 export { releaseDispatchHold, dispatchHeld } from "./compliance/dispatch-hold";
+export { recordCommunicationConsent, revokeCommunicationConsent } from "./speed/service";
 
 export { loadSignalKeyrings, type SignalKeyrings } from "./signals/gateway/keyring-config";
 export { ingestTwilioSms, ingestTwilioSmsRequest, type SmsRequestInput, endpointHmacs, endpointHmacsForActivation, type GatewayResult, type SmsGatewayDeps, type SmsGatewayInput } from "./signals/gateway/twilio-sms";

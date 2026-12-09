@@ -74,7 +74,7 @@ test("signed-in demo user enters a fresh organization at 390x844 on a slow netwo
   await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]+\/welcome/, { timeout: 20_000 });
   const orgId = page.url().match(/orgs\/([0-9a-f-]+)/)![1];
   await page.goto(`/orgs/${orgId}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
   expect(crashes, consoleErrors.join("\n")).toEqual([]);
   // The sign-in limiter is shared by every spec in this run, so a 429 on the sign-in request while the
   // loop above retries is expected. Only those lines are ignored; every other console error still fails.

@@ -24,6 +24,7 @@ import { SCOUT_PRESET } from "../engine/presets";
 import { insertTask } from "../engine/tasks";
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import { syncHandoffs } from "./lifecycle";
+import { withLiveSuppression } from "../lead-engine/intelligence-wiring";
 import { parseCsv, stripControl } from "./csv";
 import { milesBetween, normCounty } from "./geo";
 import { scoreMatch } from "./score";
@@ -87,13 +88,16 @@ export async function saveBusinessProfile(input: User & { profile: unknown }) {
     if (!parsed.success) throw new AppError("VALIDATION", `Profile: ${parsed.error.issues[0]?.path.join(".")} ${parsed.error.issues[0]?.message}`);
     const p = parsed.data;
     if (!p.serviceArea.states.length && !p.serviceArea.counties.length) throw new AppError("VALIDATION", "Add at least one state or county you serve.");
+    // Saving the business profile must not erase an ICP (settings.icp) saved on its own page.
+    const [existing] = await tx.select({ settings: businessProfiles.settings }).from(businessProfiles);
+    const keptIcp = (existing?.settings as Record<string, unknown> | null | undefined)?.icp;
     const values = {
       vertical: p.vertical,
       website: p.website || null,
       services: p.services,
       idealCustomer: p.idealCustomer,
       serviceArea: p.serviceArea as ServiceArea,
-      settings: p.settings,
+      settings: (keptIcp === undefined ? p.settings : { ...p.settings, icp: keptIcp }) as ScoutSettings,
       status: "draft" as const,
       reviewedBy: null,
       reviewedAt: null,
@@ -386,7 +390,9 @@ export async function listOpportunities(input: User & { stage?: string; limit?: 
       .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
       .where(input.stage ? eq(opportunities.stage, input.stage as "prospect") : undefined)
       .orderBy(desc(opportunities.score), desc(opportunities.updatedAt)).limit(Math.min(input.limit ?? 100, 500));
-    return rows.map(({ o, p }) => ({ ...o, prospect: { id: p.id, name: p.name, email: p.email, phone: p.phone, address: p.address, city: p.city, county: p.county, state: p.state, demo: p.demo, contactId: p.contactId } }));
+    const emails = [...new Set(rows.map(({ p }) => p.email).filter((e): e is string => !!e))];
+    const live = new Set(emails.length ? (await tx.select({ v: suppressionList.value }).from(suppressionList).where(inArray(suppressionList.value, emails))).map((r) => r.v) : []);
+    return rows.map(({ o, p }) => ({ ...o, explanation: withLiveSuppression(o.explanation, !!p.email && live.has(p.email)), prospect: { id: p.id, name: p.name, email: p.email, phone: p.phone, address: p.address, city: p.city, county: p.county, state: p.state, demo: p.demo, contactId: p.contactId } }));
   });
 }
 

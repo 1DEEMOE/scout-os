@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { withLiveSuppression } from "../lead-engine/intelligence-wiring";
 import {
   communicationPermissions,
   opportunities,
@@ -241,7 +242,7 @@ export async function getOpportunity(input: User & { opportunityId: string }) {
     const [perm] = email ? await tx.select().from(communicationPermissions).where(and(eq(communicationPermissions.value, email), isNull(communicationPermissions.revokedAt))) : [];
     const [supp] = email ? await tx.select().from(suppressionList).where(eq(suppressionList.value, email)) : [];
     const [handoff] = o.handoffTaskId ? await tx.select({ id: tasks.id, state: tasks.state }).from(tasks).where(eq(tasks.id, o.handoffTaskId)) : [];
-    return { opportunity: o, prospect: p, events, outreach, permission: perm ?? null, suppressed: supp ?? null, handoff: handoff ?? null, qualificationQuestions: vertical(o.vertical).qualification };
+    return { opportunity: { ...o, explanation: withLiveSuppression(o.explanation, !!supp) }, prospect: p, events, outreach, permission: perm ?? null, suppressed: supp ?? null, handoff: handoff ?? null, qualificationQuestions: vertical(o.vertical).qualification };
   });
 }
 

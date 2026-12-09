@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { getAuthPool } from "@wos/db";
-import { brandEmailHtml, getMailSender, logger } from "@wos/core";
+import { brandEmailHtml, logger, platformEmailConfigured, sendPlatformMail } from "@wos/core";
 import { BRAND } from "../brand";
 
 const ts = { createdAt: "created_at", updatedAt: "updated_at" } as const;
@@ -11,7 +11,7 @@ async function deliver(to: string, subject: string, text: string): Promise<void>
   // (app/check-email.tsx) has a resend button, used after sign-up, after an
   // unverified sign-in attempt, and on the invite screen.
   try {
-    await getMailSender().send({ to, subject, text, html: brandEmailHtml(text) });
+    await sendPlatformMail("authentication", { to, subject, text, html: brandEmailHtml(text) });
   } catch (err) {
     logger.warn({ err, subject }, "auth email delivery failed");
   }
@@ -48,7 +48,7 @@ let warnedNoMailer = false;
 /** Builds an auth instance. The app uses getAuth(); tests may build their own. */
 export function createAuth(options: AuthBuildOptions = {}) {
   const requireEmailVerification = options.requireEmailVerification ?? emailVerificationRequired();
-  if (requireEmailVerification && getMailSender().mock && !warnedNoMailer) {
+  if (requireEmailVerification && !platformEmailConfigured() && !warnedNoMailer) {
     warnedNoMailer = true;
     // No address or link here: just the configuration problem.
     logger.warn(
@@ -70,6 +70,8 @@ function build(requireEmailVerification: boolean) {
       : {}),
     emailAndPassword: {
       enabled: true,
+      // Private staging: set WOS_DISABLE_SIGNUP=1 once the owner has registered, so nobody else can create an account.
+      disableSignUp: process.env.WOS_DISABLE_SIGNUP === "1",
       minPasswordLength: 12,
       autoSignIn: true,
       // Off by default so existing deployments don't strand unverified users;

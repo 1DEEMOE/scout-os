@@ -1,3 +1,4 @@
+import { evaluateMatch } from "./intelligence-wiring";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import {
@@ -161,8 +162,9 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
 
   const all = await tx.select().from(prospects);
   const candidates = all.filter((p) => inArea(p.state, p.county));
-  const open = await tx.select({ id: opportunities.id, prospectId: opportunities.prospectId, stage: opportunities.stage }).from(opportunities).where(sql`${opportunities.stage} <> 'disqualified'`);
+  const open = await tx.select({ id: opportunities.id, prospectId: opportunities.prospectId, stage: opportunities.stage, explanation: opportunities.explanation }).from(opportunities).where(sql`${opportunities.stage} <> 'disqualified'`);
   const openByProspect = new Map(open.map((o) => [o.prospectId, o]));
+  type OpenRow = (typeof open)[number];
   const disq = await tx.select({ id: opportunities.id, p: opportunities.prospectId }).from(opportunities).where(eq(opportunities.stage, "disqualified"));
   const disqByProspect = new Map(disq.map((r) => [r.p, r.id]));
   const emails = candidates.map((p) => p.email).filter((e): e is string => !!e);
@@ -183,7 +185,23 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
       const sameCounty = !s.county || normCounty(s.county) === normCounty(p.county);
       return s.state === p.state && sameCounty ? [{ s, d: null as number | null }] : [];
     });
-    if (!matches.length) continue;
+    if (!matches.length) {
+      // Stale evidence loses influence: re-evaluate an already-evaluated open lead with no signals in the window,
+      // keeping the fit facts it already had. History (explanation evidence, stage events) is kept; only the
+      // intelligence block is refreshed, and only when something actually changed.
+      const prior = openByProspect.get(p.id) as OpenRow | undefined;
+      const ex = (prior?.explanation ?? {}) as { intelligence?: { fitDims?: Record<string, number | null>; classification: string; intent: number; opportunity: number; contactability: number } };
+      if (prior && ex.intelligence) {
+        const engagedNow = (p.email ? permitted.has(p.email) : false) || prior.stage !== "prospect";
+        const intel = evaluateMatch(pack, { address: p.address, email: p.email, createdAt: p.createdAt, engaged: engagedNow, consentedEmail: !!p.email && permitted.has(p.email), suppressed: !!p.email && suppressed.has(p.email) }, [], cfg.radiusMiles, now, ex.intelligence.fitDims);
+        const before = ex.intelligence;
+        if (before.classification !== intel.classification || before.intent !== intel.intent || before.opportunity !== intel.opportunity || before.contactability !== intel.contactability) {
+          await tx.update(opportunities).set({ explanation: { ...ex, intelligence: intel }, updatedAt: now }).where(eq(opportunities.id, prior.id));
+          result.updated++;
+        }
+      }
+      continue;
+    }
     const engaged = (p.email ? permitted.has(p.email) : false) || (openByProspect.get(p.id)?.stage ?? "prospect") !== "prospect";
     const reliability = p.contactId ? ("crm_contact" as const) : p.lat !== null ? ("import_with_coordinates" as const) : ("import_county_only" as const);
     const scored = matches
@@ -238,6 +256,14 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
           ? "Follow up on your existing conversation. Sending still needs approval."
           : "Don't contact yet. There's no recorded permission. If they reach out, or you have an existing relationship, record it first.",
       confidenceBasis: `Heuristic score from fixed rules, not a probability. ${pack.limitations}`,
+      // Canonical intelligence block (see docs/plans/lead-intelligence-contract.md). Additive: older readers ignore it.
+      intelligence: evaluateMatch(
+        pack,
+        { address: p.address, email: p.email, createdAt: p.createdAt, engaged, consentedEmail: !!p.email && permitted.has(p.email), suppressed: !!p.email && suppressed.has(p.email) },
+        scored.map((m) => ({ id: m.s.id, kind: m.s.kind as string, eventAt: m.s.eventAt, demo: m.s.demo, source: sourceNameOf(m.s.id), magnitude: m.s.magnitude === null ? null : Number(m.s.magnitude), magnitudeUnit: m.s.magnitudeUnit, description: pack.describeSignal({ kind: m.s.kind, magnitude: m.s.magnitude === null ? null : Number(m.s.magnitude), magnitudeUnit: m.s.magnitudeUnit }), distanceMiles: m.d })),
+        cfg.radiusMiles,
+        now,
+      ),
     };
     const existing = openByProspect.get(p.id);
     if (existing) {
@@ -252,7 +278,7 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
       await tx.update(opportunities).set({ stage: "prospect", score: best.score, scoreBreakdown: best.breakdown as unknown as Record<string, unknown>, explanation, signalIds: evidence.map((e) => e.signalId), updatedAt: now }).where(eq(opportunities.id, disqId));
       await tx.insert(opportunityEvents).values({ tenantId, opportunityId: disqId, fromStage: "disqualified", toStage: "prospect", actorType: actor.type, actorId: actor.id, evidence: `Reactivated by a ${pack.label} signal; heuristic score ${best.score}.` });
       disqByProspect.delete(p.id);
-      openByProspect.set(p.id, { id: disqId, prospectId: p.id, stage: "prospect" });
+      openByProspect.set(p.id, { id: disqId, prospectId: p.id, stage: "prospect", explanation });
       result.reactivated++;
       continue;
     }
