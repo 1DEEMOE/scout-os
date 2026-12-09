@@ -18,7 +18,7 @@ export default async function MemoryPage({ params }: { params: Promise<{ orgId: 
             <li key={fact.id}>
               <Card>
                 <p className="text-lg">{fact.text}</p>
-                <p className="mt-2 text-base text-muted">Remembered by {fact.by} · {fact.trust} · {new Date(fact.at).toLocaleString("en-US", { month: "short", day: "numeric" })}</p>
+                <p className="mt-2 text-base text-muted">{fact.trust === "user" ? "Added" : "Proposed by Nodwright, approved"} by {fact.by === userId ? "you" : fact.by === "Nodwright" ? "Nodwright" : "a teammate"} · {new Date(fact.at).toLocaleString("en-US", { month: "short", day: "numeric" })}</p>
               </Card>
             </li>
           ))}

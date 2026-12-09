@@ -185,6 +185,7 @@ describe("rules, routines, opportunities, notifications", () => {
       tx.insert(memoryRecords).values([
         { tenantId: orgId, layer: "org", scopeRef: "pilot:metrics", content: '{"setupStartedAt":"x"}', trust: "user", createdByUser: "owner" },
         { tenantId: orgId, layer: "org", scopeRef: "kimi:notify", content: '{"on":true}', trust: "user", createdByUser: "owner" },
+        { tenantId: orgId, layer: "org", scopeRef: "deal:abc", content: '{"v":1,"name":"Deal"}', trust: "verified", createdByUser: "owner" },
         { tenantId: orgId, layer: "org", scopeRef: "org", content: "We close on Sundays", trust: "user", createdByUser: "owner" },
       ]),
     );
