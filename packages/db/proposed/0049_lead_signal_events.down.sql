@@ -23,11 +23,11 @@ BEGIN
       EXECUTE format('REVOKE ALL ON opportunities FROM %I', r);
       EXECUTE format('REVOKE EXECUTE ON FUNCTION app_current_tenant() FROM %I', r);
       -- The migration principal (wos_owner) cannot drop roles. Without CREATEROLE the marked roles are left in place, with
-      -- every privilege revoked above; 0049_bootstrap_roles.down.sql (administrative principal) drops them.
+      -- every privilege revoked above; B001_bootstrap_roles_signal_ingest.down.sql (administrative principal) drops them.
       IF can_drop THEN
         EXECUTE format('DROP ROLE %I', r);
       ELSE
-        RAISE NOTICE 'role % kept (migration principal cannot drop roles); revoked all its privileges; drop it with 0049_bootstrap_roles.down.sql', r;
+        RAISE NOTICE 'role % kept (migration principal cannot drop roles); revoked all its privileges; drop it with B001_bootstrap_roles_signal_ingest.down.sql', r;
       END IF;
     END IF;
   END LOOP;

@@ -56,9 +56,9 @@ BEGIN
       END IF;
     ELSE
       -- The intended migration principal (wos_owner) is NOSUPERUSER NOCREATEROLE and cannot create roles. Role provisioning is a
-      -- separate, explicitly privileged bootstrap: 0049_bootstrap_roles.sql, run once by the administrative principal.
+      -- separate, explicitly privileged bootstrap: B001_bootstrap_roles_signal_ingest.sql, run once by the administrative principal.
       IF NOT (SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = current_user) THEN
-        RAISE EXCEPTION 'role % does not exist and the migration principal cannot create roles; run 0049_bootstrap_roles.sql as the administrative principal first', r;
+        RAISE EXCEPTION 'role % does not exist and the migration principal cannot create roles; run B001_bootstrap_roles_signal_ingest.sql as the administrative principal first', r;
       END IF;
       EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS', r);
       EXECUTE format('COMMENT ON ROLE %I IS %L', r, 'created by migration 0049');

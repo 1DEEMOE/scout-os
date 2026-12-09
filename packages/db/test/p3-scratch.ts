@@ -45,7 +45,7 @@ export async function withP3Scratch(body: (e: P3Env) => Promise<void>, opts: { a
       catch (e) { if (!/being accessed by other users/.test((e as Error).message)) throw e; await new Promise((r) => setTimeout(r, 500)); }
     }
     expect(created).toBe(true);
-    for (const f of ["0049_bootstrap_roles.sql", "0051_bootstrap_roles.sql"]) for (const s of statements(f)) await root.query(s);
+    for (const f of ["B001_bootstrap_roles_signal_ingest.sql", "B002_bootstrap_roles_signal_reconciler.sql"]) for (const s of statements(f)) await root.query(s);
     const connect = async (user: string, pw: string) => { const c = new pg.Client({ connectionString: urlFor(db, user, pw) }); await c.connect(); clients.push(c); return c; };
     const owner = await connect("wos_owner", OWNER_PW);
     const tenantA = randomUUID(), tenantB = randomUUID();

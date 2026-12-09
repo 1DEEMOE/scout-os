@@ -14,7 +14,7 @@ Brand-new empty cluster (only the `postgres` role), three separate sequences on 
 Script: `scripts/phase4-empty-db-init.sh <A|B|C> <db>` (refuses a non-local `ADMIN_URL`).
 
 ### Exact owner runbook (staging, in order; each step needs the owner's approval)
-1. Create the empty database; create cluster roles from `scripts/setup-local-db.sql` equivalents with **owner-generated** passwords (wos_owner, app_user, wos_backup) and the signal roles via the bootstrap files `0049_bootstrap_roles.sql`, `0051_bootstrap_roles.sql`.
+1. Create the empty database; create cluster roles from `scripts/setup-local-db.sql` equivalents with **owner-generated** passwords (wos_owner, app_user, wos_backup) and the signal roles via the bootstrap files `B001_bootstrap_roles_signal_ingest.sql`, `B002_bootstrap_roles_signal_reconciler.sql`.
 2. Accepted migrations: `pnpm --filter @wos/db migrate` (the real runner; creates the pg-boss schema).
 3. Proposed migrations in order **0049, 0050, 0051, 0052**, each as the owner with **`psql --single-transaction -v ON_ERROR_STOP=1 -f <file>`**.
    - *Finding:* applying without `--single-transaction` emitted `SET LOCAL` warnings (0049/0050) and is **not** the supported way; the proposed files rely on a surrounding transaction. The rehearsal script now enforces it.

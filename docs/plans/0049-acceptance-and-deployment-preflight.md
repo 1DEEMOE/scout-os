@@ -27,7 +27,7 @@ Run `scripts/preflight-0049.sql` (new; single `BEGIN READ ONLY` transaction, SEL
 ### Sequence (when authorized; nothing here is authorization)
 1. Fresh backup + restore test of the target (assumption: Render PITR/backup availability is **unverified**). Record backup id.
 2. Run preflight (before). 3. Staging clone: bootstrap (admin) → `0049` (migration principal) → preflight (after) → exercise rollback. 4. Production: same order, in a maintenance window. 5. Provision ingestion/worker logins after 0049, one credential per service, stored as separate Render secrets. 6. Preflight (after) again; archive output.
-Rollback: revoke logins → `0049_lead_signal_events.down.sql` (migration principal) → `0049_bootstrap_roles.down.sql` (admin). The purge log table is intentionally kept. Retry whole transactions on 40P01/40001.
+Rollback: revoke logins → `0049_lead_signal_events.down.sql` (migration principal) → `B001_bootstrap_roles_signal_ingest.down.sql` (admin). The purge log table is intentionally kept. Retry whole transactions on 40P01/40001.
 
 ### Scratch-test cleanup safety (reviewer P1) — done
 Sweeper now matches exact names (`^wos_scratch_0049_[0-9a-f]{8}$`, `^t0049_[a-z_]+$`, marker-checked `wos_signal_*`), drops a scratch DB only if older than 15 min, drops roles only when no scratch DB remains, and the production test serialises on a cluster advisory lock. Tests must never run against a hosted/shared cluster: they require superuser and clone `wos_test`. Residual risk: concurrent runs of the *other* disposable tests (purgeboundary, chainlock) are not serialised; the suite runs with `--no-file-parallelism`.

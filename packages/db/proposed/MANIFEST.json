@@ -1,0 +1,729 @@
+{
+  "note": "Canonical execution order. Applied steps (status applied) are frozen and never renumbered. Proposed steps are unadopted; B-series steps are operator bootstrap scripts run as the administrative principal. Collisions fixed: the two 0049 and two 0051 files now have unique ids (the bootstrap files became B001/B002; role markers 'created by migration 0049/0051' are unchanged because they name the owning schema migration).",
+  "appliedIds": [
+    "0001",
+    "0002",
+    "0003",
+    "0004",
+    "0005",
+    "0006",
+    "0007",
+    "0008",
+    "0009",
+    "0010",
+    "0011",
+    "0012",
+    "0013",
+    "0014",
+    "0015",
+    "0016",
+    "0017",
+    "0018",
+    "0019",
+    "0020",
+    "0021",
+    "0022",
+    "0023",
+    "0028",
+    "0029"
+  ],
+  "steps": [
+    {
+      "id": "0001",
+      "file": "0001_init.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": null,
+      "derivedRequires": [],
+      "sha256": "92e62b0a51047e86ce4c10bcc17583a6bfb53036ed93a0564dadd12f58b99c5c"
+    },
+    {
+      "id": "0002",
+      "file": "0002_engine.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": null,
+      "derivedRequires": [
+        "audit_events",
+        "organizations"
+      ],
+      "sha256": "0c16c0005855f8f38bfb5842e6733f61794e3132376f62d410e5f39f2f778403"
+    },
+    {
+      "id": "0003",
+      "file": "0003_inbox.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": null,
+      "derivedRequires": [
+        "audit_events",
+        "organizations"
+      ],
+      "sha256": "6c5ea8933c4fdba0f81c4c3e44f6e6c43b95778662db889886b1cca25eacf92d"
+    },
+    {
+      "id": "0004",
+      "file": "0004_crm.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": null,
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "37e028f627634df34e067bd202a1460fa7e79d064a80a95f817376d198d8dd29"
+    },
+    {
+      "id": "0005",
+      "file": "0005_invoices.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": null,
+      "derivedRequires": [
+        "contacts",
+        "organizations"
+      ],
+      "sha256": "0eef4bccab37ba294d77293cdb8c9e035e3488d5befe0372f94c0c7a6fa1ce32"
+    },
+    {
+      "id": "0006",
+      "file": "0006_memory.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": null,
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "415dde7b9fe0a132d3549dec778eb561d2756e9fc73c5f1d0a1a68ace07de7da"
+    },
+    {
+      "id": "0007",
+      "file": "0007_billing.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": null,
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "77b8f7172b60e8e5b7743458dd2995fd5dafe89530c5c82e14d3dc8c806da35f"
+    },
+    {
+      "id": "0008",
+      "file": "0008_chat.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": null,
+      "derivedRequires": [
+        "approval_requests",
+        "organizations",
+        "tasks"
+      ],
+      "sha256": "e25d8eb9f551445c70932054c2b77d38be105ba3c9828ca290ca0f581bb711e2"
+    },
+    {
+      "id": "0009",
+      "file": "0009_review.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0009_review.down.sql",
+      "derivedRequires": [
+        "organizations",
+        "tasks"
+      ],
+      "sha256": "faaf748f27747f57db9abdbe73058af9e28a77ec5e9e59815734750e32758106"
+    },
+    {
+      "id": "0010",
+      "file": "0010_entitlements.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0010_entitlements.down.sql",
+      "derivedRequires": [
+        "organizations",
+        "subscriptions"
+      ],
+      "sha256": "5a4a3e2ca37ad0c2d1716192f9d946a554b44c7cb8649d05411fe5b07e1baa51"
+    },
+    {
+      "id": "0011",
+      "file": "0011_scout.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0011_scout.down.sql",
+      "derivedRequires": [
+        "agents",
+        "contacts",
+        "organizations",
+        "tasks"
+      ],
+      "sha256": "d5f4eacfd85b60db38bd3004ab1213bd107fd557918ba1af0aa848ac44f1c8a6"
+    },
+    {
+      "id": "0012",
+      "file": "0012_ai_budget_reserve.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0012_ai_budget_reserve.down.sql",
+      "derivedRequires": [
+        "usage_counters"
+      ],
+      "sha256": "50385b130b0e72494c8e26f6d411efb3759687a2793207bf5ec76b40a35c2c72"
+    },
+    {
+      "id": "0013",
+      "file": "0013_routines.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0013_routines.down.sql",
+      "derivedRequires": [
+        "organizations",
+        "usage_counters"
+      ],
+      "sha256": "5db7526b375a18cc81c41a8e4bbf656532149ae5c5c5d33efab13605de8c4319"
+    },
+    {
+      "id": "0014",
+      "file": "0014_onboarding.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0014_onboarding.down.sql",
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "fb57255ea5ae9a62a6b32bfcc9a722e70c1f9987b150940e673698f0b2639b93"
+    },
+    {
+      "id": "0015",
+      "file": "0015_auth_rate_limits.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0015_auth_rate_limits.down.sql",
+      "derivedRequires": [],
+      "sha256": "996f8691dbcc2e39a085aeedc912e404774d3aa833241f7e53b95d1f579a460a"
+    },
+    {
+      "id": "0016",
+      "file": "0016_gaps1_recovery_payment.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0016_gaps1_recovery_payment.down.sql",
+      "derivedRequires": [
+        "approval_requests",
+        "contacts",
+        "organizations",
+        "routines"
+      ],
+      "sha256": "cd6449d62daf16165911f6cc866b9d045325771e0780ad93381ef50d7eae603d"
+    },
+    {
+      "id": "0017",
+      "file": "0017_gaps2_front_desk_photos_docs.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0017_gaps2_front_desk_photos_docs.down.sql",
+      "derivedRequires": [
+        "organizations",
+        "payment_destinations",
+        "tasks"
+      ],
+      "sha256": "c8c570a9f3029a780c184f0d514fcca167bc41d2e63101bb8b31852f98e3672d"
+    },
+    {
+      "id": "0018",
+      "file": "0018_hardening.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0018_hardening.down.sql",
+      "derivedRequires": [
+        "audit_events",
+        "front_desk_channels",
+        "organizations"
+      ],
+      "sha256": "f9d1114539de353acb084577da0bf4dc97414fb4afd370ce35b1ca5e5f843936"
+    },
+    {
+      "id": "0019",
+      "file": "0019_front_desk_token_lookup.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0019_front_desk_token_lookup.down.sql",
+      "derivedRequires": [
+        "front_desk_channels"
+      ],
+      "sha256": "298c495a012fc540db39dc70418b6dd8227ab15bbcfab548e445817608eb4ba3"
+    },
+    {
+      "id": "0020",
+      "file": "0020_workspace_brand_and_watch.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0020_workspace_brand_and_watch.down.sql",
+      "derivedRequires": [
+        "organizations",
+        "routines"
+      ],
+      "sha256": "f64e8b8a117c7540e3baebb3cb13ac00f96df592a41191cc03c687a9a0e4b75b"
+    },
+    {
+      "id": "0021",
+      "file": "0021_industry_packs_and_speed.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0021_industry_packs_and_speed.down.sql",
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "4e8bb71f8bc516e0001e251ea7382fb01e100988ff4b3fb1723b70cf7a54fde2"
+    },
+    {
+      "id": "0022",
+      "file": "0022_events_and_dead_letters.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0022_events_and_dead_letters.down.sql",
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "80c84d2912eab4a994ee12c7869bc11818795e3d7d84d021e0c6475963b52c2d"
+    },
+    {
+      "id": "0023",
+      "file": "0023_pilot_metrics.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0023_pilot_metrics.down.sql",
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "e48fbbf8d6a981be77037253e3f4e2058ab0b903b66772c7f25f465faf8cd29b"
+    },
+    {
+      "id": "0028",
+      "file": "0028_data_fixes_0020_0023.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0028_data_fixes_0020_0023.down.sql",
+      "derivedRequires": [
+        "appointments",
+        "bookable_resources",
+        "integration_events",
+        "service_menu_items"
+      ],
+      "sha256": "0772d11fcae7acdcfb687ca4f9ddcb8a0e52d794c56ddb21d6ed6375f3642d93"
+    },
+    {
+      "id": "0029",
+      "file": "0029_audit_events_action_index.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0029_audit_events_action_index.down.sql",
+      "derivedRequires": [
+        "audit_events"
+      ],
+      "sha256": "e31871f19bf03aa59eec311843be1c01f414a9540d40af5dd6ba2ba58306f141"
+    },
+    {
+      "id": "0024",
+      "file": "0024_managed_numbers.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0024_managed_numbers.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "c889cc4298f520512afba44313aa92897c6a088de43e3b480d268dce1aba53ec"
+    },
+    {
+      "id": "0025",
+      "file": "0025_platform_mail_suppressions.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0025_platform_mail_suppressions.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [],
+      "sha256": "cc362466a00367a91e7932bb77c442d677f2a8f5f125fc6228a9ca07ed70a85d"
+    },
+    {
+      "id": "0026",
+      "file": "0026_jobs.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0026_jobs.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "b8a12d35d763f9bf318eaa999931532e8618896e519ee47a969fda6165c464f6"
+    },
+    {
+      "id": "0027",
+      "file": "0027_crm_pipeline.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0027_crm_pipeline.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "contacts",
+        "front_desk_channels",
+        "organizations"
+      ],
+      "sha256": "ccc977d26e68e6bd137824ef717b82dc0e1eca42d37f209ede15e6c471da496b"
+    },
+    {
+      "id": "0030",
+      "file": "0030_ai_answer_checks_unmeasured.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": null,
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "ai_answer_checks"
+      ],
+      "sha256": "64b94e25269128a6cc7f221f33a25e4bdcb1d22f3940abb286754dea3e8f3685"
+    },
+    {
+      "id": "0031",
+      "file": "0031_feature_batch_1.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0031_feature_batch_1.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "5f8ac23aa33988989c9444b18e9d5a5a94fface2af736ffcd8dab9995c8c8710"
+    },
+    {
+      "id": "0040",
+      "file": "0040_payment_fraud.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0040_payment_fraud.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "9cd9a21742b877124c3c555af67044a5664838367118b0ceefd27bc767d227b5"
+    },
+    {
+      "id": "0041",
+      "file": "0041_weather_outreach.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0041_weather_outreach.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "af4ca81c81f40a813e52ecbdb838f28d8d92d4c8382f2aa3e6238314d4d2329a"
+    },
+    {
+      "id": "0042",
+      "file": "0042_compliance_receipts.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0042_compliance_receipts.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "26da526acf6bea58c0b5389675a8891732c4ec13e9c2ca1f65182dbd66bf7a36"
+    },
+    {
+      "id": "0043",
+      "file": "0043_usage_caps.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0043_usage_caps.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations",
+        "usage_counters"
+      ],
+      "sha256": "b71f9aeadd623cceeb23aae530c35fa1defbdc40e02da8bb656e7f51ce31efed"
+    },
+    {
+      "id": "0044",
+      "file": "0044_monthly_reports.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0044_monthly_reports.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "91121ddf39f19078ff9415732890e45fbbf8fa76eff9b9d1acb4214616d580cc"
+    },
+    {
+      "id": "0045",
+      "file": "0045_batch3_lead_engine.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0045_batch3_lead_engine.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "contacts",
+        "organizations"
+      ],
+      "sha256": "6b6c73791e299be83e801adb2e22b16d4aa789370c03bd2e0c259e026b98f209"
+    },
+    {
+      "id": "0046",
+      "file": "0046_lead_engine_packs.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0046_lead_engine_packs.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "intelligence_sources",
+        "opportunities",
+        "signal_observations"
+      ],
+      "sha256": "5215d3312db85d314b1abf0a5f01e73b328a481162abdefce5a971e25f1833a5"
+    },
+    {
+      "id": "0047",
+      "file": "0047_lead_engine_sources.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0047_lead_engine_sources.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "87325e41d61fc9e59cd02ecfec1c3594311ddc654fd3a60bf9a5da4a3a15a031"
+    },
+    {
+      "id": "0048",
+      "file": "0048_lead_engine_custom_packs.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0048_lead_engine_custom_packs.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "f4e72f506ffd2e33e1c30e89e5df989d0d501200b8ac97c6bca0cd2cbc8af029"
+    },
+    {
+      "id": "B001",
+      "file": "B001_bootstrap_roles_signal_ingest.sql",
+      "kind": "bootstrap",
+      "status": "proposed",
+      "down": "B001_bootstrap_roles_signal_ingest.down.sql",
+      "principal": "administrative",
+      "requiresSteps": [],
+      "derivedRequires": [],
+      "sha256": "7252a60fd4c618580f4b4cc223e811be48c22719025331bd983821cbba911146"
+    },
+    {
+      "id": "0049",
+      "file": "0049_lead_signal_events.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0049_lead_signal_events.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "B001"
+      ],
+      "derivedRequires": [
+        "organizations",
+        "prospects"
+      ],
+      "sha256": "f6dd6fe2fb75a655fb9898c7f23817abd80aefc928c85e9f3a417b6059d737f3"
+    },
+    {
+      "id": "0050",
+      "file": "0050_communication_ledger.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0050_communication_ledger.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "8eb237f2156f999822bde539a9383f64632d0c91be4010cf9421451c71b1abd1"
+    },
+    {
+      "id": "B002",
+      "file": "B002_bootstrap_roles_signal_reconciler.sql",
+      "kind": "bootstrap",
+      "status": "proposed",
+      "down": "B002_bootstrap_roles_signal_reconciler.down.sql",
+      "principal": "administrative",
+      "requiresSteps": [],
+      "derivedRequires": [],
+      "sha256": "ddb6092f0687af33afff866b9b76af0c37e1bf68b73da7e715874cf6c5549ca4"
+    },
+    {
+      "id": "0051",
+      "file": "0051_signal_ingestion_foundation.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0051_signal_ingestion_foundation.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "B002",
+        "0049"
+      ],
+      "derivedRequires": [
+        "lead_signal_events",
+        "organizations"
+      ],
+      "sha256": "6b43b90b0123ff57fe7098d268f4aaec29efb7c05b4b7a4288bb7bf84e3f10bf"
+    },
+    {
+      "id": "0052",
+      "file": "0052_identity_resolution.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0052_identity_resolution.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "0051"
+      ],
+      "derivedRequires": [
+        "lead_signal_events",
+        "organizations",
+        "prospects"
+      ],
+      "sha256": "58611af102c552a0f6648b02283c3a05442257046d4d17b8b5e7f4834f1ac695"
+    },
+    {
+      "id": "0053",
+      "file": "0053_intelligence_evaluation.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0053_intelligence_evaluation.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "0051"
+      ],
+      "derivedRequires": [
+        "identity_resolution_decisions",
+        "organizations",
+        "prospects"
+      ],
+      "sha256": "62379c8219d7e4ba47869ff2907deeb93169264d7dbd274505ae9387d25a3e1b"
+    },
+    {
+      "id": "0054",
+      "file": "0054_contact_confirmation.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0054_contact_confirmation.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "0052"
+      ],
+      "derivedRequires": [
+        "organizations",
+        "prospects"
+      ],
+      "sha256": "454582bce88b4f85a9179dbafcd8ecf636d1f52d9bc11d700926ab773bc5c799"
+    },
+    {
+      "id": "0055",
+      "file": "0055_identity_erasure_verified_decisions.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0055_identity_erasure_verified_decisions.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "0052"
+      ],
+      "derivedRequires": [
+        "identity_resolution_decisions"
+      ],
+      "sha256": "61c20e8d276b32bb7b71b8f6c0701bcd492e616e8a5b7217b8b062f9d7566c47"
+    },
+    {
+      "id": "0056",
+      "file": "0056_discovery_persistence.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0056_discovery_persistence.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "intelligence_sources",
+        "organizations",
+        "prospects"
+      ],
+      "sha256": "63c5ae2f9b25b9398fadeca59934532c4afbf0e924e4508344dc98839bc176b7"
+    },
+    {
+      "id": "0057",
+      "file": "0057_discovery_budget.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0057_discovery_budget.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "discovery_research_tasks",
+        "organizations"
+      ],
+      "sha256": "07e2834cb7170b0d5a4a2f7c384b472b052a468bd1a1e1b636dd0b833a1a6e6a"
+    },
+    {
+      "id": "0058",
+      "file": "0058_discovery_continuous.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0058_discovery_continuous.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "discovered_entities",
+        "discovery_scans",
+        "intelligence_sources",
+        "organizations"
+      ],
+      "sha256": "01ae4c614d3832c14732c2191a9f6a91dc0eaadb030fb66edf94cabd70f83543"
+    },
+    {
+      "id": "0059",
+      "file": "0059_discovery_autopilot.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0059_discovery_autopilot.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "discovered_entities",
+        "organizations"
+      ],
+      "sha256": "915d43953f2bf9e8d7f5d54b2243d59414dbe7ee02d753f465ff45390c3208b6"
+    },
+    {
+      "id": "0060",
+      "file": "0060_demand_index.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0060_demand_index.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "0080e0e485bea04091137917db9d0c1d637f31a0c5eb5c30ad91a3512d8bea8e"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ State [V, read-only via Render API]: `nodwright-db` PostgreSQL **17**, plan `0.1
 
 ## Sequence (each step needs an owner decision to execute)
 1. Backup/snapshot of the empty database (proves the procedure) — see backup-restore.md.
-2. Roles (admin credential, once): create `wos_owner` (migration owner, no BYPASSRLS), `app_user`; run `0049_bootstrap_roles.sql`, then `0051_bootstrap_roles.sql` (only after 0049 and its migration, because 0049 refuses roles that already have members). [Render note U: Render gives one database user; separate roles require CREATEROLE rights — verify before purchase decisions.]
+2. Roles (admin credential, once): create `wos_owner` (migration owner, no BYPASSRLS), `app_user`; run `B001_bootstrap_roles_signal_ingest.sql`, then `B002_bootstrap_roles_signal_reconciler.sql` (only after 0049 and its migration, because 0049 refuses roles that already have members). [Render note U: Render gives one database user; separate roles require CREATEROLE rights — verify before purchase decisions.]
 3. `DATABASE_URL_OWNER=<owner url> pnpm --filter @wos/db migrate`.
 4. Proposed migrations ONLY after independent SQL review (0049 pending; 0050 proposed; 0051 proposed): apply in order 0049 → 0050 → 0051; never 0046 (HOLD).
 5. Create login principals and join each to exactly ONE NOLOGIN role (after the migrations): ingest, worker, reconciler.

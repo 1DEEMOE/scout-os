@@ -1,5 +1,5 @@
 -- 0051 (PROPOSED, NOT APPLIED): Phase 3 signal-ingestion foundation. ADDITIVE ONLY: depends on 0049 (lead_signal_events, wos_signal_ingest,
--- wos_signal_worker) and 0051_bootstrap_roles.sql (wos_signal_reconciler). Does not modify 0049 or 0050.
+-- wos_signal_worker) and B002_bootstrap_roles_signal_reconciler.sql (wos_signal_reconciler). Does not modify 0049 or 0050.
 --
 -- WHAT IT ADDS (each is a DATABASE-ENFORCED guarantee unless stated):
 --   signal_endpoint_assignments  Historical endpoint ownership with generations. Owner-written only (activation and deactivation functions refuse

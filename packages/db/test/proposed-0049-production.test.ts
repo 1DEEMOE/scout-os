@@ -22,8 +22,8 @@ function urlFor(db: string, user?: string, password?: string): string {
 const OWNER_PW = (() => { try { return decodeURIComponent(new URL(process.env.DATABASE_URL_OWNER ?? "").password) || "owner_dev_pw"; } catch { return "owner_dev_pw"; } })();
 const up = statements("0049_lead_signal_events.sql");
 const down = statements("0049_lead_signal_events.down.sql");
-const bootUp = statements("0049_bootstrap_roles.sql");
-const bootDown = statements("0049_bootstrap_roles.down.sql");
+const bootUp = statements("B001_bootstrap_roles_signal_ingest.sql");
+const bootDown = statements("B001_bootstrap_roles_signal_ingest.down.sql");
 const COLS = "tenant_id, kind, occurred_at, source_system, source_ref, external_event_id, idempotency_key, verification_status, verification_method, verified_at, evidence_ref, evidence_summary, contact_channel";
 
 /** Applies one migration file the way migrate-runner does: one transaction per file, rolled back on any error. */
@@ -103,7 +103,7 @@ describe("proposed 0049 production-equivalent execution (disposable database)", 
 
         // ---- 1. un-provisioned: the migration principal cannot create roles, so the migration says so and applies NOTHING ----
         const noRoles = await applyFile(owner, up);
-        expect(noRoles).toMatch(/migration principal cannot create roles; run 0049_bootstrap_roles\.sql/);
+        expect(noRoles).toMatch(/migration principal cannot create roles; run B001_bootstrap_roles_signal_ingest\.sql/);
         expect((await owner.query("SELECT to_regclass('lead_signal_events') t, to_regclass('lead_signal_events_purge_log') l")).rows[0]).toEqual({ t: null, l: null });
 
         // ---- 2. bootstrap by the administrative principal (idempotent) ----

@@ -1,5 +1,5 @@
 -- 0051 BOOTSTRAP (PROPOSED, NOT APPLIED): provisions the NOLOGIN reconciliation role that migration 0051 grants to.
--- Run ONCE as the ADMINISTRATIVE principal (the principal that can CREATE ROLE) AFTER 0049_bootstrap_roles.sql and BEFORE 0051 runs as wos_owner.
+-- Run ONCE as the ADMINISTRATIVE principal (the principal that can CREATE ROLE) AFTER B001_bootstrap_roles_signal_ingest.sql and BEFORE 0051 runs as wos_owner.
 -- Idempotent: an existing role is left alone only if it carries the marker. Login principals are provisioned separately and each is a member of
 -- exactly one signal role. The reconciler login must never be given to request handlers, the ingestion endpoint or the event worker.
 DO $$

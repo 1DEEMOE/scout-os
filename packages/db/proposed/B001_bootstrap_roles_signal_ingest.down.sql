@@ -1,4 +1,4 @@
--- Rollback of 0049_bootstrap_roles.sql (PROPOSED). Run as the ADMINISTRATIVE principal AFTER 0049_lead_signal_events.down.sql.
+-- Rollback of B001_bootstrap_roles_signal_ingest.sql (PROPOSED). Run as the ADMINISTRATIVE principal AFTER 0049_lead_signal_events.down.sql.
 -- Drops only roles carrying the 0049 marker. DROP ROLE also removes memberships held by or in the role (login principals
 -- survive, minus the membership); it fails if any object or privilege still depends on the role, which enforces that the
 -- migration rollback ran first. Revoke and drop the ingestion/worker logins separately.

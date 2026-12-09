@@ -31,11 +31,11 @@ apply() { echo "    apply $1"; case "$1" in *bootstrap*) as_admin "$P/$1";; *) a
 case "$SEQ" in
   A) ;;
   B) for f in $(cd "$P" && ls *.sql | grep -v '\.down\.sql$' | grep -v '_bootstrap_roles' | sort); do
-       case "$f" in 0049_*) apply 0049_bootstrap_roles.sql;; 0051_signal_*) apply 0051_bootstrap_roles.sql;; esac
+       case "$f" in 0049_*) apply B001_bootstrap_roles_signal_ingest.sql;; 0051_signal_*) apply B002_bootstrap_roles_signal_reconciler.sql;; esac
        apply "$f"
      done ;;
-  C) apply 0049_bootstrap_roles.sql; apply 0049_lead_signal_events.sql; apply 0050_communication_ledger.sql
-     apply 0051_bootstrap_roles.sql; apply 0051_signal_ingestion_foundation.sql; apply 0052_identity_resolution.sql ;;
+  C) apply B001_bootstrap_roles_signal_ingest.sql; apply 0049_lead_signal_events.sql; apply 0050_communication_ledger.sql
+     apply B002_bootstrap_roles_signal_reconciler.sql; apply 0051_signal_ingestion_foundation.sql; apply 0052_identity_resolution.sql ;;
   *) echo "unknown sequence" >&2; exit 2;;
 esac
 echo "[3] verification"

@@ -59,15 +59,15 @@ Status: **proposal only. 0049 has not been applied to any real database, merged 
 | Principal | Attributes | Role in the lifecycle |
 |---|---|---|
 | `wos_owner` (migration login, `DATABASE_URL_OWNER`) | LOGIN, NOSUPERUSER, NOCREATEROLE, NOCREATEDB, NOBYPASSRLS | Owns the database, schema objects and `app_current_tenant()`. Runs `0049_lead_signal_events.sql` / `.down.sql`. **Cannot create or drop roles.** |
-| administrative principal (the user that ran `scripts/render-db-roles.sql`; CREATEROLE) | CREATEROLE | Runs `0049_bootstrap_roles.sql` first, later provisions logins. Never runs the migration. |
+| administrative principal (the user that ran `scripts/render-db-roles.sql`; CREATEROLE) | CREATEROLE | Runs `B001_bootstrap_roles_signal_ingest.sql` first, later provisions logins. Never runs the migration. |
 | `wos_signal_ingest`, `wos_signal_worker` | NOLOGIN, all elevated attributes off, marker comment `created by migration 0049` | Created by the bootstrap. Privileges granted only by 0049. |
 | ingestion login, worker login | LOGIN, member of exactly one signal role | Provisioned by the administrative principal **after** 0049. Never given to request handlers. |
 
 ### Order of operations
-1. Admin: `0049_bootstrap_roles.sql` (idempotent; refuses a pre-existing unmarked role).
-2. Migration principal: `0049_lead_signal_events.sql`. Without step 1 it stops with *"run 0049_bootstrap_roles.sql as the administrative principal first"* and applies nothing.
+1. Admin: `B001_bootstrap_roles_signal_ingest.sql` (idempotent; refuses a pre-existing unmarked role).
+2. Migration principal: `0049_lead_signal_events.sql`. Without step 1 it stops with *"run B001_bootstrap_roles_signal_ingest.sql as the administrative principal first"* and applies nothing.
 3. Admin: `CREATE ROLE <login> LOGIN PASSWORD … IN ROLE wos_signal_ingest|wos_signal_worker` (one credential per service; never reuse `app_user`, `wos_owner` or each other).
-4. Rollback: revoke memberships/drop logins → `0049_lead_signal_events.down.sql` as `wos_owner` (drops table and functions; keeps roles, with every privilege revoked, because it cannot drop them) → admin `0049_bootstrap_roles.down.sql` (drops the roles, memberships go with them; logins survive).
+4. Rollback: revoke memberships/drop logins → `0049_lead_signal_events.down.sql` as `wos_owner` (drops table and functions; keeps roles, with every privilege revoked, because it cannot drop them) → admin `B001_bootstrap_roles_signal_ingest.down.sql` (drops the roles, memberships go with them; logins survive).
 5. Reapply: revoke deployed login memberships first (adoption refuses roles that members can inherit or `SET ROLE` to; an ADMIN-only membership, which PostgreSQL 16 gives a CREATEROLE creator, is tolerated), then run step 2 again; compatible roles and the kept purge log are adopted and foreign ACLs on them removed. Re-grant logins afterwards.
 6. Credential revocation: `REVOKE <role> FROM <login>` (immediate for new sessions) and `ALTER ROLE <login> NOLOGIN`; terminate live sessions with `pg_terminate_backend`.
 7. Requires PostgreSQL 16+ (explicit check in the migration).

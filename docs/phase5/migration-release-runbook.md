@@ -5,10 +5,10 @@
 ## Order and rollback
 | Apply | File | Runs as | Rollback (reverse order) |
 |---|---|---|---|
-| 1 | `0049_bootstrap_roles.sql` | cluster admin | `0049_bootstrap_roles.down.sql` (last) |
+| 1 | `B001_bootstrap_roles_signal_ingest.sql` | cluster admin | `B001_bootstrap_roles_signal_ingest.down.sql` (last) |
 | 2 | `0049_lead_signal_events.sql` | wos_owner | `0049_lead_signal_events.down.sql` |
 | 3 | `0050_communication_ledger.sql` | wos_owner | `0050_*.down.sql` |
-| 4 | `0051_bootstrap_roles.sql` | cluster admin | `0051_bootstrap_roles.down.sql` |
+| 4 | `B002_bootstrap_roles_signal_reconciler.sql` | cluster admin | `B002_bootstrap_roles_signal_reconciler.down.sql` |
 | 5 | `0051_signal_ingestion_foundation.sql` | wos_owner | `0051_signal_*.down.sql` |
 | 6 | `0052_identity_resolution.sql` | wos_owner | `0052_*.down.sql` |
 | 7 | `0053_intelligence_evaluation.sql` | wos_owner | `0053_*.down.sql` |

@@ -47,8 +47,8 @@ echo "[2/5] accepted migrations 0001-0029 as wos_owner (real runner, includes th
 ( cd "$ROOT/packages/db" && DATABASE_URL_OWNER="$(ownerurl)" npx tsx src/migrate.ts ) 2>&1 | tail -n 3
 if [ "$ACCEPTED_ONLY" = 0 ]; then
   echo "[3/5] PROPOSED 0049-0055 (staging DB only; not accepted for production)"
-  asadmin_file "$P/0049_bootstrap_roles.sql"; for f in 0049_lead_signal_events 0050_communication_ledger; do echo "    $f"; asowner "$P/$f.sql"; done
-  asadmin_file "$P/0051_bootstrap_roles.sql"; for f in 0051_signal_ingestion_foundation 0052_identity_resolution 0053_intelligence_evaluation 0054_contact_confirmation 0055_identity_erasure_verified_decisions; do echo "    $f"; asowner "$P/$f.sql"; done
+  asadmin_file "$P/B001_bootstrap_roles_signal_ingest.sql"; for f in 0049_lead_signal_events 0050_communication_ledger; do echo "    $f"; asowner "$P/$f.sql"; done
+  asadmin_file "$P/B002_bootstrap_roles_signal_reconciler.sql"; for f in 0051_signal_ingestion_foundation 0052_identity_resolution 0053_intelligence_evaluation 0054_contact_confirmation 0055_identity_erasure_verified_decisions; do echo "    $f"; asowner "$P/$f.sql"; done
   echo "[4/5] signal login roles (one credential per service, member of exactly one signal role, created AFTER 0049)"
   if [ "$LOCAL" = 0 ] || ! adm -Atc "select 1 from pg_roles where rolname='nodwright_signal_worker'" | grep -q 1; then
     adm -c "CREATE ROLE nodwright_signal_ingest LOGIN PASSWORD '${INGEST_PW}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS IN ROLE wos_signal_ingest" \
