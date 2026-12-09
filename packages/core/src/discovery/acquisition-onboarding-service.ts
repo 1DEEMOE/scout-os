@@ -167,3 +167,7 @@ export async function activateAcquisitionPlan(input: User & { answers: unknown; 
 
 export { capabilitiesFor };
 export type { CapabilityRow };
+
+/** Shared with the Client Search Engine service: it reads the owner-reviewed plan and stores the owner's services confirmation next to it. */
+export { readJson as readSetupJson, writeJson as writeSetupJson, lockSetup, PLAN_REF };
+export type { PlanRecord };

@@ -284,3 +284,7 @@ export { getRadar, radarAct, getDiscoveryStorage, importDiscoveryScan, getRevenu
 export { FINANCIAL_METRICS, financialMetric, type FinancialMetric } from "./discovery/metric-registry";
 export { PERIODS, isPeriodKey, changePercent, type PeriodKey, type PeriodReport, type PeriodTotals } from "./discovery/period-report";
 export { getAcquisitionSetup, previewAcquisitionPlan, saveAcquisitionDraft, activateAcquisitionPlan, buildPlanReview, normalizeAnswers, resolveServiceArea, matchIndustry, industryCapabilities, ONBOARDING_INDUSTRIES, ONBOARDING_OBJECTIVES, CONTACT_NOTE, EMPTY_ANSWERS, type OnboardingAnswers, type PlanReview, type AreaInput, type CapabilityRow, type AcquisitionSetupView, type ActivateResult, type Milestone } from "./discovery";
+
+export { getFindView, confirmServices, runClientSearch, sourceStates, type FindView, type SearchOutcome, type SearchState } from "./demand/service";
+export { toOpportunityView, type OpportunityView } from "./demand/opportunity-view";
+export { buildSearchProfile, proposeProfile, normalizeConfirmation, CUSTOMER_TYPES, type ServiceConfirmation, type ProposedProfile } from "./demand/profile-bridge";

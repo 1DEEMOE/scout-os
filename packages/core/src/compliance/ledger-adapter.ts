@@ -20,6 +20,7 @@ import { combineLegacyAndLedger, type DualReadResult, type EffectiveState, type 
 let ring: Keyring | undefined;
 /** Production wiring is a Phase 3 deliverable (secret provisioning is out of scope). Tests inject a synthetic ring. */
 export function setContactKeyring(r: Keyring | undefined): void { ring = r; }
+export const getContactKeyring = (): Keyring | undefined => ring;
 
 export interface LedgerPort {
   adopted(): Promise<boolean>;
