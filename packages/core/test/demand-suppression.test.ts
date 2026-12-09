@@ -9,9 +9,37 @@ function make(entries: LedgerEntry[], opts: { adopted?: boolean; throws?: boolea
     adopted: async () => { if (opts.throws) throw new Error("db down"); return opts.adopted ?? true; },
     state: async (channel, keys, purpose) => { if (opts.throws) throw new Error("db down"); return effectiveState(entries, channel as LedgerChannel, keys, purpose); },
   };
-  return ledgerAuthority(port, opts.tenant ?? T, { orgSubjectKeys: (_t, o) => [`org:${o}`], contactKeys: (_t, c, v) => [`${c}:${v}`] });
+  return ledgerAuthority(port, opts.tenant ?? T, { orgSubjectKeys: (_t, o) => [`org:${o}`], orgContactSubjectKeys: (_t, o) => [`orgc:${o}`], contactKeys: (_t, c, v) => [`${c}:${v}`] });
 }
 const sup = (key: string, seq = 1): LedgerEntry => ({ seq, channel: "email", scope: "all_channels", kind: "suppress", independentEvidence: false, contactKey: key });
+
+describe("suppression scope rules (Convergence owner decision)", () => {
+  const c = (canonical: string) => ({ channel: "email" as const, canonical });
+  it("an organization-record suppression does not block communicating with a consenting known contact", async () => {
+    const a = make([sup("org:acme")]);
+    expect((await resolveSuppression(a, "communicate", { tenantId: T, orgKey: "acme", contact: c("a@acme.test") })).allowed).toBe(true);
+    expect((await resolveSuppression(a, "discover_display", { tenantId: T, orgKey: "acme" })).reason).toBe("ledger_suppressed");
+    expect((await resolveSuppression(a, "crm_convert", { tenantId: T, orgKey: "acme", contact: c("a@acme.test") })).reason).toBe("ledger_suppressed");
+  });
+  it("an explicit organization-including-contacts suppression blocks the org and every contact at it, for every action", async () => {
+    const a = make([sup("orgc:acme")]);
+    for (const action of ["discover_display", "match", "research", "crm_convert", "acquisition_review"] as const)
+      expect((await resolveSuppression(a, action, { tenantId: T, orgKey: "acme" })).reason).toBe("ledger_suppressed");
+    expect((await resolveSuppression(a, "communicate", { tenantId: T, orgKey: "acme", contact: c("a@acme.test") })).reason).toBe("ledger_suppressed");
+    expect((await resolveSuppression(a, "communicate", { tenantId: T, orgKey: "other", contact: c("b@other.test") })).allowed).toBe(true);
+  });
+  it("an individual opt-out blocks only that individual: not the organization, not another contact, not another organization", async () => {
+    const a = make([sup("email:a@acme.test")]);
+    expect((await resolveSuppression(a, "communicate", { tenantId: T, orgKey: "acme", contact: c("a@acme.test") })).reason).toBe("ledger_suppressed");
+    expect((await resolveSuppression(a, "communicate", { tenantId: T, orgKey: "acme", contact: c("z@acme.test") })).allowed).toBe(true);
+    for (const action of ["discover_display", "match", "research", "acquisition_review"] as const)
+      expect((await resolveSuppression(a, action, { tenantId: T, orgKey: "acme" })).allowed).toBe(true);
+    expect((await resolveSuppression(a, "communicate", { tenantId: T, orgKey: "beta", contact: c("a@beta.test") })).allowed).toBe(true);
+  });
+  it("tenant boundary holds: another tenant's orgc entry is never consulted", async () => {
+    expect((await resolveSuppression(make([sup("orgc:acme")], { tenant: "tenant-b" }), "match", { tenantId: T, orgKey: "acme" })).reason).toBe("tenant_mismatch");
+  });
+});
 
 describe("one suppression authority (D13)", () => {
   it("normalises organization keys exactly like the SQL", () => { expect(orgKeyOf("  Acme, Inc.!! ")).toBe("acme inc"); });
@@ -26,7 +54,7 @@ describe("one suppression authority (D13)", () => {
     expect((await resolveSuppression(undefined, "match", { tenantId: T, orgKey: "x" })).failedClosed).toBe(true);
     expect((await resolveSuppression(make([], { throws: true }), "research", { tenantId: T, orgKey: "x" })).reason).toBe("authority_unavailable");
     expect((await resolveSuppression(make([], { tenant: "tenant-b" }), "match", { tenantId: T, orgKey: "x" })).reason).toBe("tenant_mismatch");
-    const slow: SuppressionAuthority = { tenantId: T, adopted: () => new Promise(() => {}), organization: async () => "no_record", contact: async () => "no_record" };
+    const slow: SuppressionAuthority = { tenantId: T, adopted: () => new Promise(() => {}), organization: async () => "no_record", organizationWithContacts: async () => "no_record", contact: async () => "no_record" };
     const v = await resolveSuppression(slow, "match", { tenantId: T, orgKey: "x" }, { timeoutMs: 20 });
     expect(v.reason).toBe("authority_unavailable");
   });

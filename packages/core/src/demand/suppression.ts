@@ -26,6 +26,11 @@ export interface SuppressionAuthority {
   adopted(): Promise<boolean>;
   /** Effective ledger state of an ORGANIZATION subject (a ledger entry under the organization namespace, scope all_channels). */
   organization(orgKey: string): Promise<EffectiveState>;
+  /**
+   * Effective ledger state of an organization suppression whose scope EXPLICITLY includes its known contacts (namespace `orgc:`).
+   * Only this entry kind blocks communication with contacts of that organization; a plain organization entry never does.
+   */
+  organizationWithContacts(orgKey: string): Promise<EffectiveState>;
   /** Effective ledger state of a contact for one channel and purpose. The caller never passes a raw contact into a log. */
   contact(channel: LedgerChannel, canonical: string, purpose?: string): Promise<EffectiveState>;
 }
@@ -81,7 +86,10 @@ export async function resolveSuppression(authority: SuppressionAuthority | undef
       return subject.legacySuppressed ? blocked("legacy_suppressed", false, action) : { allowed: true, reason: "clear", failedClosed: false, consentStillRequired: action === "communicate" };
     }
     const states: EffectiveState[] = [];
-    if (org) states.push(await withTimeout(authority.organization(org), ms));
+    // Scope rules (owner decision, Convergence): an organization-record suppression (`org:`) blocks organization-level actions only. An organization suppression
+    // blocks a contact at that organization only when its scope explicitly says so (`orgc:`). A contact opt-out never touches the organization or other contacts.
+    if (org && action !== "communicate") states.push(await withTimeout(authority.organization(org), ms));
+    if (org) states.push(await withTimeout(authority.organizationWithContacts(org), ms));
     if (contact) states.push(await withTimeout(authority.contact(contact.channel, contact.canonical, subject.purpose), ms));
     for (const s of states) if (blocksCommunication(s)) return blocked("ledger_suppressed", false, action);
     // Legacy answer, if the caller has one: any suppression wins; a legacy suppression the ledger contradicts with consent is an unresolved conflict and stays blocked.
@@ -112,11 +120,12 @@ export async function filterBySuppression<T>(authority: SuppressionAuthority | u
  * Builds the authority from the existing ledger port. `orgSubjectKey` and `contactKeys` are injected because key derivation belongs to the keyring (Phase 1/3 wiring);
  * nothing here derives or stores keys. Organization subjects live in the SAME ledger under a separate key namespace (proposal in doc 83), so there is no second table.
  */
-export function ledgerAuthority(port: LedgerPort, tenantId: string, keys: { orgSubjectKeys(tenantId: string, orgKey: string): string[]; contactKeys(tenantId: string, channel: LedgerChannel, canonical: string): string[] }): SuppressionAuthority {
+export function ledgerAuthority(port: LedgerPort, tenantId: string, keys: { orgSubjectKeys(tenantId: string, orgKey: string): string[]; orgContactSubjectKeys(tenantId: string, orgKey: string): string[]; contactKeys(tenantId: string, channel: LedgerChannel, canonical: string): string[] }): SuppressionAuthority {
   return {
     tenantId,
     adopted: () => port.adopted(),
     organization: (orgKey) => port.state("email", keys.orgSubjectKeys(tenantId, orgKey)),
+    organizationWithContacts: (orgKey) => port.state("email", keys.orgContactSubjectKeys(tenantId, orgKey)),
     contact: (channel, canonical, purpose) => port.state(channel, keys.contactKeys(tenantId, channel, canonical), purpose),
   };
 }
