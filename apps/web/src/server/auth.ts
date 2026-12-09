@@ -1,20 +1,44 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { getAuthPool } from "@wos/db";
-import { brandEmailHtml, logger, platformEmailConfigured, sendPlatformMail } from "@wos/core";
+import { brandEmailHtml, logger, MailBlocked, platformEmailConfigured, sendPlatformMail } from "@wos/core";
 import { BRAND } from "../brand";
 
 const ts = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
-async function deliver(to: string, subject: string, text: string): Promise<void> {
-  // Mail failures must not break auth flows. The "Check your email" screen
-  // (app/check-email.tsx) has a resend button, used after sign-up, after an
-  // unverified sign-in attempt, and on the invite screen.
-  try {
-    await sendPlatformMail("authentication", { to, subject, text, html: brandEmailHtml(text) });
-  } catch (err) {
-    logger.warn({ err, subject }, "auth email delivery failed");
+const pendingAuthMail = new Set<Promise<void>>();
+
+/** Resolves when every auth email started so far has been sent or refused. Tests await it; production never needs to. */
+export async function settleAuthMail(): Promise<void> {
+  while (pendingAuthMail.size > 0) await Promise.allSettled([...pendingAuthMail]);
+}
+
+async function sendAuthMail(to: string, subject: string, text: string): Promise<void> {
+  // The communication gate verifies that the recipient is a real account. Better Auth calls the mail hooks while the new user row is
+  // still inside its sign-up transaction, where the gate's separate connection cannot see it. So delivery is detached from the
+  // request, and a bounded retry (at most ~1.2 s) waits for the commit. The gate is NOT weakened: an address with no account is
+  // still refused after the last attempt and nothing is sent.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      await sendPlatformMail("authentication", { to, subject, text, html: brandEmailHtml(text) });
+      return;
+    } catch (err) {
+      const retryable = err instanceof MailBlocked && err.reason === "relationship_unverified" && attempt < 5;
+      if (!retryable) {
+        logger.warn({ err, subject }, "auth email delivery failed");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
   }
+}
+
+function deliver(to: string, subject: string, text: string): Promise<void> {
+  // Mail failures must not break auth flows. The "Check your email" screen (app/check-email.tsx) has a resend button, used after
+  // sign-up, after an unverified sign-in attempt, and on the invite screen.
+  const p = sendAuthMail(to, subject, text).finally(() => pendingAuthMail.delete(p));
+  pendingAuthMail.add(p);
+  return Promise.resolve();
 }
 
 /**
