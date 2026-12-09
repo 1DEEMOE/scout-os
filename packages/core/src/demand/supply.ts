@@ -1,6 +1,20 @@
 import { LEXICON, lexiconById, type LexiconIndustry } from "./lexicon";
 import { MAX_RADIUS_MILES, type GeoPoint, type SupplyProfile } from "./types";
 
+/** Widely used equivalent names for common trades, applied to services read from free text (custom industries). Each group is interchangeable in everyday use. */
+const EQUIVALENT_GROUPS: string[][] = [
+  ["pressure washing", "power washing", "pressure wash", "soft washing", "exterior wash", "building wash"],
+  ["graffiti removal", "graffiti abatement", "graffiti cleanup"],
+  ["window cleaning", "window washing"],
+  ["pest control", "exterminator", "extermination"],
+  ["snow removal", "snow plowing"],
+  ["junk removal", "hauling"],
+  ["painting", "painter"],
+];
+export function equivalents(service: string): string[] {
+  const s = service.toLowerCase().replace(/^(?:commercial|residential|general|local|professional)\s+/, "");
+  const g = EQUIVALENT_GROUPS.find((grp) => grp.includes(s)); return unique([service, ...(g ?? [])]);
+}
 type Cat = SupplyProfile["customerCategories"][number];
 const has = (text: string, phrase: string) => text.includes(phrase.toLowerCase());
 const tidy = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
@@ -61,7 +75,7 @@ export function parseSupply(description: string, opts: { center?: GeoPoint | nul
     }
   } else {
     services = extractCustomServices(positiveText);
-    for (const s of services) serviceSynonyms[s] = [s];
+    for (const s of services) serviceSynonyms[s] = equivalents(s);
     needs.push("This industry has no built-in profile; confirm the services we read from your description.");
     if (services.length === 0) needs.push("No services could be read from the description; describe what you do, for example: we install ...");
   }

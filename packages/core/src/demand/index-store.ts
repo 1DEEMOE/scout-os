@@ -21,8 +21,33 @@ export type IngestResult =
   | { ok: false; reason: string; duplicateOf?: string };
 
 const STOP = new Set(["a", "an", "and", "the", "for", "of", "to", "in", "on", "at", "or", "is", "are", "we", "our", "need", "needs", "needed", "with", "from", "by", "services", "service"]);
+/**
+ * Words the index ignores. The SQL search MUST drop the same words from its tsquery: the 5,000-record parity run returned 203 SQL hits
+ * against 169 in memory until "services" (a stop word here, a real term to PostgreSQL) was removed from the query; then it matched exactly.
+ */
+export const STOP_WORDS: ReadonlySet<string> = STOP;
+/** Terms safe to hand to to_tsquery: stop words dropped, characters sanitized, joined with OR. Empty when nothing searchable remains. */
+export function tsQueryTerms(words: string[]): string {
+  return [...new Set(words.map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, "")).filter((w) => w.length > 1 && !STOP.has(w)))].join(" | ");
+}
 export function tokens(text: string): string[] {
-  return text.toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/[\s-]+/).filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(?:ing|ed|es|s)$/, ""));
+  return text.toLowerCase().replace(/\ba\/c\b/g, "ac").replace(/[^a-z0-9\s-]/g, " ").split(/[\s-]+/).filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(?:ing|ed|es|s)$/, ""));
+}
+/** Optimal-string-alignment distance (insert, delete, substitute, adjacent transposition each cost 1). */
+export function osa(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
+  for (let j = 0; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+  }
+  return d[a.length]![b.length]!;
+}
+/** Misspelling tolerance: one edit for words of 7+ letters, two for 11+. Short words must match exactly so "roof" never becomes "proof". */
+export const fuzzyEq = (a: string, b: string): boolean => { if (a === b) return true; const m = Math.min(a.length, b.length); if (m < 7 || a[0] !== b[0]) return false; return osa(a, b) <= (m >= 11 ? 2 : 1); };
+/** Rewrite tokens that are near-misses of a known vocabulary word to that word, so downstream exact logic (including the generic-word guard) still applies. */
+export function canonicalize(toks: string[], vocab: Iterable<string>): string[] {
+  const v = [...vocab]; return toks.map((t) => (v.includes(t) ? t : v.find((w) => fuzzyEq(t, w)) ?? t));
 }
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -36,6 +61,13 @@ export const stripContacts = (t: string): string => t.replace(CONTACT, "[contact
 
 export function dedupeKey(i: Pick<IngestInput, "organizationName" | "requestedService" | "publishedAt" | "areaText" | "title">): string {
   return hash([norm(i.organizationName) || norm(i.title), tokens(i.requestedService).sort().join(" "), day(i.publishedAt ?? null), norm(i.areaText)].join("|"));
+}
+
+/** Fingerprint of the notice text itself (date excluded; same organization required). Short or boilerplate excerpts produce no key. */
+export function contentKey(i: Pick<IngestInput, "evidenceExcerpt" | "requestedService" | "organizationName">): string | null {
+  const t = norm(i.evidenceExcerpt); const org = norm(i.organizationName);
+  // Needs a named organization: identical boilerplate from different organizations is NOT a copy.
+  return t.length >= 50 && org ? hash(`${org}|${t}|${tokens(i.requestedService).sort().join(" ")}`) : null;
 }
 
 export interface SearchQuery {
@@ -96,7 +128,11 @@ export class DemandIndex {
     const dk = `${i.tenantId}|${dedupeKey(i)}`;
     const dup = this.keys.get(dk);
     if (dup) return { ok: false, reason: "duplicate of an existing opportunity", duplicateOf: dup };
+    // Syndicated copies: the same notice text for the same service, republished by another aggregator or under another organization label.
+    const ck = contentKey(i);
+    if (ck) { const cdup = this.keys.get(`${i.tenantId}|c|${ck}`); if (cdup) return { ok: false, reason: "duplicate of an existing opportunity (same notice text)", duplicateOf: cdup }; }
     this.keys.set(dk, id);
+    if (ck) this.keys.set(`${i.tenantId}|c|${ck}`, id);
     this.rows.set(id, base);
     return { ok: true, record: base, action: "created" };
   }
@@ -160,8 +196,8 @@ export class DemandIndex {
       }
       let textScore = 1;
       if (want.size > 0) {
-        const doc = new Set(tokens(`${r.requestedService} ${r.title} ${r.evidenceExcerpt}`));
-        const svc = new Set(tokens(r.requestedService));
+        const doc = new Set(canonicalize(tokens(`${r.requestedService} ${r.title} ${r.evidenceExcerpt}`), want));
+        const svc = new Set(canonicalize(tokens(r.requestedService), want));
         let hit = 0, svcHit = 0;
         for (const w of want) { if (doc.has(w)) hit++; if (svc.has(w)) svcHit++; }
         if (hit === 0) continue;

@@ -61,6 +61,11 @@ function findService(t: string, profile?: SupplyProfile | null): { id: string | 
     if (t.includes(syn) && (!best || syn.length > best.len)) best = { ind, svc, len: syn.length };
   }
   if (best) return { id: best.svc.id, text: best.svc.label.toLowerCase(), synonyms: best.svc.synonyms, industry: best.ind };
+  // "my services", "what I offer": the request names no specific service, so search every service the confirmed profile offers (never a guess).
+  if (profile && profile.services.length && /\b(?:my|our|the)\s+services?\b|\bwhat\s+(?:i|we)\s+(?:offer|do|sell)\b|\bmy\s+(?:business|work)\b/.test(t)) {
+    const all = unique(profile.services.flatMap((id) => profile.serviceSynonyms[id] ?? [id.replace(/_/g, " ")]).map((s) => s.toLowerCase()));
+    return { id: null, text: profile.services.map((x) => x.replace(/_/g, " ")).join(", "), synonyms: all, industry: LEXICON.find((i) => i.id === profile.industry) ?? null };
+  }
   const m = t.match(/\b(?:need|needs|needing|requesting|requests?|looking for|seeking|for|wanted)\s+(?:an?\s+|the\s+)?([a-z][a-z -]{2,40}?)(?:\s+(?:services?|contractors?|near|within|in|around|from|for)\b|[.?!,]|$)/);
   const text = m ? norm(m[1]!) : "";
   return { id: null, text, synonyms: text ? [text] : [], industry: null };

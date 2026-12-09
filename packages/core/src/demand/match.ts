@@ -2,8 +2,9 @@ import { distanceMiles } from "../intelligence/icp";
 import { LEXICON } from "./lexicon";
 import { checkSourceUse, type UseMode } from "./sources";
 import { TIER_LABEL, TIER_RANK } from "./taxonomy";
-import { tokens } from "./index-store";
+import { tokens, canonicalize, fuzzyEq } from "./index-store";
 import { sweepExpiry, isActionable } from "./verify";
+import { classifyIntent } from "./intent";
 import type { DemandRecord, DemandTier, SupplyProfile } from "./types";
 
 export interface GateResult { gate: string; pass: boolean; reason: string }
@@ -16,11 +17,17 @@ const WEIGHTS = { serviceCompatibility: 0.3, geographic: 0.15, buyingIntent: 0.2
 const TIER_CAP: Record<DemandTier, number> = { A: 100, B: 95, C: 60, D: 40, E: 0, F: 0 };
 const INTENT: Record<DemandTier, number> = { A: 100, B: 80, C: 35, D: 15, E: 0, F: 0 };
 /** Stemmed with the same tokenizer as the index. */
-export const GENERIC = new Set(["replacement", "repair", "installation", "install", "maintenance", "commercial", "residential", "general", "new", "contract", "quote", "request", "inspection", "supply"]);
+export const GENERIC = new Set(["replacement", "repair", "installation", "install", "maintenance", "commercial", "residential", "general", "new", "contract", "quote", "request", "inspection", "supply", "glass", "window", "equipment", "account", "management", "wash", "clean", "preventive", "preventative", "annual", "monthly", "quarterly", "routine", "scheduled", "emergency", "unit", "agreement", "program"]);
 const COMMERCIAL_CATS = new Set(["commercial", "fleet", "property_manager", "public_sector", "referral_partner"]);
 
 const supplyTokens = (s: SupplyProfile) => new Set(s.services.flatMap((id) => (s.serviceSynonyms[id] ?? [id]).flatMap((x) => tokens(x))));
-const phraseHit = (text: string, phrase: string) => { const t = new Set(tokens(text)); const p = tokens(phrase); return p.length > 0 && p.every((x) => t.has(x)); };
+const phraseHit = (text: string, phrase: string) => {
+  const p = tokens(phrase); const t = new Set(canonicalize(tokens(text), p));
+  if (!(p.length > 0 && p.every((x) => t.has(x)))) return false;
+  // A single-word phrase must match the written word, not just its stem: "accounting" is not "account management".
+  if (p.length === 1) { const ph = phrase.toLowerCase().trim(); return text.toLowerCase().split(/[^a-z0-9]+/).some((w) => w === ph || w === `${ph}s` || w === `${ph}es` || `${w}s` === ph || fuzzyEq(w, ph)); }
+  return true;
+};
 
 export interface MatchContext { now: string; mode: UseMode; negativeKeywords?: string[]; freshnessDays?: Partial<Record<DemandTier, number>> }
 
@@ -37,13 +44,17 @@ export function matchRecord(rec: DemandRecord, supply: SupplyProfile, ctx: Match
   const sup = supplyTokens(supply);
   const recText = `${r.requestedService} ${r.title}`;
   // Words that appear in many unrelated services never establish compatibility on their own ("roof replacement" is not "windshield replacement").
-  const shared = [...tokens(r.requestedService)].filter((t) => sup.has(t) && !GENERIC.has(t));
+  const shared = canonicalize(tokens(r.requestedService), [...sup, ...GENERIC]).filter((t) => sup.has(t) && !GENERIC.has(t));
   const svcPhraseHit = supply.services.some((id) => (supply.serviceSynonyms[id] ?? [id]).some((s) => phraseHit(recText, s)));
   const industryNeg = LEXICON.find((i) => i.id === supply.industry)?.negative ?? [];
   const negHit = [...industryNeg, ...(ctx.negativeKeywords ?? [])].find((n) => phraseHit(recText, n));
   const excludedHit = supply.excludedServices.find((x) => phraseHit(recText, x));
-  const serviceOk = (svcPhraseHit || shared.length > 0) && !negHit && !excludedHit;
-  gate("service_compatible", serviceOk, serviceOk ? "requested service matches a service you offer" : excludedHit ? `you do not offer "${excludedHit}"` : negHit ? `matches the excluded term "${negHit}"` : "the requested service is not one you offer");
+  // A requested service that names a service of a DIFFERENT built-in industry ("HVAC repair") is that industry's demand, even when other words ("vehicle", "repair") overlap.
+  const foreignHit = LEXICON.filter((i) => i.id !== supply.industry).flatMap((i) => i.services.flatMap((x) => x.synonyms)).filter((x) => tokens(x).length >= 2).find((x) => phraseHit(r.requestedService, x));
+  const ownOnService = supply.services.some((id) => (supply.serviceSynonyms[id] ?? [id]).some((x) => phraseHit(r.requestedService, x)));
+  const foreign = foreignHit !== undefined && !ownOnService;
+  const serviceOk = (svcPhraseHit || shared.length > 0) && !negHit && !excludedHit && !foreign;
+  gate("service_compatible", serviceOk, serviceOk ? "requested service matches a service you offer" : excludedHit ? `you do not offer "${excludedHit}"` : foreign ? `this is a "${foreignHit}" request, a different kind of work` : negHit ? `matches the excluded term "${negHit}"` : "the requested service is not one you offer");
   const serviceScore = serviceOk ? (svcPhraseHit ? 100 : Math.min(85, 50 + shared.length * 20)) : 0;
 
   // Geography: a radius needs a resolved location on both sides. Unknown never passes for tiers A and B.
@@ -53,6 +64,12 @@ export function matchRecord(rec: DemandRecord, supply: SupplyProfile, ctx: Match
     else if (r.tier === "A" || r.tier === "B") gate("service_area", false, "the location is not resolved, so serviceability cannot be confirmed");
     else gate("service_area", true, "location not resolved; area-level context only");
   } else gate("service_area", false, "your service area is not confirmed");
+
+  // Buyer intent: public text that is advertising or educational is not demand, whatever words it shares with the service.
+  if (r.evidenceKind === "public_service_request") { const ti = classifyIntent(r.title, r.evidenceExcerpt); gate("buyer_intent", ti !== "seller" && ti !== "educational", ti === "seller" ? "reads as a seller's advertisement, not a request" : ti === "educational" ? "reads as educational content, not a request" : "no sign that this is advertising or educational content"); }
+
+  // Goods are not services: a purchase of equipment or supplies is not a request for the work.
+  { const goods = /\b(?:purchase|purchasing|buy|acquisition)\b/i.test(`${r.requestedService} ${r.title}`) && !supply.services.some((id) => (supply.serviceSynonyms[id] ?? [id]).some((x) => /\b(?:purchase|supply|supplies)\b/i.test(x))); gate("services_not_goods", !goods, goods ? "reads as a purchase of goods, not a service request" : "not a goods purchase"); }
 
   const needsVerified = r.tier === "A" || r.tier === "B";
   gate("demand_verified", needsVerified ? r.state.verification === "verified" : r.state.verification !== "rejected", needsVerified ? (r.state.verification === "verified" ? "demand evidence verified" : "demand evidence is not verified yet") : r.state.verification === "rejected" ? "evidence was rejected" : "context evidence accepted");

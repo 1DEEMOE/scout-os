@@ -1,5 +1,8 @@
 # 77. Project Demand Wave 1: synthetic proof results, security and isolation, performance, inventory, limitations
 
+> **Wave 2A correction (docs 80–82):** the precision/recall of 1.0 reported below was measured on fixtures written with the matcher, with each relevant record's compatibility pre-set by the harness. It is not evidence of search quality. On an independently structured evaluation set the first measurement was recall 0.03, and the best blind-set result is precision/recall 0.87 on 35 synthetic records (doc 81). The in-memory latency figures below were not representative of SQL; see doc 82 for PostgreSQL measurements.
+
+
 Status: DRAFT by the implementing agent. **Not independently verified.** All data is synthetic and authored by the same agent that wrote the code: perfect scores below show that the gates do what they were written to do on those fixtures, **not** that discovery works on real data, and they say nothing about commercial effectiveness.
 
 ## 1. Synthetic end-to-end proofs (8 industries, each from an empty index and empty CRM)
