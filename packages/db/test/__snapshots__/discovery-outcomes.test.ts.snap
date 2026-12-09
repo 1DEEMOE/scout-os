@@ -1,0 +1,228 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`outcomes and revenue report on a disposable PostgreSQL schema > golden fixture: 60 businesses with corrections, refunds, history, future-dated entries and a very large amount; totals match an independent calculation and the whole report is pinned 1`] = `
+{
+  "attribution": {
+    "assistedCustomers": 16,
+    "assistedNetUsd": 6731.94,
+    "customerReportedCustomers": 0,
+    "customerReportedNetUsd": 0,
+    "disclosure": "Assisted means you recorded an interaction before the sale. It is not incremental revenue: we cannot tell what would have happened without Nodwright. Existing customers and unattributed sales are never credited.",
+    "existingCustomers": 7,
+    "unattributedCustomers": 17,
+    "unattributedNetUsd": 9883421.98,
+  },
+  "basis": "Computed from events recorded in this workspace. Nothing here is predicted. Money is what was recorded, split into booked, invoiced, collected and refunded. Entries you typed are labelled manual; none is confirmed against a payment system.",
+  "contributionProfit": {
+    "note": "Withheld: contribution profit needs the cost of delivering each job, which is not recorded.",
+    "usd": null,
+  },
+  "cost": {
+    "complete": false,
+    "knownUsd": 0,
+    "note": "Costs not measured: discovery scans, ai summaries, messages and calls, subscription, infrastructure, other acquisition expenses. Known costs are a lower bound.",
+    "parts": [
+      {
+        "basis": "not_measured",
+        "key": "discovery",
+        "label": "Discovery scans",
+        "usd": null,
+      },
+      {
+        "basis": "measured",
+        "key": "research",
+        "label": "Business research",
+        "usd": 0,
+      },
+      {
+        "basis": "not_measured",
+        "key": "ai",
+        "label": "AI summaries",
+        "usd": null,
+      },
+      {
+        "basis": "not_measured",
+        "key": "communication",
+        "label": "Messages and calls",
+        "usd": null,
+      },
+      {
+        "basis": "not_measured",
+        "key": "subscription",
+        "label": "Subscription",
+        "usd": null,
+      },
+      {
+        "basis": "not_measured",
+        "key": "infrastructure",
+        "label": "Infrastructure",
+        "usd": null,
+      },
+      {
+        "basis": "not_measured",
+        "key": "other",
+        "label": "Other acquisition expenses",
+        "usd": null,
+      },
+    ],
+  },
+  "costPerAcquiredCustomer": {
+    "label": "withheld",
+    "note": "Needs at least one credited customer and some measured cost.",
+    "usd": null,
+  },
+  "funnel": {
+    "accepted": 0,
+    "appointments": 0,
+    "contacted": 30,
+    "customers": 40,
+    "discovered": 60,
+    "quoted": 0,
+    "researched": 0,
+    "responded": 0,
+    "withRevenue": 37,
+  },
+  "groups": {
+    "byCategory": [
+      {
+        "customers": {
+          "n": 16,
+          "note": "Preliminary: no confidence interval is computed, and groups differ in strategy and in how complete their outcomes are.",
+          "of": 30,
+          "rate": 0.5333333333333333,
+        },
+        "discovered": 30,
+        "label": "taxi_service",
+        "researched": 0,
+        "responded": {
+          "n": 0,
+          "note": "Preliminary: no confidence interval is computed, and groups differ in strategy and in how complete their outcomes are.",
+          "of": 30,
+          "rate": 0,
+        },
+      },
+      {
+        "customers": {
+          "n": 0,
+          "note": "Preliminary: no confidence interval is computed, and groups differ in strategy and in how complete their outcomes are.",
+          "of": 30,
+          "rate": 0,
+        },
+        "discovered": 30,
+        "label": "car_dealer",
+        "researched": 0,
+        "responded": {
+          "n": 0,
+          "note": "Preliminary: no confidence interval is computed, and groups differ in strategy and in how complete their outcomes are.",
+          "of": 30,
+          "rate": 0,
+        },
+      },
+    ],
+    "byIndustry": [
+      {
+        "customers": {
+          "n": 16,
+          "note": "Preliminary: no confidence interval is computed, and groups differ in strategy and in how complete their outcomes are.",
+          "of": 60,
+          "rate": 0.26666666666666666,
+        },
+        "discovered": 60,
+        "label": "unknown",
+        "researched": 0,
+        "responded": {
+          "n": 0,
+          "note": "Preliminary: no confidence interval is computed, and groups differ in strategy and in how complete their outcomes are.",
+          "of": 60,
+          "rate": 0,
+        },
+      },
+    ],
+    "bySource": [
+      {
+        "customers": {
+          "n": 16,
+          "note": "Preliminary: no confidence interval is computed, and groups differ in strategy and in how complete their outcomes are.",
+          "of": 60,
+          "rate": 0.26666666666666666,
+        },
+        "discovered": 60,
+        "label": "Meta",
+        "researched": 0,
+        "responded": {
+          "n": 0,
+          "note": "Preliminary: no confidence interval is computed, and groups differ in strategy and in how complete their outcomes are.",
+          "of": 60,
+          "rate": 0,
+        },
+      },
+    ],
+  },
+  "learning": {
+    "note": "There are enough businesses to compare groups. Rates stay preliminary: no significance test is run, groups used different strategies, and outcomes are incomplete. Nothing is learned automatically and no setting changes because of these numbers.",
+    "ready": true,
+  },
+  "observations": [
+    {
+      "caveats": [
+        "Groups were reached with different strategies, so a gap may reflect how they were approached rather than the group itself.",
+        "Only businesses you chose to approach could respond. This is a selected sample, not a random one.",
+        "Outcomes you have not recorded yet are missing, which can make a group look worse than it is.",
+        "No confidence interval or significance test is computed. Treat it as a reason to look, not a finding.",
+      ],
+      "changesNothing": true,
+      "dimension": "category",
+      "direction": "higher",
+      "group": "taxi_service",
+      "groupCount": 16,
+      "groupOf": 30,
+      "id": "category:taxi_service:customers",
+      "metric": "customers",
+      "overallCount": 16,
+      "overallOf": 60,
+      "reviewHint": "You could review whether "taxi_service" deserves more of your attention. Nothing was changed.",
+      "statement": "16 of 30 businesses in "taxi_service" (53%) became customers, against 16 of 60 (27%) across all categories. That is higher than the overall rate.",
+    },
+    {
+      "caveats": [
+        "Groups were reached with different strategies, so a gap may reflect how they were approached rather than the group itself.",
+        "Only businesses you chose to approach could respond. This is a selected sample, not a random one.",
+        "Outcomes you have not recorded yet are missing, which can make a group look worse than it is.",
+        "No confidence interval or significance test is computed. Treat it as a reason to look, not a finding.",
+      ],
+      "changesNothing": true,
+      "dimension": "category",
+      "direction": "lower",
+      "group": "car_dealer",
+      "groupCount": 0,
+      "groupOf": 30,
+      "id": "category:car_dealer:customers",
+      "metric": "customers",
+      "overallCount": 16,
+      "overallOf": 60,
+      "reviewHint": "You could review whether "car_dealer" is worth the effort it is getting. Nothing was changed.",
+      "statement": "0 of 30 businesses in "car_dealer" (0%) became customers, against 16 of 60 (27%) across all categories. That is lower than the overall rate.",
+    },
+  ],
+  "policy": {
+    "note": "Built-in default policy. A starting point, not a proven standard. You can change the window; every change is kept as a new version.",
+    "version": 0,
+    "windowDays": 180,
+  },
+  "revenue": {
+    "bookedUsd": 5260,
+    "collectedUsd": 9893174.97,
+    "confirmedCollectedUsd": 0,
+    "invoicedUsd": 4243,
+    "manuallyReportedCollectedUsd": 9893174.97,
+    "netCollectedUsd": 9893113.5,
+    "note": "Booked and invoiced are promises, not cash. Net collected is collected minus refunds. Contribution profit is not shown because job costs are not recorded.",
+    "refundedUsd": 61.47,
+  },
+  "roi": {
+    "definitive": null,
+    "limitedEstimate": null,
+    "note": "Not shown: needs collected revenue and measured cost.",
+  },
+}
+`;
