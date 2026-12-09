@@ -82,7 +82,7 @@ test("sign up, owner invites the new person, sign out ends the session", async (
   await a.getByLabel("Password").fill("nina-password-12345");
   await a.getByRole("button", { name: /Sign up|Create account/ }).click();
   await expect(a).toHaveURL(/\/orgs$/);
-  await expect(a.getByText("not in any organization")).toBeVisible();
+  await expect(a.getByText("not in any workspace")).toBeVisible();
   const o = await (await browser.newContext()).newPage();
   await signIn(o, "owner@e2e.test");
   await o.goto(`/orgs/${seed.orgId}/settings`);

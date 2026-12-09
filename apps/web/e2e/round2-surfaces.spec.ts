@@ -42,13 +42,14 @@ test("signed-in pages stay up on a phone and a desktop", async ({ page }) => {
   await walk(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/orgs");
-  await page.getByLabel("Organization name").fill(`Round2 ${Date.now()}`);
+  await page.getByLabel("Workspace name").fill(`Round2 ${Date.now()}`);
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/orgs\/[^/]+\/setup/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/orgs\/[^/]+\/welcome/, { timeout: 15_000 });
   await page.getByPlaceholder("Plumbing, yoga, cafe…").fill("yoga");
-  await expect(page.getByRole("button", { name: /Yoga studio/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Yoga studio/ })).toBeVisible();
   await page.getByPlaceholder("Plumbing, yoga, cafe…").fill("");
   await page.getByPlaceholder("Mobile dog wash").fill("mobile dog wash");
   await page.getByRole("button", { name: "Use the closest pack" }).click();
-  await expect(page.getByRole("heading", { name: "Business basics" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Starting from" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
 });

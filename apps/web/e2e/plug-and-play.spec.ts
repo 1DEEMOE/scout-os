@@ -86,8 +86,9 @@ test("invite to first briefing: pack already chosen, under 10 minutes and at mos
 
   // Step 1 of 3: already named, ZIP pre-filled, a visible time estimate.
   await expect(page).toHaveURL(/\/welcome/);
-  await expect(page.getByText("Step 1 of 3")).toBeVisible();
-  await expect(page.getByText("about 5 minutes left")).toBeVisible();
+  // Two steps here: this server can't connect email, so that step isn't shown.
+  await expect(page.getByText("Step 1 of 2")).toBeVisible();
+  await expect(page.getByText("about 2 minutes left")).toBeVisible();
   await expect(page.getByLabel("Business name")).toHaveValue("Peachtree Roofing");
   await expect(page.getByLabel(/Service-area ZIP/)).toHaveValue("30303");
   await expect(page.getByRole("radio", { name: /Roofing/ })).toBeChecked();
@@ -95,22 +96,15 @@ test("invite to first briefing: pack already chosen, under 10 minutes and at mos
   await page.screenshot({ path: path.join(shots, "3-step1-business.png"), fullPage: true });
   await click(page.getByRole("button", { name: "Continue" }));
 
-  // Step 2 of 3: connect email or skip.
-  await expect(page.getByRole("heading", { name: "Connect your email" })).toBeVisible();
-  await expect(page.getByText("about 3 minutes left")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Skip for now" })).toBeVisible();
-  await axe(page, "welcome step 2 (phone)");
-  await page.screenshot({ path: path.join(shots, "4-step2-email.png"), fullPage: true });
-  await click(page.getByRole("button", { name: "Skip for now" }));
-
-  // Step 3 of 3: what to watch, smart defaults already chosen.
+  // Step 2 of 2: what to watch, smart defaults already chosen.
   await expect(page.getByRole("heading", { name: "What should Nodwright watch?" })).toBeVisible();
+  await expect(page.getByText("Step 2 of 2")).toBeVisible();
   await expect(page.getByText("about a minute left")).toBeVisible();
   await expect(page.getByRole("radio", { name: "7:00 am" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /3 sample opportunities/ })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /Approve the ready-to-send replies/ })).toBeChecked();
   await expect(page.getByText(/Fulton County, GA/)).toBeVisible();
-  await axe(page, "welcome step 3 (phone)");
+  await axe(page, "welcome last step (phone)");
   await page.screenshot({ path: path.join(shots, "5-step3-watch.png"), fullPage: true });
   await click(page.getByRole("button", { name: "Finish and see my briefing" }));
 

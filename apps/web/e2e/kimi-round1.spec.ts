@@ -27,6 +27,9 @@ test("first run, activity, memory, and opportunities stay spacious and labelled"
   await signIn(page);
   await page.goto(`/orgs/${seed.orgId}/first-run`);
   await expect(page.getByRole("heading", { name: "Your first 10 minutes" })).toBeVisible();
+  // Opening the page creates nothing; the practice run starts from a button.
+  const start = page.getByRole("button", { name: "Start the practice run" });
+  if (await start.isVisible()) await start.click();
   await expect(page.getByText("DEMO reply")).toBeVisible();
   await expect(page.getByText("not sent until you approve")).toBeVisible();
   await page.screenshot({ path: path.join(shots, "first-run.png"), fullPage: true });
@@ -108,9 +111,10 @@ test("a chat sentence schedules a real read-only routine on a new organization",
       await page.waitForTimeout(11_000);
     }
   }
-  await page.getByLabel("Organization name").fill("Routine Shop");
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]+\/setup/, { timeout: 20_000 });
+  // A brand-new account gets the one-screen setup and lands on Today.
+  await page.getByLabel("Business name").fill("Routine Shop");
+  await page.getByRole("button", { name: "Create my workspace" }).click();
+  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]+\?welcome=1/, { timeout: 30_000 });
   const orgId = page.url().match(/orgs\/([0-9a-f-]+)/)![1];
   await page.goto(`/orgs/${orgId}/chat`);
   await page.getByLabel("Ask Nodwright to do something").fill("every Friday, list next week's customers");

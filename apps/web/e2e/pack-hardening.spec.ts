@@ -67,7 +67,7 @@ test("approve-all finish runs on a throwaway org and leaves the seeded demo alon
   await expect(client).toHaveURL(/\/welcome/);
   await expect(client.getByRole("radio", { name: /Nail salon/ })).toBeChecked();
   await client.getByRole("button", { name: "Continue" }).click();
-  await client.getByRole("button", { name: "Skip for now" }).click();
+  // No email step: this server can't connect email (no GOOGLE_CLIENT_ID), so it isn't shown.
   await expect(client.getByRole("checkbox", { name: /Approve the ready-to-send replies/ })).toBeChecked();
   await client.getByRole("button", { name: "Finish and see my briefing" }).click();
   await expect(client).toHaveURL(/\/orgs\/[^/]+\?welcome=1/, { timeout: 60_000 });
@@ -75,7 +75,8 @@ test("approve-all finish runs on a throwaway org and leaves the seeded demo alon
   expect(orgId).not.toBe(seed.orgId);
   expect(orgId).not.toBe(seed.scoutOrgId);
   await expect(client.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-  await expect(client.getByText("Respond in 60 seconds")).toBeVisible();
+  // Right after setup Today shows one clear next step instead of metric cards.
+  await expect(client.getByRole("region", { name: "Getting started" })).toContainText("ask Nodwright for something");
 
   await client.goto(`/orgs/${orgId}/audit?action=speed.templates.approve_all`);
   await expect(client.getByText("speed.templates.approve_all")).toBeVisible();

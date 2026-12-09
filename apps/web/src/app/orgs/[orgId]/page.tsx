@@ -1,3 +1,7 @@
+import { modelStatus } from "@/server/engine";
+import { GettingStarted } from "./getting-started";
+import { emailStepAvailable } from "./welcome/email-step";
+import { AI_OFF_MESSAGE } from "@/lib/ai-status";
 import {
   approvalsForReview,
   deliverNotifications,
@@ -24,6 +28,7 @@ import { Composer } from "./composer";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { PaymentCallbackForm } from "./payment-callback-form";
 
+export const metadata = { title: "Today" };
 export const dynamic = "force-dynamic";
 
 const SUGGESTIONS = ["Chase overdue invoices", "Follow up with new leads", "What needs my attention today?"];
@@ -69,6 +74,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const justSetUp = (await searchParams).welcome === "1";
   const { userId, org } = await orgContext(orgId);
   const staff = org.role !== "viewer";
+  const aiOff = modelStatus() === "none";
   const who = { actorUserId: userId, orgId };
   const [review, tasks, overdue, latest, paymentFlags, frontDesk, flaggedDocs, aiCheck, samples, pace, pilot] = await Promise.all([
     approvalsForReview(who),
@@ -109,9 +115,11 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
 
       {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
 
+      {staff && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} />}
+
       {staff ? (
         <div className="mb-14">
-          <Composer orgId={orgId} suggestions={SUGGESTIONS} />
+          <Composer orgId={orgId} suggestions={SUGGESTIONS} disabledReason={aiOff ? AI_OFF_MESSAGE : undefined} />
         </div>
       ) : (
         <p className="mb-12 text-muted">You have view-only access, so you can read but not ask Nodwright to act.</p>
@@ -119,7 +127,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
 
       <Transcript label="Today with Nodwright">
         {briefing ? (
-          <ScoutMessage id="briefing" at={briefing.generatedAt} title={sections.length ? "Good morning. Here's your briefing." : "Good morning. Your briefing is in, and everything's clear."}>
+          <ScoutMessage id="briefing" at={briefing.generatedAt} title={sections.length ? "Here's your briefing." : "Your briefing is in, and everything's clear."}>
             {sections.length > 0 && (
               <Panel>
                 <div className="flex flex-col gap-7">
@@ -151,7 +159,8 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
           </ScoutMessage>
         )}
 
-        {pilot && (
+        {/* Right after setup, keep Today short: pilot metrics and pace notes come back on the next visit. */}
+        {pilot && !justSetUp && (
           <ScoutMessage id="pilot" title="Pilot numbers">
             <ul className="flex flex-col gap-2 text-lg leading-relaxed">
               <li>Setup time: {pilot.setupSeconds == null ? "not finished yet" : `${Math.max(1, Math.round(pilot.setupSeconds / 60))} min`}. The welcome steps are budgeted under 10 minutes.</li>
@@ -162,7 +171,8 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
           </ScoutMessage>
         )}
 
-        <ScoutMessage id="pace" title="Respond in 60 seconds">
+{!justSetUp && (
+                <ScoutMessage id="pace" title="Respond in 60 seconds">
           <p className="text-lg leading-relaxed">
             {pace.leads === 0
               ? "No new leads timed yet. When one arrives, the first reply is measured from that moment."
@@ -170,6 +180,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
           </p>
           <p className="mt-3 text-small text-muted">Texts need a recorded yes, honor STOP, and stay between 8am and 9pm in the recipient&apos;s time zone. A pre-approved template is the human OK. Anything else waits in Approvals. Nothing is paid automatically.</p>
         </ScoutMessage>
+        )}
 
         {justSetUp && (
           <ScoutMessage id="first-win" title={samples.length ? `You're set up. Here ${samples.length === 1 ? "is a sample opportunity" : `are ${samples.length} sample opportunities`} to try first.` : "You're set up. Your briefing will be here every morning."}>

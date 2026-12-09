@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { errorMessage, trpc } from "@/lib/trpc";
 import { buttonCls, ErrorText, inputCls, quietButtonCls } from "../../../ui";
-import { minutesText, QUICKSTART_STEPS } from "./progress";
+import { minutesText, stepPosition } from "./progress";
 
 const label = "flex flex-col gap-2 text-base font-medium";
 
@@ -16,17 +16,17 @@ export interface WelcomePack {
   weather: boolean;
 }
 
-function Progress({ step }: { step: 1 | 2 | 3 }) {
-  const s = QUICKSTART_STEPS[step - 1]!;
+function Progress({ step, emailStep }: { step: 1 | 2 | 3; emailStep: boolean }) {
+  const p = stepPosition(step, emailStep);
   return (
     <div className="flex flex-col gap-3">
       <p className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-medium">Step {step} of 3</span>
-        <span className="text-muted">{minutesText(s.minutesLeft)}</span>
+        <span className="font-medium">Step {p.n} of {p.total}</span>
+        <span className="text-muted">{minutesText(p.minutesLeft)}</span>
       </p>
-      <div role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step} aria-valuetext={`Step ${step} of 3, ${minutesText(s.minutesLeft)}`} className="flex gap-2">
-        {[1, 2, 3].map((n) => (
-          <span key={n} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${n <= step ? "bg-accent" : "bg-soft"}`} />
+      <div role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={p.total} aria-valuenow={p.n} aria-valuetext={`Step ${p.n} of ${p.total}, ${minutesText(p.minutesLeft)}`} className="flex gap-2">
+        {Array.from({ length: p.total }, (_, i) => i + 1).map((n) => (
+          <span key={n} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${n <= p.n ? "bg-accent" : "bg-soft"}`} />
         ))}
       </div>
     </div>
@@ -37,7 +37,14 @@ export function Welcome(props: {
   orgId: string;
   step: 1 | 2 | 3;
   name: string;
+  /** "" when no trade is chosen yet (self-serve sign-up). */
   industry: string;
+  /** Self-serve sign-up: nobody picked a trade for them, so ask plainly and don't preselect one. */
+  selfServe?: boolean;
+  /** Show the email step (false when this server can't connect email: it would be a dead end). */
+  emailStep?: boolean;
+  /** Pack ids to show first, before search or "See all". */
+  popular?: string[];
   packs: WelcomePack[];
   zip: string;
   serviceArea: string | null;
@@ -48,16 +55,26 @@ export function Welcome(props: {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(props.step);
   const [industry, setIndustry] = useState(props.industry);
-  const selected = props.packs.find((p) => p.id === industry) ?? props.packs[0];
+  const selfServe = props.selfServe ?? false;
+  const emailStep = props.emailStep ?? true;
+  const selected = props.packs.find((p) => p.id === industry);
+  const [showAll, setShowAll] = useState(false);
   const [timezone, setTimezone] = useState("America/New_York");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const params = useSearchParams();
+  // Quick setup sends people here with ?error= when one of its steps failed.
+  const [error, setError] = useState<string | null>(() => params.get("error")?.slice(0, 300) || null);
   const [query, setQuery] = useState("");
   const [custom, setCustom] = useState("");
   const [hint, setHint] = useState<string | null>(null);
   const groups = [...new Set(props.packs.map((p) => p.group))];
   const q = query.trim().toLowerCase();
-  const visible = props.packs.filter((p) => !q || `${p.label} ${p.group} ${p.summary}`.toLowerCase().includes(q));
+  const popular = props.popular ?? [];
+  // Short list first: popular types (plus whatever is selected). Search or "See all" shows the rest.
+  const shortList = !q && !showAll && popular.length > 0;
+  const visible = props.packs.filter((p) =>
+    q ? `${p.label} ${p.group} ${p.summary}`.toLowerCase().includes(q) : shortList ? popular.includes(p.id) || p.id === industry : true,
+  );
   useEffect(() => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (tz) setTimezone(tz);
@@ -96,31 +113,45 @@ export function Welcome(props: {
           <p className="text-muted">Welcome to Nodwright</p>
           <p className="mt-1 text-xl font-semibold">{props.name}</p>
         </div>
-        <Progress step={step} />
+        <Progress step={step} emailStep={emailStep} />
       </header>
 
       {step === 1 && (
-        <form action={(f) => run(
-          () => trpc.onboarding.quickstartBusiness.mutate({
-            orgId: props.orgId,
-            name: String(f.get("name") ?? ""),
-            industry,
-            timezone,
-            ...(selected?.weather && String(f.get("zip") ?? "").trim() ? { zip: String(f.get("zip")).trim() } : {}),
-          }),
-          () => {
-            setStep(2);
-            router.refresh(); // pick up the service area for step 3
-          },
-        )} className="flex flex-col gap-7">
+        <form action={(f) => {
+          if (!industry) {
+            setError("Pick the type of business that fits best. If none do, choose General business.");
+            return;
+          }
+          return run(
+            async () => {
+              await trpc.onboarding.quickstartBusiness.mutate({
+                orgId: props.orgId,
+                name: String(f.get("name") ?? ""),
+                industry,
+                timezone,
+                ...(selected?.weather && String(f.get("zip") ?? "").trim() ? { zip: String(f.get("zip")).trim() } : {}),
+              });
+              // No email step on this server: record it as "later" and go straight to the last step.
+              if (!emailStep) await trpc.onboarding.quickstartSkipConnect.mutate({ orgId: props.orgId });
+            },
+            () => {
+              setStep(emailStep ? 2 : 3);
+              router.refresh(); // pick up the service area for the last step
+            },
+          );
+        }} className="flex flex-col gap-7">
           <h1 id="welcome-step" tabIndex={-1} className="text-display font-semibold outline-none">Your business</h1>
           <label className={label}>
             Business name
             <input name="name" defaultValue={props.name} required maxLength={120} className={inputCls} />
           </label>
           <fieldset className="flex flex-col gap-6">
-            <legend className="text-base font-medium">Industry</legend>
-            <p className="text-small text-muted">Already chosen for this workspace. Change it only if the operator picked the wrong trade. Prices in the pack are examples. Setup stays on this page, about ten minutes.</p>
+            <legend className="text-base font-medium">{selfServe ? "What kind of business is it?" : "Industry"}</legend>
+            <p className="text-small text-muted">
+              {selfServe
+                ? "This sets up the right lists and replies for you. You can change it later in Settings."
+                : "Already chosen for this workspace. Change it only if the operator picked the wrong trade. Prices in the pack are examples."}
+            </p>
             <label className={label}>
               Search industries
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Plumbing, yoga, cafe…" className={inputCls} />
@@ -143,10 +174,15 @@ export function Welcome(props: {
                 </div>
               );
             })}
-            {visible.length === 0 && <p className="text-small text-muted">No industry matches that search.</p>}
+            {visible.length === 0 && <p className="text-small text-muted">No industry matches that search. Describe it below instead.</p>}
+            {shortList && (
+              <button type="button" className="inline-flex min-h-11 items-center self-start text-accent underline underline-offset-4" onClick={() => setShowAll(true)}>
+                See all {props.packs.length} business types
+              </button>
+            )}
             <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface px-5 py-4">
-              <h2 className="text-sm font-semibold text-muted">Other / custom</h2>
-              <p className="text-small text-muted">Describe the business in a few words. Nodwright starts from the closest pack. You can change the services later. Nothing is sent.</p>
+              <h2 className="text-sm font-semibold text-muted">Not listed?</h2>
+              <p className="text-small text-muted">Describe the business in a few words and Nodwright picks the closest match. You can change the services later.</p>
               <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={200} placeholder="Mobile dog wash" className={inputCls} />
               <button
                 type="button"
@@ -173,7 +209,10 @@ export function Welcome(props: {
           <ErrorText message={error} />
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={busy} className={buttonCls}>{busy ? "Saving…" : "Continue"}</button>
-            <button type="button" disabled={busy} className={quietButtonCls} onClick={() => setStep(2)}>Skip</button>
+            {/* An operator-made workspace already has a trade, so this step can be skipped. */}
+            {!selfServe && emailStep && (
+              <button type="button" disabled={busy} className={quietButtonCls} onClick={() => setStep(2)}>Skip</button>
+            )}
           </div>
         </form>
       )}
@@ -238,9 +277,9 @@ export function Welcome(props: {
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={busy} className={buttonCls}>{busy ? "Making your first briefing…" : "Finish and see my briefing"}</button>
             <button type="button" disabled={busy} className={quietButtonCls} onClick={() => finish(7, true, false)}>Skip</button>
-            <button type="button" disabled={busy} className="inline-flex min-h-11 items-center px-2 text-muted underline underline-offset-4" onClick={() => setStep(2)}>Back</button>
+            <button type="button" disabled={busy} className="inline-flex min-h-11 items-center px-2 text-muted underline underline-offset-4" onClick={() => setStep(emailStep ? 2 : 1)}>Back</button>
           </div>
-          <p className="text-small text-muted">Skip uses 7 am and the samples. You can change both later.</p>
+          <p className="text-small text-muted">Skip uses 7 am{industry === "roofing" ? " and the samples" : ""}. You can change it later.</p>
         </form>
       )}
     </div>

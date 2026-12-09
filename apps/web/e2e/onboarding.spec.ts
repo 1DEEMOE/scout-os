@@ -22,46 +22,63 @@ async function signIn(page: Page, email: string) {
   }
 }
 
-test("guided setup: create org → DEMO → first Morning Briefing under 15 minutes", async ({ page }) => {
+test("one guided setup: name the business → pick the type → land on Today with one next step", async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page, "owner@e2e.test");
 
   const t0 = Date.now();
   await page.goto("/orgs");
-  await page.getByLabel("Organization name").fill(`Plug Play Roof ${Date.now()}`);
+  const name = `Plug Play Roof ${Date.now()}`;
+  await page.getByLabel("Workspace name").fill(name);
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/orgs\/[^/]+\/setup/, { timeout: 15_000 });
-  await page.screenshot({ path: path.join(shots, "01-industry.png"), fullPage: true });
+  // Straight into the short welcome steps, not the long checklist.
+  await expect(page).toHaveURL(/\/orgs\/[^/]+\/welcome/, { timeout: 15_000 });
+  const orgId = page.url().match(/orgs\/([^/?]+)/)![1]!;
+  await expect(page.getByText("Step 1 of 2")).toBeVisible();
+  await expect(page.getByLabel("Business name")).toHaveValue(name);
+  // Self-serve: nothing preselected, a short list first, and no "operator" wording.
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(page.getByText(/operator/i)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /See all \d+ business types/ })).toBeVisible();
+  await page.screenshot({ path: path.join(shots, "01-business.png"), fullPage: true });
 
-  await page.getByRole("button", { name: /Roofing/ }).click();
-  await expect(page.getByRole("heading", { name: "Business basics" })).toBeVisible({ timeout: 15_000 });
-  await page.screenshot({ path: path.join(shots, "02-basics.png"), fullPage: true });
-
-  // Name is prefilled from create-org; timezone auto-detected. ZIP drives Scout.
-  await page.getByLabel("Service-area ZIP").fill("75201");
+  // Continue without a pick explains itself instead of failing silently.
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Get to first value" })).toBeVisible({ timeout: 30_000 });
-  await page.screenshot({ path: path.join(shots, "03-data.png"), fullPage: true });
+  await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText("Pick the type of business");
 
-  await page.getByRole("button", { name: "Load DEMO sample" }).click();
-  await expect(page.getByRole("heading", { name: "Connect tools later" })).toBeVisible({ timeout: 60_000 });
-  await page.screenshot({ path: path.join(shots, "04-connect.png"), fullPage: true });
-
+  await page.getByRole("radio", { name: /Roofing/ }).check();
+  await page.getByLabel(/Service-area ZIP/).fill("75201");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: /Invite your crew/ })).toBeVisible({ timeout: 15_000 });
-  await page.screenshot({ path: path.join(shots, "05-invite.png"), fullPage: true });
+  // No email step on a server that can't connect email.
+  await expect(page.getByRole("heading", { name: "What should Nodwright watch?" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await page.screenshot({ path: path.join(shots, "02-watch.png"), fullPage: true });
 
-  await page.getByRole("button", { name: "Skip" }).click();
-  await expect(page.getByRole("heading", { name: /Generate your first Morning Briefing/ })).toBeVisible({ timeout: 15_000 });
-  await page.screenshot({ path: path.join(shots, "06-finish.png"), fullPage: true });
+  await page.getByRole("button", { name: "Finish and see my briefing" }).click();
+  await expect(page).toHaveURL(/\/orgs\/[^/]+\?welcome=1/, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Getting started" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Setup progress" })).toHaveCount(0);
+  await page.screenshot({ path: path.join(shots, "03-today.png"), fullPage: true });
 
-  await page.getByRole("button", { name: /Finish & open briefing/ }).click();
-  await expect(page).toHaveURL(/\/routines\/briefing/, { timeout: 60_000 });
-  // Briefing page shows at least one section heading from the coordinator pack.
-  await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 15_000 });
-  await page.screenshot({ path: path.join(shots, "07-briefing.png"), fullPage: true });
+  // The old long checklist is still there for CSV import and invites, on request only.
+  await page.goto(`/orgs/${orgId}/setup?advanced=1&step=checklist`);
+  await expect(page.getByRole("heading", { name: "Set up Nodwright" })).toBeVisible();
 
   const elapsedMs = Date.now() - t0;
   writeFileSync(path.join(shots, "wizard-timing.json"), JSON.stringify({ elapsedMs, elapsedSec: Math.round(elapsedMs / 1000), under15Min: elapsedMs < 15 * 60_000 }, null, 2));
   expect(elapsedMs).toBeLessThan(15 * 60_000);
+});
+
+test("an unfinished setup opened from the old address goes to the short steps", async ({ page }) => {
+  await signIn(page, "owner@e2e.test");
+  await page.goto("/orgs");
+  await page.getByLabel("Workspace name").fill(`Redirect Check ${Date.now()}`);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/welcome/, { timeout: 15_000 });
+  const orgId = page.url().match(/orgs\/([^/?]+)/)![1]!;
+  await page.goto(`/orgs/${orgId}/setup`);
+  await expect(page).toHaveURL(new RegExp(`/orgs/${orgId}/welcome`));
+  await page.goto(`/orgs/${orgId}`);
+  await expect(page.getByRole("region", { name: "Setup progress" })).toContainText("0 of 2 done");
 });

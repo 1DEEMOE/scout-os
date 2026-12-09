@@ -3,7 +3,7 @@ import {
   chooseIndustry,
   closestPack,
   clearDemoData,
-  finishOnboarding,
+  finishSetupChecklist,
   finishQuickstart,
   getOnboardingState,
   importLeadCsv,
@@ -125,5 +125,5 @@ export const onboardingRouter = router({
 
   finish: protectedProcedure
     .input(z.object({ orgId }))
-    .mutation(({ ctx, input }) => finishOnboarding({ actorUserId: ctx.userId, orgId: input.orgId })),
+    .mutation(({ ctx, input }) => finishSetupChecklist({ actorUserId: ctx.userId, orgId: input.orgId })),
 });

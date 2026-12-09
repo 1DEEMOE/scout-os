@@ -232,3 +232,16 @@ export async function finishQuickstart(input: Actor & { briefingHour: number; sa
   });
   return { briefingRunId, samples };
 }
+
+/**
+ * The longer checklist (/setup) finishing: same end state as the quick setup,
+ * including "setup finished" for the pilot timing (it was left unset before).
+ */
+export async function finishSetupChecklist(input: Actor): Promise<{ briefingRunId: string | null; routineId: string }> {
+  const r = await finishOnboarding(input);
+  await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "onboarding.finish");
+    await noteSetupFinished(tx, input.orgId, input.actorUserId, false);
+  });
+  return r;
+}

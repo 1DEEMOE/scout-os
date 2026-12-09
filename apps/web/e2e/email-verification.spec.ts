@@ -78,8 +78,8 @@ test.describe("verification off (production today)", () => {
     await signUp(page, OFF, email, "Robin Fields");
     await expect(page).toHaveURL(/\/orgs$/, { timeout: 15_000 });
     await expect(page.getByRole("heading", { level: 1, name: /Welcome to Nodwright, Robin/ })).toBeVisible();
-    await expect(page.getByText("not in any organization")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Create your organization" })).toBeVisible();
+    await expect(page.getByText("not in any workspace")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your business" })).toBeVisible();
     await expect(page.getByText(/verification email|check your email/i)).toHaveCount(0);
     // Signed in: the auth pages send you on instead of showing a form.
     await page.goto(`${OFF}/sign-in`);
@@ -91,12 +91,12 @@ test.describe("verification off (production today)", () => {
   test("an existing email and a wrong password get plain answers, not library codes", async ({ browser }) => {
     const page = await (await browser.newContext()).newPage();
     await signUp(page, OFF, "owner@e2e.test");
-    await expect(page.getByRole("alert")).toContainText("already an account with this email");
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText("already an account with this email");
     await expect(page.getByRole("link", { name: "Sign in instead" })).toBeVisible();
     await expect(page.getByText(RAW)).toHaveCount(0);
 
     await signIn(page, OFF, "owner@e2e.test", "definitely the wrong one");
-    await expect(page.getByRole("alert")).toContainText("don't match");
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText("don't match");
     await expect(page.getByText(RAW)).toHaveCount(0);
   });
 
@@ -120,7 +120,7 @@ test.describe("verification off (production today)", () => {
         await page.waitForTimeout(11_000);
       }
     }
-    await expect(page.getByRole("heading", { level: 1, name: "Your organizations" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your workspaces" })).toBeVisible();
   });
 });
 
@@ -142,7 +142,7 @@ test.describe("verification on, MOCK mailer (nothing can be delivered)", () => {
     // A broken link lands on sign-in with a plain explanation.
     await page.goto(`${ON_MOCK}/api/auth/verify-email?token=broken&callbackURL=${encodeURIComponent("/sign-in?next=/orgs")}`);
     await expect(page).toHaveURL(/\/sign-in\?/);
-    await expect(page.getByRole("alert")).toContainText("isn't valid any more");
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText("isn't valid any more");
 
     // The operator's link (here: signed with the e2e secret) confirms and signs in.
     await page.goto(`${ON_MOCK}/api/auth/verify-email?token=${verificationToken(email)}&callbackURL=${encodeURIComponent("/sign-in?next=/orgs")}`);
