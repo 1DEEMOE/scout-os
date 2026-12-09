@@ -22,17 +22,17 @@ ADM -d postgres -f "$ROOT/scripts/setup-local-db.sql" >/dev/null 2>&1
 FP() { psql -At -h 127.0.0.1 -p $PORT -U postgres -d "$1" -f "$ROOT/scripts/phase4-fingerprint.sql" | grep -v '^row_counts' ; }
 newdb() { ADM -d postgres -c "DROP DATABASE IF EXISTS $1" -c "CREATE DATABASE $1 OWNER wos_owner" >/dev/null; ( cd "$ROOT/packages/db" && DATABASE_URL_OWNER="postgres://wos_owner:owner_dev_pw@127.0.0.1:$PORT/$1" npx tsx src/migrate.ts ) >/dev/null 2>&1 || { fail "accepted migrations on $1"; return 1; }; }
 # manifest steps as TSV: id kind status file down
-steps() { node -e 'const m=require(process.argv[1]);for(const s of m.steps)console.log([s.id,s.kind,s.status,s.file,s.down||"-"].join("\t"))' "$ROOT/packages/db/proposed/MANIFEST.json"; }
+steps() { node -e 'const m=require(process.argv[1]);for(const s of m.steps)console.log([s.id,s.kind,s.status,s.file,s.down||"-",s.principal||"-",s.downPrincipal||s.principal||"-"].join("\t"))' "$ROOT/packages/db/proposed/MANIFEST.json"; }
 fwd() { # $1 db, $2 optional last id
-  steps | awk -F'\t' '$3=="proposed"' | while IFS=$'\t' read -r id kind st file down; do
-    if [ "$kind" = bootstrap ]; then ADM -d "$1" -f "$ROOT/packages/db/proposed/$file" >/dev/null 2>"$D/err" || { echo "FWD FAIL $id: $(head -2 "$D/err")"; return 1; }
+  steps | awk -F'\t' '$3=="proposed"' | while IFS=$'\t' read -r id kind st file down prin dprin; do
+    if [ "$kind" = bootstrap ] || [ "$prin" = administrative ]; then ADM -d "$1" -f "$ROOT/packages/db/proposed/$file" >/dev/null 2>"$D/err" || { echo "FWD FAIL $id: $(head -2 "$D/err")"; return 1; }
     else OWN "$1" "$ROOT/packages/db/proposed/$file" >/dev/null 2>"$D/err" || { echo "FWD FAIL $id: $(head -2 "$D/err")"; return 1; }; fi
     [ "$id" = "${2:-}" ] && return 0
   done; }
 back() { # reverse order; bootstrap downs as admin, others as owner; steps without a down are reported
-  steps | awk -F'\t' '$3=="proposed"' | tac | while IFS=$'\t' read -r id kind st file down; do
+  steps | awk -F'\t' '$3=="proposed"' | tac | while IFS=$'\t' read -r id kind st file down prin dprin; do
     if [ "$down" = "-" ]; then echo "NOTE no down for $id ($file): rollback not supported for this step"; continue; fi
-    if [ "$kind" = bootstrap ]; then ADM -d "$1" -f "$ROOT/packages/db/proposed/$down" >/dev/null 2>"$D/err" || echo "BACK FAIL $id: $(head -2 "$D/err")"
+    if [ "$kind" = bootstrap ] || [ "$dprin" = administrative ]; then ADM -d "$1" -f "$ROOT/packages/db/proposed/$down" >/dev/null 2>"$D/err" || echo "BACK FAIL $id: $(head -2 "$D/err")"
     else OWN "$1" "$ROOT/packages/db/proposed/$down" >/dev/null 2>"$D/err" || echo "BACK FAIL $id: $(head -2 "$D/err")"; fi
   done; }
 
@@ -42,7 +42,7 @@ echo "== upgrade path"; newdb r_up && { out=$(fwd r_up 0052); [ -z "$out" ] || f
   ADM -d r_up -c "insert into organizations (id, name) values (gen_random_uuid(), 'Rehearsal Co')" >/dev/null 2>&1 && SYN=1 || SYN=0
   # remaining steps = those after 0052
   rest=$(steps | awk -F'\t' '$3=="proposed"' | awk -F'\t' 'f{print} $1=="0052"{f=1}')
-  echo "$rest" | while IFS=$'\t' read -r id kind st file down; do OWN r_up "$ROOT/packages/db/proposed/$file" >/dev/null 2>"$D/err" || echo "UP FAIL $id: $(head -2 "$D/err")"; done > "$D/up_out"
+  echo "$rest" | while IFS=$'\t' read -r id kind st file down prin dprin; do if [ "$prin" = administrative ]; then ADM -d r_up -f "$ROOT/packages/db/proposed/$file" >/dev/null 2>"$D/err"; else OWN r_up "$ROOT/packages/db/proposed/$file" >/dev/null 2>"$D/err"; fi >/dev/null 2>"$D/err" || echo "UP FAIL $id: $(head -2 "$D/err")"; done > "$D/up_out"
   [ -s "$D/up_out" ] && fail "upgrade part 2: $(cat "$D/up_out")" || pass "upgrade: remaining steps applied over a populated database"
   FP r_up > "$D/fp_up"; diff -q "$D/fp_up" "$D/fp_fresh" >/dev/null && pass "upgrade fingerprint == fresh fingerprint" || { fail "upgrade fingerprint differs from fresh"; diff "$D/fp_up" "$D/fp_fresh" | head -6; }
   if [ "$SYN" = 1 ]; then n=$(psql -At -h 127.0.0.1 -p $PORT -U postgres -d r_up -c "select count(*) from organizations where name='Rehearsal Co'"); [ "$n" = 1 ] && pass "upgrade preserved the synthetic row" || fail "upgrade lost the synthetic row"; else echo "NOTE synthetic row insert skipped (organizations shape differs)"; fi; }

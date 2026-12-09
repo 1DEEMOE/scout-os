@@ -20,3 +20,7 @@ Per-tenant count and key-set equality (old store ⊆ ledger-effective-suppressed
 ## Open decisions
 1. Does any existing `demand_suppressions` semantics imply contact scope (would map to `orgc:`)? Needs owner confirmation per tenant data (none exists yet in any persistent DB).
 2. Renumber collisions (doc 89) before authoring the backfill.
+
+---
+## Update (Convergence A+): superseded by doc 95
+The consolidation is now designed and tested on disposable databases: migrations 0061 (bridge map) and 0062 (freeze, not drop), the keyring-backed backfill, the ledger-gated search and the single-subject guard. See `95-suppression-consolidation.md`. `demand_suppressions` is frozen, not removed; the ledger is the one authority.

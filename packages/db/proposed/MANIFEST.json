@@ -558,7 +558,7 @@
       "derivedRequires": [
         "organizations"
       ],
-      "sha256": "8eb237f2156f999822bde539a9383f64632d0c91be4010cf9421451c71b1abd1"
+      "sha256": "5e3d13b9257eff9ea8fce0c94762b1a3c1eab69d85d8c80ef87ef6f2e125bd81"
     },
     {
       "id": "B002",
@@ -723,7 +723,38 @@
       "derivedRequires": [
         "organizations"
       ],
-      "sha256": "0080e0e485bea04091137917db9d0c1d637f31a0c5eb5c30ad91a3512d8bea8e"
+      "sha256": "0080e0e485bea04091137917db9d0c1d637f31a0c5eb5c30ad91a3512d8bea8e",
+      "downPrincipal": "administrative"
+    },
+    {
+      "id": "0061",
+      "file": "0061_suppression_legacy_map.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0061_suppression_legacy_map.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "0050",
+        "0060"
+      ],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "33b9fe82b7d56e204091f67b33e82203e9dc172d8d6691d84a6b0e0034271b3d"
+    },
+    {
+      "id": "0062",
+      "file": "0062_demand_suppressions_freeze.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0062_demand_suppressions_freeze.down.sql",
+      "principal": "administrative",
+      "requiresSteps": [
+        "0061"
+      ],
+      "derivedRequires": [],
+      "sha256": "2387b0f86f07dc36d5027146a5c0ef38b97d48559931203f6b081ec03ee6db76",
+      "downPrincipal": "wos_owner"
     }
   ]
 }

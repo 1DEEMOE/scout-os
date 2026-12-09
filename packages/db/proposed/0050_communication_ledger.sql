@@ -61,7 +61,7 @@ CREATE TABLE communication_ledger (
   evidence_ref         text CHECK (evidence_ref IS NULL OR (length(evidence_ref) BETWEEN 1 AND 200 AND evidence_ref ~ '^[A-Za-z0-9:_./-]+$')),
   evidence_summary     text CHECK (evidence_summary IS NULL OR (length(evidence_summary) <= 300 AND comm_ledger_text_clean(evidence_summary))),
   idempotency_key      text NOT NULL CHECK (length(idempotency_key) BETWEEN 8 AND 200 AND idempotency_key ~ '^[A-Za-z0-9:_./-]+$'),
-  legacy_origin        text CHECK (legacy_origin IS NULL OR legacy_origin IN ('memory_records:speed:stop', 'memory_records:speed:start', 'memory_records:speed:consent', 'suppression_list')),
+  legacy_origin        text CHECK (legacy_origin IS NULL OR legacy_origin IN ('memory_records:speed:stop', 'memory_records:speed:start', 'memory_records:speed:consent', 'suppression_list', 'demand_suppressions')),
   recorded_at          timestamptz NOT NULL DEFAULT clock_timestamp(),
   recorded_principal   text NOT NULL DEFAULT session_user,
   UNIQUE (tenant_id, idempotency_key),
