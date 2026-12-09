@@ -390,6 +390,10 @@ function Finished({ base, looksFor, milestones, head, review }: { base: string; 
         <p className="text-base">Looking for: {looksFor.length ? looksFor.join(", ").toLowerCase() : "customers from your own records"}.</p>
         <p className="mt-2 text-base text-muted">No scan has run and no business has been found. A listing source must be connected before Nodwright can search, and that is a separate step. Nothing has been sent to anyone.</p>
       </Card>
+      <Card title="Next: find customers">
+        <p className="text-base text-muted">Confirm the services you offer, then search. If no live source is connected, Nodwright says so plainly and can show a clearly labelled synthetic walkthrough.</p>
+        <p className="mt-3"><a className={buttonCls} href={`${base}/find`} data-testid="go-find">Find customers looking for my services</a></p>
+      </Card>
       <Card title="Where your plan leads">
         <ul className="flex flex-col gap-4 text-base">
           <li><a className="text-accent underline" href={`${base}/radar`}>Open Opportunities</a><p className="text-muted">Shows businesses once a scan has run, or says plainly why it has not. You can also load a finished scan there.</p></li>

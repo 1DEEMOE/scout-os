@@ -125,7 +125,7 @@ export function UpgradeNotice({ orgId, planLabel }: { orgId: string; planLabel: 
   );
 }
 
-type ScoutKey = "overview" | "feed" | "leads" | "radar" | "results" | "autopilot" | "signals" | "setup" | "contacts" | "territory" | "onboarding" | "identity" | "intelligence" | "start";
+type ScoutKey = "overview" | "feed" | "leads" | "radar" | "results" | "autopilot" | "signals" | "setup" | "contacts" | "territory" | "onboarding" | "identity" | "intelligence" | "start" | "find";
 type ScoutLink = { key: ScoutKey; label: string; href: string; staffOnly?: boolean };
 type ScoutGroup = { id: string; label: string; purpose: string; items: ScoutLink[] };
 
@@ -135,6 +135,7 @@ type ScoutGroup = { id: string; label: string; purpose: string; items: ScoutLink
  */
 export const SCOUT_GROUPS: ScoutGroup[] = [
   { id: "overview", label: "Overview", purpose: "Where things stand", items: [{ key: "overview", label: "Overview", href: "" }] },
+  { id: "find", label: "Find customers", purpose: "Search for people and businesses that need what you sell", items: [{ key: "find", label: "Find customers", href: "/find", staffOnly: true }] },
   { id: "opportunities", label: "Opportunities", purpose: "Find, research and review businesses", items: [
     { key: "radar", label: "Businesses found", href: "/radar" },
     { key: "feed", label: "Leads and scores", href: "/leads" },
