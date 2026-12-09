@@ -14,6 +14,8 @@ export default defineConfig({
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgres://app_user:app_dev_pw@localhost:5432/wos_test",
       DATABASE_URL_OWNER: process.env.TEST_DATABASE_URL_OWNER ?? "postgres://wos_owner:owner_dev_pw@localhost:5432/wos_test",
       DATABASE_URL_ADMIN: process.env.TEST_DATABASE_URL_ADMIN ?? "postgres://postgres@127.0.0.1:5432/wos_test",
+      // Least-privilege authentication login (B-DB-1). Empty = the auth pool falls back to DATABASE_URL (schema without migration 0063).
+      DATABASE_URL_AUTH: process.env.TEST_DATABASE_URL_AUTH ?? "",
       BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-123",
       BETTER_AUTH_URL: "http://localhost:3000",
       LOG_LEVEL: "silent",

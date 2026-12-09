@@ -755,6 +755,30 @@
       "derivedRequires": [],
       "sha256": "2387b0f86f07dc36d5027146a5c0ef38b97d48559931203f6b081ec03ee6db76",
       "downPrincipal": "wos_owner"
+    },
+    {
+      "id": "B003",
+      "file": "B003_bootstrap_role_wos_auth.sql",
+      "kind": "bootstrap",
+      "status": "proposed",
+      "down": "B003_bootstrap_role_wos_auth.down.sql",
+      "principal": "administrative",
+      "requiresSteps": [],
+      "derivedRequires": [],
+      "sha256": "39ade47e350d3ae8b6ad26727eae8ddfabc715381f04bfba81406c27688c616e"
+    },
+    {
+      "id": "0063",
+      "file": "0063_auth_least_privilege.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0063_auth_least_privilege.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "B003"
+      ],
+      "derivedRequires": [],
+      "sha256": "5dc9f3b387a7515eab24560042af80261d1301960606cc4f81f715884b88ec16"
     }
   ]
 }

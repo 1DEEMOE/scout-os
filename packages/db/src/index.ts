@@ -1,6 +1,6 @@
 export * from "./schema";
 export { withTenant, withTenantOutOfBand, withUser, withGlobal, withGlobalOutOfBand, withFrontDeskToken, InvalidTenantError, isUuid, type Tx } from "./context";
-export { closePool, getPool as getAuthPool } from "./client";
+export { closePool, getAuthPool, getPool as getAppPool } from "./client";
 export { intelligenceReadiness, REQUIRED_TABLES, REQUIRED_FUNCTIONS, EXPECTED_EXECUTE, type Readiness, type RoleKind, type Check as ReadinessCheck } from "./intelligence-readiness";
 export { QUEUES, PGBOSS_SCHEMA } from "./queues";
 export { adminQuery, adminUrl } from "./admin";

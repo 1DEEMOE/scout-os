@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { getAuthPool, PGBOSS_SCHEMA, intelligenceReadiness } from "@wos/db";
+import { getAppPool, getAuthPool, PGBOSS_SCHEMA, intelligenceReadiness } from "@wos/db";
 import { integrations } from "@wos/core";
 import { missingSchema } from "@/server/schema-readiness";
 
@@ -19,9 +19,12 @@ function tokenMatches(presented: string | null, expected: string | undefined): b
  * A database this build cannot use answers 503. A missing pg-boss schema does not.
  */
 export async function GET(req?: Request) {
-  const pool = getAuthPool();
+  // Both connections must work: the general application pool and the least-privilege authentication pool (B-DB-1). The schema inspection
+  // runs on the application pool because information_schema only lists columns the connecting role may use.
+  const pool = getAppPool();
   try {
     await pool.query("SELECT 1");
+    await getAuthPool().query("SELECT 1");
   } catch {
     return Response.json({ ok: false }, { status: 503 });
   }
