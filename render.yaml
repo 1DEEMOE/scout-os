@@ -36,6 +36,10 @@ envVarGroups:
       - key: WOS_MOCK_MODE
         value: "0"
       # Accounts must verify their email before sign-in (audit F1).
+      # "1" REQUIRES a working platform mailer (SMTP_URL + MAIL_FROM below, or
+      # POSTMARK_SERVER_TOKEN + MAIL_FROM). Without one, verification links go to
+      # the MOCK console sender, are never delivered, and new accounts cannot
+      # sign in. Set "0" until mail is configured and tested.
       - key: WOS_REQUIRE_EMAIL_VERIFICATION
         value: "1"
       - key: LOG_LEVEL
@@ -92,7 +96,8 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
-      # Platform email (resets, invites). Unset = MOCK sender; screens say nothing was sent.
+      # Platform email (verification, resets, invites). Unset = MOCK sender; screens
+      # say nothing was sent. Required when WOS_REQUIRE_EMAIL_VERIFICATION=1.
       - key: SMTP_URL
         sync: false
       - key: MAIL_FROM

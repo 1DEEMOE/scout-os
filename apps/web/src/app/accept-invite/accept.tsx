@@ -2,12 +2,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { friendlyAuthError, isAccountExists, isEmailNotVerified, verifyLinkErrorMessage } from "@/lib/auth-messages";
 import { errorMessage, trpc } from "@/lib/trpc";
 import { buttonCls, ErrorText, inputCls, quietButtonCls } from "../ui";
+import { CheckEmail } from "../check-email";
 
 const label = "flex flex-col gap-2 text-base font-medium";
 
-export function AcceptInvite({ google }: { google: boolean }) {
+export function AcceptInvite({
+  google,
+  requireVerification = false,
+  emailConfigured = false,
+}: {
+  google: boolean;
+  /** WOS_REQUIRE_EMAIL_VERIFICATION=1: a new account has no session until its email is confirmed. */
+  requireVerification?: boolean;
+  /** A real mailer is configured (not the MOCK console sender). */
+  emailConfigured?: boolean;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const org = params.get("org") ?? "";
@@ -17,9 +29,17 @@ export function AcceptInvite({ google }: { google: boolean }) {
   const zip = (params.get("zip") ?? "").replace(/\D/g, "").slice(0, 5);
   const { data: session, isPending } = authClient.useSession();
   const [mode, setMode] = useState<"create" | "sign-in">("create");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => verifyLinkErrorMessage(params.get("error")));
+  const [pendingEmail, setPendingEmail] = useState<{ email: string; reason: "signed-up" | "sign-in-blocked" } | null>(null);
   const [busy, setBusy] = useState(false);
   const accepting = useRef(false);
+
+  // The confirmation link brings people back here, signed in, so the invite is accepted on return.
+  const returnPath = (() => {
+    const q = new URLSearchParams(params.toString());
+    q.delete("error");
+    return `/accept-invite?${q.toString()}`;
+  })();
 
   const welcome = (orgId: string) => `/orgs/${orgId}/welcome${zip ? `?zip=${zip}` : ""}`;
 
@@ -102,19 +122,51 @@ export function AcceptInvite({ google }: { google: boolean }) {
     const password = String(form.get("password") ?? "");
     const res =
       mode === "create"
-        ? await authClient.signUp.email({ email, password, name: String(form.get("name") ?? "").trim() || email.split("@")[0]! })
-        : await authClient.signIn.email({ email, password });
+        ? await authClient.signUp.email({ email, password, name: String(form.get("name") ?? "").trim() || email.split("@")[0]!, callbackURL: returnPath })
+        : await authClient.signIn.email({ email, password, callbackURL: returnPath });
     if (res.error) {
       setBusy(false);
-      if (mode === "create" && /exist/i.test(res.error.message ?? "")) {
+      if (isEmailNotVerified(res.error)) {
+        setPendingEmail({ email, reason: "sign-in-blocked" });
+        return;
+      }
+      if (mode === "create" && isAccountExists(res.error)) {
         setMode("sign-in");
         setError("You already have an account with that email. Enter its password to continue.");
         return;
       }
-      setError(res.error.message ?? "That didn't work. Check your details and try again.");
+      setError(friendlyAuthError(res.error, mode === "create" ? "sign-up" : "sign-in"));
+      return;
+    }
+    // Verification on: no session yet. The link in the email brings them back here signed in.
+    if (mode === "create" && (requireVerification || !res.data?.token)) {
+      setBusy(false);
+      setPendingEmail({ email, reason: "signed-up" });
       return;
     }
     await accept();
+  }
+
+  if (pendingEmail) {
+    return (
+      <>
+        {heading}
+        <CheckEmail
+          email={pendingEmail.email}
+          callbackURL={returnPath}
+          emailConfigured={emailConfigured}
+          reason={pendingEmail.reason}
+          signInHref={null}
+          headingLevel={2}
+          backLabel="I already have an account"
+          onBack={() => {
+            setPendingEmail(null);
+            setMode("sign-in");
+            setError(null);
+          }}
+        />
+      </>
+    );
   }
 
   return (

@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closePool } from "@wos/db";
 import { ConsoleMailSender, setMailSenderForTests } from "@wos/core";
-import { getAuth, getSessionUserId } from "../src/server/auth";
+import { createAuth, getAuth, getSessionUserId } from "../src/server/auth";
 import { ownerQuery, resetDb } from "../../../packages/db/test/helpers";
 
 // Exercises the real auth library against Postgres: sign-up persists a user,
@@ -133,5 +133,114 @@ describe("password reset", () => {
       `reset-password:${token}`,
     ]);
     await expect(getAuth().api.resetPassword({ body: { newPassword: NEXT, token } })).rejects.toBeTruthy();
+  });
+});
+
+// Verification OFF is what production runs today (no mailer). Verification ON
+// is exercised with its own auth instance and the MOCK console mailer only.
+describe("email verification off", () => {
+  it("signs a new account straight in and sends no verification email", async () => {
+    const res = await getAuth().api.signUpEmail({
+      body: { name: "Off", email: "off@example.test", password: "a long enough password", callbackURL: "/sign-in?next=%2Forgs" },
+      asResponse: true,
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { token: string | null };
+    expect(body.token).toBeTruthy();
+    expect(res.headers.get("set-cookie") ?? "").toContain("better-auth.session_token");
+    expect(mail.sent).toHaveLength(0);
+    // Unverified accounts can sign in.
+    const signed = await getAuth().api.signInEmail({ body: { email: "off@example.test", password: "a long enough password" } });
+    expect(signed.user.emailVerified).toBe(false);
+  });
+
+  it("reports an existing account on sign-up so the screen can offer sign-in", async () => {
+    await getAuth().api.signUpEmail({ body: { name: "Dup", email: "dup-off@example.test", password: "a long enough password" } });
+    await expect(
+      getAuth().api.signUpEmail({ body: { name: "Dup", email: "dup-off@example.test", password: "another long password" } }),
+    ).rejects.toMatchObject({ body: { code: expect.stringMatching(/^USER_ALREADY_EXISTS/) } });
+  });
+});
+
+describe("email verification on (MOCK mailer)", () => {
+  const PW = "verify me please long";
+  const CALLBACK = "/sign-in?next=%2Forgs";
+  const auth = createAuth({ requireEmailVerification: true });
+
+  function linkFromMail(index = 0): URL {
+    const text = mail.sent[index]!.text;
+    const m = text.match(/https?:\/\/\S+\/verify-email\?\S+/);
+    expect(m?.[0], "verification link in mock mail").toBeTruthy();
+    return new URL(m![0]);
+  }
+
+  it("creates the account without a session and emails a link that returns to the callback", async () => {
+    const res = await auth.api.signUpEmail({
+      body: { name: "Vera", email: "vera@example.test", password: PW, callbackURL: CALLBACK },
+      asResponse: true,
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { token: string | null };
+    expect(body.token).toBeNull();
+    expect(res.headers.get("set-cookie") ?? "").not.toContain("better-auth.session_token=");
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]!.to).toBe("vera@example.test");
+    expect(mail.sent[0]!.subject).toMatch(/verify/i);
+    expect(linkFromMail().searchParams.get("callbackURL")).toBe(CALLBACK);
+  });
+
+  it("refuses sign-in with EMAIL_NOT_VERIFIED until the link is opened, then signs in", async () => {
+    await auth.api.signUpEmail({ body: { name: "Vic", email: "vic@example.test", password: PW, callbackURL: CALLBACK } });
+    await expect(auth.api.signInEmail({ body: { email: "vic@example.test", password: PW } })).rejects.toMatchObject({
+      body: { code: "EMAIL_NOT_VERIFIED" },
+    });
+
+    // Opening the link verifies, signs in (autoSignInAfterVerification) and redirects to the callback.
+    const link = linkFromMail();
+    const opened = await auth.handler(new Request(`http://localhost:3000/api/auth/verify-email${link.search}`));
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get("location")).toBe(CALLBACK);
+    const cookie = opened.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain("better-auth.session_token");
+    const headers = new Headers({ cookie: cookie.split(";")[0]! });
+    const session = await auth.api.getSession({ headers });
+    expect(session?.user.email).toBe("vic@example.test");
+    expect(session?.user.emailVerified).toBe(true);
+
+    const signed = await auth.api.signInEmail({ body: { email: "vic@example.test", password: PW } });
+    expect(signed.user.email).toBe("vic@example.test");
+  });
+
+  it("resends a fresh link on request, and answers the same for unknown addresses", async () => {
+    await auth.api.signUpEmail({ body: { name: "Rhea", email: "rhea@example.test", password: PW, callbackURL: CALLBACK } });
+    mail.sent.length = 0;
+    const known = await auth.api.sendVerificationEmail({ body: { email: "rhea@example.test", callbackURL: CALLBACK } });
+    const unknown = await auth.api.sendVerificationEmail({ body: { email: "nobody-here@example.test", callbackURL: CALLBACK } });
+    expect(known).toMatchObject({ status: true });
+    expect(unknown).toMatchObject({ status: true });
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]!.to).toBe("rhea@example.test");
+    expect(linkFromMail().searchParams.get("callbackURL")).toBe(CALLBACK);
+  });
+
+  it("answers a duplicate sign-up like a new one, and tells the real owner by email", async () => {
+    await auth.api.signUpEmail({ body: { name: "Owen", email: "owen@example.test", password: PW } });
+    mail.sent.length = 0;
+    const res = await auth.api.signUpEmail({ body: { name: "Imposter", email: "owen@example.test", password: "someone else typed this" } });
+    expect(res.token).toBeNull();
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]!.to).toBe("owen@example.test");
+    expect(mail.sent[0]!.subject).toMatch(/already have/i);
+    expect(mail.sent[0]!.text).toContain("http://localhost:3000/sign-in");
+    expect(mail.sent[0]!.text).not.toContain("someone else typed this");
+  });
+
+  it("sends a broken link back to the callback with an error code the screen explains", async () => {
+    const opened = await auth.handler(
+      new Request(`http://localhost:3000/api/auth/verify-email?token=not-a-real-token&callbackURL=${encodeURIComponent(CALLBACK)}`),
+    );
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get("location")).toBe(`${CALLBACK}&error=INVALID_TOKEN`);
+    expect(opened.headers.get("set-cookie") ?? "").not.toContain("better-auth.session_token=");
   });
 });

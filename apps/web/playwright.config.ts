@@ -45,6 +45,31 @@ if (!process.env.E2E_SKIP_MIGRATE) {
   process.env.E2E_SKIP_MIGRATE = "1"; // the config is loaded again in worker processes
 }
 
+// Two extra web servers for email verification ON, so the main server keeps
+// production's current setting (verification off). Same database.
+// - VERIFY_MOCK_PORT: MOCK mode as above, so no mailer: screens must say no link was sent.
+// - VERIFY_SMTP_PORT: a real SMTP path into a local sink (e2e/smtp-sink.ts), so the
+//   resend button and the emailed link can be exercised end to end. WOS_MOCK_MODE is
+//   "0" on this one server only so the SMTP sender is used; it serves auth pages only.
+const VERIFY_MOCK_PORT = process.env.E2E_VERIFY_MOCK_PORT ?? "3101";
+const VERIFY_SMTP_PORT = process.env.E2E_VERIFY_SMTP_PORT ?? "3102";
+const smtpPort = process.env.E2E_SMTP_PORT ?? "2525";
+const verifyMockEnv = {
+  ...env,
+  BETTER_AUTH_URL: `http://localhost:${VERIFY_MOCK_PORT}`,
+  APP_ORIGIN: `http://localhost:${VERIFY_MOCK_PORT}`,
+  WOS_REQUIRE_EMAIL_VERIFICATION: "1",
+};
+const verifySmtpEnv = {
+  ...env,
+  BETTER_AUTH_URL: `http://localhost:${VERIFY_SMTP_PORT}`,
+  APP_ORIGIN: `http://localhost:${VERIFY_SMTP_PORT}`,
+  WOS_REQUIRE_EMAIL_VERIFICATION: "1",
+  WOS_MOCK_MODE: "0",
+  SMTP_URL: `smtp://127.0.0.1:${smtpPort}`,
+  MAIL_FROM: "Nodwright E2E <noreply@e2e.test>",
+};
+
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
@@ -57,6 +82,9 @@ export default defineConfig({
   },
   webServer: [
     { command: `npx next start -p ${port}`, url: `http://localhost:${port}/sign-in`, env, reuseExistingServer: false, timeout: 60_000 },
+    { command: `npx next start -p ${VERIFY_MOCK_PORT}`, url: `http://localhost:${VERIFY_MOCK_PORT}/sign-in`, env: verifyMockEnv, reuseExistingServer: false, timeout: 60_000 },
+    { command: "npx tsx e2e/smtp-sink.ts", env: { ...env, E2E_SMTP_PORT: smtpPort }, wait: { stdout: /smtp sink listening/ }, reuseExistingServer: false, timeout: 30_000 },
+    { command: `npx next start -p ${VERIFY_SMTP_PORT}`, url: `http://localhost:${VERIFY_SMTP_PORT}/sign-in`, env: verifySmtpEnv, reuseExistingServer: false, timeout: 60_000 },
     { command: "npx tsx worker.ts", env: { ...env, LOG_LEVEL: "info" }, wait: { stdout: /task worker started/ }, reuseExistingServer: false, timeout: 60_000 },
   ],
 });
