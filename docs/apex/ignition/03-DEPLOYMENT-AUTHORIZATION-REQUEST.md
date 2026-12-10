@@ -8,8 +8,9 @@
 | Branch | `integration/convergence-a`; **not merged to `main`**. Deploy by exact SHA. |
 | Services | `nodwright-web` (srv-dc71cr67bikc73cjt8pg) is resumed and deployed. **`nodwright-worker` (srv-dc71cr67bikc73cjt8qg) stays SUSPENDED** in this release. Legacy `scout-os-*` untouched. |
 | Database | `nodwright-db` (dpg-dc71cr67bikc73cjt8rg-a), currently empty. Backup (`scripts/backup.mjs`) and restore test first. |
-| Migrations | Canonical `packages/db/proposed/MANIFEST.json`, in order, only the steps the independent reviewer accepts; B-series bootstrap scripts as the administrative principal. No range-based apply. |
-| Roles | `wos_owner` migrates; `app_user` for web/worker; `wos_auth` login for authentication (B003, 0063). Created by `scripts/render-db-roles.sql`, run once by you or by me with your approval. |
+| Migrations | Canonical `packages/db/proposed/MANIFEST.json`, in order, only the steps the independent reviewer accepts; B-series bootstrap scripts as the administrative principal. No range-based apply. **Step 0062 cannot run on Render** (its guard needs superuser/BYPASSRLS, which the managed database does not give the owner; the database is empty so nothing is lost): it runs only if the reviewer accepts the narrowed set, as `--skip=0062`. Executed by `docs/apex/ignition/init/init-staging-db.sh` on YOUR computer (my sandbox cannot reach the database); rehearsed on a local mimic of Render's role structure. |
+| Roles | `wos_owner` migrates; `app_user` serves the web app (`DATABASE_URL`); `wos_auth_login` (member of `wos_auth`, B003/0063) serves authentication (`DATABASE_URL_AUTH`, required: after 0063 `app_user` cannot read credentials). Existing roles get new random passwords generated locally by the init script and written to a mode-600 file; nothing passes through chat. |
+| Database network access | Currently `0.0.0.0/0` (open to the internet, credentials required). Narrowed to your IP only for initialization, then closed to external access. |
 | Access gate | Mandatory HTTP Basic gate (`WOS_DEPLOY_ENV=staging`), HTTPS only, 20+ character high-entropy password, 5-failure/15-minute lockout, fails closed, health check the only exception; `noindex`, `no-store`, HSTS on every response. |
 | Mail | Real SMTP restricted to `WOS_MAIL_ALLOWED_RECIPIENTS` (you only). Verification stays on. |
 | Payments | None: no Stripe variables. |

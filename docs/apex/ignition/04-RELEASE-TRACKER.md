@@ -46,3 +46,9 @@ Statuses never reach "Operational" without deployment evidence.
 | Migrations | no migration or database file changed since `f42d5dd`; the rehearsals run at `f42d5dd` still apply (`git diff f42d5dd 2a7e176 -- packages/db` empty) |
 Skips: Vitest skips are environment-dependent suites; Playwright skips are evidence-capture/measurement specs that run only when a label variable is set. No assertion was weakened; two existing middleware tests were updated for the new HTTPS and cache-header behavior, and fixtures gained `APP_ORIGIN`.
 Independent runtime acceptance: **NOT YET PERFORMED.** Nothing in this tracker is independent evidence.
+
+## Update 2026-12-10 (final freeze and execution order)
+- Candidate `2a7e176` FROZEN. No code changes since. Docs-only commits: review runner, init script, walkthrough, authorization, pilot plan.
+- Independent runtime acceptance: blocked by the reviewing environment, not by a product defect. Routes: (1) any Debian/Ubuntu machine or free GitHub Codespace running `review/run-review.sh`; (2) GitHub-hosted CI on a pull request (needs owner permission: the repository is PUBLIC, so a PR is public content).
+- Review runner proven from a fresh clone of the published branch: quick tier PASS (13 checks). Full tier result recorded below when finished.
+- Findings that affect deployment (not code defects): (a) 0062 cannot run on Render's managed PostgreSQL (needs superuser/BYPASSRLS); reviewer decision requested; (b) `DATABASE_URL_AUTH` is required after 0063 (added to the walkthrough); (c) `nodwright-db` allows connections from `0.0.0.0/0` (restrict after initialization); (d) repository is public (reviewer prompt corrected); (e) my sandbox cannot reach the database, so initialization runs on the owner's computer via `init/init-staging-db.sh` (rehearsed on a local mimic of Render's roles: found and fixed two defects; staging-shaped web sign-up through the restricted roles verified).
