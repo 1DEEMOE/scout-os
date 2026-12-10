@@ -542,6 +542,8 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
 
     const agentId = await ensureJobsAgent(tx, input.orgId);
     const taskId = randomUUID();
+    // The plan step must carry its approval id: the executor refuses a needs_approval step without one (found by the browser journey).
+    const approvalId = randomUUID();
     // Same formula the executor re-checks — a custom hash here caused DIGEST_MISMATCH on approve.
     const digest = actionDigest({ tenantId: input.orgId, taskId, agentId, step: 0, tool: "jobs.send_estimate", args: { jobId: job.id } });
     await tx.insert(tasks).values({
@@ -563,6 +565,7 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
             decision: "needs_approval",
             summary: `Email the estimate for job ${job.id.slice(0, 8)} (${formatCents(estimate.totalCents)}) to the customer`,
             digest,
+            approvalId,
           },
         ],
       },
@@ -570,6 +573,7 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
     const [approval] = await tx
       .insert(approvalRequests)
       .values({
+        id: approvalId,
         tenantId: input.orgId,
         taskId,
         agentId,

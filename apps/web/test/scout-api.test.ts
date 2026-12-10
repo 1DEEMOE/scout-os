@@ -16,7 +16,7 @@ const ALWAYS_ALLOWED = new Set(["scout.suppress", "scout.contactRules"]);
 let orgId: string;
 
 const input = () => ({
-  orgId, demonstration: false, services: ["probe service"], text: "every Friday, list open jobs", opportunityId: "probe-opportunity", requestId: NIL, customerName: "Probe", customerEmail: "probe@example.test", answers: {}, entityId: NIL, kind: "customer_acquired", eventId: NIL, windowDays: 90, paused: true, patch: {}, draftId: NIL, providerEntityId: "probe", action: "research", strategy: {}, businessName: "probe", scanResultJson: "{}", provenanceJson: "{}", prospectId: NIL, caseId: NIL, decision: "leave_unresolved", csv: "name,county,state\nA,Dallas,TX\n", reportDay: "2026-11-01", label: "probe", usageRights: "Our own customer records.",
+  orgId, demonstration: false, services: ["probe service"], text: "every Friday, list open jobs", opportunityId: "probe-opportunity", requestId: NIL, customerName: "Probe", customerEmail: "probe@example.test", entityId: NIL, kind: "customer_acquired", eventId: NIL, windowDays: 90, paused: true, patch: {}, draftId: NIL, providerEntityId: "probe", action: "research", strategy: {}, businessName: "probe", scanResultJson: "{}", provenanceJson: "{}", prospectId: NIL, caseId: NIL, decision: "leave_unresolved", csv: "name,county,state\nA,Dallas,TX\n", reportDay: "2026-11-01", label: "probe", usageRights: "Our own customer records.",
   attest: true, evidence: "probe evidence", reason: "opt_out", basis: "existing_customer", answers: {}, email: "probe@example.test",
   icp: { industries: ["warehouse"] },
   profile: { vertical: "roofing", services: [], serviceArea: { states: ["TX"], counties: [], center: null } },
