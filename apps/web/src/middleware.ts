@@ -18,7 +18,8 @@ import { decideGate } from "@/server/staging-gate";
 export async function middleware(req: NextRequest) {
   const gate = await decideGate(req.nextUrl.pathname, req.method, req.headers.get("authorization"), process.env as Record<string, string | undefined>);
   if (gate.action === "deny") {
-    return new NextResponse(gate.reason === "gate_misconfigured"
+    return new NextResponse(gate.reason === "staging_boundary_violation" ? "Staging boundary violated: a forbidden provider or credential is configured. All requests are refused."
+      : gate.reason === "gate_misconfigured"
       ? "Staging access gate is enabled but not configured. All requests are refused."
       : "This deployment runs in a relaxed (mock / no-email-verification) mode without the staging access gate. All requests are refused.", { status: 503, headers: { "cache-control": "no-store" } });
   }

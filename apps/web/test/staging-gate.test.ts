@@ -112,3 +112,19 @@ describe("WOS_DEPLOY_ENV=staging makes the gate mandatory", () => {
     expect(await decideGate("/", "GET", null, { NODE_ENV: "production" })).toEqual({ action: "allow" });
   });
 });
+
+describe("staging web boundary (mock mode off for verification email)", () => {
+  const ok = { NODE_ENV: "production", WOS_DEPLOY_ENV: "staging", WOS_STAGING_GATE: "on", WOS_STAGING_GATE_PASSWORD: "correct-horse-battery-staple", WOS_MOCK_MODE: "0" };
+  const auth = "Basic " + btoa("staging:correct-horse-battery-staple");
+  it("allows the approved shape: SMTP plus a recipient allow-list", async () => {
+    expect(await decideGate("/", "GET", auth, { ...ok, SMTP_URL: "smtp://u:p@h:587", WOS_MAIL_ALLOWED_RECIPIENTS: "owner@example.com" })).toEqual({ action: "allow" });
+  });
+  it("refuses everything but the health check when SMTP has no allow-list, even with correct credentials", async () => {
+    expect(await decideGate("/", "GET", auth, { ...ok, SMTP_URL: "smtp://u:p@h:587" })).toEqual({ action: "deny", reason: "staging_boundary_violation" });
+    expect(await decideGate("/", "GET", auth, { ...ok, SMTP_URL: "smtp://u:p@h:587", WOS_MAIL_ALLOWED_RECIPIENTS: " , " })).toEqual({ action: "deny", reason: "staging_boundary_violation" });
+    expect(await decideGate("/api/healthz", "GET", null, { ...ok, SMTP_URL: "smtp://u:p@h:587" })).toEqual({ action: "allow" });
+  });
+  it.each(["STRIPE_SECRET_KEY", "TWILIO_AUTH_TOKEN", "ANTHROPIC_API_KEY", "GOOGLE_CLIENT_SECRET", "POSTMARK_SERVER_TOKEN", "DATABASE_URL_ADMIN", "SAM_GOV_API_KEY", "WOS_PERMITS_FEED_URL"])("refuses when %s is present", async (k) => {
+    expect(await decideGate("/", "GET", auth, { ...ok, WOS_MAIL_ALLOWED_RECIPIENTS: "owner@example.com", [k]: "x" })).toEqual({ action: "deny", reason: "staging_boundary_violation" });
+  });
+});

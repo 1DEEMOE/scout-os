@@ -29,12 +29,12 @@ Both services report auto-deploy `off`. Render's documentation says that with Au
 | `WOS_STAGING_GATE` | `on` (in render.yaml) |
 | `WOS_STAGING_GATE_PASSWORD` | You generate 16+ random characters (password manager). Username is `staging`. |
 | `DATABASE_URL` | Connection string for the restricted `app_user` role, never the default Render user. I will supply the exact role-creation SQL (`scripts/render-db-roles.sql`) at deployment time. |
-| `WOS_MAIL_ALLOWED_RECIPIENTS` | Your own email address only. No other recipient can receive any email. |
+| `WOS_MAIL_ALLOWED_RECIPIENTS` | Your own email address only. **Mandatory whenever `SMTP_URL` is set** (the app refuses requests otherwise). Enforced at the provider layer for every send path; multi-recipient and Cc/Bcc attempts are refused. |
 | `SMTP_URL`, `MAIL_FROM` | A mail account you control (for example a transactional provider's SMTP credentials, or your own mailbox's app-specific SMTP password). Needed because verification stays ON. |
 | `WOS_REQUIRE_EMAIL_VERIFICATION` | `1` (unchanged) |
 | `WOS_MOCK_MODE` | `0`. Important: `1` forces all mail to the console, so verification links would never arrive. Containment instead comes from the recipient allow-list, no Stripe keys, and no connected Gmail. |
 | `STRIPE_*`, `GOOGLE_*` | Leave **unset** (no payments, no Gmail). |
-| `ANTHROPIC_API_KEY` | Optional. Unset means AI features are off (a supported state). Setting it costs usage-based money. |
+| `ANTHROPIC_API_KEY` and every other provider key | **Must be unset on staging.** Setting any forbidden variable (Stripe, Twilio, Google, Postmark, Anthropic, SAM.gov, data-feed URLs, owner/admin database URLs) makes the app refuse every request (503) until removed. AI features are off (a supported state). |
 After you register your account, set `WOS_DISABLE_SIGNUP=1`.
 `nodwright-worker`: same `DATABASE_URL`; stays suspended until the database, roles and migrations are verified.
 Security note: the gate password is the only barrier before the app's own sign-in. Use a long random value and do not reuse it.

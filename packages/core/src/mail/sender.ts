@@ -53,11 +53,30 @@ let sender: MailSender | undefined;
  * Process-wide sender: Postmark (preferred) or SMTP when configured and not in mock mode,
  * wrapped so known-bounced/complained addresses are refused; otherwise the MOCK console sender.
  */
+/**
+ * Staging containment at the ONE place every provider send passes through (platform mail, customer mail, any adapter): when
+ * WOS_MAIL_ALLOWED_RECIPIENTS is set, a message leaves only if its single recipient is listed exactly. Multi-recipient strings and
+ * Cc/Bcc/To/Reply-To headers are refused outright, so no second recipient can ride along. It can only reduce delivery.
+ */
+export function allowedRecipientsOnly(inner: MailSender, env: Record<string, string | undefined> = process.env): MailSender {
+  if (env.WOS_MAIL_ALLOWED_RECIPIENTS === undefined) return inner;
+  const list = env.WOS_MAIL_ALLOWED_RECIPIENTS.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return {
+    name: inner.name, mock: inner.mock,
+    async send(mail: OutboundMail) {
+      const to = mail.to.trim().toLowerCase();
+      const extra = Object.keys(mail.headers ?? {}).some((h) => ["cc", "bcc", "to", "reply-to"].includes(h.toLowerCase()));
+      if (!list.includes(to) || extra) throw new Error("Email blocked: recipient_not_allowlisted");
+      return inner.send(mail);
+    },
+  };
+}
+
 export function getMailSender(): MailSender {
   sender ??= (() => {
     if (process.env.WOS_MOCK_MODE === "1") return new ConsoleMailSender();
     const base = PostmarkMailSender.fromEnv() ?? SmtpMailSender.fromEnv();
-    return base ? new SuppressingMailSender(base, lazyPlatformSuppressionStore()) : new ConsoleMailSender();
+    return base ? allowedRecipientsOnly(new SuppressingMailSender(base, lazyPlatformSuppressionStore())) : new ConsoleMailSender();
   })();
   return sender;
 }

@@ -112,6 +112,8 @@ async function fetchNwsOnce(opts: { fetchImpl?: typeof fetch; now?: Date; area?:
 
 /** Public entry. Goes through the event bus so a failure is dead-lettered when a tenant is known. */
 export async function fetchNwsAlerts(opts: { fetchImpl?: typeof fetch; now?: Date; area?: string; signal?: AbortSignal; tenantId?: string; direct?: boolean } = {}): Promise<{ alerts: NwsAlert[]; cached: boolean; degraded?: boolean }> {
+  // Private staging makes no external research calls even with mock mode off (mock off is only there so verification email can be delivered).
+  if (process.env.WOS_DEPLOY_ENV === "staging" && !opts.fetchImpl) opts = { ...opts, fetchImpl: (async () => new Response(JSON.stringify({ features: [] }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch };
   if (opts.direct || !opts.tenantId) return fetchNwsOnce(opts);
   return produceIntegration({
     tenantId: opts.tenantId,

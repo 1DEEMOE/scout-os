@@ -27,7 +27,25 @@ export interface GateEnv {
   /** "staging" makes the gate mandatory: without WOS_STAGING_GATE=on and a strong password every request but the health check is refused. */
   WOS_DEPLOY_ENV?: string;
 }
-export type GateDecision = { action: "allow" } | { action: "challenge" } | { action: "deny"; reason: "gate_misconfigured" | "relaxed_mode_without_gate" };
+export type GateDecision = { action: "allow" } | { action: "challenge" } | { action: "deny"; reason: "gate_misconfigured" | "relaxed_mode_without_gate" | "staging_boundary_violation" };
+
+/**
+ * Staging web boundary (mirrors the worker boundary, finding F03). With WOS_DEPLOY_ENV=staging and WOS_MOCK_MODE=0 (needed so verification email can be
+ * delivered) the only provider that may be configured is SMTP, and only together with a non-empty recipient allow-list. Anything that could reach a
+ * customer, a paid API, a payment processor, federated sign-in or a privileged database role makes every request (but the health check) answer 503.
+ */
+export const FORBIDDEN_ON_STAGING_WEB = [
+  "DATABASE_URL_OWNER", "DATABASE_URL_ADMIN", "ANTHROPIC_API_KEY", "AI_ANSWERS_PROVIDER", "POSTMARK_SERVER_TOKEN", "MAIL_WEBHOOK_SECRET",
+  "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
+  "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_ID", "STRIPE_PRICE_PLAN_MAP",
+  "WOS_BROADBAND_DATA_URL", "WOS_PERMITS_FEED_URL", "WOS_SOLAR_DATA_URL", "SIGNAL_INGEST_DATABASE_URL", "SIGNAL_RECONCILER_DATABASE_URL", "SAM_GOV_API_KEY",
+] as const;
+export function stagingBoundaryViolations(env: GateEnv & Record<string, string | undefined>): string[] {
+  const v: string[] = [];
+  for (const k of FORBIDDEN_ON_STAGING_WEB) if ((env[k] ?? "").trim() !== "") v.push(`${k} must not be set on staging`);
+  if ((env.SMTP_URL ?? "").trim() !== "" && (env.WOS_MAIL_ALLOWED_RECIPIENTS ?? "").split(",").every((x) => !x.trim())) v.push("SMTP_URL requires a non-empty WOS_MAIL_ALLOWED_RECIPIENTS");
+  return v;
+}
 
 export const MIN_GATE_PASSWORD = 16;
 const DEFAULT_USER = "staging";
@@ -54,7 +72,7 @@ function parseBasic(header: string | null): { user: string; password: string } |
   } catch { return null; }
 }
 
-export async function decideGate(path: string, method: string, authorization: string | null, env: GateEnv): Promise<GateDecision> {
+export async function decideGate(path: string, method: string, authorization: string | null, env: GateEnv & Record<string, string | undefined>): Promise<GateDecision> {
   const production = env.NODE_ENV === "production";
   const gateOn = env.WOS_STAGING_GATE === "on";
   if (!gateOn && env.WOS_DEPLOY_ENV === "staging") return isHealthCheck(path, method) ? { action: "allow" } : { action: "deny", reason: "gate_misconfigured" };
@@ -67,6 +85,7 @@ export async function decideGate(path: string, method: string, authorization: st
   const password = env.WOS_STAGING_GATE_PASSWORD ?? "";
   if (password.length < MIN_GATE_PASSWORD) return isHealthCheck(path, method) ? { action: "allow" } : { action: "deny", reason: "gate_misconfigured" };
   if (isHealthCheck(path, method)) return { action: "allow" };
+  if (env.WOS_DEPLOY_ENV === "staging" && stagingBoundaryViolations(env).length > 0) return { action: "deny", reason: "staging_boundary_violation" };
   const given = parseBasic(authorization);
   if (!given) return { action: "challenge" };
   const [userOk, passOk] = await Promise.all([safeEqual(given.user, env.WOS_STAGING_GATE_USER || DEFAULT_USER), safeEqual(given.password, password)]);
