@@ -14,9 +14,9 @@ set -uo pipefail
 CAND=2a7e1764c599e618ff311c3a816e7d9ceeeea124
 MODE=full; for a in "$@"; do case "$a" in --quick) MODE=quick;; --e2e) MODE=e2e;; esac; done
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"; cd "$ROOT"
-OUT="${OUT:-$(mktemp -d /tmp/nodwright-review.XXXXXX)}"; PORT="${PGPORT_REVIEW:-55432}"; : > "$OUT/summary.txt"
+OUT="${OUT:-$(mktemp -d /tmp/nodwright-review.XXXXXX)}"; mkdir -p "$OUT"; PORT="${PGPORT_REVIEW:-55432}"; : > "$OUT/summary.txt"
 FAILS=0
-res() { echo "$1 $2" | tee -a "$OUT/summary.txt"; [ "$1" = FAIL ] && FAILS=$((FAILS+1)); }
+res() { echo "$1 $2" | tee -a "$OUT/summary.txt"; if [ "$1" = FAIL ]; then FAILS=$((FAILS+1)); fi; return 0; }
 step() { # name, command...
   local n="$1"; shift; echo "== $n"; if "$@" > "$OUT/$n.log" 2>&1; then res PASS "$n"; else res FAIL "$n (see $OUT/$n.log)"; fi; }
 
