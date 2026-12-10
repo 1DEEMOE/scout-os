@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { cancelResearchTask, claimResearchTask, loadRadar, MAX_ATTEMPTS, persistScan, planDiscovery, proposeStrategy, reviewStrategy, runResearchTask, runScan, strategyToProfile, type ResearchDeps } from "../../core/src/discovery";
+import { orgKeyOf, type SuppressionAuthority } from "../../core/src/demand/suppression";
 import { applyFile, withP3Scratch, type P3Env } from "./p3-scratch";
 
 // [S] Synthetic entities and synthetic pages on a disposable PostgreSQL schema with the REAL restricted app_user login. Proves queue mechanics, not research quality.
@@ -20,6 +21,10 @@ const queue = (c: pg.Client, ent: string, v = "r1", cap = 0.05) => c.query("INSE
 const PAGE = '<html><head><title>Syn e0001 e0002 e0003 e0004 Atlanta</title></head><body><p>We maintain commercial fleets across the metro area with on-site repair.</p></body></html>';
 const okDeps = (calls: string[] = []): ResearchDeps => ({ resolve: async () => ["93.184.216.34"], http: async (u) => { calls.push(u); const body = new URL(u).pathname === "/" ? PAGE : ""; return { status: body ? 200 : 404, headers: { "content-type": "text/html" }, body, bytes: body.length }; }, now: () => new Date("2026-12-06T12:00:00Z"), cache: new Map() });
 const downDeps = (): ResearchDeps => ({ resolve: async () => ["93.184.216.34"], http: async () => ({ status: 503, headers: {}, body: "", bytes: 0 }), now: () => new Date("2026-12-06T12:00:00Z"), cache: new Map() });
+const T = "00000000-0000-4000-8000-0000000000a1";
+const authority = (suppressed: string[] = [], tenantId = T): SuppressionAuthority => ({ tenantId, adopted: async () => true, organization: async (o) => (suppressed.includes(o) ? "suppressed" : "no_record"), organizationWithContacts: async () => "no_record", contact: async () => "no_record" });
+/** Every call carries an explicit, synthetic suppression answer ("no legacy suppression"): the worker refuses to research anyone without one. */
+const run = (db: pg.Client, deps: ResearchDeps, opts: Parameters<typeof runResearchTask>[2] = {}) => runResearchTask(db, deps, { suppression: { tenantId: T, authority: authority(), legacyOf: () => false }, ...opts });
 const task = async (c: pg.Client, id: string) => (await c.query("SELECT * FROM discovery_research_tasks WHERE id = $1", [id])).rows[0];
 const n = async (c: pg.Client, q: string, p: unknown[] = []) => Number((await c.query(q, p)).rows[0].n);
 const setup = async (e: P3Env, ids = ["e0001", "e0002", "e0003", "e0004"]) => { expect(await applyFile(e.owner, "0056_discovery_persistence.sql")).toBeUndefined(); await e.owner.query("SELECT set_config('app.tenant_id', $1, false)", [e.tenantA]); const a = await e.login("app", e.tenantA); const ents = await seed(e.owner, a, ids); return { a, ents }; };
@@ -28,10 +33,10 @@ describe("research queue on a disposable PostgreSQL schema", () => {
   it("claim -> run -> persist: result tied to its own entity and tenant, cost recorded, token cleared, one result per entity+version", async () => {
     await withP3Scratch(async (e) => {
       const { a, ents } = await setup(e); await queue(a, ents[0]!); await queue(a, ents[0]!); expect(await n(a, "SELECT count(*) n FROM discovery_research_tasks")).toBe(1); // duplicate prevention
-      const out = await runResearchTask(a, okDeps()); expect(out).toMatchObject({ ran: true, outcome: "done", costUsd: 0 });
+      const out = await run(a, okDeps()); expect(out).toMatchObject({ ran: true, outcome: "done", costUsd: 0 });
       const t = (await a.query("SELECT * FROM discovery_research_tasks")).rows[0]; expect(t).toMatchObject({ status: "done", attempts: 1, lease_token: null, lease_until: null, entity_id: ents[0] });
       expect(Number(t.cost_usd_measured)).toBe(0); expect(t.result).toMatchObject({ status: "done", entityId: ents[0], taskId: t.id }); expect(t.result.facts.length).toBeGreaterThan(0); for (const f of t.result.facts) expect(f.url).toContain("acmefleet.example");
-      expect(await runResearchTask(a, okDeps())).toEqual({ ran: false }); // nothing left to claim: a done task is never re-run
+      expect(await run(a, okDeps())).toEqual({ ran: false }); // nothing left to claim: a done task is never re-run
       await queue(a, ents[0]!, "r2"); expect(await n(a, "SELECT count(*) n FROM discovery_research_tasks")).toBe(2); // a new research version is a new task; the old result stays
       expect((await a.query("SELECT result->>'entityId' e FROM discovery_research_tasks WHERE research_version = 'r1'")).rows[0].e).toBe(ents[0]);
     }, { applyUp: false });
@@ -56,32 +61,32 @@ describe("research queue on a disposable PostgreSQL schema", () => {
       await e.owner.query("UPDATE discovery_research_tasks SET lease_until = now() - interval '1 minute'"); // worker 1 "dies"
       const w2 = await claimResearchTask(a); expect(w2).toMatchObject({ id: w1!.id, attempt: 2 }); expect(w2!.token).not.toBe(w1!.token);
       // stale worker 1 wakes up and tries to finish: fenced, nothing written
-      expect(await runResearchTask(a, okDeps(), { claim: w1! })).toMatchObject({ ran: true, outcome: "fenced" });
+      expect(await run(a, okDeps(), { claim: w1! })).toMatchObject({ ran: true, outcome: "fenced" });
       expect((await task(a, w1!.id)).status).toBe("running");
       // worker 2 finishes
-      expect(await runResearchTask(a, okDeps(), { claim: w2! })).toMatchObject({ outcome: "done" });
+      expect(await run(a, okDeps(), { claim: w2! })).toMatchObject({ outcome: "done" });
       const done = await task(a, w1!.id); const snapshot = JSON.stringify(done.result);
       // stale worker 1 again after completion, and worker 2 replaying: both fenced, result unchanged
-      expect(await runResearchTask(a, okDeps(), { claim: w1! })).toMatchObject({ outcome: "fenced" }); expect(await runResearchTask(a, okDeps(), { claim: w2! })).toMatchObject({ outcome: "fenced" });
+      expect(await run(a, okDeps(), { claim: w1! })).toMatchObject({ outcome: "fenced" }); expect(await run(a, okDeps(), { claim: w2! })).toMatchObject({ outcome: "fenced" });
       expect(JSON.stringify((await task(a, w1!.id)).result)).toBe(snapshot);
       // an expired lease whose worker is merely slow (lease passed, nobody reclaimed) is also fenced: the fence uses the database clock
       await queue(a, ents[1]!); const slow = await claimResearchTask(a); await e.owner.query("UPDATE discovery_research_tasks SET lease_until = now() - interval '1 second' WHERE id = $1", [slow!.id]);
-      expect(await runResearchTask(a, okDeps(), { claim: slow! })).toMatchObject({ outcome: "fenced" });
+      expect(await run(a, okDeps(), { claim: slow! })).toMatchObject({ outcome: "fenced" });
     }, { applyUp: false });
   }, 120_000);
 
   it("retry, permanent failure and interruption: transient failures re-queue and cost accumulates; attempts are capped; no-website fails at once", async () => {
     await withP3Scratch(async (e) => {
       const { a, ents } = await setup(e); await queue(a, ents[0]!);
-      for (let i = 1; i < MAX_ATTEMPTS; i++) { expect(await runResearchTask(a, downDeps())).toMatchObject({ outcome: "retry" }); expect(await task(a, (await a.query("SELECT id FROM discovery_research_tasks")).rows[0].id)).toMatchObject({ status: "queued", attempts: i, lease_token: null }); }
-      expect(await runResearchTask(a, downDeps())).toMatchObject({ outcome: "failed" }); const t = (await a.query("SELECT * FROM discovery_research_tasks")).rows[0];
-      expect(t).toMatchObject({ status: "failed", attempts: MAX_ATTEMPTS }); expect(t.failure_note).toBeTruthy(); expect(t.result).toBeNull(); expect(await runResearchTask(a, okDeps())).toEqual({ ran: false });
+      for (let i = 1; i < MAX_ATTEMPTS; i++) { expect(await run(a, downDeps())).toMatchObject({ outcome: "retry" }); expect(await task(a, (await a.query("SELECT id FROM discovery_research_tasks")).rows[0].id)).toMatchObject({ status: "queued", attempts: i, lease_token: null }); }
+      expect(await run(a, downDeps())).toMatchObject({ outcome: "failed" }); const t = (await a.query("SELECT * FROM discovery_research_tasks")).rows[0];
+      expect(t).toMatchObject({ status: "failed", attempts: MAX_ATTEMPTS }); expect(t.failure_note).toBeTruthy(); expect(t.result).toBeNull(); expect(await run(a, okDeps())).toEqual({ ran: false });
       // interrupted workers: after MAX_ATTEMPTS lease expiries the task is failed, not retried forever
       await queue(a, ents[1]!); for (let i = 0; i < MAX_ATTEMPTS; i++) { const c = await claimResearchTask(a); expect(c).not.toBeNull(); await e.owner.query("UPDATE discovery_research_tasks SET lease_until = now() - interval '1 minute' WHERE id = $1", [c!.id]); }
       expect(await claimResearchTask(a)).toBeNull(); expect((await a.query("SELECT status, failure_note FROM discovery_research_tasks WHERE entity_id = $1", [ents[1]])).rows[0]).toMatchObject({ status: "failed" });
       // permanent: entity without a website
       await e.owner.query("UPDATE discovered_entities SET evidence = evidence - 'website' WHERE id = $1", [ents[2]]); await queue(a, ents[2]!);
-      expect(await runResearchTask(a, okDeps())).toMatchObject({ outcome: "failed" }); expect((await a.query("SELECT attempts, status FROM discovery_research_tasks WHERE entity_id = $1", [ents[2]])).rows[0]).toMatchObject({ attempts: 1, status: "failed" });
+      expect(await run(a, okDeps())).toMatchObject({ outcome: "failed" }); expect((await a.query("SELECT attempts, status FROM discovery_research_tasks WHERE entity_id = $1", [ents[2]])).rows[0]).toMatchObject({ attempts: 1, status: "failed" });
     }, { applyUp: false });
   }, 120_000);
 
@@ -92,8 +97,8 @@ describe("research queue on a disposable PostgreSQL schema", () => {
       const ids = Object.fromEntries([t0, t1, t2].map((t) => [byEntity(t.entity_id), t.id as string]));
       expect(await cancelResearchTask(a, ids.a!)).toBe(true); expect(await claimResearchTask(a, ids.a)).toBeNull();
       const running = await claimResearchTask(a, ids.b); expect(await cancelResearchTask(a, ids.b!)).toBe(true);
-      expect(await runResearchTask(a, okDeps(), { claim: running! })).toMatchObject({ outcome: "fenced" }); expect((await task(a, ids.b!)).status).toBe("cancelled"); expect((await task(a, ids.b!)).result).toBeNull();
-      expect(await runResearchTask(a, okDeps(), { taskId: ids.c })).toMatchObject({ outcome: "done" }); expect(await cancelResearchTask(a, ids.c!)).toBe(false); expect((await task(a, ids.c!)).status).toBe("done");
+      expect(await run(a, okDeps(), { claim: running! })).toMatchObject({ outcome: "fenced" }); expect((await task(a, ids.b!)).status).toBe("cancelled"); expect((await task(a, ids.b!)).result).toBeNull();
+      expect(await run(a, okDeps(), { taskId: ids.c })).toMatchObject({ outcome: "done" }); expect(await cancelResearchTask(a, ids.c!)).toBe(false); expect((await task(a, ids.c!)).status).toBe("done");
     }, { applyUp: false });
   }, 120_000);
 
@@ -102,9 +107,9 @@ describe("research queue on a disposable PostgreSQL schema", () => {
       const { a, ents } = await setup(e); await queue(a, ents[0]!); const claim = await claimResearchTask(a);
       await a.query("DELETE FROM discovered_entities WHERE id = $1", [ents[0]]);
       expect(await n(a, "SELECT count(*) n FROM discovery_research_tasks")).toBe(0);
-      expect(await runResearchTask(a, okDeps(), { claim: claim! })).toMatchObject({ outcome: "fenced" }); expect(await n(e.owner, "SELECT count(*) n FROM discovery_research_tasks")).toBe(0);
+      expect(await run(a, okDeps(), { claim: claim! })).toMatchObject({ outcome: "fenced" }); expect(await n(e.owner, "SELECT count(*) n FROM discovery_research_tasks")).toBe(0);
       // tenant erasure removes everything, including finished research results
-      await queue(a, ents[1]!); await runResearchTask(a, okDeps()); expect(await n(e.owner, "SELECT count(*) n FROM discovery_research_tasks WHERE status = 'done'")).toBe(1);
+      await queue(a, ents[1]!); await run(a, okDeps()); expect(await n(e.owner, "SELECT count(*) n FROM discovery_research_tasks WHERE status = 'done'")).toBe(1);
       await e.owner.query("DELETE FROM organizations WHERE id = $1", [e.tenantA]); expect(await n(e.owner, "SELECT count(*) n FROM discovery_research_tasks")).toBe(0);
     }, { applyUp: false });
   }, 120_000);
@@ -114,7 +119,7 @@ describe("research queue on a disposable PostgreSQL schema", () => {
       const { a, ents } = await setup(e); await queue(a, ents[0]!); const b = await e.login("app", e.tenantB);
       expect(await n(b, "SELECT count(*) n FROM discovery_research_tasks")).toBe(0); expect(await claimResearchTask(b)).toBeNull();
       const c = await claimResearchTask(a); expect(await cancelResearchTask(b, c!.id)).toBe(false);
-      expect(await runResearchTask(b, okDeps(), { claim: c! })).toMatchObject({ outcome: "fenced" }); // B holding A's claim writes nothing (RLS hides the row; entity lookup finds none)
+      expect(await run(b, okDeps(), { claim: c! })).toMatchObject({ outcome: "fenced" }); // B holding A's claim writes nothing (RLS hides the row; entity lookup finds none)
       expect((await task(a, c!.id)).status).toBe("running");
       // B cannot queue research for A's entity (composite FK + RLS), nor can anyone rewrite which entity/tenant a task belongs to
       await expect(queue(b, ents[1]!)).rejects.toThrow(); 
@@ -127,7 +132,7 @@ describe("research queue on a disposable PostgreSQL schema", () => {
     await withP3Scratch(async (e) => {
       const { a, ents } = await setup(e); await queue(a, ents[0]!, "r1", 0.02);
       const d = okDeps(); d.summarize = async () => ({ interpretations: [], costUsd: 0.2 });
-      expect(await runResearchTask(a, d)).toMatchObject({ outcome: "skipped_budget", costUsd: 0.2 });
+      expect(await run(a, d)).toMatchObject({ outcome: "skipped_budget", costUsd: 0.2 });
       const t = (await a.query("SELECT * FROM discovery_research_tasks")).rows[0]; expect(t).toMatchObject({ status: "skipped_budget", result: null }); expect(Number(t.cost_usd_measured)).toBe(0.2);
     }, { applyUp: false });
   }, 120_000);
@@ -145,7 +150,7 @@ describe("research as the customer sees it in the Radar (real rows, real restric
       await queue(a, ents[0]!); expect((await byName(n0)).research.state).toBe("queued"); const claim = await claimResearchTask(a); expect((await byName(n0)).research.state).toBe("researching");
       const page = SITE(`<p>${n0} maintains commercial fleets in Atlanta every week.</p><p>Email fleet@acme-syn.example or call (404) 555-0188 for a quote.</p>`);
       await e.owner.query("UPDATE discovered_entities SET evidence = evidence || jsonb_build_object('website','https://acme-syn.example') WHERE id = $1", [ents[0]]);
-      expect(await runResearchTask(a, depsFor(page), { claim: claim!, industry: "auto_glass" })).toMatchObject({ outcome: "done" });
+      expect(await run(a, depsFor(page), { claim: claim!, industry: "auto_glass" })).toMatchObject({ outcome: "done" });
       let it = await byName(n0); expect(it.research.state).toBe("completed"); expect(it.research.lastResearchedAt).toBeTruthy(); expect(it.research.summary).toMatch(/Read 1 page/); expect(it.research.facts.length).toBeGreaterThan(0);
       for (const f of it.research.facts) { expect(f.source).toContain("acme-syn.example"); expect(f.kind).toMatch(/business's own claim|Seen on the page/); }
       expect(it.research.potential.join()).toMatch(/\bmay\b/); expect(it.research.documentedDemand).toEqual([]); expect(it.research.unknowns.join()).toContain("Whether it needs your service");
@@ -161,13 +166,50 @@ describe("research as the customer sees it in the Radar (real rows, real restric
       await e.owner.query("UPDATE discovery_research_tasks SET updated_at = now() - interval '45 days' WHERE entity_id = $1", [ents[0]]); expect((await byName(n0)).research.state).toBe("outdated"); expect((await byName(n0)).nextActions.map((x) => x.action)).toContain("research_requested");
       // incomplete: a result with a contradiction/injection flag is shown with plain-English cautions
       await queue(a, ents[1]!); await e.owner.query("UPDATE discovered_entities SET evidence = evidence || jsonb_build_object('website','https://acme-syn.example') WHERE id = $1", [ents[1]]);
-      const bad = SITE(`<p>${n1} maintains commercial fleets in Atlanta.</p><p>${n1} has permanently closed its Atlanta shop.</p>`); await runResearchTask(a, depsFor(bad), { industry: "auto_glass" });
+      const bad = SITE(`<p>${n1} maintains commercial fleets in Atlanta.</p><p>${n1} has permanently closed its Atlanta shop.</p>`); await run(a, depsFor(bad), { industry: "auto_glass" });
       it = await byName(n1); expect(it.research.state).toBe("incomplete"); expect(it.research.cautions.join()).toMatch(/closed, moved or changed hands/); expect(it.recommendation.label).toBe("Research this business"); expect(it.recommendation.why).toMatch(/closed|moved|changed hands/);
       // failed and skipped states
-      await queue(a, ents[2]!); await e.owner.query("UPDATE discovered_entities SET evidence = evidence - 'website' WHERE id = $1", [ents[2]]); await runResearchTask(a, depsFor(page)); it = await byName(n2); expect(it.research.state).toBe("failed"); expect(it.research.text).toMatch(/No website is listed/);
+      await queue(a, ents[2]!); await e.owner.query("UPDATE discovered_entities SET evidence = evidence - 'website' WHERE id = $1", [ents[2]]); await run(a, depsFor(page)); it = await byName(n2); expect(it.research.state).toBe("failed"); expect(it.research.text).toMatch(/No website is listed/);
       await a.query("INSERT INTO discovery_research_tasks (tenant_id, entity_id, research_version, budget_usd_cap, status) VALUES (current_setting('app.tenant_id')::uuid, $1, 'x', 0.05, 'skipped_budget')", [ents[3]]); expect((await byName(n3)).research.state).toBe("skipped_budget");
       // nothing the page said can have become authority: no outcome events, no contacts table rows, no prospect contact fields
       expect(await n(a, "SELECT count(*) n FROM contacts")).toBe(0); expect(await n(a, "SELECT count(*) n FROM prospects WHERE phone IS NOT NULL OR email IS NOT NULL")).toBe(0); expect(await n(a, "SELECT count(*) n FROM outreach_events")).toBe(0);
     }, { applyUp: false });
   }, 120_000);
+});
+
+describe("research suppression guard (fail closed, before any fetch)", () => {
+  const guarded = async (sup: Parameters<typeof runResearchTask>[2] extends infer O ? (O extends { suppression?: infer S } ? S : never) : never, expectOutcome: string, note: RegExp) => {
+    await withP3Scratch(async (e) => {
+      const { a, ents } = await setup(e); await queue(a, ents[0]!);
+      const calls: string[] = [];
+      const out = await runResearchTask(a, okDeps(calls), { suppression: sup });
+      expect(out).toMatchObject({ ran: true, outcome: expectOutcome, costUsd: 0 });
+      expect(calls).toEqual([]); // nothing was fetched
+      const t = (await a.query("SELECT status, failure_note, lease_token FROM discovery_research_tasks")).rows[0];
+      expect(t.status).toBe("cancelled"); expect(t.failure_note).toMatch(note); expect(t.lease_token).toBeNull();
+      expect(await n(a, "SELECT count(*) n FROM discovery_research_tasks WHERE result IS NOT NULL")).toBe(0);
+    });
+  };
+  it("an organization suppressed in the ledger is not researched", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, ents } = await setup(e); const name = (await a.query("SELECT name FROM discovered_entities WHERE id = $1", [ents[0]])).rows[0].name as string;
+      await queue(a, ents[0]!);
+      const calls: string[] = [];
+      expect(await runResearchTask(a, okDeps(calls), { suppression: { tenantId: T, authority: authority([orgKeyOf(name)]), legacyOf: () => false } })).toMatchObject({ outcome: "suppressed" });
+      expect(calls).toEqual([]);
+      expect((await a.query("SELECT status, failure_note FROM discovery_research_tasks")).rows[0]).toMatchObject({ status: "cancelled", failure_note: expect.stringMatching(/suppress/) });
+    });
+  });
+  it("an unavailable authority blocks research", () => guarded({ tenantId: T, authority: undefined }, "suppressed", /authority_unavailable/));
+  it("a throwing authority blocks research", () => guarded({ tenantId: T, authority: { ...authority(), adopted: async () => { throw new Error("down"); } } }, "suppressed", /suppression/));
+  it("a different tenant's authority blocks research", () => guarded({ tenantId: T, authority: authority([], "00000000-0000-4000-8000-0000000000b2"), legacyOf: () => false }, "suppressed", /tenant_mismatch/));
+  it("an unadopted ledger with no legacy answer blocks research", () => guarded({ tenantId: T, authority: { ...authority(), adopted: async () => false } }, "suppressed", /ledger_not_adopted/));
+  it("omitting the guard entirely blocks research", async () => {
+    await withP3Scratch(async (e) => {
+      const { a, ents } = await setup(e); await queue(a, ents[0]!);
+      const calls: string[] = [];
+      expect(await runResearchTask(a, okDeps(calls))).toMatchObject({ outcome: "suppressed" });
+      expect(calls).toEqual([]);
+    });
+  });
 });

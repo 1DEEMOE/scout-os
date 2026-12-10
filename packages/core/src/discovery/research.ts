@@ -1,3 +1,4 @@
+import { orgKeyOf, resolveSuppression, type SuppressionAuthority } from "../demand/suppression";
 import { createHash } from "node:crypto";
 import type { SqlDb } from "./persist";
 import { assessGap, genericPack, isDemandSentence, packFor, type GapAssessment, type GapPack } from "./gap";
@@ -219,15 +220,32 @@ const FENCE = "id = $1 AND lease_token = $2 AND status = 'running' AND lease_unt
 export async function cancelResearchTask(db: SqlDb, taskId: string): Promise<boolean> {
   return ((await db.query("UPDATE discovery_research_tasks SET status = 'cancelled', lease_until = NULL, lease_token = NULL, updated_at = now() WHERE id = $1 AND status IN ('queued', 'running')", [taskId])).rowCount ?? 0) === 1;
 }
-export type RunOutcome = { ran: false } | { ran: true; outcome: "done" | "failed" | "retry" | "skipped_budget" | "fenced"; costUsd: number };
+export type RunOutcome = { ran: false } | { ran: true; outcome: "done" | "failed" | "retry" | "skipped_budget" | "fenced" | "suppressed"; costUsd: number };
+
+/**
+ * Suppression guard for research. REQUIRED: a worker that cannot say where suppression is decided does not research anyone. `authority` undefined means
+ * "unavailable" and the resolver fails closed. `legacyOf` is the one legacy answer for this organization if the caller can read it (undefined = unknown).
+ */
+export interface ResearchSuppression { tenantId: string; authority: SuppressionAuthority | undefined; legacyOf?: (orgKey: string) => boolean | undefined }
 export const isPermanentFailure = (r: ResearchResult) => r.status === "failed" && (r.flags.includes("unsafe_website") || r.summary.startsWith("No website is listed"));
 
 /** Runs one claimed task. `now` for the fence is the database clock. A fenced write returns outcome "fenced" and changes nothing. */
-export async function runResearchTask(db: SqlDb, deps: Deps, opts: { taskId?: string; limits?: Limits; strategyText?: string; industry?: string | null; claim?: Claim } = {}): Promise<RunOutcome> {
+export async function runResearchTask(db: SqlDb, deps: Deps, opts: { suppression?: ResearchSuppression; taskId?: string; limits?: Limits; strategyText?: string; industry?: string | null; claim?: Claim } = {}): Promise<RunOutcome> {
   const c = opts.claim ?? (await claimResearchTask(db, opts.taskId)); if (!c) return { ran: false };
   const limits = opts.limits ?? DEFAULT_LIMITS;
   const ent = (await db.query("SELECT e.name, e.evidence, p.city, sc.strategy_summary ->> 'industryId' AS industry FROM discovered_entities e JOIN discovery_scans sc ON sc.tenant_id = e.tenant_id AND sc.id = e.scan_id LEFT JOIN prospects p ON p.tenant_id = e.tenant_id AND p.id = e.prospect_id WHERE e.id = $1", [c.entityId])).rows[0];
   if (!ent) return { ran: true, outcome: "fenced", costUsd: 0 }; // entity erased while claimed
+  // Suppression is checked BEFORE any fetch, with the freshest answer available. Blocked or unavailable: cancel with a recorded reason, spend nothing.
+  {
+    const orgKey = orgKeyOf(String(ent.name ?? ""));
+    const sup = opts.suppression;
+    const verdict = sup ? await resolveSuppression(sup.authority, "research", { tenantId: sup.tenantId, orgKey, legacySuppressed: sup.legacyOf?.(orgKey) }) : null;
+    if (!verdict || !verdict.allowed) {
+      const reason = (verdict?.reason ?? "authority_unavailable").slice(0, 80);
+      const ok = ((await db.query(`UPDATE discovery_research_tasks SET status = 'cancelled', failure_note = $3, lease_until = NULL, lease_token = NULL, updated_at = now() WHERE id = $1 AND lease_token = $2 AND status = 'running'`, [c.id, c.token, `blocked by suppression (${reason})`])).rowCount ?? 0) === 1;
+      return { ran: true, outcome: ok ? "suppressed" : "fenced", costUsd: 0 };
+    }
+  }
   const website = typeof (ent.evidence as { website?: unknown } | undefined)?.website === "string" ? (ent.evidence as { website: string }).website : null;
   let res: ResearchResult;
   try { res = await researchBusiness({ business: String(ent.name ?? ""), website, strategy: opts.strategyText ?? "", locality: typeof ent.city === "string" ? ent.city : null, industry: opts.industry ?? (typeof ent.industry === "string" ? ent.industry : null) }, deps, { ...limits, maxUsd: Math.min(limits.maxUsd, c.budgetUsd) }); }

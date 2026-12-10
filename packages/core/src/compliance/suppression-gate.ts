@@ -2,7 +2,10 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, like, or, sql } from "drizzle-orm";
 import { contacts, memoryRecords, suppressionList, webhookEvents, withGlobalOutOfBand, type Tx } from "@wos/db";
 import { dispatchHeld } from "./dispatch-hold";
-import { ledgerDecision, txLedgerPort } from "./ledger-adapter";
+import { getContactKeyring, ledgerDecision, txLedgerPort } from "./ledger-adapter";
+import { blocksCommunication } from "./ledger-state";
+import { keyringSuppressionKeys } from "../demand/suppression-keys";
+import { orgKeyOf } from "../demand/suppression";
 import { normalizePhone } from "../speed/sms";
 import { normalizePhone as strictPhone } from "../signals/verification/normalize";
 
@@ -93,6 +96,18 @@ export async function checkSuppression(tx: Tx, tenantId: string, channel: "sms" 
     // Dual-read with the proposed ledger (inert until adopted). Any suppression wins; conflicts and unreadable fail closed.
     const d = await ledgerDecision(txLedgerPort(tx, tenantId), tenantId, channel, normalized, legacy);
     if (d.blocked) throw new SuppressedRecipient(d.reason === "ledger_suppressed" || d.reason === "legacy_suppressed" ? "opted_out" : "suppression_unreadable");
+    // Organization-level suppression whose scope EXPLICITLY includes its contacts (`orgc:`) blocks every known contact of that organization.
+    // A plain organization entry never does. Only reachable once the ledger is adopted; unreadable keys or a failing read fail closed above/below.
+    if (!d.blocked && d.reason !== "inert") {
+      const ring = getContactKeyring();
+      if (!ring) throw new SuppressedRecipient("suppression_unreadable");
+      const keys = keyringSuppressionKeys(ring);
+      const port = txLedgerPort(tx, tenantId);
+      const same = (v: string | null | undefined, c: "sms" | "email") => Boolean(v) && (c === "sms" ? [...phoneForms(v!)].some((x) => phoneForms(normalized).has(x)) : foldEmail(v!) === normalized);
+      const rows = await tx.select({ e: contacts.email, p: contacts.phone, company: contacts.company }).from(contacts).where(eq(contacts.tenantId, tenantId));
+      const orgs = new Set(rows.filter((r) => r.company && same(channel === "sms" ? r.p : r.e, channel)).map((r) => orgKeyOf(r.company!)));
+      for (const o of orgs) if (blocksCommunication(await port.state("email", keys.orgContactSubjectKeys(tenantId, o)))) throw new SuppressedRecipient("opted_out");
+    }
   } catch (e) {
     if (e instanceof SuppressedRecipient) throw e;
     throw new SuppressedRecipient("suppression_unreadable");
