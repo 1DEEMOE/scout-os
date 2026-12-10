@@ -39,11 +39,13 @@ D="$OUT/pgdata"; mkdir -p "$D"
 if [ "$(id -u)" = 0 ]; then chown postgres "$D"; RUN="runuser -u postgres --"; else RUN=""; fi
 cleanup() { $RUN "$PGB/pg_ctl" -D "$D/data" -m immediate stop >/dev/null 2>&1; }
 trap cleanup EXIT
-$RUN "$PGB/initdb" -D "$D/data" -A trust -U postgres >/dev/null 2>&1 || { res FAIL "disposable postgres: initdb"; exit 1; }
+$RUN "$PGB/initdb" -D "$D/data" --auth-local=trust --auth-host=scram-sha-256 -U postgres >/dev/null 2>&1 || { res FAIL "disposable postgres: initdb"; exit 1; }
 $RUN "$PGB/pg_ctl" -D "$D/data" -o "-p $PORT -k $D -c listen_addresses=127.0.0.1 -c fsync=off" -l "$D/log" -w start >/dev/null 2>&1 || { res FAIL "disposable postgres: start"; exit 1; }
-"$PGB/psql" -q -h 127.0.0.1 -p "$PORT" -U postgres -d postgres -f scripts/setup-local-db.sql >/dev/null 2>&1 && res PASS "disposable postgres on 127.0.0.1:$PORT (roles + databases created)" || { res FAIL "disposable postgres: setup-local-db.sql"; exit 1; }
-export TEST_DATABASE_URL="postgres://app_user:app_dev_pw@127.0.0.1:$PORT/wos_test" TEST_DATABASE_URL_OWNER="postgres://wos_owner:owner_dev_pw@127.0.0.1:$PORT/wos_test" TEST_DATABASE_URL_ADMIN="postgres://postgres@127.0.0.1:$PORT/wos_test"
+"$PGB/psql" -q -h "$D" -p "$PORT" -U postgres -d postgres -c "ALTER ROLE postgres PASSWORD 'pg_dev_pw'" >/dev/null 2>&1; "$PGB/psql" -q -h "$D" -p "$PORT" -U postgres -d postgres -f scripts/setup-local-db.sql >/dev/null 2>&1 && res PASS "disposable postgres on 127.0.0.1:$PORT (roles + databases created)" || { res FAIL "disposable postgres: setup-local-db.sql"; exit 1; }
+export TEST_DATABASE_URL="postgres://app_user:app_dev_pw@127.0.0.1:$PORT/wos_test" TEST_DATABASE_URL_OWNER="postgres://wos_owner:owner_dev_pw@127.0.0.1:$PORT/wos_test" TEST_DATABASE_URL_ADMIN="postgres://postgres:pg_dev_pw@127.0.0.1:$PORT/wos_test"
 export DATABASE_URL="$TEST_DATABASE_URL" DATABASE_URL_OWNER="$TEST_DATABASE_URL_OWNER" DATABASE_URL_ADMIN="$TEST_DATABASE_URL_ADMIN"
+# the outage test stops and restarts the database: point it at THIS disposable cluster, never a system service
+export TEST_PG_PORT="$PORT" TEST_PG_STOP_CMD="$RUN $PGB/pg_ctl -D $D/data -m fast stop" TEST_PG_START_CMD="$RUN $PGB/pg_ctl -D $D/data -o '-p $PORT -k $D -c listen_addresses=127.0.0.1 -c fsync=off' -l $D/log -w start"
 export E2E_DATABASE_URL="postgres://app_user:app_dev_pw@127.0.0.1:$PORT/wos_e2e" E2E_OWNER_DATABASE_URL="postgres://wos_owner:owner_dev_pw@127.0.0.1:$PORT/wos_e2e" WOS_MOCK_MODE=1
 
 step install pnpm install --frozen-lockfile
@@ -60,7 +62,7 @@ if [ "$MODE" != quick ]; then
   # staging gate against the production build (needs no database: every refused request is decided in the middleware)
   gate_check() {
     local PW="q7Zr!m2Xk9-LwT4vB8nP3cZ" U=http://127.0.0.1:3998 H="x-forwarded-proto: https" ok=0
-    ( cd apps/web && WOS_DEPLOY_ENV=staging WOS_STAGING_GATE=on WOS_STAGING_GATE_PASSWORD="$PW" BETTER_AUTH_SECRET=0123456789abcdef0123456789abcdef0123 BETTER_AUTH_URL=https://staging.example.test APP_ORIGIN=https://staging.example.test DATABASE_URL=postgres://x@127.0.0.1:1/x NODE_ENV=production node node_modules/next/dist/bin/next start -p 3998 >"$OUT/gate-server.log" 2>&1 & echo $! > "$OUT/gate.pid" ); sleep 10
+    ( cd apps/web && env -i PATH="$PATH" HOME="$HOME" WOS_DEPLOY_ENV=staging WOS_STAGING_GATE=on WOS_STAGING_GATE_PASSWORD="$PW" BETTER_AUTH_SECRET=0123456789abcdef0123456789abcdef0123 BETTER_AUTH_URL=https://staging.example.test APP_ORIGIN=https://staging.example.test DATABASE_URL=postgres://x@127.0.0.1:1/x NODE_ENV=production node node_modules/next/dist/bin/next start -p 3998 >"$OUT/gate-server.log" 2>&1 & echo $! > "$OUT/gate.pid" ); sleep 10
     c() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
     chk() { [ "$2" = "$3" ] && echo "ok   $1 -> $3" || { echo "BAD  $1 -> $3 (expected $2)"; ok=1; }; }
     chk "no credentials, https"        401 "$(c -H "$H" $U/)"
