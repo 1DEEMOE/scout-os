@@ -19,6 +19,27 @@ describe("staging worker boundary", () => {
     expect(stagingBoundaryActive({ WOS_STAGING_WORKER: "yes" })).toBe(false);       // exact "on" only
     expect(planWorker({ WOS_STAGING_GATE: "on", WOS_MOCK_MODE: "1" }).violations).toContain("SIGNAL_WORKER_DATABASE_URL (the restricted signal worker login) is required");
   });
+  it("WOS_DEPLOY_ENV=staging ALONE activates the boundary (no second flag to forget), in any case or padding; other values do not", () => {
+    for (const v of ["staging", "Staging", " STAGING "]) {
+      expect(stagingBoundaryActive({ WOS_DEPLOY_ENV: v }), v).toBe(true);
+      const d = planWorker({ WOS_DEPLOY_ENV: v, WOS_MOCK_MODE: "1", SIGNAL_WORKER_DATABASE_URL: "postgres://nodwright_signal_worker:x@h/db", DATABASE_URL: "postgres://app_user:x@h/db" });
+      expect(d.plan).toMatchObject({ stagingBoundary: true, task: false, inboxSync: false, routines: false, reconciler: false, stormSync: false, signalLoops: true });
+    }
+    for (const v of ["production", "", "stage", undefined]) expect(stagingBoundaryActive({ WOS_DEPLOY_ENV: v }), String(v)).toBe(false);
+  });
+  it("fails closed with ONLY WOS_DEPLOY_ENV=staging: mock mode off, a provider key, or a missing signal login each stop everything", () => {
+    const base = { WOS_DEPLOY_ENV: "staging", WOS_MOCK_MODE: "1", SIGNAL_WORKER_DATABASE_URL: "postgres://nodwright_signal_worker:x@h/db", DATABASE_URL: "postgres://app_user:x@h/db" };
+    expect(planWorker(base).violations).toEqual([]);
+    for (const [name, env] of [["mock off", { ...base, WOS_MOCK_MODE: "0" }], ["mock unset", { ...base, WOS_MOCK_MODE: undefined }], ["SAM key", { ...base, SAM_GOV_API_KEY: "k" }], ["no signal login", { ...base, SIGNAL_WORKER_DATABASE_URL: undefined }], ["owner db", { ...base, DATABASE_URL: "postgres://wos_owner:x@h/db" }]] as const) {
+      const d = planWorker(env);
+      expect(d.violations.length, name).toBeGreaterThan(0);
+      expect(d.plan, name).toMatchObject({ signalLoops: false, task: false, inboxSync: false, routines: false, reconciler: false, stormSync: false });
+    }
+  });
+  it("SAM_GOV_API_KEY is forbidden on a staging worker exactly as on the web service", () => {
+    expect(FORBIDDEN_IN_STAGING).toContain("SAM_GOV_API_KEY");
+    expect(planWorker({ ...good, SAM_GOV_API_KEY: "present" }).violations.join()).toContain("SAM_GOV_API_KEY");
+  });
   it("refuses to start when ANY provider, paid-API, outbound, federation, feed or privileged-database variable is present", () => {
     for (const name of FORBIDDEN_IN_STAGING) {
       const d = planWorker({ ...good, [name]: "present" });

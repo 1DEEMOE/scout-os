@@ -30,7 +30,8 @@ export interface AcquisitionPlan {
   research: { allowed: boolean; boundaries: string[] };
   budget: { maxRunsPerWeek: number; maxResultsPerRun: number; maxRequestsPerRun: number };
   permissions: string[]; eligibility: string[]; humanApproval: { required: true; for: string[] };
-  approval: { status: "pending" | "approved" | "revoked"; by: string | null; at: string | null };
+  /** `policy` is the digest of the plan's policy semantics at the moment of approval (see policyDigest). A run needs it to match the CURRENT policy, so an approval can never authorize permissions it did not cover. */
+  approval: { status: "pending" | "approved" | "revoked"; by: string | null; at: string | null; policy: string | null };
   retry: { maxAttempts: number; backoff: string }; cancelWhen: string[]; measurement: string[];
   runs: PlanRun[];
 }
@@ -99,7 +100,7 @@ export async function draftAcquisitionPlan(input: User & { now?: Date }): Promis
     await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "acquisition.plan.draft");
     const all = await listTx(tx);
     const prev = all.find((p) => p.state !== "superseded" && p.state !== "cancelled");
-    const plan: AcquisitionPlan = { ...specFor({ hash, businessName: find.businessName, services: find.confirmation!.services.slice(0, 8), summary: find.profile!.summary.slice(0, 240) }), id: randomUUID(), version: (all[0]?.version ?? 0) + 1, supersedes: prev?.id ?? null, state: "draft", createdAt: now.toISOString(), createdBy: input.actorUserId, expiresAt: new Date(now.getTime() + 90 * 86_400_000).toISOString(), approval: { status: "pending", by: null, at: null }, runs: [] };
+    const plan: AcquisitionPlan = { ...specFor({ hash, businessName: find.businessName, services: find.confirmation!.services.slice(0, 8), summary: find.profile!.summary.slice(0, 240) }), id: randomUUID(), version: (all[0]?.version ?? 0) + 1, supersedes: prev?.id ?? null, state: "draft", createdAt: now.toISOString(), createdBy: input.actorUserId, expiresAt: new Date(now.getTime() + 90 * 86_400_000).toISOString(), approval: { status: "pending", by: null, at: null, policy: null }, runs: [] };
     if (prev) await save(tx, input.orgId, { ...prev, state: "superseded" }, input.actorUserId);
     await save(tx, input.orgId, plan, input.actorUserId);
     await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "acquisition.plan.draft", target: `acqplan:${plan.id}`, tier: 1, outcome: "success", metadata: { version: plan.version } });
@@ -122,10 +123,23 @@ async function change(input: User & { planId: string; action: string; now?: Date
     return r;
   });
 }
-export const approveAcquisitionPlan = (i: User & { planId: string }) => change({ ...i, action: "acquisition.plan.approve", roles: MANAGERS }, (p, now) => p.state !== "draft" ? { error: "Only a draft plan can be approved." } : { ...p, state: "active", approval: { status: "approved", by: i.actorUserId, at: now.toISOString() } });
+export const approveAcquisitionPlan = (i: User & { planId: string }) => change({ ...i, action: "acquisition.plan.approve", roles: MANAGERS }, (p, now) => p.state !== "draft" ? { error: "Only a draft plan can be approved." } : { ...p, state: "active", approval: { status: "approved", by: i.actorUserId, at: now.toISOString(), policy: policyDigest(p) } });
 export const pauseAcquisitionPlan = (i: User & { planId: string }) => change({ ...i, action: "acquisition.plan.pause", roles: MANAGERS }, (p) => p.state !== "active" ? { error: "Only an active plan can be paused." } : { ...p, state: "paused" });
 export const resumeAcquisitionPlan = (i: User & { planId: string }) => change({ ...i, action: "acquisition.plan.resume", roles: MANAGERS }, (p) => p.state !== "paused" ? { error: "Only a paused plan can be resumed." } : { ...p, state: "active" });
 export const cancelAcquisitionPlan = (i: User & { planId: string }) => change({ ...i, action: "acquisition.plan.cancel", roles: MANAGERS }, (p) => p.state === "cancelled" || p.state === "superseded" ? { error: "This plan is already closed." } : { ...p, state: "cancelled", approval: { ...p.approval, status: "revoked" } });
+
+/** Bump when the MEANING of any policy field changes in code; every earlier approval then stops authorizing runs until the owner approves a new version. */
+export const POLICY_VERSION = 1;
+/** Digest of everything an approval grants: the autonomy ceiling, which sources may be used and how, strategies' source/status, schedule, research, budget, permissions, eligibility, human-approval points, retry, and stop conditions. Excludes labels and the profile (a profile change drafts a new version anyway). */
+export function policyDigest(p: Pick<AcquisitionPlan, "sources" | "strategies" | "schedule" | "research" | "budget" | "permissions" | "eligibility" | "humanApproval" | "retry" | "cancelWhen">): string {
+  const canon = { v: POLICY_VERSION, autonomy: PLAN_AUTONOMY, sources: p.sources.map((s) => [s.id, s.use]), strategies: p.strategies.map((s) => [s.requiredSource, s.status]), schedule: [p.schedule.frequency, p.schedule.hosted], research: p.research, budget: p.budget, permissions: p.permissions, eligibility: p.eligibility, humanApproval: p.humanApproval, retry: p.retry, cancelWhen: p.cancelWhen };
+  return createHash("sha256").update(JSON.stringify(canon)).digest("hex").slice(0, 32);
+}
+/** Independent of the stored approval: this release can only ever run practice data. Any source that is not synthetic practice data, any live-sending or hosted-scheduling capability, or any research permission stops the run. */
+export function assertPracticeOnly(p: AcquisitionPlan): void {
+  const live = p.sources.filter((s) => s.use === "practice_only" && !s.id.startsWith("fixture_"));
+  if (live.length || PLAN_AUTONOMY.liveSending !== "unavailable" || PLAN_AUTONOMY.hostedScheduling !== "off" || p.schedule.hosted !== "off" || p.research.allowed) throw new AppError("VALIDATION", "This release runs practice data only; this plan asks for more and cannot run.");
+}
 
 /** Run an approved, active plan once, now. Practice data only. Idempotent per slot; bounded per week; blocked when nothing usable. */
 export async function runAcquisitionPlan(input: User & { planId: string; slot?: string; now?: Date }): Promise<{ plan: AcquisitionPlan; run: PlanRun }> {
@@ -135,6 +149,8 @@ export async function runAcquisitionPlan(input: User & { planId: string; slot?: 
   if (!p0) throw new AppError("NOT_FOUND", "Plan not found.");
   if (input.slot) { const dup = p0.runs.find((r) => r.slot === input.slot); if (dup) return { plan: p0, run: dup }; }
   if (p0.state !== "active" || p0.approval.status !== "approved") throw new AppError("VALIDATION", `This plan cannot run: it is ${p0.state === "draft" ? "waiting for your approval" : p0.state}.`);
+  assertPracticeOnly(p0);
+  if (p0.approval.policy !== policyDigest(p0)) throw new AppError("VALIDATION", "This plan's permissions changed since you approved it (or it was approved before approvals were tied to its permissions). Draft a new version and approve it again.");
   const weekAgo = now.getTime() - 7 * 86_400_000;
   if (p0.runs.filter((r) => Date.parse(r.at) > weekAgo).length >= p0.budget.maxRunsPerWeek) throw new AppError("VALIDATION", "This plan has used its runs for the week.");
   const usable = p0.sources.filter((s) => s.use === "practice_only");

@@ -4,6 +4,7 @@ import { AuthorizationInvalid, type CommunicationAuthorization } from "../compli
 import { DispatchFailed, DispatchUncertain, DuplicateDispatch } from "../compliance/dispatch-state";
 import { dispatchCommunication } from "../compliance/gateway";
 import { SuppressedRecipient, foldEmail } from "../compliance/suppression-gate";
+import { recipientPermitted } from "./allowlist";
 import { getMailSender, type OutboundMail } from "./sender";
 
 /**
@@ -90,10 +91,7 @@ async function relationshipHolds(purpose: PlatformMailPurpose, to: string, ctx?:
  * recipient is listed exactly. It can only REDUCE delivery, so setting it in production is harmless and leaving it unset changes nothing.
  */
 export function recipientAllowed(to: string, env: Record<string, string | undefined> = process.env): boolean {
-  const raw = env.WOS_MAIL_ALLOWED_RECIPIENTS;
-  if (raw === undefined) return true;
-  const list = raw.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-  return list.includes(to.trim().toLowerCase());
+  return recipientPermitted(to, env);
 }
 
 export async function sendPlatformMail(purpose: PlatformMailPurpose, mail: OutboundMail, ctx?: PlatformMailContext): Promise<{ id: string; mock: boolean }> {

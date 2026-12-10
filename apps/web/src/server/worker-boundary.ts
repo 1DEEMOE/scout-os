@@ -6,9 +6,10 @@
  * variable would end. On staging the boundary is ENFORCED: the worker refuses to start if anything that could reach a customer, a provider or a privileged
  * database role is present, and it starts only the restricted signal/identity and evaluation loops.
  *
- * Active when WOS_STAGING_WORKER=on, or when WOS_STAGING_GATE=on is present in the worker's own environment (a worker carrying the staging gate is a staging
- * worker). When not active the plan is exactly today's behaviour. Pure and unit-tested; apps/web/worker.ts acts on the plan.
+ * Active when WOS_DEPLOY_ENV=staging, WOS_STAGING_WORKER=on, or WOS_STAGING_GATE=on is present in the worker's own environment. When not active the plan is exactly today's behaviour. Pure and unit-tested; apps/web/worker.ts acts on the plan.
  */
+import { STAGING_FORBIDDEN_COMMON, isStagingEnv } from "./staging-forbidden";
+
 export type Env = Record<string, string | undefined>;
 export interface WorkerPlan {
   stagingBoundary: boolean;
@@ -16,23 +17,15 @@ export interface WorkerPlan {
 }
 export interface WorkerDecision { plan: WorkerPlan; violations: string[] }
 
-/** Anything here, set to a non-empty value, means a provider, a paid API, outbound mail/SMS, sign-in federation, or a privileged database role. */
-export const FORBIDDEN_IN_STAGING = [
-  "DATABASE_URL_OWNER", "DATABASE_URL_ADMIN", "TEST_DATABASE_URL_ADMIN",
-  "ANTHROPIC_API_KEY", "AI_ANSWERS_PROVIDER",
-  "SMTP_URL", "POSTMARK_SERVER_TOKEN", "MAIL_WEBHOOK_SECRET",
-  "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER",
-  "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
-  "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_ID", "STRIPE_PRICE_PLAN_MAP",
-  "WOS_BROADBAND_DATA_URL", "WOS_PERMITS_FEED_URL", "WOS_SOLAR_DATA_URL",
-  "SIGNAL_INGEST_DATABASE_URL", "SIGNAL_RECONCILER_DATABASE_URL",
-] as const;
+/** The shared staging list (see staging-forbidden.ts) plus SMTP_URL: a staging WORKER sends no mail at all, so unlike the web service it may not even hold an allow-listed SMTP login. */
+export const FORBIDDEN_IN_STAGING = [...STAGING_FORBIDDEN_COMMON, "SMTP_URL"] as const;
 
 const PRIVILEGED_DB_USERS = new Set(["postgres", "wos_owner", "wos_backup"]);
 const set = (v: string | undefined) => (v ?? "").trim() !== "";
 const dbUser = (url: string | undefined): string | null => { try { return decodeURIComponent(new URL(url ?? "").username) || null; } catch { return null; } };
 
-export function stagingBoundaryActive(env: Env): boolean { return env.WOS_STAGING_WORKER === "on" || env.WOS_STAGING_GATE === "on"; }
+/** Any ONE of these activates the boundary: the explicit worker flag, the gate variable, or WOS_DEPLOY_ENV=staging (review P0: a staging worker must not depend on remembering a second flag). */
+export function stagingBoundaryActive(env: Env): boolean { return env.WOS_STAGING_WORKER === "on" || env.WOS_STAGING_GATE === "on" || isStagingEnv(env.WOS_DEPLOY_ENV); }
 
 export function planWorker(env: Env): WorkerDecision {
   if (!stagingBoundaryActive(env)) {

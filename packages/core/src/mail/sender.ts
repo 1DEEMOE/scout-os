@@ -2,6 +2,7 @@ import { logger } from "../logger";
 import { SmtpMailSender } from "./smtp";
 import { PostmarkMailSender, SuppressingMailSender } from "./postmark";
 import { lazyPlatformSuppressionStore } from "./platform-suppression";
+import { isStaging, recipientPermitted } from "./allowlist";
 
 /**
  * Platform email sender (verification, password reset). This is the SaaS's own
@@ -59,14 +60,13 @@ let sender: MailSender | undefined;
  * Cc/Bcc/To/Reply-To headers are refused outright, so no second recipient can ride along. It can only reduce delivery.
  */
 export function allowedRecipientsOnly(inner: MailSender, env: Record<string, string | undefined> = process.env): MailSender {
-  if (env.WOS_MAIL_ALLOWED_RECIPIENTS === undefined) return inner;
-  const list = env.WOS_MAIL_ALLOWED_RECIPIENTS.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (env.WOS_MAIL_ALLOWED_RECIPIENTS === undefined && !isStaging(env)) return inner;     // unset outside staging: no restriction requested
   return {
     name: inner.name, mock: inner.mock,
     async send(mail: OutboundMail) {
-      const to = mail.to.trim().toLowerCase();
-      const extra = Object.keys(mail.headers ?? {}).some((h) => ["cc", "bcc", "to", "reply-to"].includes(h.toLowerCase()));
-      if (!list.includes(to) || extra) throw new Error("Email blocked: recipient_not_allowlisted");
+      // re-read at every send: a list that becomes invalid later still fails closed
+      const extra = Object.keys(mail.headers ?? {}).some((h) => ["cc", "bcc", "to", "reply-to", "sender", "resent-to", "resent-cc", "resent-bcc"].includes(h.toLowerCase()));
+      if (extra || !recipientPermitted(mail.to, env)) throw new Error("Email blocked: recipient_not_allowlisted");
       return inner.send(mail);
     },
   };

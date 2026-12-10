@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closePool, withTenant } from "@wos/db";
+import { assertPracticeOnly, policyDigest } from "../src/demand/acquisition-plans";
+import { closePool, memoryRecords, withTenant } from "@wos/db";
 import {
   activateAcquisitionPlan, approveAcquisitionPlan, cancelAcquisitionPlan, confirmServices, createOrg, draftAcquisitionPlan, getAcquisitionPlans, inviteMember, pauseAcquisitionPlan,
   recordPracticeQuoteRequest, resumeAcquisitionPlan, runAcquisitionPlan, stopBoss, verifyQuoteRequest, writePackId, type OnboardingAnswers,
@@ -74,5 +76,64 @@ describe("executable acquisition plans", () => {
     await approveAcquisitionPlan({ actorUserId: "owner", orgId, planId: d3.id });
     const future = new Date(Date.now() + 100 * 86_400_000);
     await expect(runAcquisitionPlan({ actorUserId: "owner", orgId, planId: d3.id, now: future })).rejects.toBeTruthy();
+  });
+});
+
+
+describe("review P1: approvals are bound to the plan's policy semantics", () => {
+  const approved = async () => { await confirmed(); const d = await draftAcquisitionPlan({ actorUserId: "owner", orgId }); const a = await approveAcquisitionPlan({ actorUserId: "owner", orgId, planId: d.id }); return { d, a }; };
+  const rewriteApproval = (planId: string, fn: (core: { approval: Record<string, unknown> }) => void) => withTenant(orgId, async (tx) => {
+    const rows = await tx.execute(sql`select content from memory_records where scope_ref = ${"acqplan:" + planId}`);
+    const core = JSON.parse((rows as unknown as { rows: { content: string }[] }).rows[0]!.content) as { approval: Record<string, unknown> };
+    fn(core);
+    await tx.delete(memoryRecords).where(sql`${memoryRecords.tenantId} = ${orgId} AND ${memoryRecords.scopeRef} = ${"acqplan:" + planId}`);   // the table has no UPDATE grant: the service itself rewrites by delete + insert
+    await tx.insert(memoryRecords).values({ tenantId: orgId, layer: "org", scopeRef: "acqplan:" + planId, content: JSON.stringify(core), trust: "user", createdByUser: "owner" });
+  });
+  it("approval stores the digest of the policy it covered, and the digest is what a run is checked against", async () => {
+    const { d, a } = await approved();
+    expect(a.approval.policy).toMatch(/^[0-9a-f]{32}$/);
+    expect(a.approval.policy).toBe(policyDigest(a));
+    expect((await runAcquisitionPlan({ actorUserId: "member", orgId, planId: d.id, slot: "ok", now: new Date("2026-12-10T12:00:00Z") })).run.outcome).toBe("completed");
+  });
+  it("an approval recorded before digests existed (no policy), or against a different policy, cannot run", async () => {
+    const { d } = await approved();
+    await rewriteApproval(d.id, (c) => { delete c.approval.policy; });
+    await expect(runAcquisitionPlan({ actorUserId: "member", orgId, planId: d.id, slot: "legacy" })).rejects.toThrow(/approve it again/);
+    await rewriteApproval(d.id, (c) => { c.approval.policy = "0".repeat(32); });
+    await expect(runAcquisitionPlan({ actorUserId: "member", orgId, planId: d.id, slot: "other" })).rejects.toThrow(/approve it again/);
+    expect((await getAcquisitionPlans({ actorUserId: "owner", orgId }))[0]!.runs).toHaveLength(0);          // nothing was executed
+  });
+  it("the digest changes with every permission-bearing field, so any material change forces a new approval", async () => {
+    const { a } = await approved();
+    const base = policyDigest(a);
+    const variants: Record<string, typeof a> = {
+      "source use": { ...a, sources: a.sources.map((s, i) => (i === 0 ? { ...s, use: s.use === "blocked" ? "practice_only" : "blocked" } : s)) },
+      "budget": { ...a, budget: { ...a.budget, maxRunsPerWeek: a.budget.maxRunsPerWeek + 1 } },
+      "results per run": { ...a, budget: { ...a.budget, maxResultsPerRun: a.budget.maxResultsPerRun + 1 } },
+      "requests per run": { ...a, budget: { ...a.budget, maxRequestsPerRun: a.budget.maxRequestsPerRun + 1 } },
+      "permissions": { ...a, permissions: [...a.permissions, "Contact people"] },
+      "research": { ...a, research: { ...a.research, allowed: !a.research.allowed } },
+      "hosted scheduling": { ...a, schedule: { ...a.schedule, hosted: "on" as unknown as "off" } },
+      "human approval points": { ...a, humanApproval: { ...a.humanApproval, for: a.humanApproval.for.slice(1) } },
+      "eligibility": { ...a, eligibility: [...a.eligibility, "Anyone"] },
+      "stop conditions": { ...a, cancelWhen: a.cancelWhen.slice(1) },
+      "strategy status": { ...a, strategies: a.strategies.map((s, i) => (i === 0 ? { ...s, status: s.status === "blocked" ? "practice_ready" as const : "blocked" as const } : s)) },
+    };
+    for (const [name, v] of Object.entries(variants)) expect(policyDigest(v), name).not.toBe(base);
+    expect(policyDigest({ ...a })).toBe(base);
+  });
+  it("practice-only is enforced independently of the stored approval: a plan that would touch a live source, hosted scheduling or research cannot run", async () => {
+    const { a } = await approved();
+    expect(() => assertPracticeOnly(a)).not.toThrow();
+    expect(() => assertPracticeOnly({ ...a, sources: [...a.sources, { id: "sam_gov", label: "SAM.gov", use: "practice_only", reason: "x" }] })).toThrow(/practice data only/);
+    expect(() => assertPracticeOnly({ ...a, research: { ...a.research, allowed: true } })).toThrow(/practice data only/);
+    expect(() => assertPracticeOnly({ ...a, schedule: { ...a.schedule, hosted: "on" as unknown as "off" } })).toThrow(/practice data only/);
+  });
+  it("an approval cannot authorize a future live run: even a matching approval record never makes a non-practice source usable", async () => {
+    const { d, a } = await approved();
+    expect(a.sources.filter((s) => s.use === "practice_only").every((s) => s.id.startsWith("fixture_"))).toBe(true);
+    expect(a.sources.find((s) => s.id === "sam_gov")?.use).toBe("blocked");
+    const r = await runAcquisitionPlan({ actorUserId: "member", orgId, planId: d.id, slot: "p", now: new Date("2026-12-10T12:00:00Z") });
+    expect(r.run.mode).toBe("practice"); expect(r.run.note).toMatch(/Nothing was sent/);
   });
 });

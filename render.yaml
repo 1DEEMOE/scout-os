@@ -76,7 +76,7 @@ services:
       - key: DATABASE_URL
         sync: false
       # Private staging gate (HTTP Basic). WOS_DEPLOY_ENV=staging makes the gate
-      # MANDATORY: without WOS_STAGING_GATE=on and a password of 16+ characters
+      # MANDATORY: without WOS_STAGING_GATE=on and a password of 20+ characters
       # every request except /api/healthz is refused (503). Remove all three
       # (and use real-user access control) only for a reviewed production release.
       - key: WOS_DEPLOY_ENV
@@ -130,13 +130,14 @@ services:
     startCommand: cd apps/web && node node_modules/tsx/dist/cli.mjs worker.ts
     envVars:
       - fromGroup: nodwright-shared
+      # Staging worker boundary (worker-boundary.ts). WOS_DEPLOY_ENV=staging ALONE activates it: the worker then refuses to start unless WOS_MOCK_MODE=1,
+      # no provider/privileged variable is set, and SIGNAL_WORKER_DATABASE_URL is a restricted *_signal_worker login. It starts only the signal/identity
+      # and evaluation loops. The service stays SUSPENDED for the first private release (the web app needs no worker).
+      - key: WOS_DEPLOY_ENV
+        value: staging
+      - key: WOS_MOCK_MODE
+        value: "1"
       # app_user connection string, as for the web service.
       - key: DATABASE_URL
         sync: false
-      # Optional: a BYPASSRLS role for the lost-routine-run reconciler only.
-      # Leave unset if the host can't grant BYPASSRLS; routines still run,
-      # only recovery of runs lost to a crash is skipped (logged at startup).
-      - key: DATABASE_URL_ADMIN
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
+      # DATABASE_URL_ADMIN and ANTHROPIC_API_KEY are deliberately absent: the staging boundary refuses a worker that has either.
