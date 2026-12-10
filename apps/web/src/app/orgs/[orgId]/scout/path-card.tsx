@@ -13,9 +13,9 @@ export function PathCard({ path }: { path: AcquisitionPath }) {
         <p className="mt-1 text-base text-muted">From your plan to a finished job. Every message needs your approval and live sending is not available, so nothing here contacts anyone.</p>
         <ol className="mt-4 space-y-3">
           {path.stages.map((s) => (
-            <li key={s.id} data-testid={`path-${s.id}`} className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
+            <li key={s.id} data-testid={`path-${s.id}`} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
               <span className="sm:w-40 sm:shrink-0"><Badge tone={TONE[s.state]}>{WORD[s.state]}</Badge></span>
-              <span className="text-base"><a className="font-medium underline" href={s.href}>{s.label}</a>. <span className="text-muted">{s.detail}</span></span>
+              <span className="text-base"><a className="inline-flex min-h-11 items-center font-medium underline" href={s.href}>{s.label}</a>. <span className="text-muted">{s.detail}</span></span>
             </li>
           ))}
         </ol>

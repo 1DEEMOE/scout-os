@@ -19,7 +19,7 @@ export default async function FindCustomersPage({ params }: { params: Promise<{ 
     <div>
       {title}
       <ScoutTabs orgId={orgId} active="find" role={org.role} />
-      <p className="mb-4 text-base text-muted">Your own customers asking directly? <a className="font-medium text-accent underline" href={`/orgs/${orgId}/scout/requests`}>Practice quote requests</a></p>
+      <p className="mb-4 text-base text-muted">Your own customers asking directly? <a className="inline-flex min-h-11 items-center font-medium text-accent underline" href={`/orgs/${orgId}/scout/requests`}>Practice quote requests</a></p>
       <PathCard path={path} />
       <FindClient orgId={orgId} isManager={isManager} initial={view} />
     </div>
