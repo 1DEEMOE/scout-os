@@ -4,7 +4,7 @@
 
 | Item | Scope |
 |---|---|
-| Candidate commit | `f42d5dd1db682795d04dc0f28a2b4f526d332e4f` (re-stated here if any code changes before acceptance) |
+| Candidate commit | `a85e8b4529560fb7f4d91a9fcbb2adae73e67cff` (re-stated here if any code changes before acceptance) |
 | Branch | `integration/convergence-a`; **not merged to `main`**. Deploy by exact SHA. |
 | Services | `nodwright-web` (srv-dc71cr67bikc73cjt8pg), `nodwright-worker` (srv-dc71cr67bikc73cjt8qg). Legacy `scout-os-*` untouched. |
 | Database | `nodwright-db` (dpg-dc71cr67bikc73cjt8rg-a), currently empty. Backup (`scripts/backup.mjs`) and restore test first. |
@@ -20,4 +20,4 @@
 | Rollback | Suspend web and worker; roll back the Render deploy to the prior build; database: restore the pre-migration backup (down scripts valid only before production writes, per the acceptance pack). |
 | Verification after deploy | `/api/healthz` 200; gate returns 401 without credentials; sign-up via allow-listed email; plan page; restricted-role check; worker queue smoke. I report the verified URL. |
 
-To approve, reply: "APPROVED: deploy f42d5dd (or the accepted SHA) to private staging as scoped."
+To approve, reply: "APPROVED: deploy a85e8b4 (or the accepted SHA) to private staging as scoped."

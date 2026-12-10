@@ -2,7 +2,7 @@
 
 Give this file and read access to https://github.com/1DEEMOE/scout-os to the reviewer.
 
-**Candidate commit under review: `f42d5dd1db682795d04dc0f28a2b4f526d332e4f`** (branch `integration/convergence-a`). Any later commit that changes anything outside `docs/` voids this review: check with `git diff --stat f42d5dd HEAD -- . ":!docs"`. The implementer cannot certify this review.
+**Candidate commit under review: `a85e8b4529560fb7f4d91a9fcbb2adae73e67cff`** (branch `integration/convergence-a`). Any later commit that changes anything outside `docs/` voids this review: check with `git diff --stat a85e8b4 HEAD -- . ":!docs"`. The implementer cannot certify this review.
 
 ## Migration set (canonical: `packages/db/proposed/MANIFEST.json`, apply strictly in that order)
 Already applied/accepted: 0001–0023, 0028, 0029. **Unreviewed, in scope:** 0024, 0025, 0026, 0027, 0030, 0031, 0040–0048, B001, 0049, 0050, B002, 0051–0063, B003 (0063 last). B-series files are operator bootstrap scripts run as the administrative principal. Highest-risk steps: 0050, 0060, 0061, 0062, 0063, B003. The reviewer may accept a narrower subset (the closure in `docs/apex/readiness/MIGRATION-ACCEPTANCE-PACK.md` section 1); say exactly which steps and which capabilities remain disabled.
