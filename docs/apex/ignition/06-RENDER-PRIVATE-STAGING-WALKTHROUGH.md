@@ -1,0 +1,19 @@
+# Render private-staging walkthrough (owner)
+
+Everything below is done at https://dashboard.render.com in the workspace "My Workspace". Both nodwright services are SUSPENDED; a suspended service runs nothing, so saving settings on it cannot start the app. Auto-Deploy is Off on both. Do not click "Resume" or "Manual Deploy" until I say the exact commit has been accepted and you have approved the deployment request. If a save dialog offers "Save only" vs "Save and deploy", choose **Save only**.
+
+## What you can do now (no deployment is triggered)
+1. **Staging access password.** In your password manager generate a 24-character random password. Keep it there. You will type it into Render in step 3 and into the browser prompt later (username `staging`).
+2. **Restricted database passwords.** The roles `wos_owner` and `app_user` already exist in `nodwright-db` but I cannot know their passwords. From your own computer (not chat) open nodwright-db → Connections → copy the *External* connection string into a local terminal and run: `psql "<external string>" -c "ALTER ROLE app_user PASSWORD '<new random>'" -c "ALTER ROLE wos_owner PASSWORD '<another random>'"`. Store both in the password manager. Then build the app string locally: `postgres://app_user:<password>@<host>/nodwright` (host and database name come from the same Connections page; use the *Internal* host for the services). If psql is not installed, tell me and I will give a one-line alternative.
+3. **Web service environment** (nodwright-web → Environment). Add: `DATABASE_URL` = the app_user string from step 2; `WOS_STAGING_GATE_PASSWORD` = the password from step 1; `WOS_MAIL_ALLOWED_RECIPIENTS` = your own email address only; `SMTP_URL` and `MAIL_FROM` from the mailbox or transactional provider you choose (SMTP_URL looks like `smtps://user:password@smtp.example.com:465`; MAIL_FROM is the sender address that provider has verified); `WOS_DEPLOY_ENV` = `staging`; `WOS_STAGING_GATE` = `on`; `BETTER_AUTH_URL` and `APP_ORIGIN` = `https://nodwright-web.onrender.com`. `BETTER_AUTH_SECRET` and `WOS_SECRETS_KEY` already come from the shared group `nodwright-shared`; leave them. Do NOT add any Stripe, Twilio, Google, Postmark, Anthropic or SAM.gov variable: the app refuses all requests if one exists.
+4. **Shared group check** (Environment Groups → nodwright-shared): `WOS_MOCK_MODE` is `0` and `WOS_REQUIRE_EMAIL_VERIFICATION` is `1`. Both are intended for the web service (mock mode must be 0 or verification email is never sent).
+5. **Worker service environment** (nodwright-worker → Environment). Add service-level: `WOS_STAGING_WORKER` = `on`, `WOS_DEPLOY_ENV` = `staging`, `WOS_MOCK_MODE` = `1` (a service-level value overrides the group; the worker refuses to start otherwise), `DATABASE_URL` = the same app_user string. Add nothing else. On staging the worker only runs the restricted signal/identity and evaluation loops; plan runs are manual button presses in the web app.
+6. **Branch (no deploy).** For both services: Settings → Build & Deploy → confirm Auto-Deploy = **No**, then change Branch to `integration/convergence-a`. With Auto-Deploy off Render waits for a manual deploy, so this starts nothing. (Render's documentation describes it that way; the API shows `autoDeploy: no` on both.)
+
+## What waits for acceptance and approval
+- Database initialization (running the approved migration manifest, the three bootstrap files, creating the `wos_auth` login) — I do this, or guide you, only after the reviewer accepts and you approve the request.
+- Resume, deploy of the exact SHA (Manual Deploy → Deploy a specific commit), starting the worker.
+- After you register your account: add `WOS_DISABLE_SIGNUP` = `1` on the web service.
+
+## Report back
+"Steps 1–6 done", plus the mail provider name (never credentials). I verify what Render's API can show (variable names, branch, auto-deploy) without reading any secret value.
