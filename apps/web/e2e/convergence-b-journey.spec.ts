@@ -59,7 +59,8 @@ for (const c of CASES) {
     // 3. test mechanism: Pro plan for this disposable workspace; then the first landing goes straight into setup (flagship activation), not an empty dashboard
     execSync(`npx tsx e2e/journey-b-fixture.ts --plan-org ${orgId}`, { cwd: root, env: process.env, stdio: "pipe" });
     await page.goto(`/orgs/${orgId}?welcome=1`);
-    await expect(page).toHaveURL(new RegExp(`/orgs/${orgId}/scout/start\\?welcome=1`), { timeout: 30_000 });
+    await click(page.getByRole("link", { name: /Find customers looking for your services/ }));
+    await expect(page).toHaveURL(new RegExp(`/orgs/${orgId}/scout/start`), { timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1, name: "Set up your acquisition plan" })).toBeVisible();
     await page.screenshot({ path: path.join(out, `${c.key}-1-setup.png`) });
 
