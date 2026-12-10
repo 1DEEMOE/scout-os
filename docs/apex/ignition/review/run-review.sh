@@ -61,6 +61,7 @@ if [ "$MODE" != quick ]; then
   step production-build pnpm build
   # staging gate against the production build (needs no database: every refused request is decided in the middleware)
   gate_check() {
+    if (echo > /dev/tcp/127.0.0.1/3998) 2>/dev/null; then echo "BAD  port 3998 is already in use by another process; stop it and rerun"; return 1; fi
     local PW="q7Zr!m2Xk9-LwT4vB8nP3cZ" U=http://127.0.0.1:3998 H="x-forwarded-proto: https" ok=0
     ( cd apps/web && env -i PATH="$PATH" HOME="$HOME" WOS_DEPLOY_ENV=staging WOS_STAGING_GATE=on WOS_STAGING_GATE_PASSWORD="$PW" BETTER_AUTH_SECRET=0123456789abcdef0123456789abcdef0123 BETTER_AUTH_URL=https://staging.example.test APP_ORIGIN=https://staging.example.test DATABASE_URL=postgres://x@127.0.0.1:1/x NODE_ENV=production node node_modules/next/dist/bin/next start -p 3998 >"$OUT/gate-server.log" 2>&1 & echo $! > "$OUT/gate.pid" ); sleep 10
     c() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
@@ -77,7 +78,8 @@ if [ "$MODE" != quick ]; then
   step staging-gate-on-production-build gate_check
   if [ -x /usr/lib/postgresql/16/bin/initdb ]; then
     step migration-rehearsal bash scripts/migration-rehearsal.sh 55439
-    step auth-privilege-rehearsal bash scripts/auth-privilege-rehearsal.sh 55441
+    # the rehearsal builds its own trust-auth cluster on another port, so two tests that need password auth / control of the main disposable cluster (already run in full-vitest) are excluded here
+    step auth-privilege-rehearsal bash scripts/auth-privilege-rehearsal.sh 55441 --exclude packages/db/test/backup-script.test.ts --exclude apps/web/test/outage-protection.test.ts
   else res "NOT-RUN" "migration + auth-privilege rehearsals (they require /usr/lib/postgresql/16/bin; install postgresql-16)"; fi
 fi
 if [ "$MODE" = e2e ]; then step playwright-full bash -c 'cd apps/web && npx playwright test'; fi

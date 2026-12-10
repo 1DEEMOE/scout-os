@@ -30,7 +30,7 @@ The runner prints one `PASS` / `FAIL` / `NOT-RUN` line per check and a summary; 
 | production-build | PASS |
 | staging-gate-on-production-build | 401 / 401 / 401 / 403 / headers present / 429 after 5 wrong / health not refused |
 | migration-rehearsal | only PASS lines (fresh, upgrade, rollback, reapply, restricted principals) |
-| auth-privilege-rehearsal | only PASS lines |
+| auth-privilege-rehearsal | only PASS lines; the 2 tests that need password auth or control of the main cluster (backup-script, outage-protection) are excluded there and covered by full-vitest |
 | playwright-full (`--e2e`) | 136 tests: 123 passed, 13 skipped, 0 failed |
 
 ## What passing does and does not mean
