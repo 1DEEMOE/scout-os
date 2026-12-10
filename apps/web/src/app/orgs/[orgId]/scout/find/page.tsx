@@ -1,7 +1,8 @@
-import { getFindView, planSummary } from "@wos/core";
+import { getAcquisitionPath, getFindView, planSummary } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
+import { PathCard } from "../path-card";
 import { FindClient } from "./client";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +14,13 @@ export default async function FindCustomersPage({ params }: { params: Promise<{ 
   const title = <PageTitle sub="Search for customers who are asking for what you sell. Results come only from sources that are really connected. Nothing is sent to anyone.">Find customers looking for my services</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
   const view = await getFindView({ actorUserId: userId, orgId });
+  const path = await getAcquisitionPath({ actorUserId: userId, orgId });
   return (
     <div>
       {title}
       <ScoutTabs orgId={orgId} active="find" role={org.role} />
       <p className="mb-4 text-base text-muted">Your own customers asking directly? <a className="font-medium text-accent underline" href={`/orgs/${orgId}/scout/requests`}>Practice quote requests</a></p>
+      <PathCard path={path} />
       <FindClient orgId={orgId} isManager={isManager} initial={view} />
     </div>
   );
