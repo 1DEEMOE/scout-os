@@ -34,7 +34,7 @@ The runner prints one `PASS` / `FAIL` / `NOT-RUN` line per check and a summary; 
 | playwright-full (`--e2e`) | 136 tests: 123 passed, 13 skipped, 0 failed |
 
 ## What passing does and does not mean
-Passing is evidence for review areas a–m. It is **not** a sign-off: the reviewer must still read the code for the areas the commands cannot prove (tenant-isolation design, suppression semantics, role model, bypass paths), decide on the 0062 narrowing (directive area n), and complete section 8 of the directive. Any FAIL or NOT-RUN is reported as such, never as PASS. A reviewer who cannot execute something says so; static inspection is recorded as static.
+Passing is evidence for review areas a–m. It is **not** a sign-off: the reviewer must still read the code for the areas the commands cannot prove (tenant-isolation design, suppression semantics, role model, bypass paths), decide on the 0062 empty-database equivalent (directive area n), and complete section 8 of the directive. Any FAIL or NOT-RUN is reported as such, never as PASS. A reviewer who cannot execute something says so; static inspection is recorded as static.
 
 ## Sign-off requirements
 Name, organization and independence statement from the implementer; full SHA reviewed; decision (ACCEPTED as scoped / ACCEPTED narrowed to named steps / REJECTED); open findings by severity; signature. Critical and High findings block release. An AI-assisted review may support the reviewer but cannot replace a named human accepting responsibility before real customer data is stored.

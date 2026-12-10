@@ -7,8 +7,10 @@
 #   git checkout <ACCEPTED_SHA>         # exactly the accepted commit
 #   bash docs/apex/ignition/init/init-staging-db.sh <ACCEPTED_SHA>            # applies everything
 #   bash docs/apex/ignition/init/init-staging-db.sh <ACCEPTED_SHA> --check    # read-only: connection, privileges, and what is already applied
-#   ... --skip=0062   ONLY if the independent reviewer accepted the narrowed set: 0062 refuses unless run as a SUPERUSER/BYPASSRLS principal, which Render's managed
-#                     Postgres does not give you (verified: the default user has neither). On an EMPTY database there is no legacy suppression data for 0062 to verify.
+#   ... --0062=empty-db   ONLY if the independent reviewer accepted it. The real 0062 refuses unless run by a SUPERUSER/BYPASSRLS principal (it must see every tenant's rows under
+#                     FORCE RLS), which Render's managed Postgres does not give you (verified: the default user has neither). This option instead runs
+#                     0062-empty-database-equivalent.sql: the SAME `REVOKE INSERT ON demand_suppressions FROM app_user` (nothing is skipped or weakened), guarded by a check
+#                     that does not depend on row visibility (the legacy table's heap is zero bytes, so it cannot hold a row for any tenant). Non-empty heap = refusal.
 #
 # What it does, in order (stops at the first failure; every step is idempotent or refuses safely):
 #  0 preflight: git SHA, docs-only diff vs the accepted SHA, psql, node 22, pnpm, the target database is the EMPTY nodwright database
@@ -18,8 +20,8 @@
 #  3 create the wos_auth LOGIN role (member of wos_auth) AFTER B003 and BEFORE 0063
 #  4 verify restricted privileges as the real login roles and write the Render values to $HOME/nodwright-staging-secrets-<time>.env (mode 600)
 set -uo pipefail
-ACCEPTED="${1:-}"; MODE="apply"; SKIP=""
-for a in "${@:2}"; do case "$a" in --check) MODE=--check;; --skip=*) SKIP="${a#--skip=}";; esac; done
+ACCEPTED="${1:-}"; MODE="apply"; EQ0062=""
+for a in "${@:2}"; do case "$a" in --check) MODE=--check;; --0062=empty-db) EQ0062=1;; esac; done
 [ -n "$ACCEPTED" ] || { echo "usage: init-staging-db.sh <accepted-full-sha> [--check]"; exit 2; }
 [ -n "${RENDER_DB_EXTERNAL_URL:-}" ] || { echo "export RENDER_DB_EXTERNAL_URL first (External Database URL from the Render dashboard); it is read from the environment only."; exit 2; }
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"; cd "$ROOT"
@@ -70,8 +72,11 @@ say "2b manifest steps in order"
 node -e 'const m=require("./packages/db/proposed/MANIFEST.json");for(const s of m.steps)if(s.status==="proposed")console.log([s.id,s.kind,s.file,s.principal||"-"].join("\t"))' > /tmp/nodwright-init-steps.tsv
 N=0
 while IFS=$'\t' read -r id kind file prin; do
-  if [ -n "$SKIP" ] && [ "$id" = "$SKIP" ]; then echo "SKIPPED $id (reviewer-accepted narrowing; database is empty)"; SKIPPED=1; continue; fi
   F="packages/db/proposed/$file"
+  if [ "$id" = "0062" ] && [ -n "$EQ0062" ]; then   # reviewer-accepted: same REVOKE, completeness proven by an empty heap instead of an administrative scan
+    OWN -d "$DBNAME" --single-transaction -f "docs/apex/ignition/init/0062-empty-database-equivalent.sql" > /tmp/nodwright-init-step.log 2>&1 || { tail -4 /tmp/nodwright-init-step.log; die "step 0062 (empty-database equivalent) failed"; }
+    N=$((N+1)); echo "applied 0062 via 0062-empty-database-equivalent.sql (same REVOKE; heap proven empty)"; continue
+  fi
   if [ "$id" = "0063" ]; then   # wos_auth login must exist (member of wos_auth) before 0063 narrows app_user
     ADM -d "$DBNAME" <<SQL || die "wos_auth login creation failed"
 \set authpw '$AUTHPW'
@@ -84,7 +89,7 @@ SQL
   else OWN -d "$DBNAME" --single-transaction -f "$F" > /tmp/nodwright-init-step.log 2>&1 || { tail -4 /tmp/nodwright-init-step.log; die "step $id failed"; }; fi
   N=$((N+1)); echo "applied $id ($file)"
 done < /tmp/nodwright-init-steps.tsv
-if [ -n "$SKIP" ]; then [ "$N" = 32 ] || die "expected 32 applied steps with --skip=$SKIP, applied $N"; [ "$(ADM -d "$DBNAME" -At -c "select count(*) from demand_suppressions")" = 0 ] || die "demand_suppressions is not empty; 0062 cannot be skipped"; else [ "$N" = 33 ] || die "expected 33 manifest steps, applied $N"; fi
+[ "$N" = 33 ] || die "expected 33 manifest steps, applied $N"
 
 say "3 restricted-privilege verification (as the real login roles)"
 APPQ() { asrole app_user "$APPPW" -d "$DBNAME" -At "$@"; }; AUTHQ() { asrole wos_auth_login "$AUTHPW" -d "$DBNAME" -At "$@"; }
@@ -92,6 +97,7 @@ FAIL=0; ok() { echo "PASS $*"; }; bad() { echo "FAIL $*"; FAIL=$((FAIL+1)); }
 APPQ -c "select rolsuper or rolbypassrls or rolcreaterole or rolcreatedb from pg_roles where rolname=current_user" | grep -qx f && ok "app_user has no superuser/BYPASSRLS/CREATEROLE/CREATEDB" || bad "app_user attributes"
 for T in auth_accounts auth_sessions auth_verifications rate_limits; do APPQ -c "select count(*) from $T" >/dev/null 2>&1 && bad "app_user can read $T" || ok "app_user cannot read $T"; done
 APPQ -c "select * from users" >/dev/null 2>&1 && bad "app_user can read every column of users" || ok "app_user cannot read every column of users (credential columns withheld)"
+[ "$(APPQ -c "select has_table_privilege('app_user','demand_suppressions','INSERT'), has_table_privilege('app_user','demand_suppressions','SELECT')")" = "f|t" ] && ok "app_user can read but not INSERT into the frozen legacy demand_suppressions store (0062 enforcement)" || bad "demand_suppressions privileges are not read-only for app_user (0062 enforcement missing)"
 APPQ -c "select id, name, email, email_verified from users limit 1" >/dev/null 2>&1 && ok "app_user can read the non-secret user columns" || bad "app_user cannot read the non-secret user columns"
 AUTHQ -c "select count(*) from auth_accounts" >/dev/null 2>&1 && ok "wos_auth_login can read auth_accounts" || bad "wos_auth_login cannot read auth_accounts"
 AUTHQ -c "select count(*) from organizations" >/dev/null 2>&1 && bad "wos_auth_login can read tenant tables" || ok "wos_auth_login cannot read tenant tables"
