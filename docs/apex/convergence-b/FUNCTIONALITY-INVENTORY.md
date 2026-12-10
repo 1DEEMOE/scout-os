@@ -30,3 +30,12 @@ Basis: code, automated tests and the Playwright journeys in `evidence/`. Nothing
 ## Prioritized remediation
 **Convergence C:** (1) independent review then persistent application of 0050/0060/0061/0062 in a staged environment; (2) first live source with approved terms, behind the SQL repository; (3) wire suppression into research and communication paths; (4) first-party quote capture (collection disabled until authorized); (5) strategy→autopilot; (6) Getting Started first-search step; (7) CRM nav touch targets.
 **Convergence D:** hosted deployment decision, payments/messaging activation, real-consumer collection, monitoring and rollout.
+
+## Full Playwright suite on the candidate (2026-12-09, 135 tests)
+113 passed, 13 skipped, **9 failed**. None involve B code paths by inspection: `orgs/[orgId]/page.tsx` is byte-identical to the Convergence A+ integration commit `ae37e1b`, and the failing specs are unchanged since then. A baseline run at `afcf927` was NOT performed, so "inherited" is inferred from the diff, not measured.
+- Today-page conflict (8): chat-first.spec ×4, onboarding.spec ×2, ai-off phone-layout, phone-composer. The candidate's overview is titled "Command Center"; these specs were written for the chat-first "Today" page. One of the two pages must win — an owner product decision.
+- ai-off "a wrong password only suggests a reset where one can work" (1): sign-in wording spec, untouched by B; not yet diagnosed.
+These are release blockers for the primary journey's first screen and are carried to Convergence C.
+
+## Getting Started
+For plans with Scout, the card now includes "Find customers looking for your services" (done once a prospect has been saved). An automatic post-setup redirect into acquisition setup was built and then removed, because it overrode the existing guided-setup landing.

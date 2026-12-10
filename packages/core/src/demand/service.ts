@@ -8,6 +8,7 @@ import { PLAN_REF, readSetupJson, type PlanRecord } from "../discovery/acquisiti
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import { runAuthorizedSearch, type AuthorizedResultsPage } from "./authorized-search";
 import { buildDemoIndex, DEMO_LABEL } from "./demo-data";
+import { addQuoteRequests, listQuoteRequestsTx } from "./quote-capture";
 import { PLACES } from "./fixtures";
 import type { MatchResult } from "./match";
 import { planSearch } from "./planner";
@@ -147,6 +148,7 @@ export async function searchTx(tx: Tx, orgId: string, opts: { demonstration: boo
   if (!opts.demonstration && !p.executable) return { kind: "no_live_source", profile };
   try {
     const idx = buildDemoIndex(supply, orgId, opts.now);
+    addQuoteRequests(idx, orgId, await listQuoteRequestsTx(tx), opts.now);
     const page = await runAuthorizedSearch(idx, authority, orgId, supply, p, opts.now, { legacyOf: (m: MatchResult) => (m.record.sourceId.startsWith("fixture_") ? false : undefined) });
     // Opportunities the owner already declined stay out of the results (and are counted, never silently dropped).
     const declined = await declinedIds(tx);

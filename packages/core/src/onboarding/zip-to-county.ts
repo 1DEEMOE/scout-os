@@ -43,6 +43,15 @@ const ZIP_TABLE: Record<string, Omit<ZipCounty, 'zip'>> = {
   // Atlanta
   '30301': { county: 'Fulton', state: 'GA', city: 'Atlanta' },
   '30303': { county: 'Fulton', state: 'GA', city: 'Atlanta' },
+  '30305': { county: 'Fulton', state: 'GA', city: 'Atlanta' },
+  '30080': { county: 'Cobb', state: 'GA', city: 'Smyrna' },
+  '30082': { county: 'Cobb', state: 'GA', city: 'Smyrna' },
+  '30060': { county: 'Cobb', state: 'GA', city: 'Marietta' },
+  '30062': { county: 'Cobb', state: 'GA', city: 'Marietta' },
+  '30064': { county: 'Cobb', state: 'GA', city: 'Marietta' },
+  '30030': { county: 'DeKalb', state: 'GA', city: 'Decatur' },
+  '30075': { county: 'Fulton', state: 'GA', city: 'Roswell' },
+  '30328': { county: 'Fulton', state: 'GA', city: 'Sandy Springs' },
   // Chicago
   '60601': { county: 'Cook', state: 'IL', city: 'Chicago' },
   '60602': { county: 'Cook', state: 'IL', city: 'Chicago' },

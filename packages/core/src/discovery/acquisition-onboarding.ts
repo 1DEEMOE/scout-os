@@ -99,7 +99,7 @@ export type AreaResult =
   | { ok: false; reason: string };
 
 /** Approximate city centres, to the nearest hundredth of a degree. A short list on purpose: a place not on it is reported as not placed yet, never guessed. */
-const CITY_CENTERS: Record<string, { lat: number; lon: number; name: string }> = {
+export const CITY_CENTERS: Record<string, { lat: number; lon: number; name: string }> = {
   "atlanta,GA": { lat: 33.749, lon: -84.388, name: "Atlanta" }, "smyrna,GA": { lat: 33.884, lon: -84.514, name: "Smyrna" }, "marietta,GA": { lat: 33.953, lon: -84.55, name: "Marietta" },
   "decatur,GA": { lat: 33.774, lon: -84.296, name: "Decatur" }, "alpharetta,GA": { lat: 34.075, lon: -84.294, name: "Alpharetta" }, "roswell,GA": { lat: 34.023, lon: -84.362, name: "Roswell" },
   "sandy springs,GA": { lat: 33.924, lon: -84.378, name: "Sandy Springs" }, "denver,CO": { lat: 39.739, lon: -104.99, name: "Denver" }, "dallas,TX": { lat: 32.777, lon: -96.797, name: "Dallas" },
