@@ -27,6 +27,7 @@ import { Badge, Money, StateBadge, When } from "../../ui";
 import { BriefingReport, EngineSummary, ExecutiveOverview, loadEngine, money as moneyEl, RecentActivity, type Metric } from "./command-center";
 import { ApprovalCard, Panel, ScoutMessage, Transcript } from "./chat-ui";
 import { Composer } from "./composer";
+import { OnboardingChecklist } from "./onboarding-checklist";
 import { PaymentCallbackForm } from "./payment-callback-form";
 
 export const metadata = { title: "Today" };
@@ -131,13 +132,16 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
       <header className="mb-4 sm:mb-10">
         <p className="hidden text-muted sm:block">{today}</p>
         <h1 className="mt-1 text-display font-semibold">Command Center</h1>
-        <p className="mt-2 text-lg text-muted">{org.name}</p>
+        <p className="mt-0.5 text-base text-muted sm:mt-2 sm:text-lg">{org.name}</p>
       </header>
 
-      <ExecutiveOverview metrics={metrics} />
+      {/* On a phone the next step and the composer come first; the numbers follow. */}
+      <div className="max-sm:order-10"><ExecutiveOverview metrics={metrics} /></div>
+
+      {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
 
       {staff && gettingStartedState && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} aiOff={aiOff} done={gettingStartedState} />}
-      {engine && <EngineSummary orgId={orgId} e={engine} />}
+      {engine && <div className="max-sm:order-10"><EngineSummary orgId={orgId} e={engine} /></div>}
 
       {org.role === "member" && (
         <p className="mb-4 text-muted">You&apos;re on the {org.name} team. Add customers under Customers, and see anything waiting for you under Approvals.</p>
@@ -320,12 +324,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
         )}
       </Transcript>
 
-      {engine && <RecentActivity items={engine.changes} />}
-
-      <section aria-labelledby="ask" className="mt-10">
-        <h2 id="ask" className="mb-3 text-xl font-semibold">Ask Nodwright</h2>
-        {staff ? <Composer orgId={orgId} suggestions={SUGGESTIONS} /> : <p className="text-muted">You have view-only access, so you can read but not ask Nodwright to act.</p>}
-      </section>
+      {engine && <div className="max-sm:order-10"><RecentActivity items={engine.changes} /></div>}
     </div>
   );
 }
