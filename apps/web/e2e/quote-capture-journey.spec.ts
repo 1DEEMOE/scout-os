@@ -144,5 +144,23 @@ test("quote capture: practice request to completed job and revenue (auto glass, 
   await expect(page.locator("main")).toContainText("$583.00");
   await page.screenshot({ path: path.join(out, "9-done.png"), fullPage: true });
 
+  // 10. the strategy becomes a plan the owner can read, approve, run (practice only) and cancel
+  await page.goto(`/orgs/${orgId}/scout/find`);
+  await expect(page.getByTestId("acquisition-path")).toBeVisible();
+  await page.getByRole("link", { name: "See and approve your acquisition plan" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Acquisition plan" })).toBeVisible();
+  await page.getByRole("button", { name: "Draft my acquisition plan" }).click();
+  await expect(page.getByText("Waiting for approval")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Run a practice search now" })).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("Background monitoring: off");
+  await page.getByRole("button", { name: "Approve this plan" }).click();
+  await expect(page.getByRole("button", { name: "Run a practice search now" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Run a practice search now" }).click();
+  await expect(page.getByText(/practice run found/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("main")).toContainText("Nothing was sent");
+  await page.screenshot({ path: path.join(out, "10-plan.png"), fullPage: true });
+  await page.getByRole("button", { name: "Cancel plan" }).click();
+  await expect(page.getByRole("button", { name: "Run a practice search now" })).toHaveCount(0, { timeout: 15_000 });
+
   expect(errors).toEqual([]);
 });

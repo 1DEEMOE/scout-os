@@ -52,7 +52,9 @@ test("leads: keyboard selection moves focus to the detail, filters survive back 
   // disclosures work from the keyboard and expose their state
   await page.goto(selectedUrl);
   const disclosure = page.getByRole("article").getByText("Scoring detail");
+  await expect(disclosure).toBeVisible();
   await disclosure.focus();
+  await expect(disclosure).toBeFocused();                    // do not press Enter until focus has actually landed (a late re-render can steal it)
   await page.keyboard.press("Enter");
   await expect(page.getByRole("article").getByText("Fit", { exact: true }).first()).toBeVisible();
   // visible focus ring on the first list link

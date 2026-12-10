@@ -286,6 +286,7 @@ export { PERIODS, isPeriodKey, changePercent, type PeriodKey, type PeriodReport,
 export { getAcquisitionSetup, previewAcquisitionPlan, saveAcquisitionDraft, activateAcquisitionPlan, buildPlanReview, normalizeAnswers, resolveServiceArea, matchIndustry, industryCapabilities, ONBOARDING_INDUSTRIES, ONBOARDING_OBJECTIVES, CONTACT_NOTE, EMPTY_ANSWERS, type OnboardingAnswers, type PlanReview, type AreaInput, type CapabilityRow, type AcquisitionSetupView, type ActivateResult, type Milestone } from "./discovery";
 
 export { getFindView, confirmServices, runClientSearch, sourceStates, type FindView, type SearchOutcome, type SearchState } from "./demand/service";
+export { draftAcquisitionPlan, approveAcquisitionPlan, pauseAcquisitionPlan, resumeAcquisitionPlan, cancelAcquisitionPlan, runAcquisitionPlan, getAcquisitionPlans, PLAN_AUTONOMY, type AcquisitionPlan, type PlanRun } from "./demand/acquisition-plans";
 export { getAcquisitionPath, type AcquisitionPath, type PathStage } from "./demand/acquisition-path";
 export { recordPracticeQuoteRequest, verifyQuoteRequest, startQuoteFromRequest, listQuoteRequestsTx, listQuoteRequestsForOrg, QUOTE_CAPTURE, type QuoteRequest } from "./demand/quote-capture";
 export { saveProspect, recordNextAction, declineOpportunity, listSavedProspects, type SaveResult, type SavedProspect } from "./demand/conversion";
