@@ -26,7 +26,7 @@ if git cat-file -e "$CAND^{commit}" 2>/dev/null; then
   NON_DOC=$(git diff --name-only "$CAND" HEAD -- . ':!docs' ':!apps/web/tsconfig.tsbuildinfo' | wc -l)
   [ "$NON_DOC" = 0 ] && res PASS "candidate: HEAD differs from $CAND only in docs" || res FAIL "candidate: $NON_DOC non-doc files differ from $CAND (review is void)"
 else res FAIL "candidate: commit $CAND not present in this checkout"; fi
-[ -z "$(git status --porcelain --untracked-files=no)" ] && res PASS "tree: clean" || res FAIL "tree: uncommitted changes"
+[ -z "$(git status --porcelain --untracked-files=no -- . ':!apps/web/tsconfig.tsbuildinfo')" ] && res PASS "tree: clean" || res FAIL "tree: uncommitted changes"
 node -e 'process.exit(Number(process.versions.node.split(".")[0])===22?0:1)' && res PASS "node 22 ($(node -v))" || res FAIL "node must be 22 (found $(node -v))"
 corepack enable >/dev/null 2>&1; corepack prepare pnpm@10.28.0 --activate >/dev/null 2>&1
 [ "$(pnpm -v 2>/dev/null)" = 10.28.0 ] && res PASS "pnpm 10.28.0" || res FAIL "pnpm must be 10.28.0 (found $(pnpm -v 2>/dev/null))"
