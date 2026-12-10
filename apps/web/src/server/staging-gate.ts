@@ -24,6 +24,8 @@ export interface GateEnv {
   WOS_REQUIRE_EMAIL_VERIFICATION?: string;
   WOS_ALLOW_PUBLIC_RELAXED_MODE?: string;
   APP_ORIGIN?: string;
+  /** "staging" makes the gate mandatory: without WOS_STAGING_GATE=on and a strong password every request but the health check is refused. */
+  WOS_DEPLOY_ENV?: string;
 }
 export type GateDecision = { action: "allow" } | { action: "challenge" } | { action: "deny"; reason: "gate_misconfigured" | "relaxed_mode_without_gate" };
 
@@ -55,6 +57,7 @@ function parseBasic(header: string | null): { user: string; password: string } |
 export async function decideGate(path: string, method: string, authorization: string | null, env: GateEnv): Promise<GateDecision> {
   const production = env.NODE_ENV === "production";
   const gateOn = env.WOS_STAGING_GATE === "on";
+  if (!gateOn && env.WOS_DEPLOY_ENV === "staging") return isHealthCheck(path, method) ? { action: "allow" } : { action: "deny", reason: "gate_misconfigured" };
   if (!gateOn) {
     if (production && relaxedModeRequested(env) && !relaxedOverrideHonoured(env)) {
       return isHealthCheck(path, method) ? { action: "allow" } : { action: "deny", reason: "relaxed_mode_without_gate" };

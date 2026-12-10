@@ -91,3 +91,24 @@ describe("middleware (the real function, every request class)", () => {
     for (const p of [...PATHS, "/apiary", "/a.png/b", "/orgs/x/y.json", "/icons/x", "/_next/data/x.json", "/_next/webpack-hmr", "/healthz"]) expect(needsCsp(p), p).toBe(OLD.test(p));
   });
 });
+
+describe("WOS_DEPLOY_ENV=staging makes the gate mandatory", () => {
+  const staging = { NODE_ENV: "production", WOS_DEPLOY_ENV: "staging" };
+  it("refuses everything but the health check when the gate is not switched on", async () => {
+    for (const p of ["/", "/api/auth/sign-up/email", "/api/trpc/x"]) expect(await decideGate(p, "GET", null, staging)).toEqual({ action: "deny", reason: "gate_misconfigured" });
+    expect(await decideGate("/api/healthz", "GET", null, staging)).toEqual({ action: "allow" });
+  });
+  it("refuses when the gate is on but the password is missing or short", async () => {
+    expect(await decideGate("/", "GET", null, { ...staging, WOS_STAGING_GATE: "on" })).toEqual({ action: "deny", reason: "gate_misconfigured" });
+    expect(await decideGate("/", "GET", null, { ...staging, WOS_STAGING_GATE: "on", WOS_STAGING_GATE_PASSWORD: "short" })).toEqual({ action: "deny", reason: "gate_misconfigured" });
+  });
+  it("challenges, then admits correct credentials", async () => {
+    const env = { ...staging, WOS_STAGING_GATE: "on", WOS_STAGING_GATE_PASSWORD: "correct-horse-battery-staple" };
+    expect(await decideGate("/", "GET", null, env)).toEqual({ action: "challenge" });
+    expect(await decideGate("/", "GET", "Basic " + btoa("staging:wrong-wrong-wrong-wrong"), env)).toEqual({ action: "challenge" });
+    expect(await decideGate("/", "GET", "Basic " + btoa("staging:correct-horse-battery-staple"), env)).toEqual({ action: "allow" });
+  });
+  it("is inert for a normal deployment (no WOS_DEPLOY_ENV)", async () => {
+    expect(await decideGate("/", "GET", null, { NODE_ENV: "production" })).toEqual({ action: "allow" });
+  });
+});

@@ -21,10 +21,14 @@ describe("tables without RLS: allowlist, privileges and controlled access (real 
       expect(await applyFile(e.owner, "0025_platform_mail_suppressions.sql")).toBeUndefined();
       const noRls = (await e.owner.query(`SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p') AND NOT relrowsecurity ORDER BY 1`)).rows.map((r) => r.relname as string);
       expect(noRls).toEqual(Object.keys(EXPECT).sort());
+      // Migration 0063 (auth least privilege) takes the authentication tables away from app_user on a cluster that has the wos_auth role.
+      // Where it is present the stricter expectation applies; where it is absent the accepted-migration expectation applies.
+      const hardened = ((await e.owner.query(`SELECT 1 FROM pg_roles WHERE rolname = 'wos_auth'`)).rowCount ?? 0) > 0;
+      const AUTH_TABLES = new Set(["users", "auth_sessions", "auth_accounts", "auth_verifications", "rate_limits"]);
       for (const t of noRls) {
         const got: string[] = [];
         for (const p of PRIVS) if ((await e.owner.query(`SELECT has_table_privilege('app_user', $1, $2) AS h`, [`public.${t}`, p])).rows[0].h) got.push(p);
-        expect(got.join(","), `app_user privileges on ${t}`).toBe(EXPECT[t]);
+        expect(got.join(","), `app_user privileges on ${t}`).toBe(hardened && AUTH_TABLES.has(t) ? "" : EXPECT[t]);
       }
     });
   });

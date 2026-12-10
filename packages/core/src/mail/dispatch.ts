@@ -23,7 +23,7 @@ const CUSTOMER_PURPOSES: ReadonlySet<string> = new Set(["marketing", "sales_foll
 const PLATFORM_PURPOSES: ReadonlySet<string> = new Set(["authentication", "security_notification", "account_invitation", "administrative_report"]);
 
 export class MailBlocked extends Error {
-  constructor(readonly reason: "suppressed" | "no_consent" | "no_relationship" | "invalid_recipient" | "unknown_purpose" | "unsubscribe_required" | "suppression_unreadable" | "relationship_unverified" | "marketing_content_in_platform_mail" | "delivery_uncertain" | "duplicate_dispatch" | "provider_refused" | "authorization_invalid") {
+  constructor(readonly reason: "suppressed" | "no_consent" | "no_relationship" | "invalid_recipient" | "unknown_purpose" | "unsubscribe_required" | "suppression_unreadable" | "relationship_unverified" | "marketing_content_in_platform_mail" | "delivery_uncertain" | "duplicate_dispatch" | "provider_refused" | "authorization_invalid" | "recipient_not_allowlisted") {
     super(`Email blocked: ${reason}`);
     this.name = "MailBlocked";
   }
@@ -38,6 +38,7 @@ export interface CustomerMailOptions { idempotencyKey?: string; authorization?: 
 export async function sendCustomerMail(tx: Tx, tenantId: string, purpose: CustomerMailPurpose, mail: OutboundMail, opts: CustomerMailOptions = {}): Promise<{ id: string; mock: boolean }> {
   if (!CUSTOMER_PURPOSES.has(purpose)) throw new MailBlocked("unknown_purpose");
   if (!foldEmail(mail.to)) throw new MailBlocked("invalid_recipient");
+  if (!recipientAllowed(mail.to)) throw new MailBlocked("recipient_not_allowlisted");
   if (COMMERCIAL.has(purpose) && !mail.headers?.["List-Unsubscribe"]) throw new MailBlocked("unsubscribe_required");
   try {
     return await dispatchCommunication({
@@ -84,10 +85,22 @@ async function relationshipHolds(purpose: PlatformMailPurpose, to: string, ctx?:
   }
 }
 
+/**
+ * Private-staging recipient allow-list. WOS_MAIL_ALLOWED_RECIPIENTS="a@x.com,b@y.com": when set, NO mail (platform or customer) leaves unless the
+ * recipient is listed exactly. It can only REDUCE delivery, so setting it in production is harmless and leaving it unset changes nothing.
+ */
+export function recipientAllowed(to: string, env: Record<string, string | undefined> = process.env): boolean {
+  const raw = env.WOS_MAIL_ALLOWED_RECIPIENTS;
+  if (raw === undefined) return true;
+  const list = raw.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return list.includes(to.trim().toLowerCase());
+}
+
 export async function sendPlatformMail(purpose: PlatformMailPurpose, mail: OutboundMail, ctx?: PlatformMailContext): Promise<{ id: string; mock: boolean }> {
   if (!PLATFORM_PURPOSES.has(purpose)) throw new MailBlocked("unknown_purpose");
   const to = foldEmail(mail.to);
   if (!to) throw new MailBlocked("invalid_recipient");
+  if (!recipientAllowed(to)) throw new MailBlocked("recipient_not_allowlisted");
   if (marketingMarkers(mail)) throw new MailBlocked("marketing_content_in_platform_mail");
   if (!(await relationshipHolds(purpose, to, ctx))) throw new MailBlocked("relationship_unverified");
   const sender = getMailSender();

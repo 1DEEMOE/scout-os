@@ -25,14 +25,16 @@ export async function middleware(req: NextRequest) {
   if (gate.action === "challenge") {
     return new NextResponse("Authentication required.", { status: 401, headers: { "www-authenticate": 'Basic realm="Nodwright staging", charset="UTF-8"', "cache-control": "no-store" } });
   }
-  if (!needsCsp(req.nextUrl.pathname)) return NextResponse.next();
+  const privateDeploy = process.env.WOS_STAGING_GATE === "on" || process.env.WOS_DEPLOY_ENV === "staging";
+  const noindex = (r: NextResponse) => { if (privateDeploy) r.headers.set("x-robots-tag", "noindex, nofollow, noarchive"); return r; };
+  if (!needsCsp(req.nextUrl.pathname)) return noindex(NextResponse.next());
   const nonce = generateCspNonce();
   const csp = buildCsp(nonce, process.env.NODE_ENV !== "production");
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("content-security-policy", csp);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("content-security-policy", csp);
-  return response;
+  return noindex(response);
 }
 
 export const config = {
