@@ -22,7 +22,7 @@ Evidence class for everything below: verified from Render's API and the repo on 
 | B5 | Database credentials | `app_user` connection string must be set as `DATABASE_URL` by the owner (never in chat) | Runbook | Set in Render dashboard | No | $0 | App can connect without owning the DB |
 | B6 | Worker | Stale errors; must start only with mock providers, budgets, kill switch | Verify in staging | Authorize worker start | Part of review | ~$7/mo (existing plan) | Plan execution, retries, cancellation |
 | B7 | Live source (SAM.gov) | Needs owner API key and source authorization | Adapter + evaluation ready | Obtain key; set via Render dashboard | No | $0 (free API) | M5/M6 |
-| B8 | Nationwide ZIP data | Sandbox cannot reach census.gov; auto safety check denied a package-based workaround | Pilot-area ZIPs can proceed from the existing table | Download file (below) or allow census.gov | No | $0 | Territory beyond the current 56 ZIPs |
+| B8 | Nationwide ZIP data | Sandbox cannot reach census.gov; auto safety check denied a package-based workaround | Pilot-area ZIPs can proceed from the existing table | Download file (below) or allow census.gov | No | $0 | Territory beyond the current ~46 ZIPs (count from the source file) |
 | B9 | Real customer collection | Needs explicit approval and privacy review | Entry point exists | Approve after staging passes | Yes for privacy review | $0 | M7/M8 |
 
 ## ACTION REQUIRED NOW (in order; B2 and B8 can run in parallel)
