@@ -8,8 +8,8 @@ Findings (verified through Render's API on 2026-12-10; the sandbox cannot browse
 - `nodwright-worker` has no service-level environment variables. Its last log lines (2026-12-09 20:21 UTC) are repeated database connection refusals; nothing after 20:22. It does no useful work.
 - Legacy `scout-os-web`, `scout-os-worker`, `scout-os-db`: untouched, per your instruction.
 
-**ACTION A1 (recommended): suspend `nodwright-web`.** Dashboard → nodwright-web → Settings → Suspend Service. Reversible with Resume. Effect: the public URL stops answering. Cost: none (suspended services stop billing compute). Report back: "A1 done".
-**ACTION A2 (recommended): suspend `nodwright-worker`.** Same path. Report back: "A2 done".
+**ACTION A1 — DONE 2026-12-10 (you approved; verified suspended via Render API): suspend `nodwright-web`.** Dashboard → nodwright-web → Settings → Suspend Service. Reversible with Resume. Effect: the public URL stops answering. Cost: none (suspended services stop billing compute). Report back: "A1 done".
+**ACTION A2 — DONE 2026-12-10 (verified): suspend `nodwright-worker`.** Same path. Report back: "A2 done".
 Or tell me "approve A1 and A2" and I will suspend both through the Render tool.
 
 ## B. Branch change does not deploy
@@ -27,7 +27,7 @@ Both services report auto-deploy `off`. Render's documentation says that with Au
 |---|---|
 | `WOS_DEPLOY_ENV` | `staging` (in render.yaml) |
 | `WOS_STAGING_GATE` | `on` (in render.yaml) |
-| `WOS_STAGING_GATE_PASSWORD` | You generate 16+ random characters (password manager). Username is `staging`. |
+| `WOS_STAGING_GATE_PASSWORD` | You generate 24+ random characters (password manager; the app refuses fewer than 20 characters or fewer than 12 distinct). Username is `staging`. 5 wrong attempts lock the client out for 15 minutes. |
 | `DATABASE_URL` | Connection string for the restricted `app_user` role, never the default Render user. I will supply the exact role-creation SQL (`scripts/render-db-roles.sql`) at deployment time. |
 | `WOS_MAIL_ALLOWED_RECIPIENTS` | Your own email address only. **Mandatory whenever `SMTP_URL` is set** (the app refuses requests otherwise). Enforced at the provider layer for every send path; multi-recipient and Cc/Bcc attempts are refused. |
 | `SMTP_URL`, `MAIL_FROM` | A mail account you control (for example a transactional provider's SMTP credentials, or your own mailbox's app-specific SMTP password). Needed because verification stays ON. |
@@ -36,7 +36,7 @@ Both services report auto-deploy `off`. Render's documentation says that with Au
 | `STRIPE_*`, `GOOGLE_*` | Leave **unset** (no payments, no Gmail). |
 | `ANTHROPIC_API_KEY` and every other provider key | **Must be unset on staging.** Setting any forbidden variable (Stripe, Twilio, Google, Postmark, Anthropic, SAM.gov, data-feed URLs, owner/admin database URLs) makes the app refuse every request (503) until removed. AI features are off (a supported state). |
 After you register your account, set `WOS_DISABLE_SIGNUP=1`.
-`nodwright-worker`: same `DATABASE_URL`; stays suspended until the database, roles and migrations are verified.
+`nodwright-worker`: stays SUSPENDED in the first private release (see `06-RENDER-PRIVATE-STAGING-WALKTHROUGH.md`).
 Security note: the gate password is the only barrier before the app's own sign-in. Use a long random value and do not reuse it.
 Access from desktop and phone: your browser asks once for username `staging` and the password.
 

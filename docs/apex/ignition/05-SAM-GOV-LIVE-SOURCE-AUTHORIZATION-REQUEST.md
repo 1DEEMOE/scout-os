@@ -21,7 +21,7 @@ Production endpoint `https://api.sam.gov/opportunities/v2/search`; `api_key`, `p
 Only the worker holds the key (`SAM_GOV_API_KEY`); it is never available to the web service, never logged (redacted), never stored in the database. Only the host `api.sam.gov` is contacted. Practice-only plan semantics remain for every other source.
 
 ## Independently reviewable activation configuration (to be built AFTER authorization; not built now, to keep the frozen candidate unchanged)
-1. A new, separately reviewed change adds `SAM_GOV_API_KEY` to a **worker-only allow-list** inside the staging worker boundary: permitted only when `WOS_LIVE_SOURCES=sam_gov`, with `WOS_SAM_MAX_CALLS_PER_DAY=4` present. Absent either, the worker keeps refusing to start with the key set.
+1. As of candidate `2a7e176` `SAM_GOV_API_KEY` is FORBIDDEN on BOTH the staging web service and the staging worker (one shared list), so nothing can carry it by accident. A new, separately reviewed change would add a **worker-only allowance** inside the staging worker boundary: permitted only when `WOS_LIVE_SOURCES=sam_gov`, with `WOS_SAM_MAX_CALLS_PER_DAY=4` present. Absent either, the worker keeps refusing to start with the key set.
 2. The **web** staging guard keeps `SAM_GOV_API_KEY` in its forbidden list, unchanged. The existing guard is not weakened.
 3. The source registry entry `sam_gov` moves from `needs_owner_key` to `enabled` only for the approved tenant and only while the above variables are present.
 4. Unit tests: key never reachable from web; budget enforcement; breaker; redaction; refusal when variables are inconsistent. A reviewer signs the delta before it ships; it voids nothing else.
