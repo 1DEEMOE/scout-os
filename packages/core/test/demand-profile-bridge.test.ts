@@ -55,8 +55,8 @@ describe("proposeProfile and buildSearchProfile across industries", () => {
   it("a ZIP code places the territory", () => {
     const r = buildSearchProfile({ businessName: "T", description: "We clean offices.", services: "janitorial services", area: { mode: "radius", zip: "30303", radiusMiles: 25 }, objectives: [], idealCustomers: "", exclusions: "" }, normalizeConfirmation({ services: ["janitorial services"] }, "o", NOW));
     expect(r.supply.center).not.toBeNull();
-    // Coverage is honest: a postal code outside the built-in table is reported as not placed, never guessed (known gap: many suburban ZIPs; the city still works).
-    const miss = buildSearchProfile({ businessName: "T", description: "We clean offices.", services: "janitorial services", area: { mode: "radius", zip: "30080", radiusMiles: 25 }, objectives: [], idealCustomers: "", exclusions: "" }, normalizeConfirmation({ services: ["janitorial services"] }, "o", NOW));
+    // Coverage is honest: a postal code outside the built-in table is reported as not placed, never guessed (known gap: many ZIPs; the city still works).
+    const miss = buildSearchProfile({ businessName: "T", description: "We clean offices.", services: "janitorial services", area: { mode: "radius", zip: "99950", radiusMiles: 25 }, objectives: [], idealCustomers: "", exclusions: "" }, normalizeConfirmation({ services: ["janitorial services"] }, "o", NOW));
     expect(miss.ready).toBe(false); expect(miss.blockers.join(" ")).toMatch(/postal code is not one Nodwright can place/);
   });
   it("confirmed exclusions and customer types are honored; customer text is cleaned", () => {

@@ -1,3 +1,4 @@
+import { requireFeature } from "../billing/plans";
 import { ANY_ROLE, inOrg, requireRole } from "../org/access";
 import { getAutopilot } from "../discovery/autopilot-service";
 import { getAcquisitionSetup } from "../discovery/acquisition-onboarding-service";
@@ -16,7 +17,7 @@ export interface PathStage { id: string; label: string; state: StageState; detai
 export interface AcquisitionPath { stages: PathStage[]; counts: { savedProspects: number; withNextAction: number; draftsAwaitingApproval: number; completedJobs: number; completedRevenueCents: number }; liveCommunication: "unavailable" }
 
 export async function getAcquisitionPath(input: { actorUserId: string; orgId: string }): Promise<AcquisitionPath> {
-  await inOrg(input.orgId, (tx) => requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "scout.path.read"));
+  await inOrg(input.orgId, async (tx) => { await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "scout.path.read"); await requireFeature(tx, input.orgId, "scout", { type: "user", id: input.actorUserId }, "scout.path.read"); });
   const base = `/orgs/${input.orgId}`;
   const [setup, find, auto, saved, jobs] = await Promise.all([
     getAcquisitionSetup(input).catch(() => null), getFindView(input).catch(() => null), getAutopilot(input).catch(() => null), listSavedProspects(input).catch(() => []), listJobs(input).catch(() => []),
