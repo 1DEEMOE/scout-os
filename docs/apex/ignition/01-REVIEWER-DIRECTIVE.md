@@ -18,7 +18,7 @@ Canonical source: `packages/db/proposed/MANIFEST.json` (not filename order). Alr
 23. 0054 contact_confirmation  24. 0055 identity_erasure_verified_decisions  25. 0056 discovery_persistence  26. 0057 discovery_budget  27. 0058 discovery_continuous
 28. 0059 discovery_autopilot  29. 0060 demand_index  30. 0061 suppression_legacy_map  31. 0062 demand_suppressions_freeze
 32. **B003 bootstrap_role_wos_auth** (administrative principal)  33. 0063 auth_least_privilege (last).
-Highest risk: 0050, 0060, 0061, 0062, B001–B003, 0063. Down scripts exist for every step except 0030, 0028/0029 history; rollback is only valid before production writes.
+Highest risk: 0050, 0060, 0061, 0062, B001–B003, 0063. A down script exists for every step except 0030; rollback is only valid before production writes.
 You may accept a narrower subset if you state exactly which steps and which capabilities (names below) must remain disabled.
 
 ## 3. Reproduce (author results are stated; do not trust them, repeat them)
