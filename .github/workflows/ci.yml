@@ -92,7 +92,13 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -f scripts/setup-local-db.sql
         env:
           PGPASSWORD: postgres
-      - run: pnpm test
+      - name: pnpm test
+        run: pnpm test
+        env:
+          # the outage test must stop and restart the database: GitHub's postgres service container, not a system service
+          TEST_PG_STOP_CMD: docker stop $(docker ps -q --filter ancestor=postgres:17)
+          TEST_PG_START_CMD: docker start $(docker ps -aq --filter ancestor=postgres:17)
+          TEST_PG_PORT: "5432"
       - run: pnpm test:isolation
       - name: Event bus in audit-trail fallback mode
         run: WOS_DURABLE_EVENTS=0 npx vitest run packages/core/test/kimi.test.ts packages/core/test/producer-replay.test.ts packages/core/test/verify-fixes.test.ts packages/core/test/storm-sync.test.ts
@@ -127,6 +133,7 @@ jobs:
     env:
       E2E_DATABASE_URL: postgres://app_user:app_dev_pw@127.0.0.1:5432/wos_e2e
       E2E_OWNER_DATABASE_URL: postgres://wos_owner:owner_dev_pw@127.0.0.1:5432/wos_e2e
+      PGPASSWORD: postgres   # e2e disposable-database cleanup connects as postgres with no password in the URL
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
