@@ -119,17 +119,6 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       E2E_DATABASE_URL: postgres://app_user:app_dev_pw@127.0.0.1:5432/wos_e2e
       E2E_OWNER_DATABASE_URL: postgres://wos_owner:owner_dev_pw@127.0.0.1:5432/wos_e2e
@@ -144,6 +133,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The e2e fixture-cleanup guard (apps/web/e2e/disposable-guard.ts) deliberately refuses any server whose address is not loopback, which a Docker-published
+      # service container is not. So this job uses the runner's own PostgreSQL on 127.0.0.1 (the guard is unchanged and stays strict).
+      - name: Start the runner's PostgreSQL on loopback
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "ALTER ROLE postgres PASSWORD 'postgres'"
+          until pg_isready -h 127.0.0.1 -p 5432; do sleep 1; done
       - name: Create roles and databases (incl. wos_e2e)
         run: psql -h 127.0.0.1 -U postgres -f scripts/setup-local-db.sql
         env:
