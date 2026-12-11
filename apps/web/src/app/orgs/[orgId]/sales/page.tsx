@@ -1,16 +1,13 @@
 import Link from "next/link";
-import { findDuplicateContacts, listContactsEnriched, listDeals, listFeatureFlags, listPipeline, OPEN_STAGES, pipelineForecast, type ContactScore, type DealView, type DuplicateGroup } from "@wos/core";
+import { findDuplicateContacts, listContactsEnriched, listDeals, listFeatureFlags, listPipeline, OPEN_STAGES, pipelineForecast, type DealView, type DuplicateGroup } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
-import { Badge, Card, Empty, money, PageTitle, stageLabel } from "../../../ui";
+import { Badge, Card, Empty, PageTitle, stageLabel, Money } from "../../../ui";
+import { SectionHeader, Stat, StatStrip } from "../../../ops-ui";
+import { ContactDirectory } from "./contact-directory";
 
 export const metadata = { title: "Customers" };
 export const dynamic = "force-dynamic";
-
-function ScoreChip({ score }: { score: ContactScore }) {
-  const tone = score.grade === "hot" ? "accent" : score.grade === "warm" ? "warn" : "muted";
-  return <Badge tone={tone}>{score.grade} · {score.score}</Badge>;
-}
 
 function DuplicatesCard({ orgId, groups, isManager }: { orgId: string; groups: DuplicateGroup[]; isManager: boolean }) {
   return (
@@ -58,21 +55,22 @@ function DealCard({ orgId, deal }: { orgId: string; deal: DealView }) {
   return (
     <Link
       href={`/orgs/${orgId}/sales/deals/${deal.id}`}
-      className="block rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-accent/50"
+      className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-raised)] transition-colors hover:border-accent/50 focus-visible:border-accent/50"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate font-medium">{deal.name}</div>
-          <div className="truncate text-sm text-muted">{deal.contactName || deal.contactEmail || "No contact"}</div>
+      <div className="min-w-0">
+        <div className="line-clamp-2 font-medium">{deal.name}</div>
+        <div className="truncate text-sm text-muted">{deal.contactName || deal.contactEmail || "No contact"}</div>
+      </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="text-lg font-semibold tabular-nums tracking-tight"><Money cents={deal.amountCents} /></span>
+        <span className="text-sm text-muted tabular-nums">{Math.round(deal.probabilityBps / 100)}%{deal.expectedClose ? ` · closes ${deal.expectedClose}` : ""}</span>
+      </div>
+      {(deal.source === "web_form" || deal.stale === true) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {deal.source === "web_form" && <Badge tone="accent">web form</Badge>}
+          {deal.stale === true && <Badge tone="warn">stale · {deal.staleDays}d</Badge>}
         </div>
-        <div className="shrink-0 text-right font-semibold tabular-nums">{money(deal.amountCents)}</div>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
-        <span>{Math.round(deal.probabilityBps / 100)}%</span>
-        {deal.expectedClose && <span>· closes {deal.expectedClose}</span>}
-        {deal.source === "web_form" && <Badge tone="accent">web form</Badge>}
-        {deal.stale === true && <Badge tone="warn">stale · {deal.staleDays}d</Badge>}
-      </div>
+      )}
     </Link>
   );
 }
@@ -96,34 +94,22 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
   return (
     <div className="flex flex-col gap-8">
       <PageTitle
-        sub="Every customer, and the work you're tracking for them. Web-form leads land here automatically."
+        sub="Who you serve, what is in the pipeline, and what it is worth. Web-form leads land here automatically."
       >
         Customers
       </PageTitle>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card title="Open pipeline">
-          <p className="text-2xl font-semibold tabular-nums">{money(forecast.open.totalCents)}</p>
-          <p className="mt-1 text-sm text-muted">{forecast.open.count} open {forecast.open.count === 1 ? "deal" : "deals"}</p>
-        </Card>
-        <Card title="Weighted forecast">
-          <p className="text-2xl font-semibold tabular-nums">{money(forecast.open.weightedCents)}</p>
-          <p className="mt-1 text-sm text-muted">Adjusted by each stage&apos;s win probability</p>
-        </Card>
-        <Card title="Won this month">
-          <p className="text-2xl font-semibold tabular-nums">{money(forecast.wonThisMonth.totalCents)}</p>
-          <p className="mt-1 text-sm text-muted">
-            {forecast.wonThisMonth.count} won · {forecast.lostThisMonth.count} lost
-          </p>
-        </Card>
-        <Card title="Customers">
-          <p className="text-2xl font-semibold tabular-nums">{contacts.length}</p>
-          <p className="mt-1 text-sm text-muted">{contacts.filter((c) => c.score.grade === "hot").length} hot right now</p>
-        </Card>
-      </div>
+      <StatStrip label="Pipeline summary">
+        <Stat label="Open pipeline" value={<Money cents={forecast.open.totalCents} />} hint={`${forecast.open.count} open ${forecast.open.count === 1 ? "deal" : "deals"}`} />
+        <Stat label="Weighted forecast" value={<Money cents={forecast.open.weightedCents} />} hint="Each deal at its stage's win probability" />
+        <Stat label="Won this month" value={<Money cents={forecast.wonThisMonth.totalCents} />} hint={`${forecast.wonThisMonth.count} won · ${forecast.lostThisMonth.count} lost`} tone={forecast.wonThisMonth.count > 0 ? "accent" : "ink"} />
+        <Stat label="Customers" value={contacts.length} hint={`${contacts.filter((c) => c.score.grade === "hot").length} hot right now`} />
+      </StatStrip>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Pipeline</h2>
+      <SectionHeader
+        title="Pipeline"
+        hint="Open deals by stage. Probabilities are your stage defaults, not a prediction about any one customer."
+        actions={
         <span className="flex flex-wrap items-center gap-3">
         {staff && <Link
           href={`/orgs/${orgId}/sales/contacts/new`}
@@ -138,29 +124,32 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
           + New deal
         </Link>
         </span>
-      </div>
+        }
+      />
 
       {open.length === 0 ? (
         <Empty action={<Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/new`}>Open your first deal</Link>}>
           No open deals yet. Add one yourself, turn on the lead form for your website, or treat an email as a sales lead.
         </Empty>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-4">
           {OPEN_STAGES.map((stage) => {
             const inStage = open.filter((d) => d.stage === stage);
             const stageInfo = forecast.stages.find((s) => s.stage === stage);
             return (
               <section key={stage} className="flex flex-col gap-3">
-                <header className="flex items-baseline justify-between gap-2 px-1">
+                <header className="flex flex-col px-1">
                   <h3 className="font-medium">{stageLabel(stage)}</h3>
                   <span className="text-sm text-muted tabular-nums">
-                    {inStage.length} · {money(stageInfo?.totalCents ?? 0)}
+                    {inStage.length} {inStage.length === 1 ? "deal" : "deals"} · <Money cents={stageInfo?.totalCents ?? 0} />
                   </span>
                 </header>
                 <div className="flex flex-col gap-3">
-                  {inStage.map((d) => (
-                    <DealCard key={d.id} orgId={orgId} deal={d} />
-                  ))}
+                  {inStage.length === 0 ? (
+                    <p className="rounded-[var(--radius-card)] border border-dashed border-line px-4 py-3 text-sm text-muted">Nothing in this stage</p>
+                  ) : (
+                    inStage.map((d) => <DealCard key={d.id} orgId={orgId} deal={d} />)
+                  )}
                 </div>
               </section>
             );
@@ -178,7 +167,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
                 </Link>
                 <span className="flex items-center gap-3">
                   <Badge tone={d.stage === "won" ? "accent" : "muted"}>{stageLabel(d.stage)}</Badge>
-                  <span className="tabular-nums">{money(d.amountCents)}</span>
+                  <span className="tabular-nums"><Money cents={d.amountCents} /></span>
                 </span>
               </li>
             ))}
@@ -188,25 +177,26 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
 
       {duplicates && <DuplicatesCard orgId={orgId} groups={duplicates.groups} isManager={isManager} />}
 
-      <Card title="Customers">
+      <section className="flex flex-col gap-4" aria-labelledby="customers-heading">
+        <SectionHeader title={<span id="customers-heading">Customers</span>} hint="Everyone who has reached you through a deal, the lead form or the inbox. Open a customer to see their history." />
         {contacts.length === 0 ? (
-          <Empty action={staff ? <Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/contacts/new`}>Add your first customer</Link> : undefined}>{staff ? "No customers yet. Add one yourself, or they appear from deals, the lead form and the inbox." : "No customers yet."}</Empty>
+          <Empty action={staff ? <Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/contacts/new`}>Add your first customer</Link> : undefined}>{staff ? "No customers yet. Add one yourself, or they appear from deals, the lead form, and the inbox." : "No customers yet. They appear from deals, the lead form, and the inbox."}</Empty>
         ) : (
-          <ul className="divide-y divide-line">
-            {contacts.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-4 text-base">
-                <Link href={`/orgs/${orgId}/sales/contacts/${c.id}`} className="font-medium text-accent underline">
-                  {c.name || c.email || "Unnamed"}
-                </Link>
-                <span className="flex items-center gap-3">
-                  {c.openDealCount > 0 && <Badge tone="accent">{c.openDealCount} open {c.openDealCount === 1 ? "deal" : "deals"}</Badge>}
-                  <ScoreChip score={c.score} />
-                </span>
-              </li>
-            ))}
-          </ul>
+          <ContactDirectory
+            contacts={contacts.map((c) => ({
+              id: c.id,
+              href: `/orgs/${orgId}/sales/contacts/${c.id}`,
+              name: c.name ?? "",
+              email: c.email ?? null,
+              phone: c.phone ?? null,
+              company: c.company ?? null,
+              openDealCount: c.openDealCount,
+              grade: c.score.grade,
+              score: c.score.score,
+            }))}
+          />
         )}
-      </Card>
+      </section>
 
       {external.length > 0 && (
         <Card title="Synced from your CRM">
@@ -220,7 +210,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
                 <span className="flex items-center gap-2">
                   <Badge>{stageLabel(deal.stage)}</Badge>
                   {deal.provider === "fake" && <Badge tone="warn">MOCK</Badge>}
-                  <span className="tabular-nums">{money(deal.amountCents)}</span>
+                  <span className="tabular-nums"><Money cents={deal.amountCents} /></span>
                 </span>
               </li>
             ))}

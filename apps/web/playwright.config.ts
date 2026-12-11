@@ -15,6 +15,8 @@ const env = {
   BETTER_AUTH_URL: `http://localhost:${port}`,
   APP_ORIGIN: `http://localhost:${port}`,
   WOS_MOCK_MODE: "1",
+  // Test-only: the staging gate honours this ONLY because APP_ORIGIN above is localhost. It is ignored on any real hostname (see staging-gate.ts).
+  WOS_ALLOW_PUBLIC_RELAXED_MODE: "yes",
   WOS_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"),
   ANTHROPIC_API_KEY: "",
   LOG_LEVEL: "warn",
@@ -90,7 +92,10 @@ export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
   workers: 1,
-  timeout: 60_000,
+  // Sign-in is limited to 10 per 60 s per client by a database-backed limiter shared by every spec (all requests come from 127.0.0.1).
+  // The spec helpers wait out the window (11 s x up to 4 retries), which can exceed a 60 s test budget late in a long run.
+  // The limiter is NOT relaxed; only the test budget is.
+  timeout: 150_000,
   use: {
     baseURL: `http://localhost:${port}`,
     launchOptions: { executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", args: ["--no-sandbox"] },
@@ -102,6 +107,6 @@ export default defineConfig({
     { command: "npx tsx e2e/smtp-sink.ts", env: { ...env, E2E_SMTP_PORT: smtpPort }, wait: { stdout: /smtp sink listening/ }, reuseExistingServer: false, timeout: 30_000 },
     { command: `npx next start -p ${VERIFY_SMTP_PORT}`, url: `http://localhost:${VERIFY_SMTP_PORT}/sign-in`, env: verifySmtpEnv, reuseExistingServer: false, timeout: 60_000 },
     { command: `npx next start -p ${NOAI_PORT}`, url: `http://localhost:${NOAI_PORT}/sign-in`, env: noAiEnv, reuseExistingServer: false, timeout: 60_000 },
-    { command: "npx tsx worker.ts", env: { ...env, LOG_LEVEL: "info" }, wait: { stdout: /task worker started/ }, reuseExistingServer: false, timeout: 60_000 },
+    { command: "npx tsx worker.ts", env: { ...env, LOG_LEVEL: "info" }, wait: { stdout: /queue workers/ }, reuseExistingServer: false, timeout: 60_000 },
   ],
 });

@@ -1,13 +1,11 @@
 import { headers } from "next/headers";
-import { approvalsForReview, batch2Flags, getPack, getPauseState, hasElitePack, listAgents, listMyOrgs, listRoutines, listThreads, planSummary, readPackId } from "@wos/core";
+import { approvalsForReview, batch2Flags, getPauseState, hasElitePack, listAgents, listMyOrgs, listRoutines, listThreads, planSummary, readPackId } from "@wos/core";
 import { withTenant } from "@wos/db";
 import { getSessionUser } from "@/server/auth";
 import { isPlatformAdmin } from "@/server/platform-admin";
 import { orgContext } from "@/server/org-context";
 import { modelStatus } from "@/server/engine";
 import { AI_OFF_MESSAGE, AI_OFF_SHORT } from "@/lib/ai-status";
-import { accentForGroup } from "../../accents";
-import { PackAccent } from "../../pack-accent";
 import { Shell } from "./nav";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +26,6 @@ export default async function OrgLayout({ children, params }: { children: React.
   ]);
   const model = modelStatus();
   const packId = await withTenant(orgId, (tx) => readPackId(tx));
-  const accent = accentForGroup(getPack(packId ?? "general").group);
   const banners = (
     <div className="mb-4 flex flex-col gap-3 empty:hidden sm:mb-8">
       {pause.paused && (
@@ -77,7 +74,6 @@ export default async function OrgLayout({ children, params }: { children: React.
         flags: batch2Flags(),
       }}
     >
-      <PackAccent accent={accent} />
       {children}
     </Shell>
   );

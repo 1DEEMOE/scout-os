@@ -1,0 +1,601 @@
+{
+ "when": "2026-12-07T22:00:39.157Z",
+ "rows": [
+  {
+   "state": "empty-command-center",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Empty Finder (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Executive overview",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Ask Nodwright to do something",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-command-center",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Executive overview",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Ask Nodwright to do something",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-command-center",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Empty Finder (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Executive overview",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Ask Nodwright to do something",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-radar",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Empty Finder (synthetic)",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-radar",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-radar",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Empty Finder (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-results-missing-financials",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Empty Finder (synthetic)",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-results-missing-financials",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-results-missing-financials",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Empty Finder (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-autopilot",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Empty Finder (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Scheduled discovery settings",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-autopilot",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Scheduled discovery settings",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "empty-autopilot",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Empty Finder (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Scheduled discovery settings",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "multi-filter-radar",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "multi-filter-radar",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [],
+   "moneyTruncated": false
+  },
+  {
+   "state": "multi-filter-radar",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "radar-no-match",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "radar-no-match",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [],
+   "moneyTruncated": false
+  },
+  {
+   "state": "radar-no-match",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "expired-and-test-drafts",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Scheduled discovery settings",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "expired-and-test-drafts",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Scheduled discovery settings",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "expired-and-test-drafts",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Scheduled discovery settings",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "financial-fixture-large-values",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Bar, drawn to the largest figure",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "financial-fixture-large-values",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "Bar, drawn to the largest figure",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "financial-fixture-large-values",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": "Bar, drawn to the largest figure",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "unavailable-capabilities-radar",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "unavailable-capabilities-radar",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [],
+   "moneyTruncated": false
+  },
+  {
+   "state": "unavailable-capabilities-radar",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "restricted-viewer-radar",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "restricted-viewer-radar",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [],
+   "moneyTruncated": false
+  },
+  {
+   "state": "restricted-viewer-radar",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "restricted-viewer-settings",
+   "viewport": "phone",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 390,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  },
+  {
+   "state": "restricted-viewer-settings",
+   "viewport": "tablet",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 768,
+   "outside": [],
+   "truncated": [],
+   "moneyTruncated": false
+  },
+  {
+   "state": "restricted-viewer-settings",
+   "viewport": "desktop",
+   "wide": [],
+   "overflowX": false,
+   "scrollW": 1280,
+   "outside": [],
+   "truncated": [
+    {
+     "text": "E2E Roofing (synthetic)",
+     "money": false,
+     "hasTitle": false
+    },
+    {
+     "text": ", switch workspace",
+     "money": false,
+     "hasTitle": false
+    }
+   ],
+   "moneyTruncated": false
+  }
+ ]
+}

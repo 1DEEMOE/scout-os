@@ -2,6 +2,9 @@ import { and, eq } from "drizzle-orm";
 import { memoryRecords, type Tx } from "@wos/db";
 import { consumeCapped, smsSegmentCount } from "../billing/usage-caps";
 import { guardSms, withStopAndHelp } from "../compliance/receipt";
+import type { CommPurpose, CommunicationAuthorization } from "../compliance/authorization";
+import { dispatchCommunication } from "../compliance/gateway";
+import { assertSmsNotSuppressed } from "../compliance/suppression-gate";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { FLAGS, flagOn } from "../flags";
@@ -86,19 +89,28 @@ export class SmsRegistrationBlocked extends Error {
  * send (so retries, approvals and scheduled sends cannot skip it) and throws if blocked.
  * A test fails if any other file calls smsPortForSend(...).send.
  */
+export type SmsGuardedMessage = Omit<OutboundSms, "tenantId"> & { purpose: CommPurpose; authorization?: CommunicationAuthorization };
+
 export async function sendSmsGuarded(
   tx: Tx,
   tenantId: string,
   smsFrom: string | undefined,
-  msg: Omit<OutboundSms, "tenantId">,
+  msgIn: SmsGuardedMessage,
   compliance?: SmsComplianceContext,
 ): Promise<SmsSendResult> {
+  const { purpose, authorization, ...msg } = msgIn;
+  // Mandatory and flag-independent: runs before anything optional (so a blocked send consumes no quota), and takes
+  // the per-recipient lock. dispatchCommunication below re-checks it at the actual dispatch boundary.
+  await assertSmsNotSuppressed(tx, tenantId, msg.to);
   const check = await smsRegistrationCheck(tx, tenantId, smsFrom);
   if (!check.ok) throw new SmsRegistrationBlocked(check.reason ?? "sms_registration_unverified");
   const body = flagOn(FLAGS.complianceReceipt) ? withStopAndHelp(msg.body) : msg.body;
   await guardSms(tx, tenantId, { to: msg.to, body }, compliance);
   if (flagOn(FLAGS.usageCaps)) await consumeCapped(tx, tenantId, "sms", smsSegmentCount(body), compliance?.senderId ?? "sms");
-  return smsPortForSend(smsFrom).send({ ...msg, body, tenantId });
+  return dispatchCommunication({
+    tx, tenantId, channel: "sms", purpose, recipient: msg.to, message: { to: msg.to, body: msgIn.body }, idempotencyKey: msg.idempotencyKey, authorization,
+    send: (to) => smsPortForSend(smsFrom).send({ ...msg, to, body, tenantId }),
+  });
 }
 
 /**

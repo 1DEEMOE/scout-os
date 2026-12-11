@@ -12,9 +12,10 @@ export default tseslint.config(
   },
   {
     // Standalone Node scripts (no DOM, no bundler).
-    files: ["scripts/**/*.mjs", "scripts/**/*.mts"],
+    files: ["scripts/**/*.mjs", "scripts/**/*.mts", "apps/web/perf/**/*.mjs"],
     languageOptions: {
-      globals: { process: "readonly", console: "readonly", URL: "readonly", Buffer: "readonly", fetch: "readonly" },
+      // The benchmark's page.evaluate callbacks run in the browser, hence the DOM names.
+      globals: { process: "readonly", console: "readonly", URL: "readonly", Buffer: "readonly", fetch: "readonly", window: "readonly", document: "readonly", performance: "readonly", PerformanceObserver: "readonly", requestAnimationFrame: "readonly" },
     },
   },
   {

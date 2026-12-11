@@ -232,7 +232,7 @@ await mobile1.close();
 await completeWizard(d);
 
 await d.goto(`${BASE}/orgs/${org}`, { waitUntil: "networkidle" });
-await d.getByRole("heading", { name: "Today" }).waitFor({ timeout: 20_000 });
+await d.getByRole("heading", { name: "Command Center" }).waitFor({ timeout: 20_000 });
 await shot(d, "desktop", "02-today");
 
 await d.goto(`${BASE}/orgs/${org}/routines/briefing`, { waitUntil: "networkidle" });
@@ -240,7 +240,7 @@ await d.getByRole("heading", { name: /Morning Briefing|Briefing/ }).first().wait
 await shot(d, "desktop", "03-morning-briefing");
 
 await d.goto(`${BASE}/orgs/${org}/scout`, { waitUntil: "networkidle" });
-await d.getByRole("heading", { name: "Lead Finder" }).waitFor({ timeout: 20_000 });
+await d.getByRole("heading", { name: "Live Opportunity Engine" }).waitFor({ timeout: 20_000 });
 await shot(d, "desktop", "04-leads-and-scout");
 
 await d.goto(`${BASE}/orgs/${org}/approvals`, { waitUntil: "networkidle" });

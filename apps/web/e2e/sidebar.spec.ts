@@ -55,14 +55,16 @@ async function open(browser: Browser, email = "owner@e2e.test", viewport = { wid
 }
 
 test.describe("sidebar v2", () => {
-  test("desktop: five calm items with icons, 44px rows, 8px gaps, one quiet active state", async ({ browser }) => {
+  test("desktop: grouped destinations with icons, 44px rows, 8px gaps, one quiet active state", async ({ browser }) => {
     const { ctx, page } = await open(browser);
     await page.goto(base());
     const nav = page.getByRole("navigation", { name: "Organization" });
-    const main = nav.getByRole("list", { name: "Main" });
+    const main = nav.getByRole("list", { name: "Overview" });
     const links = main.getByRole("link");
-    await expect(links).toHaveCount(5);
-    for (const name of ["Today", "Work", "Customers", "Leads"]) await expect(main.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(links).toHaveCount(3);
+    for (const name of ["Command Center", "Tasks"]) await expect(main.getByRole("link", { name, exact: true })).toBeVisible();
+    for (const name of ["Customers", "Inbox", "Invoices and payments"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Business" })).toHaveAttribute("aria-expanded", "false"); // rarely used: closed until opened
     await expect(main.getByRole("link", { name: /^Approvals\s*,\s*\d+ waiting$/ })).toBeVisible();
     const m = await links.evaluateAll((els) =>
       els.map((e) => {
@@ -79,7 +81,7 @@ test.describe("sidebar v2", () => {
       expect(r.border).toBe("0px"); // no dividers between rows
     }
     for (let i = 1; i < m.length; i++) expect(Math.round(m[i]!.top - m[i - 1]!.bottom)).toBe(8);
-    expect(m.filter((r) => r.current === "page")).toHaveLength(1); // Today
+    expect(m.filter((r) => r.current === "page")).toHaveLength(1); // Command Center
     await page.screenshot({ path: path.join(shots, "desktop-sidebar.png") });
     await axe(page, "sidebar (collapsed More)");
     await ctx.close();
@@ -91,16 +93,17 @@ test.describe("sidebar v2", () => {
     const nav = page.getByRole("navigation", { name: "Organization" });
     const more = nav.getByRole("button", { name: "More" });
     await expect(more).toHaveAttribute("aria-expanded", "false");
-    await expect(nav.getByRole("link", { name: "Invoices" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Conversations" })).toHaveCount(0); // long tail is closed by default
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     const groups = nav.getByRole("list", { name: "More" }).getByRole("button");
     await expect(groups).toHaveText(["Teammates & routines", "Library", "Workspace"]);
     for (const g of await groups.all()) await expect(g).toHaveAttribute("aria-expanded", "false"); // secondary sections start closed
     await nav.getByRole("button", { name: "Workspace" }).click();
-    for (const name of ["Settings", "Team", "Integrations", "Front desk", "Plan & billing", "Audit log", "Guided setup"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    await nav.getByRole("button", { name: "Business" }).click();
+    for (const name of ["Settings", "Team", "Integrations", "Front desk", "Plan and billing", "Audit log", "Guided setup"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     await nav.getByRole("button", { name: "Library" }).click();
-    for (const name of ["Conversations", "Invoices"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    for (const name of ["Conversations", "Invoices and payments"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     await page.screenshot({ path: path.join(shots, "desktop-more-open.png") });
     await axe(page, "sidebar (More open)");
     // Open/closed state survives a reload.
@@ -113,7 +116,7 @@ test.describe("sidebar v2", () => {
     await expect(nav.getByRole("button", { name: "More" })).toHaveAttribute("aria-expanded", "false");
     // On a page that lives under More, its group opens itself so you can see where you are.
     await page.goto(base() + "/billing");
-    await expect(nav.getByRole("link", { name: "Plan & billing" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Plan and billing" })).toHaveAttribute("aria-current", "page");
     await ctx.close();
   });
 
@@ -126,10 +129,10 @@ test.describe("sidebar v2", () => {
     await page.getByRole("button", { name: "Collapse sidebar" }).click();
     await expect(page.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
     await expect.poll(async () => (await aside.boundingBox())!.width).toBeLessThanOrEqual(96);
-    const main = page.getByRole("navigation", { name: "Organization" }).getByRole("list", { name: "Main" });
-    // Still five named links; each 44px+ square-ish target.
-    await expect(main.getByRole("link")).toHaveCount(5);
-    const work = main.getByRole("link", { name: "Work", exact: true });
+    const main = page.getByRole("navigation", { name: "Organization" }).getByRole("list", { name: "Overview" });
+    // Still named links; each 44px+ square-ish target.
+    await expect(main.getByRole("link")).toHaveCount(3);
+    const work = main.getByRole("link", { name: "Tasks", exact: true });
     const box = (await work.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThanOrEqual(44);
@@ -199,7 +202,7 @@ test.describe("sidebar v2", () => {
     const tabs = page.getByRole("navigation", { name: "Primary" });
     const links = tabs.getByRole("link");
     await expect(links).toHaveCount(5);
-    for (const [i, name] of ["Today", "Approvals", "Work", "Customers", "Leads"].entries()) await expect(links.nth(i)).toHaveAccessibleName(new RegExp(`^${name}`));
+    for (const [i, name] of ["Home", "Approvals", "Tasks", "Customers", "Inbox"].entries()) await expect(links.nth(i)).toHaveAccessibleName(new RegExp(`^${name}`));
     for (const l of await links.all()) {
       expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(l.locator("svg")).toHaveCount(1);
@@ -210,7 +213,7 @@ test.describe("sidebar v2", () => {
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeFocused();
     await sheet.getByRole("button", { name: "Workspace", exact: true }).click();
-    await expect(sheet.getByRole("link", { name: "Plan & billing" })).toBeVisible();
+    await expect(sheet.getByRole("link", { name: "Plan and billing" })).toBeVisible();
     const signOut = sheet.getByRole("button", { name: "Sign out" });
     expect((await signOut.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: path.join(shots, "phone-more-sheet.png") });
@@ -223,7 +226,7 @@ test.describe("sidebar v2", () => {
     await expect(moreBtn).toBeFocused();
     // A sheet link navigates and closes it.
     await moreBtn.click();
-    await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Plan & billing" }).click();
+    await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Plan and billing" }).click();
     await expect(page).toHaveURL(/\/billing$/);
     await expect(page.getByRole("dialog", { name: "More" })).toHaveCount(0);
     await page.screenshot({ path: path.join(shots, "phone-tabs.png") });
@@ -240,13 +243,13 @@ test.describe("sidebar v2", () => {
     const box = dialog.getByRole("combobox", { name: "Search pages and actions" });
     await expect(box).toBeFocused();
     // Every sidebar destination is in the palette, plus actions.
-    for (const name of ["Today", "Approvals", "Work", "Customers", "Leads", "Conversations", "Invoices", "Settings", "Team", "Integrations", "Front desk", "Plan & billing", "Audit log", "Guided setup", "Help & install", "New chat with Nodwright", "Sign out"]) {
+    for (const name of ["Command Center", "Approvals", "Tasks", "Customers", "Inbox", "Conversations", "Invoices and payments", "Settings", "Team", "Integrations", "Front desk", "Plan and billing", "Audit log", "Guided setup", "Help & install", "New chat with Nodwright", "Sign out"]) {
       await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(1);
     }
     await page.screenshot({ path: path.join(shots, "palette-open.png") });
     await axe(page, "command palette");
     await box.fill("invoice");
-    await expect(dialog.getByRole("option").first()).toHaveText("Invoices");
+    await expect(dialog.getByRole("option").first()).toHaveText("Invoices and payments");
     await expect(dialog.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("ArrowDown");
     const second = dialog.getByRole("option").nth(1);
@@ -285,10 +288,10 @@ test.describe("sidebar v2", () => {
     const nav = page.getByRole("navigation", { name: "Organization" });
     await nav.getByRole("button", { name: "More" }).click();
     for (const g of ["Library", "Workspace"]) await nav.getByRole("button", { name: g }).click();
-    await expect(nav.getByRole("link", { name: /^(Lead Finder|Analytics|Audit log)$/ })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /^(Lead Finder|Live Opportunity Engine|Acquisition Autopilot|Reports|Analytics|Audit log)$/ })).toHaveCount(0);
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Command palette" });
-    for (const name of ["Lead Finder", "Analytics", "Audit log", "New chat with Nodwright"]) await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(0);
+    for (const name of ["Lead Finder", "Live Opportunity Engine", "Acquisition Autopilot", "Reports", "Analytics", "Audit log", "New chat with Nodwright"]) await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(0);
     await ctx.close();
   });
 

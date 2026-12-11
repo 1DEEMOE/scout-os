@@ -1,3 +1,5 @@
+import { legacyPhoneSuppressed } from "../compliance/suppression-gate";
+import { MailBlocked, sendCustomerMail } from "../mail/dispatch";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { invoices, memoryRecords, organizations, withTenant, type Tx } from "@wos/db";
@@ -7,7 +9,6 @@ import { isFlagOn, requireFlag } from "../features/flags";
 import { listOrgJson, readOrgJson, writeOrgJson } from "../features/memory";
 import { logger } from "../logger";
 import { applyCommercialMail, readPostalAddress } from "../mail/commercial";
-import { getMailSender } from "../mail/sender";
 import { checkEmailAllowed, normalizeAddress } from "../scout/consent";
 import { smsWindowOpen } from "../speed/hours";
 import { SmsRegistrationBlocked, sendSmsGuarded } from "../speed/sms-registration";
@@ -141,13 +142,8 @@ function statusOf(sms: ChannelOutcome, email: ChannelOutcome, clicked: boolean):
   return "blocked";
 }
 
-async function stopped(tx: Tx, phone: string): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: memoryRecords.id })
-    .from(memoryRecords)
-    .where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `speed:stop:${phone}`)))
-    .limit(1);
-  return !!row;
+async function stopped(tx: Tx, tenantId: string, phone: string): Promise<boolean> {
+  return legacyPhoneSuppressed(tx, tenantId, phone);
 }
 
 async function consented(tx: Tx, phone: string): Promise<boolean> {
@@ -175,14 +171,14 @@ async function sendChannels(tx: Tx, input: { orgId: string; target: CustomerTarg
     if (!phone) sms = { outcome: "skipped", reason: "no_phone" };
     else if (!reviewUrl) sms = { outcome: "blocked", reason: "no_review_url" };
     else if (!link) sms = { outcome: "blocked", reason: "app_origin_missing" };
-    else if (await stopped(tx, phone)) sms = { outcome: "blocked", reason: "stop" };
+    else if (await stopped(tx, input.orgId, phone)) sms = { outcome: "blocked", reason: "stop" };
     else if (!(await consented(tx, phone))) sms = { outcome: "blocked", reason: "no_consent" };
     else if (!smsWindowOpen(input.now, zone)) sms = { outcome: "blocked", reason: "quiet_hours" };
     else {
       const first = input.target.customerName.split(/\s+/)[0]?.replace(/[\r\n]+/g, "").slice(0, 40) || "there";
       const body = withSmsCompliance(`Hi ${first}, thanks for choosing ${business}. If you have a minute, a short review helps: ${link} Reply HELP for help.`, business);
       try {
-        const sent = await sendSmsGuarded(tx, input.orgId, undefined, { to: phone, body, idempotencyKey: `review:${input.target.jobId}:sms` });
+        const sent = await sendSmsGuarded(tx, input.orgId, undefined, { to: phone, body, idempotencyKey: `review:${input.target.jobId}:sms`, purpose: "review_request" });
         sms = { outcome: "sent", mock: sent.mock };
       } catch (err) {
         sms = { outcome: "blocked", reason: err instanceof SmsRegistrationBlocked ? err.reason : "sms_failed" };
@@ -206,9 +202,13 @@ async function sendChannels(tx: Tx, input: { orgId: string; target: CustomerTarg
             `Hi ${input.target.customerName.replace(/[\r\n]+/g, " ").slice(0, 80)},\n\nThank you for choosing ${business}. If you have a minute, a short review helps other customers:\n${link}\n`,
             { postalAddress: postal, tenantId: input.orgId, email },
           );
-          const sender = getMailSender();
-          await sender.send({ to: email, subject: `How did we do?`, text: text.text, headers: text.headers });
-          mail = { outcome: "sent", mock: sender.mock };
+          try {
+            const sent = await sendCustomerMail(tx, input.orgId, "review_request", { to: email, subject: `How did we do?`, text: text.text, headers: text.headers }, { idempotencyKey: `review:${input.target.jobId}:email` });
+            mail = { outcome: "sent", mock: sent.mock };
+          } catch (e) {
+            if (!(e instanceof MailBlocked)) throw e;
+            mail = { outcome: "blocked", reason: e.reason === "suppressed" ? "suppressed" : "no_permission" };
+          }
         }
       }
     }

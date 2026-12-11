@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closePool } from "@wos/db";
 import { ConsoleMailSender, setMailSenderForTests } from "@wos/core";
-import { createAuth, getAuth, getSessionUserId } from "../src/server/auth";
+import { createAuth, getAuth, getSessionUserId, settleAuthMail } from "../src/server/auth";
 import { ownerQuery, resetDb } from "../../../packages/db/test/helpers";
 
 // Exercises the real auth library against Postgres: sign-up persists a user,
@@ -65,7 +65,8 @@ describe("password reset", () => {
     await getAuth().api.signUpEmail({ body: { name: "Pat", email, password: PASSWORD } });
   }
 
-  function tokenFromMail(): string {
+  async function tokenFromMail(): Promise<string> {
+    await settleAuthMail();
     expect(mail.sent).toHaveLength(1);
     expect(mail.mock).toBe(true);
     const text = mail.sent[0]!.text;
@@ -77,6 +78,7 @@ describe("password reset", () => {
 
   it("does not reveal whether an email has an account", async () => {
     await signUp("known@example.test");
+    await settleAuthMail();
     mail.sent.length = 0;
     const known = await getAuth().api.requestPasswordReset({ body: { email: "known@example.test", redirectTo: "/reset-password" } });
     const unknown = await getAuth().api.requestPasswordReset({ body: { email: "nobody@example.test", redirectTo: "/reset-password" } });
@@ -84,15 +86,17 @@ describe("password reset", () => {
     expect(unknown).toMatchObject({ status: true });
     expect(known.message).toBe(unknown.message);
     // Only the known address gets a mock email.
+    await settleAuthMail();
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]!.to).toBe("known@example.test");
   });
 
   it("stores a verification row that expires, resets with the token, and refuses reuse", async () => {
     await signUp("reset@example.test");
+    await settleAuthMail();
     mail.sent.length = 0;
     await getAuth().api.requestPasswordReset({ body: { email: "reset@example.test", redirectTo: "/reset-password" } });
-    const token = tokenFromMail();
+    const token = await tokenFromMail();
 
     const rows = await ownerQuery<{ identifier: string; value: string; expires_at: Date }>(
       "SELECT identifier, value, expires_at FROM auth_verifications WHERE identifier LIKE 'reset-password:%'",
@@ -126,9 +130,10 @@ describe("password reset", () => {
 
   it("rejects an expired reset token", async () => {
     await signUp("stale@example.test");
+    await settleAuthMail();
     mail.sent.length = 0;
     await getAuth().api.requestPasswordReset({ body: { email: "stale@example.test", redirectTo: "/reset-password" } });
-    const token = tokenFromMail();
+    const token = await tokenFromMail();
     await ownerQuery("UPDATE auth_verifications SET expires_at = now() - interval '1 minute' WHERE identifier = $1", [
       `reset-password:${token}`,
     ]);
@@ -148,6 +153,7 @@ describe("email verification off", () => {
     const body = (await res.json()) as { token: string | null };
     expect(body.token).toBeTruthy();
     expect(res.headers.get("set-cookie") ?? "").toContain("better-auth.session_token");
+    await settleAuthMail();
     expect(mail.sent).toHaveLength(0);
     // Unverified accounts can sign in.
     const signed = await getAuth().api.signInEmail({ body: { email: "off@example.test", password: "a long enough password" } });
@@ -183,6 +189,7 @@ describe("email verification on (MOCK mailer)", () => {
     const body = (await res.json()) as { token: string | null };
     expect(body.token).toBeNull();
     expect(res.headers.get("set-cookie") ?? "").not.toContain("better-auth.session_token=");
+    await settleAuthMail();
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]!.to).toBe("vera@example.test");
     expect(mail.sent[0]!.subject).toMatch(/verify/i);
@@ -196,6 +203,7 @@ describe("email verification on (MOCK mailer)", () => {
     });
 
     // Opening the link verifies, signs in (autoSignInAfterVerification) and redirects to the callback.
+    await settleAuthMail();
     const link = linkFromMail();
     const opened = await auth.handler(new Request(`http://localhost:3000/api/auth/verify-email${link.search}`));
     expect(opened.status).toBe(302);
@@ -213,11 +221,13 @@ describe("email verification on (MOCK mailer)", () => {
 
   it("resends a fresh link on request, and answers the same for unknown addresses", async () => {
     await auth.api.signUpEmail({ body: { name: "Rhea", email: "rhea@example.test", password: PW, callbackURL: CALLBACK } });
+    await settleAuthMail();
     mail.sent.length = 0;
     const known = await auth.api.sendVerificationEmail({ body: { email: "rhea@example.test", callbackURL: CALLBACK } });
     const unknown = await auth.api.sendVerificationEmail({ body: { email: "nobody-here@example.test", callbackURL: CALLBACK } });
     expect(known).toMatchObject({ status: true });
     expect(unknown).toMatchObject({ status: true });
+    await settleAuthMail();
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]!.to).toBe("rhea@example.test");
     expect(linkFromMail().searchParams.get("callbackURL")).toBe(CALLBACK);
@@ -225,9 +235,11 @@ describe("email verification on (MOCK mailer)", () => {
 
   it("answers a duplicate sign-up like a new one, and tells the real owner by email", async () => {
     await auth.api.signUpEmail({ body: { name: "Owen", email: "owen@example.test", password: PW } });
+    await settleAuthMail();
     mail.sent.length = 0;
     const res = await auth.api.signUpEmail({ body: { name: "Imposter", email: "owen@example.test", password: "someone else typed this" } });
     expect(res.token).toBeNull();
+    await settleAuthMail();
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]!.to).toBe("owen@example.test");
     expect(mail.sent[0]!.subject).toMatch(/already have/i);

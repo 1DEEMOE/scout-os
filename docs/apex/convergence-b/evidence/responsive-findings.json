@@ -1,0 +1,24 @@
+{
+ "widths": [
+  "320",
+  "375",
+  "390",
+  "430",
+  "768",
+  "desktop"
+ ],
+ "pages": [
+  "setup",
+  "find",
+  "crm"
+ ],
+ "problems": [],
+ "preExistingCrmNavigation": [
+  "crm@320: small targets HEADER/EDExample Property Group LLC (/a[]:Customers | SECTION/Next stepsReview windshield re/a[]:Create a job",
+  "crm@375: small targets HEADER/EDExample Property Group LLC (/a[]:Customers | SECTION/Next stepsReview windshield re/a[]:Create a job",
+  "crm@390: small targets HEADER/EDExample Property Group LLC (/a[]:Customers | SECTION/Next stepsReview windshield re/a[]:Create a job",
+  "crm@430: small targets HEADER/EDExample Property Group LLC (/a[]:Customers | SECTION/Next stepsReview windshield re/a[]:Create a job",
+  "crm@768: small targets HEADER/EDExample Property Group LLC (/a[]:Customers | SECTION/Next stepsReview windshield re/a[]:Create a job",
+  "crm@desktop: small targets HEADER/EDExample Property Group LLC (/a[]:Customers | SECTION/Next stepsReview windshield re/a[]:Create a job"
+ ]
+}

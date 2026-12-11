@@ -31,8 +31,10 @@ describe("scrubPii (G8)", () => {
   it("scrubs Error messages without keeping the stack", () => {
     const out = scrubPii({ err: new Error("smtp refused for bob@example.test") }) as { err: Record<string, unknown> };
     expect(out.err.name).toBe("Error");
-    expect(out.err.message).toBe("smtp refused for [email]");
+    expect(out.err.message).toMatch(/^\[withheld:[0-9a-f]{10}\]$/);       // third-party error text is withheld structurally, not pattern-scrubbed
     expect(out.err.stack).toBeUndefined();
+    const own = Object.assign(new Error("Could not text bob@example.test"), { name: "AppError" });
+    expect((scrubPii({ err: own }) as { err: { message: string } }).err.message).toBe("Could not text [email]");   // our own classes keep (scrubbed) text
   });
 
   it("caps recursion and never mutates its input", () => {

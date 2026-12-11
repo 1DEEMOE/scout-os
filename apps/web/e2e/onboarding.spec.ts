@@ -56,7 +56,7 @@ test("one guided setup: name the business → pick the type → land on Today wi
 
   await page.getByRole("button", { name: "Finish and see my briefing" }).click();
   await expect(page).toHaveURL(/\/orgs\/[^/]+\?welcome=1/, { timeout: 60_000 });
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Getting started" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Setup progress" })).toHaveCount(0);
   await page.screenshot({ path: path.join(shots, "03-today.png"), fullPage: true });

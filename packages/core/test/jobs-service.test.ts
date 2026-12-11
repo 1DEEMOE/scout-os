@@ -22,7 +22,7 @@ import {
   stopBoss,
   writePackId,
 } from "../src/index";
-import { resetDb, seedUser } from "../../db/test/helpers";
+import { adminQuery, resetDb, seedUser } from "../../db/test/helpers";
 
 let orgId: string;
 
@@ -79,6 +79,9 @@ describe("jobs workspace (elite pack, interim store, real DB)", () => {
     expect(req.approvalId).toBeTruthy();
     expect(req.tier).toBeGreaterThanOrEqual(2);
     expect((await getJob({ actorUserId: "owner", orgId, jobId })).status).toBe("approval_pending");
+    // The executor refuses a needs_approval step that does not name its approval, so the plan must carry it.
+    const [t] = await adminQuery("SELECT plan FROM tasks WHERE tenant_id = $1 AND intent LIKE 'Send the estimate%'", [orgId]);
+    expect((t?.plan as { steps: { approvalId?: string }[] }).steps[0]?.approvalId).toBe(req.approvalId);
 
     // Simulate the executor running the approved step (mock mail sender).
     const tool = jobsTools()[0]!;

@@ -2,6 +2,7 @@ import { listConversations, listMailboxes } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
 import { Badge, Empty, PageTitle, When } from "../../../ui";
+import { Avatar, ListShell, Notice, Stat, StatStrip } from "../../../ops-ui";
 
 export const metadata = { title: "Inbox" };
 export const dynamic = "force-dynamic";
@@ -17,11 +18,11 @@ export default async function InboxPage({ params }: { params: Promise<{ orgId: s
       <PageTitle
         sub={
           box
-            ? <>{box.address} · {box.mode === "draft_only" ? "drafts only (nothing sends by itself)" : "sending allowed after your OK"} · last synced <When date={box.lastSyncedAt} /></>
+            ? box.address
             : "No mailbox connected yet."
         }
       >
-        Inbox {draftReady > 0 && <Badge tone="accent">{draftReady} draft{draftReady === 1 ? "" : "s"} ready</Badge>}
+        Inbox
       </PageTitle>
       {!box ? (
         <Empty action={<a className="accent-fill rounded-lg bg-accent px-5 py-2.5 text-base font-medium text-on-accent" href={`/orgs/${orgId}/settings`}>Connect mailbox</a>}>
@@ -30,26 +31,40 @@ export default async function InboxPage({ params }: { params: Promise<{ orgId: s
       ) : (
         org.role !== "viewer" && <ActionButton path="inbox.sync" input={{ orgId }} label="Refresh mail" busyLabel="Refreshing…" />
       )}
-      {convs.length === 0 && box ? (
+      {box && (
+        <StatStrip label="Inbox summary">
+          <Stat label="Conversations" value={convs.length} />
+          <Stat label="Drafts waiting for you" value={draftReady} tone={draftReady > 0 ? "accent" : "ink"} hint="Saved, not sent" />
+          <Stat label="Sending" value={box.mode === "draft_only" ? "Off" : "After your OK"} hint={box.mode === "draft_only" ? "Drafts only" : "Every send needs approval"} />
+          <Stat label="Last synced" compact value={<When date={box.lastSyncedAt} />} />
+        </StatStrip>
+      )}
+      {box && (
+        <Notice title={box.mode === "draft_only" ? "Nothing in this inbox sends by itself" : "Sending needs your approval each time"}>
+          A draft is only a saved reply. It becomes a sent message after you approve it, and a sent message is marked as sent in the thread.
+        </Notice>
+      )}
+      {!box ? null : convs.length === 0 ? (
         <Empty>No conversations yet. Refresh mail after connecting a mailbox.</Empty>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-sm">
+        <ListShell label="Conversations">
           {convs.map((c) => (
             <li key={c.id}>
-              <a href={`/orgs/${orgId}/inbox/${c.id}`} className="flex flex-col gap-2 px-5 py-5 hover:bg-line/30 sm:flex-row sm:items-center sm:justify-between">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-lg font-medium">{c.subject || "(no subject)"}</span>
-                  {c.summary && <span className="mt-1 block truncate text-base text-muted">{c.summary}</span>}
+              <a href={`/orgs/${orgId}/inbox/${c.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-soft focus-visible:bg-soft">
+                <Avatar name={c.subject || "?"} />
+                <span className="min-w-0 flex-1 basis-40">
+                  <span className="block truncate text-base font-medium">{c.subject || "(no subject)"}</span>
+                  {c.summary && <span className="block truncate text-sm text-muted">{c.summary}</span>}
                 </span>
-                <span className="flex flex-wrap items-center gap-2 text-base">
+                <span className="flex shrink-0 basis-full flex-wrap items-center gap-2 pl-14 text-sm text-muted sm:basis-auto sm:gap-3 sm:pl-0">
                   {c.category && <Badge>{c.category.replace("_", " ")}</Badge>}
-                  {c.draftBody && <Badge tone="accent">draft ready</Badge>}
-                  <When date={c.lastMessageAt} />
+                  {c.draftBody && <Badge tone="accent">draft saved, not sent</Badge>}
+                  <span className="tabular-nums"><When date={c.lastMessageAt} /></span>
                 </span>
               </a>
             </li>
           ))}
-        </ul>
+        </ListShell>
       )}
     </div>
   );

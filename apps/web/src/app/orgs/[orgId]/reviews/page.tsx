@@ -2,6 +2,7 @@ import { listFeatureFlags, listReviewDesk } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton, ActionForm } from "../../../actions";
 import { Badge, Card, Empty, inputCls, MockBadge, PageTitle } from "../../../ui";
+import { Notice, Stat, StatStrip } from "../../../ops-ui";
 
 export const metadata = { title: "Reviews" };
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function ReviewsPage({ params }: { params: Promise<{ orgId:
   const desk = flags.review_requests ? await listReviewDesk({ actorUserId: userId, orgId }) : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageTitle sub="After a job is finished and paid, every customer is asked. Nothing here skips a customer because of a rating or a guess about how they feel.">
         Reviews
       </PageTitle>
@@ -47,6 +48,36 @@ export default async function ReviewsPage({ params }: { params: Promise<{ orgId:
         </Card>
       ) : (
         <>
+          <StatStrip label="Review summary">
+            <Stat label="Requests" value={desk?.requests.length ?? 0} hint="Finished, paid jobs asked" />
+            <Stat label="Blocked" value={desk?.requests.filter((r) => r.status === "blocked").length ?? 0} hint="Held back by a safeguard" tone={(desk?.requests.filter((r) => r.status === "blocked").length ?? 0) > 0 ? "danger" : "ink"} />
+            <Stat label="Link clicked" value={desk?.requests.filter((r) => r.clickedAt).length ?? 0} hint="Customer opened your review link" />
+            <Stat label="Replies awaiting you" value={desk?.replies.filter((x) => x.status === "pending_approval").length ?? 0} hint="Drafts, never posted for you" />
+          </StatStrip>
+          <Notice title="Nobody is asked automatically">A request goes out only for a finished, paid job, only when the customer has a contact method and permission, and never after a STOP. Blocked requests below say why.</Notice>
+          <Card title="Requests">
+            {!desk?.requests.length ? (
+              <Empty>No review requests yet.</Empty>
+            ) : (
+              <ul className="divide-y divide-line">
+                {desk.requests.map((r) => (
+                  <li key={r.jobId} className="flex flex-col gap-1 py-3 text-base">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <strong>{r.customerName}</strong>
+                      <Badge tone={r.status === "blocked" ? "warn" : "accent"}>{r.status}</Badge>
+                      {r.clickedAt && <Badge>clicked</Badge>}
+                    </span>
+                    <span className="text-sm text-muted">
+                      Text: {r.sms.outcome}{r.sms.reason ? ` · ${why(r.sms.reason)}` : ""}{r.sms.mock ? " · MOCK" : ""}
+                      {" · "}
+                      Email: {r.email.outcome}{r.email.reason ? ` · ${why(r.email.reason)}` : ""}{r.email.mock ? " · MOCK" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
           <Card title="Public review link" actions={desk?.provider.mock ? <MockBadge /> : undefined}>
             <p className="mb-3 text-base text-muted">
               Paste the link customers should land on (your Google review page, or any https page you control). Nodwright tracks the click, then sends them there. It does not post replies to Google.
@@ -86,29 +117,6 @@ export default async function ReviewsPage({ params }: { params: Promise<{ orgId:
             <div className="mt-4">
               <ActionButton path="reviews.retry" input={{ orgId }} label="Send any that are still waiting" variant="quiet" />
             </div>
-          </Card>
-
-          <Card title="Requests">
-            {!desk?.requests.length ? (
-              <Empty>No review requests yet.</Empty>
-            ) : (
-              <ul className="divide-y divide-line">
-                {desk.requests.map((r) => (
-                  <li key={r.jobId} className="flex flex-col gap-1 py-3 text-base">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <strong>{r.customerName}</strong>
-                      <Badge tone={r.status === "blocked" ? "warn" : "accent"}>{r.status}</Badge>
-                      {r.clickedAt && <Badge>clicked</Badge>}
-                    </span>
-                    <span className="text-sm text-muted">
-                      Text: {r.sms.outcome}{r.sms.reason ? ` · ${why(r.sms.reason)}` : ""}{r.sms.mock ? " · MOCK" : ""}
-                      {" · "}
-                      Email: {r.email.outcome}{r.email.reason ? ` · ${why(r.email.reason)}` : ""}{r.email.mock ? " · MOCK" : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </Card>
 
           <Card title="Reply drafts" actions={<MockBadge />}>

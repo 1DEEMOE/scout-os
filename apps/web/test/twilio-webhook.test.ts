@@ -16,6 +16,7 @@ import { POST as voicePost } from "../src/app/api/front-desk/[token]/voice/route
 import { POST as recordingPost } from "../src/app/api/front-desk/[token]/voice/recording/route";
 import { POST as statusPost } from "../src/app/api/front-desk/[token]/voice/status/route";
 import { POST as smsPost } from "../src/app/api/front-desk/[token]/sms/route";
+import { TestClock } from "../../../packages/core/test/support/test-clock";
 
 const AUTH_TOKEN = "test_auth_token_123";
 const BASE = "https://app.example.com";
@@ -50,8 +51,7 @@ beforeEach(async () => {
   // Text-back obeys TCPA quiet hours (recipient-local 8:00-21:00). Pin the
   // clock to mid-window in the test timezone or this file flakes by the hour.
   // Only Date is faked; real timers stay so the pg driver keeps working.
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-11-18T16:00:00.000Z")); // 10:00 in America/Chicago
+  new TestClock().install(); // origin is 16:00Z = 10:00 in America/Chicago on the (controllable) test date
   sentTexts = [];
   setSmsPortForTests(fakePort);
   process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;

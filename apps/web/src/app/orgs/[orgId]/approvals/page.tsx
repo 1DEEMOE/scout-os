@@ -140,7 +140,7 @@ export default async function ApprovalsPage({ params }: { params: Promise<{ orgI
         Needs your OK {open.length > 0 && <Badge tone="warn">{open.length} waiting</Badge>}
       </PageTitle>
       {open.length === 0 && (
-        <Empty action={<a className="inline-flex min-h-11 items-center font-medium text-accent underline" href={`/orgs/${orgId}`}>Back to Today</a>}>
+        <Empty action={<a className="inline-flex min-h-11 items-center font-medium text-accent underline" href={`/orgs/${orgId}`}>Back to Command Center</a>}>
           Nothing is waiting. You&apos;re clear.
         </Empty>
       )}

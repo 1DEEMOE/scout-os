@@ -31,19 +31,24 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
   const base = `/orgs/${seed.scoutOrgId}`;
   const shot = (name: string) => page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true });
 
-  // Feed
+  // Overview, then the leads workspace
   await page.goto(`${base}/scout`);
-  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Maria Alvarez" })).toBeVisible();
-  await expect(page.locator("table").getByText("DEMO").first()).toBeVisible();
-  await expect(page.locator("table").getByText("Prospect · not contacted").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Engine" })).toBeVisible();
+  await page.goto(`${base}/scout/leads`);
+  await expect(page.getByRole("heading", { level: 1, name: "Leads and scores" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Maria Alvarez/ })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Lead list" }).getByText("DEMO").first()).toBeVisible();
   await expect(page.getByText("Grace Kim")).toHaveCount(0); // outside the service area
   await expect(page.locator("body")).not.toContainText(/warm lead/i);
   await shot("feed");
 
   // Detail: the six explanation fields, score as a heuristic, provenance
-  await page.getByRole("link", { name: "Maria Alvarez" }).click();
+  await page.getByRole("link", { name: /Maria Alvarez/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: /Maria Alvarez/ })).toBeVisible(); // master-detail panel
+  await expect(page.getByText("Prospect · not contacted").first()).toBeVisible();
+  await page.getByRole("link", { name: "Open full record" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Maria Alvarez");
+  await page.getByText("Evidence and advanced intelligence").click(); // technical scoring is behind a disclosure
   for (const t of ["Why identified", "Why it may be relevant", "What's missing", "Recommended next step", "How sure"]) await expect(page.getByText(t, { exact: true })).toBeVisible();
   await expect(page.getByText("Heuristic score from fixed rules. It is not a probability.")).toBeVisible();
   await expect(page.getByText(/not evidence of damage to this property/).first()).toBeVisible();
@@ -58,8 +63,10 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
   await expect(page.getByText("Ruled out").first()).toBeVisible();
 
   // The engaged demo opportunity offers qualification
-  await page.goto(`${base}/scout?stage=engaged`);
-  await page.getByRole("link", { name: "James Okafor" }).click();
+  await page.goto(`${base}/scout?stage=engaged`); // the old address still works and lands on the workspace
+  await expect(page).toHaveURL(/\/scout\/leads\?stage=engaged/);
+  await page.getByRole("link", { name: /James Okafor/ }).click();
+  await page.getByRole("link", { name: "Open full record" }).click();
   await expect(page.getByRole("heading", { name: "Qualify" })).toBeVisible();
   await expect(page.getByText(/yes · existing customer/)).toBeVisible();
   await shot("opportunity-engaged");
@@ -84,7 +91,7 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
 
   // Analytics: every number carries its basis
   await page.goto(`${base}/analytics`);
-  await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
   for (const b of ["Observed", "Customer-reported", "Estimated"]) await expect(page.getByText(b, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Attribution unverified/).first()).toBeVisible();
   await shot("analytics");
@@ -106,9 +113,9 @@ test("a phone-width feed has no horizontal page scroll", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "sam@e2e.test");
-  await page.goto(`/orgs/${seed.scoutOrgId}/scout`);
-  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
-  await expect(page.getByRole("list").getByText("DEMO").first()).toBeVisible(); // phone layout shows cards, not the table
+  await page.goto(`/orgs/${seed.scoutOrgId}/scout/leads`);
+  await expect(page.getByRole("heading", { level: 1, name: "Leads and scores" })).toBeVisible();
+  await expect(page.getByRole("list").getByText("DEMO").first()).toBeVisible(); // phone layout shows a compact list
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: path.join(shots, "feed-phone.png"), fullPage: true });

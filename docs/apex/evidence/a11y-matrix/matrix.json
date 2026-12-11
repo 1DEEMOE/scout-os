@@ -1,0 +1,586 @@
+{
+ "when": "2026-12-07T20:54:42.730Z",
+ "tags": [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa",
+  "wcag22aa"
+ ],
+ "rulesSeen": [
+  "aria-allowed-attr",
+  "aria-conditional-attr",
+  "aria-deprecated-role",
+  "aria-hidden-body",
+  "aria-hidden-focus",
+  "aria-progressbar-name",
+  "aria-prohibited-attr",
+  "aria-required-attr",
+  "aria-roles",
+  "aria-valid-attr",
+  "aria-valid-attr-value",
+  "autocomplete-valid",
+  "avoid-inline-spacing",
+  "button-name",
+  "bypass",
+  "color-contrast",
+  "definition-list",
+  "dlitem",
+  "document-title",
+  "duplicate-id-aria",
+  "form-field-multiple-labels",
+  "html-has-lang",
+  "html-lang-valid",
+  "image-alt",
+  "label",
+  "label-content-name-mismatch",
+  "link-in-text-block",
+  "link-name",
+  "list",
+  "listitem",
+  "meta-viewport",
+  "nested-interactive",
+  "role-img-alt",
+  "scrollable-region-focusable",
+  "select-name",
+  "summary-name",
+  "target-size",
+  "td-headers-attr",
+  "th-has-data-cells"
+ ],
+ "pages": 76,
+ "rows": [
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "command-center",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "lead-finder",
+   "rulesRun": 29,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "opportunities",
+   "rulesRun": 26,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "radar",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "autopilot",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "approvals",
+   "rulesRun": 25,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "results-all",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "results-month",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "finance",
+   "rulesRun": 25,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "billing",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "settings",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "empty-command-center",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "empty-radar",
+   "rulesRun": 28,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "empty-results",
+   "rulesRun": 28,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "empty-autopilot",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "loading-results",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "restricted-command-center",
+   "rulesRun": 26,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "restricted-results",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "desktop",
+   "page": "restricted-autopilot",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "command-center",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "lead-finder",
+   "rulesRun": 28,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "opportunities",
+   "rulesRun": 25,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "radar",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "autopilot",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "approvals",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "results-all",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "results-month",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "finance",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "billing",
+   "rulesRun": 29,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "settings",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "empty-command-center",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "empty-radar",
+   "rulesRun": 27,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "empty-results",
+   "rulesRun": 27,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "empty-autopilot",
+   "rulesRun": 29,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "loading-results",
+   "rulesRun": 29,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "restricted-command-center",
+   "rulesRun": 26,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "restricted-results",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "dark",
+   "vp": "phone",
+   "page": "restricted-autopilot",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "command-center",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "lead-finder",
+   "rulesRun": 29,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "opportunities",
+   "rulesRun": 26,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "radar",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "autopilot",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "approvals",
+   "rulesRun": 25,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "results-all",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "results-month",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "finance",
+   "rulesRun": 25,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "billing",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "settings",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "empty-command-center",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "empty-radar",
+   "rulesRun": 28,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "empty-results",
+   "rulesRun": 28,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "empty-autopilot",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "loading-results",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "restricted-command-center",
+   "rulesRun": 26,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "restricted-results",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "desktop",
+   "page": "restricted-autopilot",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "command-center",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "lead-finder",
+   "rulesRun": 28,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "opportunities",
+   "rulesRun": 25,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "radar",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "autopilot",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "approvals",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "results-all",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "results-month",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "finance",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "billing",
+   "rulesRun": 29,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "settings",
+   "rulesRun": 31,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "empty-command-center",
+   "rulesRun": 30,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "empty-radar",
+   "rulesRun": 27,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "empty-results",
+   "rulesRun": 27,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "empty-autopilot",
+   "rulesRun": 29,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "loading-results",
+   "rulesRun": 29,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "restricted-command-center",
+   "rulesRun": 26,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "restricted-results",
+   "rulesRun": 24,
+   "violations": []
+  },
+  {
+   "theme": "light",
+   "vp": "phone",
+   "page": "restricted-autopilot",
+   "rulesRun": 24,
+   "violations": []
+  }
+ ]
+}

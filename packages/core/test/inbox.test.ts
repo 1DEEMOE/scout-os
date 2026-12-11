@@ -1,7 +1,12 @@
 import { Writable } from "node:stream";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { auditEvents, closePool, conversations, emailIdentities, withTenant } from "@wos/db";
+const lockOrder = vi.hoisted(() => ({ calls: [] as string[] }));
+vi.mock("../src/compliance/suppression-gate", async (orig) => {
+  const a = await orig<typeof import("../src/compliance/suppression-gate")>();
+  return { ...a, checkSuppression: (...args: Parameters<typeof a.checkSuppression>) => { lockOrder.calls.push(String(args[3])); return a.checkSuppression(...args); } };
+});
 import {
   addSuppression,
   AppError,
@@ -578,6 +583,21 @@ describe("owner draft and follow-up chip on the real inbox tools", () => {
     expect(named).toEqual(expect.arrayContaining(["copy@hidden.test", "blind@hidden.test", "reply@hidden.test"]));
   });
 
+  it("locks and checks every recipient in a deterministic (sorted) order so concurrent sends cannot deadlock", async () => {
+    const conv = await syncedConversation();
+    const legitimate = await draftWithCopies(conv.id, { cc: ["zeta@hidden.test"], bcc: ["alpha@hidden.test"] });
+    plan = { toolCalls: [{ name: "inbox.send_draft", input: { conversationId: conv.id, to: ["client@customer.test"], subject: "Re: Invoice question", body: legitimate[1].body, draftExternalId: legitimate[0], draftMessageId: legitimate[1].messageId } }] };
+    const { taskId } = await createTask({ actorUserId: "member", orgId, intent: "Send the drafted reply", input: { agentKind: "inbox", conversationId: conv.id } });
+    expect(await runTask(orgId, taskId)).toBe("WAITING_FOR_APPROVAL");
+    const [approved] = await approvalsFor(orgId, taskId);
+    await decideApproval({ actorUserId: "owner", orgId, approvalId: approved!.id, decision: "approve" });
+    lockOrder.calls.length = 0;
+    await runTask(orgId, taskId);
+    const seen = lockOrder.calls.filter((c) => /@hidden\.test$|@customer\.test$/.test(c));
+    expect(seen.length).toBeGreaterThanOrEqual(3);
+    expect(seen).toEqual([...seen].sort((x, y) => x.localeCompare(y)));
+  });
+
   it("refuses the whole send when cc or bcc is suppressed after approval", async () => {
     const conv = await syncedConversation();
     const legitimate = await draftWithCopies(conv.id, { cc: ["copy@hidden.test"], bcc: ["blind@hidden.test"] });
@@ -610,6 +630,27 @@ describe("owner draft and follow-up chip on the real inbox tools", () => {
     );
     const named = blocked.map((row) => (row.metadata as { recipient?: string }).recipient);
     expect(named).toEqual(expect.arrayContaining(["copy@hidden.test", "blind@hidden.test"]));
+  });
+
+  it("an opt-out that lands AFTER the gate check but BEFORE the provider send still blocks it (dispatch-time recheck, flag off)", async () => {
+    delete process.env.WOS_FLAG_COMPLIANCE_RECEIPT;
+    const conv = await syncedConversation();
+    const legitimate = await draftWithCopies(conv.id, {});
+    plan = { toolCalls: [{ name: "inbox.send_draft", input: { conversationId: conv.id, to: ["client@customer.test"], subject: "Re: Invoice question", body: legitimate[1].body, draftExternalId: legitimate[0], draftMessageId: legitimate[1].messageId } }] };
+    const { taskId } = await createTask({ actorUserId: "member", orgId, intent: "Send the drafted reply", input: { agentKind: "inbox", conversationId: conv.id } });
+    expect(await runTask(orgId, taskId)).toBe("WAITING_FOR_APPROVAL");
+    const [approved] = await approvalsFor(orgId, taskId);
+    await decideApproval({ actorUserId: "owner", orgId, approvalId: approved!.id, decision: "approve" });
+    // The window: gateOutboundMail has already passed when the tool calls updateDraft. Opt out right there.
+    const realUpdate = mail.updateDraft.bind(mail);
+    mail.updateDraft = (async (...args: Parameters<typeof mail.updateDraft>) => {
+      await addSuppression({ actorUserId: "member", orgId, email: "client@customer.test", reason: "opt_out" });
+      return realUpdate(...args);
+    }) as typeof mail.updateDraft;
+    expect(await runTask(orgId, taskId)).toBe("FAILED");
+    expect((await taskRow(orgId, taskId)).error).toMatchObject({ code: "SUPPRESSED" });
+    expect(mail.sendCalls).toBe(0);
+    expect(mail.sent.size).toBe(0);
   });
 
   it("requestSendDraft refuses a provider draft that copies a suppressed address", async () => {

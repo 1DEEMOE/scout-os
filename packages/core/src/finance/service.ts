@@ -11,6 +11,8 @@ import { money, storeInvoice } from "../tools/finance";
 
 /** Stores a Stripe secret key, encrypted. Owners only: it can move money. */
 export async function connectStripe(input: { actorUserId: string; orgId: string; secretKey: string }) {
+  // Private-staging safety: while the staging gate is on, no real payment account may be attached (a pasted key would drive a live client).
+  if (process.env.WOS_STAGING_GATE === "on") throw new AppError("FORBIDDEN", "Private staging: connecting a real payment account is turned off here.");
   const key = z.string().trim().regex(/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/, "That doesn't look like a Stripe secret or restricted key").parse(input.secretKey);
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, ["owner"], "integration.connect");

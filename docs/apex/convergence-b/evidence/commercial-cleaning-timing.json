@@ -1,0 +1,17 @@
+{
+ "industry": "commercial-cleaning",
+ "viewport": "390x844",
+ "interactions": 28,
+ "millisecondsFromStart": {
+  "registered": 767,
+  "workspace": 1734,
+  "plan_confirmed": 5912,
+  "services_confirmed": 6537,
+  "first_search": 7605,
+  "first_results": 7750,
+  "saved": 9194,
+  "next_action": 10347
+ },
+ "note": "Measures account + business configuration + search over SYNTHETIC records. It says nothing about how long finding real customers takes.",
+ "pageErrors": []
+}

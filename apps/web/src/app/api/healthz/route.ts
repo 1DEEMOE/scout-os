@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { getAuthPool, PGBOSS_SCHEMA } from "@wos/db";
+import { getAppPool, getAuthPool, PGBOSS_SCHEMA, intelligenceReadiness } from "@wos/db";
 import { integrations } from "@wos/core";
 import { missingSchema } from "@/server/schema-readiness";
 
@@ -19,18 +19,22 @@ function tokenMatches(presented: string | null, expected: string | undefined): b
  * A database this build cannot use answers 503. A missing pg-boss schema does not.
  */
 export async function GET(req?: Request) {
-  const pool = getAuthPool();
+  // Both connections must work: the general application pool and the least-privilege authentication pool (B-DB-1). The schema inspection
+  // runs on the application pool because information_schema only lists columns the connecting role may use.
+  const pool = getAppPool();
   try {
     await pool.query("SELECT 1");
+    await getAuthPool().query("SELECT 1");
   } catch {
     return Response.json({ ok: false }, { status: 503 });
   }
 
+  // Fail closed (review F02): a schema inspection that errors is NOT "nothing missing". It is unknown, and unknown is not healthy.
   let schema: string[];
   try {
     schema = await missingSchema(pool);
   } catch {
-    schema = [];
+    return Response.json({ ok: false }, { status: 503 });
   }
   if (schema.length) return Response.json({ ok: false }, { status: 503 });
 
@@ -47,7 +51,10 @@ export async function GET(req?: Request) {
     queueBacklog = null;
   }
   const breakers = integrations.snapshot();
+  // Token-gated only. The public body above stays { ok }. This runs the same restricted-role readiness checks as scripts/staging-readiness.ts as the web login.
+  const readiness = await intelligenceReadiness((sql, params) => pool.query(sql, params as unknown[]), "app");
   return Response.json({
+    intelligence: { ready: readiness.ready, failing: readiness.checks.filter((c) => !c.ok).map((c) => c.id) },
     ok: true,
     degraded: breakers.filter((b) => b.state === "open").map((b) => b.name),
     queueBacklog,

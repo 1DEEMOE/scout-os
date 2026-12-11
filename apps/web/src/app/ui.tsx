@@ -1,6 +1,9 @@
+import { money, usdToCents } from "./money";
+export { microsToCents, money, usdToCents } from "./money";
+
 /* Controls are at least 44px tall: comfortable on phones, well over the 24px AA minimum. */
 export const inputCls =
-  "min-h-11 w-full rounded-[var(--radius-control)] border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-muted outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent focus:ring-4 focus:ring-accent/15";
+  "min-h-11 w-full rounded-[var(--radius-control)] border border-control bg-surface px-4 py-2.5 text-base text-ink placeholder:text-muted outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent focus:ring-4 focus:ring-accent/15";
 export const buttonCls =
   "accent-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-base font-medium text-on-accent transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98] disabled:opacity-50";
 export const quietButtonCls =
@@ -55,7 +58,7 @@ export function Badge({ children, tone = "muted" }: { children: React.ReactNode;
     danger: "border-danger/40 bg-danger/5 text-danger",
     warn: "border-warn/40 bg-warn/5 text-warn",
   }[tone];
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm whitespace-nowrap ${cls}`}>{children}</span>;
+  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-center text-sm max-w-full ${cls}`}>{children}</span>;
 }
 
 /** Everything produced by a fake provider or model is labelled, per project rules. */
@@ -65,7 +68,7 @@ export function MockBadge() {
 
 export function Card({ title, children, actions }: { title?: React.ReactNode; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-raised)] sm:p-8">
+    <section className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-raised)] sm:p-8">
       {(title || actions) && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="text-xl font-semibold">{title}</h2>}
@@ -135,8 +138,16 @@ export function TaskStatus({ state, noActions }: { state: string; noActions: boo
 
 export { When } from "./when";
 
-export const money = (cents: number | null | undefined, currency = "usd") =>
-  cents === null || cents === undefined ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
+/** A currency figure in tabular numerals, so columns of money line up. */
+export function Money({ cents, currency = "usd", className = "" }: { cents: number | null | undefined; currency?: string; className?: string }) {
+  return <span data-numeric className={`tnum [overflow-wrap:anywhere] ${className}`.trim()}>{money(cents, currency)}</span>;
+}
+
+/** Money for a report figure held in dollars. Same formatting as Money, so figures line up everywhere. */
+export function MoneyUsd({ usd, className = "" }: { usd: number | null | undefined; className?: string }) {
+  return <Money cents={usd === null || usd === undefined ? null : usdToCents(usd)} className={className} />;
+}
+
 
 /** Friendly CRM stage labels for SMB owners. */
 export function stageLabel(stage: string): string {

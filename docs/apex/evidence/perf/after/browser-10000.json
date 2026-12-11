@@ -1,0 +1,2136 @@
+{
+ "environment": {
+  "commit": "00d17c8",
+  "workingTreeClean": false,
+  "chrome": "153.0.8010.12",
+  "node": "v22.23.5",
+  "os": "Linux 6.18.44-fc-v1300",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "vCPUs": 2,
+  "memoryGB": 7.8,
+  "database": "wos_perf_10000",
+  "server": "next start (production build), mock mode, local PostgreSQL 16, same machine",
+  "role": "workspace owner (owner@e2e.test)",
+  "network": "loopback, no throttling",
+  "cpuThrottle": "none",
+  "runsPerCondition": 5,
+  "measuredAt": "2026-12-07T19:38:46.743Z",
+  "kind": "laboratory (not field data)"
+ },
+ "pages": [
+  {
+   "name": "Command Center",
+   "path": "/orgs/:org",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 418.2,
+     "min": 376.1,
+     "max": 614,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 572,
+     "min": 524,
+     "max": 756,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 572,
+     "min": 524,
+     "max": 756,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 619.8,
+     "min": 579.8,
+     "max": 797.1,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 14.8,
+     "min": 14.8,
+     "max": 14.8,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 175.8,
+     "min": 175.8,
+     "max": 175.8,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 449,
+     "min": 449,
+     "max": 449,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 4.1,
+     "min": 4.1,
+     "max": 4.1,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 441.3,
+     "min": 362.4,
+     "max": 495.3,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 572,
+     "min": 424,
+     "max": 660,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 572,
+     "min": 424,
+     "max": 660,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 552.2,
+     "min": 459.6,
+     "max": 621,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 14.8,
+     "min": 14.8,
+     "max": 14.8,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 449,
+     "min": 449,
+     "max": 449,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7.3,
+     "min": 7.3,
+     "max": 7.3,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Command Center",
+   "path": "/orgs/:org",
+   "viewport": "phone 390x844",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 389.1,
+     "min": 349.5,
+     "max": 449.8,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 536,
+     "min": 468,
+     "max": 600,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 536,
+     "min": 468,
+     "max": 600,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 591.6,
+     "min": 515.1,
+     "max": 654.5,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 14.8,
+     "min": 14.8,
+     "max": 14.8,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 175.8,
+     "min": 175.8,
+     "max": 175.8,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 449,
+     "min": 449,
+     "max": 449,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 4.1,
+     "min": 4.1,
+     "max": 4.6,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 368.1,
+     "min": 341.3,
+     "max": 441,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 484,
+     "min": 412,
+     "max": 592,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 484,
+     "min": 412,
+     "max": 592,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 475.5,
+     "min": 456.6,
+     "max": 561.4,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 14.8,
+     "min": 14.8,
+     "max": 14.8,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 449,
+     "min": 449,
+     "max": 449,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7.3,
+     "min": 7.3,
+     "max": 7.4,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Engine overview",
+   "path": "/orgs/:org/scout",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 316.7,
+     "min": 302.4,
+     "max": 433.2,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 464,
+     "min": 432,
+     "max": 560,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 464,
+     "min": 432,
+     "max": 560,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 498,
+     "min": 467.1,
+     "max": 598.8,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 12.2,
+     "min": 12.2,
+     "max": 12.2,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 161.2,
+     "min": 161.2,
+     "max": 161.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 18,
+     "min": 18,
+     "max": 18,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 398,
+     "min": 398,
+     "max": 398,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 4.1,
+     "min": 4,
+     "max": 4.1,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 329.3,
+     "min": 300.8,
+     "max": 452.7,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 468,
+     "min": 392,
+     "max": 528,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 468,
+     "min": 392,
+     "max": 528,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 433.9,
+     "min": 397.8,
+     "max": 579.1,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 12.2,
+     "min": 12.2,
+     "max": 12.2,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 18,
+     "min": 18,
+     "max": 18,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 398,
+     "min": 398,
+     "max": 398,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 6.9,
+     "min": 6.8,
+     "max": 7,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Radar list",
+   "path": "/orgs/:org/scout/radar",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 48.5,
+     "min": 48,
+     "max": 51,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 220,
+     "min": 208,
+     "max": 240,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 220,
+     "min": 208,
+     "max": 240,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 307.7,
+     "min": 295.9,
+     "max": 325,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 34,
+     "min": 34,
+     "max": 34,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 179.2,
+     "min": 179.2,
+     "max": 179.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 21,
+     "min": 21,
+     "max": 21,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2272,
+     "min": 2272,
+     "max": 2272,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 6.6,
+     "min": 6.6,
+     "max": 6.7,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 46.2,
+     "min": 31.5,
+     "max": 75.5,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 164,
+     "min": 120,
+     "max": 196,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 164,
+     "min": 120,
+     "max": 196,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 215.7,
+     "min": 197.6,
+     "max": 304.1,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 34,
+     "min": 34,
+     "max": 34,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 21,
+     "min": 21,
+     "max": 21,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2272,
+     "min": 2272,
+     "max": 2272,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 11.6,
+     "min": 11.6,
+     "max": 11.7,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Radar list",
+   "path": "/orgs/:org/scout/radar",
+   "viewport": "phone 390x844",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 46.9,
+     "min": 44.1,
+     "max": 68.5,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 216,
+     "min": 180,
+     "max": 256,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 216,
+     "min": 180,
+     "max": 256,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 290.8,
+     "min": 276.9,
+     "max": 367,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 34,
+     "min": 34,
+     "max": 34,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 179.2,
+     "min": 179.2,
+     "max": 179.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2272,
+     "min": 2272,
+     "max": 2272,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 6.4,
+     "min": 6.4,
+     "max": 6.5,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 39.1,
+     "min": 34,
+     "max": 67,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 192,
+     "min": 164,
+     "max": 216,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 192,
+     "min": 164,
+     "max": 216,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 209.6,
+     "min": 195,
+     "max": 265.3,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 34,
+     "min": 34,
+     "max": 34,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2272,
+     "min": 2272,
+     "max": 2272,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 11.3,
+     "min": 11.2,
+     "max": 11.4,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Opportunity record (not researched)",
+   "path": "/orgs/:org/scout/radar?selected=:plain",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 52.3,
+     "min": 43.2,
+     "max": 66.1,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 216,
+     "min": 160,
+     "max": 248,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 216,
+     "min": 160,
+     "max": 248,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 303.9,
+     "min": 290,
+     "max": 374.3,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 39.2,
+     "min": 39.2,
+     "max": 39.2,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 179.2,
+     "min": 179.2,
+     "max": 179.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 25,
+     "min": 25,
+     "max": 25,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2393,
+     "min": 2393,
+     "max": 2393,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7.6,
+     "min": 7.3,
+     "max": 7.7,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 44.5,
+     "min": 38.8,
+     "max": 68.9,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 176,
+     "min": 148,
+     "max": 192,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 176,
+     "min": 148,
+     "max": 192,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 237.4,
+     "min": 203.5,
+     "max": 252.8,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 39.2,
+     "min": 39.2,
+     "max": 39.2,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 25,
+     "min": 25,
+     "max": 25,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2393,
+     "min": 2393,
+     "max": 2393,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 12.7,
+     "min": 11.4,
+     "max": 12.7,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Opportunity record (not researched)",
+   "path": "/orgs/:org/scout/radar?selected=:plain",
+   "viewport": "phone 390x844",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 66.6,
+     "min": 49.8,
+     "max": 74.3,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 232,
+     "min": 220,
+     "max": 276,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 232,
+     "min": 220,
+     "max": 276,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 362,
+     "min": 346.1,
+     "max": 409.7,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 39.2,
+     "min": 39.2,
+     "max": 39.2,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 179.2,
+     "min": 179.2,
+     "max": 179.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 21,
+     "min": 21,
+     "max": 21,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2393,
+     "min": 2393,
+     "max": 2393,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7,
+     "min": 7,
+     "max": 7,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 45.8,
+     "min": 38.9,
+     "max": 66.6,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 184,
+     "min": 104,
+     "max": 208,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 184,
+     "min": 104,
+     "max": 208,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 254.8,
+     "min": 231.6,
+     "max": 286.8,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 39.2,
+     "min": 39.2,
+     "max": 39.2,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 21,
+     "min": 21,
+     "max": 21,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2393,
+     "min": 2393,
+     "max": 2393,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 12.1,
+     "min": 12.1,
+     "max": 12.1,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Research presentation (researched)",
+   "path": "/orgs/:org/scout/radar?selected=:researched",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 52.5,
+     "min": 41.5,
+     "max": 69.9,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 228,
+     "min": 200,
+     "max": 276,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 228,
+     "min": 200,
+     "max": 276,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 346.3,
+     "min": 292.4,
+     "max": 376.7,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 41.7,
+     "min": 41.7,
+     "max": 41.7,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 179.2,
+     "min": 179.2,
+     "max": 179.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 25,
+     "min": 25,
+     "max": 25,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2458,
+     "min": 2458,
+     "max": 2458,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7.8,
+     "min": 7.4,
+     "max": 8,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 40.3,
+     "min": 38.6,
+     "max": 59.7,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 228,
+     "min": 156,
+     "max": 256,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 228,
+     "min": 156,
+     "max": 256,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 265.9,
+     "min": 234.5,
+     "max": 310.3,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 41.7,
+     "min": 41.7,
+     "max": 41.7,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 25,
+     "min": 25,
+     "max": 25,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 2458,
+     "min": 2458,
+     "max": 2458,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 12.9,
+     "min": 12.8,
+     "max": 12.9,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Radar search (server-side)",
+   "path": "/orgs/:org/scout/radar?q=Business%200000",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 51.5,
+     "min": 47.2,
+     "max": 54.8,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 212,
+     "min": 208,
+     "max": 268,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 212,
+     "min": 208,
+     "max": 268,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 295.4,
+     "min": 269.9,
+     "max": 366.7,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 26,
+     "min": 26,
+     "max": 26,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 179.2,
+     "min": 179.2,
+     "max": 179.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 1324,
+     "min": 1324,
+     "max": 1324,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 5.8,
+     "min": 5.7,
+     "max": 5.8,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 46.5,
+     "min": 35.1,
+     "max": 50,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 156,
+     "min": 140,
+     "max": 256,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 156,
+     "min": 140,
+     "max": 256,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 212.2,
+     "min": 206.7,
+     "max": 265.3,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 26,
+     "min": 26,
+     "max": 26,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 1324,
+     "min": 1324,
+     "max": 1324,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 8.7,
+     "min": 8.7,
+     "max": 8.7,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Autopilot",
+   "path": "/orgs/:org/scout/autopilot",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 64.1,
+     "min": 53.8,
+     "max": 85.4,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 240,
+     "min": 224,
+     "max": 264,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 240,
+     "min": 224,
+     "max": 264,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 308.1,
+     "min": 288.5,
+     "max": 333.4,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 34.6,
+     "min": 34.6,
+     "max": 34.6,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 177,
+     "min": 177,
+     "max": 177,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 1452,
+     "min": 1452,
+     "max": 1452,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 5.3,
+     "min": 5.2,
+     "max": 5.3,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 52.8,
+     "min": 42.6,
+     "max": 81.9,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 148,
+     "min": 144,
+     "max": 228,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 148,
+     "min": 144,
+     "max": 228,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 200.9,
+     "min": 180.7,
+     "max": 213,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 34.6,
+     "min": 34.6,
+     "max": 34.6,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 1452,
+     "min": 1452,
+     "max": 1452,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 8.3,
+     "min": 8.3,
+     "max": 8.6,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Revenue Intelligence (all history)",
+   "path": "/orgs/:org/scout/results",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 57.3,
+     "min": 32.6,
+     "max": 85.5,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 208,
+     "min": 176,
+     "max": 344,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 208,
+     "min": 176,
+     "max": 344,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 684.9,
+     "min": 657.9,
+     "max": 953.4,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 26.9,
+     "min": 26.9,
+     "max": 26.9,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 172.8,
+     "min": 172.8,
+     "max": 172.8,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 926,
+     "min": 926,
+     "max": 926,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 9.1,
+     "min": 4.7,
+     "max": 14.2,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 46.9,
+     "min": 41.5,
+     "max": 56,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 204,
+     "min": 132,
+     "max": 256,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 204,
+     "min": 132,
+     "max": 256,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 654.7,
+     "min": 615.5,
+     "max": 705.1,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 26.9,
+     "min": 26.9,
+     "max": 26.9,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 926,
+     "min": 926,
+     "max": 926,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 12.8,
+     "min": 7.4,
+     "max": 17.9,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Revenue Intelligence (all history)",
+   "path": "/orgs/:org/scout/results",
+   "viewport": "phone 390x844",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 54.9,
+     "min": 35.1,
+     "max": 69.9,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 216,
+     "min": 180,
+     "max": 224,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 216,
+     "min": 180,
+     "max": 224,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 762.4,
+     "min": 634.2,
+     "max": 816.6,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 26.9,
+     "min": 26.9,
+     "max": 26.9,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 172.8,
+     "min": 172.8,
+     "max": 172.8,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 926,
+     "min": 926,
+     "max": 926,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 4.7,
+     "min": 4.6,
+     "max": 14.6,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 57.7,
+     "min": 43.6,
+     "max": 67.5,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 204,
+     "min": 132,
+     "max": 244,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 204,
+     "min": 132,
+     "max": 244,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 635.1,
+     "min": 550.4,
+     "max": 786.9,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 26.9,
+     "min": 26.9,
+     "max": 26.9,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 926,
+     "min": 926,
+     "max": 926,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7.4,
+     "min": 7.4,
+     "max": 18.3,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Revenue Intelligence (month)",
+   "path": "/orgs/:org/scout/results?period=month",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 44,
+     "min": 43.1,
+     "max": 75.9,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 224,
+     "min": 164,
+     "max": 320,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 224,
+     "min": 164,
+     "max": 320,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 692,
+     "min": 627.6,
+     "max": 873.5,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 24.7,
+     "min": 24.7,
+     "max": 24.7,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 172.8,
+     "min": 172.8,
+     "max": 172.8,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 751,
+     "min": 751,
+     "max": 751,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 6.1,
+     "min": 4.5,
+     "max": 15.4,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 49.5,
+     "min": 39.4,
+     "max": 70.7,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 212,
+     "min": 132,
+     "max": 268,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 212,
+     "min": 132,
+     "max": 268,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 674.7,
+     "min": 589.1,
+     "max": 828.5,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 24.7,
+     "min": 24.7,
+     "max": 24.8,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 751,
+     "min": 751,
+     "max": 751,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 9.6,
+     "min": 7.2,
+     "max": 19,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Revenue Intelligence (year to date)",
+   "path": "/orgs/:org/scout/results?period=ytd",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 52.5,
+     "min": 41.7,
+     "max": 58.9,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 220,
+     "min": 184,
+     "max": 348,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 220,
+     "min": 184,
+     "max": 348,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 698.2,
+     "min": 613.9,
+     "max": 710.1,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 27.3,
+     "min": 27.3,
+     "max": 27.3,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 172.8,
+     "min": 172.8,
+     "max": 172.8,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 936,
+     "min": 936,
+     "max": 936,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7.2,
+     "min": 4.7,
+     "max": 13.7,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 37.8,
+     "min": 31.7,
+     "max": 57,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 200,
+     "min": 132,
+     "max": 228,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 200,
+     "min": 132,
+     "max": 228,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 635.1,
+     "min": 545.4,
+     "max": 680.3,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 27.3,
+     "min": 27.3,
+     "max": 27.3,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 20,
+     "min": 20,
+     "max": 20,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 936,
+     "min": 936,
+     "max": 936,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 9.4,
+     "min": 7.4,
+     "max": 15.4,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Prospect opportunities list",
+   "path": "/orgs/:org/opportunities",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 39.5,
+     "min": 37.3,
+     "max": 47.3,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 188,
+     "min": 160,
+     "max": 200,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 188,
+     "min": 160,
+     "max": 200,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 226.4,
+     "min": 213.1,
+     "max": 233.2,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 8.7,
+     "min": 8.7,
+     "max": 8.7,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 161.2,
+     "min": 161.2,
+     "max": 161.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 18,
+     "min": 18,
+     "max": 18,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 357,
+     "min": 357,
+     "max": 357,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 4,
+     "min": 4,
+     "max": 4,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 32,
+     "min": 30.3,
+     "max": 40.2,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 92,
+     "min": 84,
+     "max": 200,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 92,
+     "min": 84,
+     "max": 200,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 131.3,
+     "min": 120.3,
+     "max": 159.2,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 8.7,
+     "min": 8.7,
+     "max": 8.7,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 18,
+     "min": 18,
+     "max": 18,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 357,
+     "min": 357,
+     "max": 357,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 7.2,
+     "min": 7.2,
+     "max": 7.2,
+     "runs": 5
+    }
+   }
+  },
+  {
+   "name": "Workspace list",
+   "path": "/orgs",
+   "viewport": "desktop 1280x800",
+   "httpStatus": 200,
+   "cold": {
+    "ttfb": {
+     "median": 22.8,
+     "min": 18.2,
+     "max": 31.7,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 136,
+     "min": 104,
+     "max": 176,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 136,
+     "min": 104,
+     "max": 176,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 190.1,
+     "min": 166.4,
+     "max": 203.1,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 5.7,
+     "min": 5.7,
+     "max": 5.7,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 161.2,
+     "min": 161.2,
+     "max": 161.2,
+     "runs": 5
+    },
+    "requests": {
+     "median": 16,
+     "min": 16,
+     "max": 16,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 92,
+     "min": 92,
+     "max": 92,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 3.6,
+     "min": 3.6,
+     "max": 3.6,
+     "runs": 5
+    }
+   },
+   "warm": {
+    "ttfb": {
+     "median": 16.9,
+     "min": 15,
+     "max": 26.2,
+     "runs": 5
+    },
+    "fcp": {
+     "median": 76,
+     "min": 56,
+     "max": 164,
+     "runs": 5
+    },
+    "lcp": {
+     "median": 76,
+     "min": 56,
+     "max": 164,
+     "runs": 5
+    },
+    "cls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "load": {
+     "median": 114.2,
+     "min": 92.2,
+     "max": 115.9,
+     "runs": 5
+    },
+    "htmlKB": {
+     "median": 5.7,
+     "min": 5.7,
+     "max": 5.7,
+     "runs": 5
+    },
+    "jsKB": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "runs": 5
+    },
+    "requests": {
+     "median": 16,
+     "min": 16,
+     "max": 16,
+     "runs": 5
+    },
+    "nodes": {
+     "median": 92,
+     "min": 92,
+     "max": 92,
+     "runs": 5
+    },
+    "heapMB": {
+     "median": 5.9,
+     "min": 5.9,
+     "max": 5.9,
+     "runs": 5
+    }
+   }
+  }
+ ],
+ "interactions": [
+  {
+   "label": "Client navigation: Command Center to Results",
+   "median": 766,
+   "min": 742,
+   "max": 852,
+   "runs": 5,
+   "unit": "ms from click to next painted frame (wall clock, includes server render)"
+  },
+  {
+   "label": "Radar: open a business from the list",
+   "median": 575,
+   "min": 441,
+   "max": 647,
+   "runs": 5,
+   "unit": "ms from click to next painted frame (wall clock, includes server render)"
+  },
+  {
+   "label": "Revenue Intelligence: change the reporting period",
+   "median": 763,
+   "min": 673,
+   "max": 827,
+   "runs": 5,
+   "unit": "ms from click to next painted frame (wall clock, includes server render)"
+  },
+  {
+   "label": "Workspace switch: open another workspace from the list",
+   "median": 334,
+   "min": 301,
+   "max": 358,
+   "runs": 5,
+   "unit": "ms from click to next painted frame (wall clock, includes server render)"
+  }
+ ]
+}
