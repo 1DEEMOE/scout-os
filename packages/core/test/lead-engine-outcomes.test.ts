@@ -187,7 +187,7 @@ describe("outcome hooks (§10 wired into the money loop)", () => {
       await decidePublicEstimate(orgId, est.id, token, "decline", undefined, OPEN);
     } finally {
       vi.useRealTimers();
-    });
+    }
     const rejections = await listOutcomes({ orgId, actorUserId: OWNER, kind: "rejection" });
     expect(rejections).toHaveLength(1);
     expect(rejections[0]!.amountCents).toBeNull();
