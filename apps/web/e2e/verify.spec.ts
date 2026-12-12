@@ -120,9 +120,9 @@ test("member creates a task; second owner rejects a pending tier-2 request", asy
   await expect(page.getByText(/reject/i).first()).toBeVisible();
   await page.goto(`/orgs/${seed.orgId}/routines`);
   await page.getByRole("button", { name: "Pause" }).first().click();
-  await expect(page.getByRole("button", { name: "Resume" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resume" })).first().toBeVisible();
   await page.getByRole("button", { name: "Resume" }).first().click();
-  await expect(page.getByRole("button", { name: "Pause" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pause" })).first().toBeVisible();
   await page.goto(`/orgs/${seed.orgId}/billing`);
   await expect(page.getByRole("heading", { level: 1, name: "Billing" })).toBeVisible();
   expect(problems).toEqual([]);
@@ -142,7 +142,7 @@ test("scout: 5,000-row prospect import, then do-not-contact", async ({ page }) =
     await page.locator("input[name=file]").last().setInputFiles({ name: "bulk.csv", mimeType: "text/csv", buffer });
     await page.locator("input[name=label]").fill("Verify bulk list");
     await page.locator("textarea[name=usageRights]").fill("Synthetic verification data, our own test list.");
-    await page.locator("input[name=attest]").check();
+    await page.getByRole("checkbox", { name: /I confirm we have the right/ }).check();
     await page.getByRole("button", { name: "Import prospects" }).click();
   };
   // DEMO seed rows do not burn scout.prospect_rows, so the full 5,000/month allowance remains.
