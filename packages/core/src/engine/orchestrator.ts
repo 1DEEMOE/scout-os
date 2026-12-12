@@ -317,6 +317,7 @@ async function requestApprovals(task: TaskRow): Promise<boolean> {
           actionDigest: s.digest,
           payload: { tool: s.tool, args: s.args, step: s.index, ...(s.tainted ? { externalDataFields: s.tainted } : {}), ...(delegationOf(task.input) ? { chainId: delegationOf(task.input)!.chainId } : {}) } as Record<string, unknown>,
           summary: s.summary,
+          requestedAt: now(),
           expiresAt: new Date(now().getTime() + ttl),
         })
         .returning({ id: approvalRequests.id });
@@ -434,4 +435,3 @@ export async function handleTaskRunJob(job: { tenantId: string; taskId: string; 
     throw err;
   }
 }
-
