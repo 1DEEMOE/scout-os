@@ -441,6 +441,7 @@ describe("the platform runner (worker tick)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(OPEN);
     const admin = process.env.DATABASE_URL_ADMIN;
+    const testAdmin = process.env.TEST_DATABASE_URL_ADMIN;
     try {
       const tpl = await makeTemplate();
       const enr = await enroll(tpl.id);
@@ -451,10 +452,12 @@ describe("the platform runner (worker tick)", () => {
       expect(await pendingApprovalOf(enr.id)).not.toBeNull();
 
       delete process.env.DATABASE_URL_ADMIN;
+      delete process.env.TEST_DATABASE_URL_ADMIN;
       const off = await runDueSequencesAllTenants({ now: new Date(OPEN.getTime() + 60_000) });
       expect(off).toMatchObject({ disabled: true, tenantsScanned: 0, tenantsRun: 0 });
     } finally {
       if (admin !== undefined) process.env.DATABASE_URL_ADMIN = admin;
+      if (testAdmin !== undefined) process.env.TEST_DATABASE_URL_ADMIN = testAdmin;
       vi.useRealTimers();
     }
   });
