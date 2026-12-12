@@ -56,7 +56,7 @@ test.describe("chat-first Nodwright", () => {
     // The sidebar is calm: five primary destinations; the rest waits behind "More".
     const nav = page.getByRole("navigation", { name: "Organization" });
     await expect(nav.getByRole("list", { name: "Main" }).getByRole("link")).toHaveCount(5);
-    for (const name of ["Today", "Work", "Customers", "Leads"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    for (const name of ["Today", "Work", "Customers", "Lead Finder"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     // The count is part of the link's accessible name, not just a coloured dot.
     await expect(nav.getByRole("link", { name: /^Approvals\s*,\s*\d+ waiting$/ })).toBeVisible();
     await page.screenshot({ path: path.join(shots, "today-desktop-light.png") });
@@ -108,7 +108,10 @@ test.describe("chat-first Nodwright", () => {
     // Briefing first; at most two approval cards before "Show N more".
     await expect(transcript.locator(":scope > li").first()).toHaveAttribute("id", "briefing");
     const shown = transcript.getByRole("article", { name: /^Approval:/ });
-    const visible = await shown.evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && (e as HTMLElement).offsetParent !== null).length);
+    // Up front means outside the collapsed "Show N more" details — a DOM check,
+    // not a paint heuristic (Chromium lays out closed details for find-in-page),
+    // and independent of how many seeded approvals earlier specs have decided.
+    const visible = await shown.evaluateAll((els) => els.filter((e) => !(e as HTMLElement).closest("details")).length);
     expect(visible).toBeLessThanOrEqual(2);
     const total = await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Approvals/ }).textContent();
     if (await shown.count() > 2) await expect(transcript.getByText(/^Show \d+ more$/)).toBeVisible();
@@ -145,7 +148,7 @@ test.describe("chat-first Nodwright", () => {
             .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest(".sr-only") && el.offsetParent !== null)
             .map((el) => ({ el, r: el.getBoundingClientRect() }))
             .filter(({ el, r }) => (r.height < 24 || r.width < 24) && !(el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") && r.height >= 16))
-            .map(({ el, r }) => `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 40)}" ${Math.round(r.width)}x${Math.round(r.height)}`),
+            .map(({ el, r }) => `${el.tagName.toLowerCase()} \"${(el.textContent || el.getAttribute(\"aria-label\") || \"\").trim().slice(0, 40)}\" ${Math.round(r.width)}x${Math.round(r.height)}`),
         );
         small.push(...found.map((f) => `${vp.width}px ${suffix || "/"}: ${f}`));
       }
@@ -199,7 +202,7 @@ test.describe("chat-first Nodwright", () => {
     await page.goto(base());
     await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "Primary" });
-    for (const label of ["Today", "Approvals", "Work", "Customers", "Leads"]) await expect(tabs.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
+    for (const label of ["Today", "Approvals", "Work", "Customers", "Lead Finder"]) await expect(tabs.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({ path: path.join(shots, "today-phone-light.png") });

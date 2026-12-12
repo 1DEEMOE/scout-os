@@ -1,5 +1,5 @@
 import { closePool } from "@wos/db";
-import { configureEngine, createAgent, createOrg, createTask, inviteMember, loadScoutDemo, MockLedger, mockTools, ModelRouter, operatorSetPlan, runTask, scoutTools, stopBoss, ToolRegistry, UnconfiguredProvider } from "@wos/core";
+import { configureEngine, createAgent, createOrg, createTask, inviteMember, loadScoutDemo, MockLedger, mockTools, ModelRouter, operatorSetPlan, runTask, saveEngineConfig, scoutTools, setFeatureFlag, stopBoss, ToolRegistry, UnconfiguredProvider } from "@wos/core";
 import { getAuth } from "../src/server/auth";
 import { seedMorningBriefing } from "./briefing-seed";
 import { ownerQuery, resetDb } from "../../../packages/db/test/helpers";
@@ -52,6 +52,11 @@ await inviteMember({ actorUserId: userId, orgId: scout.orgId, email: "sam@e2e.te
 await inviteMember({ actorUserId: userId, orgId: scout.orgId, email: "viewer@e2e.test", role: "viewer" });
 await operatorSetPlan(scout.orgId, "scout_pro", "e2e seed");
 await loadScoutDemo({ actorUserId: userId, orgId: scout.orgId });
+// Lead Engine on for the roofing org: territory map and onboarding e2e run
+// against the DEMO storm signals and prospects loaded above.
+await setFeatureFlag({ actorUserId: userId, orgId: scout.orgId, flag: "lead_engine", enabled: true });
+await setFeatureFlag({ actorUserId: userId, orgId: scout.orgId, flag: "territory_map", enabled: true });
+await saveEngineConfig({ actorUserId: userId, orgId: scout.orgId, packId: "roofing", enabledSources: ["storms"], seasonality: true });
 // A real, generated morning briefing for the roofing org (Today leads with it).
 await seedMorningBriefing({ actorUserId: userId, orgId: scout.orgId, timezone: "America/Chicago" });
 await stopBoss();
