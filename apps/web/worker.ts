@@ -4,7 +4,7 @@
 // worker that crashed. The web server doesn't need it.
 process.env.WOS_QUEUE_SUPERVISE ??= "1";
 
-import { executeRoutineRun, handleTaskRunJob, initOtel, logger, recoverLostRoutineRuns, shutdownOtel, startInboxSyncWorker, startRoutineWorker, startTaskWorker, stopBoss, stopInboxSyncWorker, stopRoutineWorker, stopTaskWorker, syncStormReportsAllTenants } from "@wos/core";
+import { executeRoutineRun, handleTaskRunJob, initOtel, logger, recoverLostRoutineRuns, rollupBenchmarks, runAutopilotAllTenants, runDueSequencesAllTenants, shutdownOtel, startInboxSyncWorker, startRoutineWorker, startTaskWorker, stopBoss, stopInboxSyncWorker, stopRoutineWorker, stopTaskWorker, syncStormReportsAllTenants } from "@wos/core";
 import { ensureEngine } from "./src/server/engine";
 
 await initOtel("ascend-worker");
@@ -56,12 +56,82 @@ if (process.env.DATABASE_URL_ADMIN) {
   logger.warn("storm sync idle: DATABASE_URL_ADMIN not set");
 }
 
+// The lead engine's heartbeat: due follow-up sequence steps run on their
+// own, platform-wide, every WOS_SEQUENCE_RUN_SECONDS (default 5 min, min
+// 30s). Each step still becomes an approval card — this only moves work to
+// a person's queue on time. Cross-tenant listing needs DATABASE_URL_ADMIN.
+let sequencesTimer: ReturnType<typeof setInterval> | undefined;
+if (process.env.DATABASE_URL_ADMIN) {
+  const secs = Math.max(30, Number(process.env.WOS_SEQUENCE_RUN_SECONDS ?? "300"));
+  if (!Number.isFinite(secs)) throw new Error("WOS_SEQUENCE_RUN_SECONDS must be a number");
+  const tick = async () => {
+    try {
+      const r = await runDueSequencesAllTenants();
+      if (r.tenantsRun || r.errors) logger.info({ ...r }, "sequences runner pass");
+    } catch (err) {
+      logger.error({ err }, "sequences runner pass failed");
+    }
+  };
+  void tick();
+  sequencesTimer = setInterval(() => void tick(), secs * 1000);
+  logger.info({ intervalSeconds: secs }, "sequences runner scheduled");
+} else {
+  logger.warn("sequences runner idle: DATABASE_URL_ADMIN not set");
+}
+
+// Industry benchmark rollup: re-aggregates the k-anonymous cells every
+// WOS_BENCHMARK_ROLLUP_SECONDS (default 6h, min 15 min). Idempotent.
+let benchmarksTimer: ReturnType<typeof setInterval> | undefined;
+if (process.env.DATABASE_URL_ADMIN) {
+  const secs = Math.max(900, Number(process.env.WOS_BENCHMARK_ROLLUP_SECONDS ?? "21600"));
+  if (!Number.isFinite(secs)) throw new Error("WOS_BENCHMARK_ROLLUP_SECONDS must be a number");
+  const tick = async () => {
+    try {
+      const r = await rollupBenchmarks();
+      if (!r.disabled && (r.cellsPublished || r.tenantsUpdated)) logger.info({ ...r }, "benchmark rollup pass");
+    } catch (err) {
+      logger.error({ err }, "benchmark rollup pass failed");
+    }
+  };
+  void tick();
+  benchmarksTimer = setInterval(() => void tick(), secs * 1000);
+  logger.info({ intervalSeconds: secs }, "benchmark rollup scheduled");
+} else {
+  logger.warn("benchmark rollup idle: DATABASE_URL_ADMIN not set");
+}
+
+// Lead Engine autopilot (§18): one bounded pass per flag-on workspace every
+// WOS_AUTOPILOT_SECONDS (default 1h, min 5 min). Each pass still re-checks
+// the flag, the global pause switch and the reviewed profile, and it only
+// ever PREPARES approval cards — sending needs a person's decision.
+let autopilotTimer: ReturnType<typeof setInterval> | undefined;
+if (process.env.DATABASE_URL_ADMIN) {
+  const secs = Math.max(300, Number(process.env.WOS_AUTOPILOT_SECONDS ?? "3600"));
+  if (!Number.isFinite(secs)) throw new Error("WOS_AUTOPILOT_SECONDS must be a number");
+  const tick = async () => {
+    try {
+      const r = await runAutopilotAllTenants();
+      if (r.tenantsRun || r.errors) logger.info({ ...r }, "autopilot runner pass");
+    } catch (err) {
+      logger.error({ err }, "autopilot runner pass failed");
+    }
+  };
+  void tick();
+  autopilotTimer = setInterval(() => void tick(), secs * 1000);
+  logger.info({ intervalSeconds: secs }, "autopilot runner scheduled");
+} else {
+  logger.warn("autopilot runner idle: DATABASE_URL_ADMIN not set");
+}
+
 
 async function shutdown(signal: string) {
   logger.info({ signal }, "task worker stopping");
   await stopTaskWorker();
   if (reconcileTimer) clearInterval(reconcileTimer);
   if (stormTimer) clearInterval(stormTimer);
+  if (sequencesTimer) clearInterval(sequencesTimer);
+  if (benchmarksTimer) clearInterval(benchmarksTimer);
+  if (autopilotTimer) clearInterval(autopilotTimer);
   await stopRoutineWorker();
   await stopInboxSyncWorker();
   await stopBoss();

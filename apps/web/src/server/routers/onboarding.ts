@@ -17,6 +17,7 @@ import {
   saveBasics,
   skipDataStep,
   skipInvite,
+  startSelfServeWorkspace,
 } from "@wos/core";
 import { protectedProcedure, router } from "../trpc";
 
@@ -39,6 +40,11 @@ export const onboardingRouter = router({
       timezone: tz,
     }))
     .mutation(({ ctx, input }) => provisionClientWorkspace({ actorUserId: ctx.userId, ...input })),
+
+  /** Self-serve signup (env-gated in core, closed by default): the signed-in user's own workspace, set up like a provisioned one. */
+  startSelfServe: protectedProcedure
+    .input(z.object({ name: z.string().max(200), industry: z.string().max(40), timezone: tz, zip: z.string().max(16).optional() }))
+    .mutation(({ ctx, input }) => startSelfServeWorkspace({ actorUserId: ctx.userId, ...input })),
 
   quickstartBusiness: protectedProcedure
     .input(z.object({ orgId, name: z.string().max(200), industry: z.string().max(40), timezone: tz, zip: z.string().max(16).optional() }))
