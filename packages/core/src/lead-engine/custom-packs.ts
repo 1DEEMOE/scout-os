@@ -20,13 +20,13 @@ import type { LeadPack } from "./packs";
  * migration mirror validateCustomDef exactly.
  */
 export const CUSTOM_PACK_PREFIX = "lead-custom-pack:";
-export const CUSTOM_PACK_KINDS = ["hail", "wind", "tornado", "permit", "pest_pressure", "solar_fit", "broadband_gap", "reactivation"] as const;
+export const CUSTOM_PACK_KINDS = ["hail", "wind", "tornado", "permit", "pest_pressure", "solar_fit", "broadband_gap", "reactivation", "bid_notice"] as const;
 
 export const customPackDefSchema = z.object({
   id: z.string().uuid(),
   label: z.string().trim().min(3).max(60),
   summary: z.string().trim().min(1).max(180),
-  signalKinds: z.array(z.string().trim().min(1).max(40)).min(1).max(8),
+  signalKinds: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
   seasonMultipliers: z.array(z.number().min(0.5).max(1.5)).length(12),
   questions: z.array(z.string().trim().min(1).max(200)).min(3).max(6),
   stages: z.array(z.string().trim().min(1).max(40)).min(3).max(8),
