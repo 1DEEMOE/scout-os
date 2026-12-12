@@ -88,16 +88,18 @@ export const OPERATOR_SWITCHED_FEATURES = [
   "Territory demand map and one-click campaigns with mailer export",
 ] as const;
 
-// OWNER TODO: the 2026-12 repricing moved Growth's list price to $149/month,
-// which makes this founding offer ($149 for 12 months) no longer a discount.
-// Darian to decide: re-price the offer, retire it, or keep it as a rate lock.
+// Decision (2026-12-04): after the repricing moved Growth's list price to
+// $149/month, the founding offer is re-priced to Growth at Starter's price
+// ($49) for 12 months — the same "first customers get the bigger plan at the
+// entry price" intent the offer always had. This module records the offer; it
+// does not charge a card.
 export const FOUNDING_OFFER = {
-  id: "founding-growth-149",
+  id: "founding-growth-49",
   planId: "growth" as const,
-  monthlyCents: 14900,
+  monthlyCents: 4900,
   months: 12,
   seats: 10,
-  label: "First 10 businesses: Growth at $149 a month for 12 months",
+  label: "First 10 businesses: Growth at $49 a month for 12 months",
   /** This module records the offer. It does not charge a card. */
   chargesCard: false as const,
 };
