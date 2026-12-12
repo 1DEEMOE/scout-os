@@ -104,7 +104,7 @@ describe("batch 2 plans and scores", () => {
       ["growth", "Growth", 14900],
       ["scout_pro", "Pro", 29900],
     ]);
-    expect(FOUNDING_OFFER).toMatchObject({ planId: "growth", monthlyCents: 14900, months: 12, seats: 10, chargesCard: false });
+    expect(FOUNDING_OFFER).toMatchObject({ planId: "growth", monthlyCents: 4900, months: 12, seats: 10, chargesCard: false });
     expect(OPERATOR_SWITCHED_FEATURES.length).toBeGreaterThan(3);
     for (const row of PRICE_COMPARISONS) {
       expect(row.text.toLowerCase()).toContain("as of");

@@ -96,3 +96,164 @@ clean re-run and in isolation (31/31). Kept strict; watchlisted as a load flake.
 - Applying migrations to staging or production, deploy, backup restore on real infrastructure.
 - `pnpm test:e2e` (Playwright) — Lead Engine pages are covered by API-level
   tests; a browser pass is queued for the next session.
+
+---
+
+# Quality gate — 9.5 hardening round, 2026-12-11
+
+Run on this tree against PostgreSQL 15 (local), Node 22.21.1, Chromium (Playwright).
+
+**Fixed at root cause — the watchlisted inbox flake is gone.** Concurrent
+`runTask` calls on an approved send deadlocked: the winner's post-tool audit
+insert holds the per-tenant audit-chain lock and needs a KEY SHARE on the
+approval row (FK from 0002), while a loser's claim held that row FOR UPDATE and
+waited for the chain lock. PG killed one side and the task could stick in
+RETRY_SCHEDULED (or read as FAILED under load) after a successful send. Fix in
+`executor.ts`: skip audits are written in their own transaction after the claim
+releases the approval row, so no transaction touches the audit chain while
+holding it. Verified: 40/40 stress runs of the concurrency test (previously
+~13% failure), then the full suites below.
+
+**Added.**
+
+- Socrata dialect for the permits adapter (free/keyless open-data portals;
+  probe → field resolution via env map or aliases → SoQL window query;
+  lookalike URLs stay on the plain-feed path). 6 unit tests.
+- Outcome-feedback loop behind `lead_feedback` (14th flag, default OFF):
+  Laplace-smoothed per-kind conversion vs baseline, clamped 0.5×–1.5×,
+  minimum 8 outcomes, every adjustment shows its sample size. 6 tests.
+- Browser e2e for Territory Map (demand cells → campaign → route list, no
+  predictive claims) and the Lead Engine onboarding wizard (4 steps to first
+  scan), plus a seeded lead-engine org. Fixed 7 stale e2e assertions that
+  predated Starter-includes-Scout and the Lead Finder nav rename.
+- Load/perf: 2,000 prospects × 150 signals scan in 1.4s on Pro, stopping at
+  exactly the 500-opportunity quota; Starter stops at exactly its 50-lead
+  monthly cap; rescans create nothing. 2 tests.
+- `leadIntake` cap is now enforced at the public lead form (declared but
+  unwired before); honeypot bots never burn it. 1 test.
+- FOUNDING_OFFER re-priced to the shipped plan ($49 Growth, 12 months).
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `pnpm lint` | PASS, 0 errors |
+| Typecheck (3 packages) | `pnpm typecheck` | PASS, 0 errors |
+| Unit/integration | `pnpm test` | PASS, **1440/1440** (112 files, 4 skipped) |
+| Tenant isolation | `pnpm test:isolation` | PASS, **83/83** (10 files) |
+| Production build | `WOS_MOCK_MODE=1 pnpm build` | PASS, exit 0 |
+| Browser e2e | `pnpm test:e2e` (Chromium, prod build + worker) | PASS, **57/57** (~10 min) |
+
+## Not run (unchanged)
+- The GitHub Actions workflow itself; real PRs (no GitHub credentials here).
+- Anything against live Gmail, Stripe, Twilio, Postmark, Anthropic or NOAA.
+- Applying migrations to staging or production, deploy, backup restore on real infrastructure.
+
+---
+
+# Quality gate — feature batch 4 ("the full demand loop"), 2026-12-12
+
+Run on this tree against PostgreSQL 15 (local socket), Node 22.21.1. Changes: `docs/plans/feature-batch-4.md` — M6 follow-up sequences, M7 SMS warmup ramp, M8 estimates money loop, M9 chat widget + AI receptionist, M10 k-anonymous benchmarks, M11 self-serve signup, plus the M0 out-of-band receipt self-deadlock fix (fca5127). Seven flags/env gates, all default OFF; proposed 0049–0052 never applied.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `pnpm lint` | PASS, 0 errors |
+| Typecheck (3 packages) | `pnpm typecheck` | PASS, 0 errors |
+| Unit/integration | `npx vitest run` | PASS, **1509/1509** (122 files, 4 skipped — baseline-consistent) |
+| Tenant isolation | `pnpm test:isolation` (now incl. 0049–0052) | PASS, **91/91** (14 files) |
+| Production build | `WOS_MOCK_MODE=1 pnpm build` | PASS, exit 0 |
+| Receipt-deadlock regression | wedge tests in `sequences.test.ts` / `commerce.test.ts` (consent revoked between card and approval) | PASS — block receipted in ~1.3s via lock-timeout fallback, no hang, no send |
+
+## Not run (unchanged)
+- Browser e2e (Playwright) on this tree — the batch is core-first; UI wiring is the next milestone.
+- The GitHub Actions workflow itself; real PRs (no GitHub credentials here).
+- Anything against live Gmail, Stripe, Twilio, Postmark, Anthropic or NOAA. The receptionist provider is a port with a mock; no paid provider wired.
+- Applying migrations to staging or production, deploy, backup restore on real infrastructure.
+
+---
+
+# Quality gate — feature batch 5 ("Surface & Ship"), 2026-12-12
+
+Run on this tree against PostgreSQL 15 (local socket), Node 22.21.1. Changes: `docs/plans/feature-batch-5.md` — M12 batch-4 tRPC routers (19 endpoints), M13 public lead-gen surfaces (public estimate page + decide API, chat-widget API with CORS, `/widget/<token>.js` embed script), M14 workspace UI (estimates, sequences, chat-widget settings, benchmarks, AI-receptionist card on the task page, nav wiring), M15 live receptionist provider (OpenAI-compatible, env-gated, https-only), M16 sequences platform runner + benchmark rollup scheduler in the worker, M17 SQL review manifest for proposed 0024–0052. Plus estimate-link integrity hardening (send-time token verification + draft-only rotation) and the approval-clock fix (`requestedAt` pinned at all nine insert sites).
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `npx eslint .` | PASS, 0 errors |
+| Typecheck (3 packages) | `pnpm -r typecheck` | PASS, 0 errors |
+| Unit/integration | `npx vitest run` | PASS, **1573/1573** (4 skipped, baseline-consistent) |
+| Tenant isolation | `pnpm test:isolation` | PASS, **91/91** (14 files) |
+| All-endpoints isolation | `apps/web/test/all-endpoints-isolation.test.ts` (auto-discovers every router procedure) | PASS, **501 checks** incl. the 19 batch-4 endpoints |
+| Production build | `pnpm build` (heap-capped 3 GB) | PASS, exit 0 — all batch-5 routes present |
+| Sequences platform runner | `sequences.test.ts` platform-runner describe | PASS — cross-tenant due-run, flag-off skip (not error), disabled without admin URL |
+| Live receptionist provider | `receptionist.test.ts` live-provider describe (injected fetch) | PASS — endpoint+prompt+key hygiene, off-when-incomplete/plaintext, code-level grounding over the live model, clean failure |
+
+## Not run (unchanged)
+- Browser e2e (Playwright) on this tree.
+- Anything against live Gmail, Stripe, Twilio, Postmark, Anthropic, NOAA, or a live receptionist LLM endpoint — providers are tested with injected fakes only and are marked UNVERIFIED against live.
+- The GitHub Actions workflow itself; real PRs (no GitHub credentials here).
+- Applying migrations to staging or production. Proposed 0024–0052 await Darian's review (`docs/plans/sql-review-manifest-0024-0052.md`).
+
+---
+
+# Quality gate — feature batch 6 ("Intelligence Layer"), 2026-12-12
+
+Run on this tree against PostgreSQL 15 (local socket), Node 22.21.1. Changes: `docs/plans/feature-batch-6.md` — M18 qualification model (§9/§12/§13: demand classes, weighted three-dimension score, temperatures with hard rules), M19 Next Best Action + facts/inference/unknowns research summaries (§19/§15), M20 outcomes ledger with §21 attribution origins + versioned ICP with read-only §22 suggestions (hooks: inbound lead ingest, estimate accept/decline, payment), M21 source-registry freshness/coverage + per-workspace channel status (§8/§17), M22 §18 autopilot (bounded pass, plan-version-bound approval cards, pause/flag/profile gates, 72h re-approach lockout) with boundary-rechecking first-touch fulfiller and a platform runner + worker tick.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `npx eslint .` | PASS, 0 errors |
+| Typecheck (3 packages) | `pnpm -r typecheck` | PASS, 0 errors |
+| Unit/integration | `npx vitest run` | PASS, **1643/1643** (4 skipped, baseline-consistent) |
+| Tenant isolation | `pnpm test:isolation` | PASS, **91/91** (14 files) |
+| All-endpoints isolation | `apps/web/test/all-endpoints-isolation.test.ts` | PASS, **521 checks** incl. outcomes/ICP/autopilot endpoints |
+| Production build | `pnpm build` (heap-capped 2.5 GB) | PASS, exit 0 |
+| Autopilot choke point | `lead-engine-autopilot.test.ts` | PASS — consent revoked between prep and approval ⇒ nothing sends; reject audited; pause/flag/profile gates verified; platform runner fan-out + disabled-without-admin-url |
+| Attribution honesty | `lead-engine-outcomes.test.ts`, engine scan origin assertions | PASS — organic inbound never double-counted, estimate hooks earned-origin only, CRM-linked = assisted, directory imports = generated |
+| ICP versioning | `lead-engine-outcomes.test.ts` §11/§22 describes | PASS — immutable versions, rationale + manager + flag required, suggestions carry evidence and never self-apply |
+
+## Not run (unchanged)
+- Browser e2e (Playwright) on this tree.
+- Anything against live Gmail, Stripe, Twilio, Postmark, Anthropic, NOAA, or a live receptionist LLM endpoint — providers are tested with injected fakes only and are marked UNVERIFIED against live.
+- Applying migrations to staging or production. Proposed 0024–0052 await Darian's review (`docs/plans/sql-review-manifest-0024-0052.md`); batch-6 interim stores (`out:*`, `icp:*`, `auto:*` in `memory_records`) are candidates for a future proposed migration.
+
+# Quality gate — feature batch 7 ("Every trade, every platform"), 2026-12-12
+
+Run on this tree against PostgreSQL 15 (local socket), Node 22.21.1. Changes: `docs/plans/feature-batch-7.md` — every-trade onboarding + qualification fix (prior session), M23 plumbing pack, M24 per-trade source relevance, M25 workspace-configured data feeds behind the new `lead_src_custom` flag (default OFF).
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `npx eslint .` (all touched files) | PASS, 0 errors |
+| Typecheck (3 packages) | `pnpm -r typecheck` | PASS, 0 errors |
+| Unit/integration | `npx vitest run` | PASS, **1670/1670** (4 skipped, baseline-consistent) |
+| Tenant isolation | `pnpm test:isolation` | PASS, **93/93** (15 files) |
+| All-endpoints isolation | `apps/web/test/all-endpoints-isolation.test.ts` | PASS, **527 checks** incl. customFeeds/saveCustomFeed/deleteCustomFeed |
+| Production build | `next build` (heap-capped 2.5 GB) | PASS, compile 38.4s |
+| Feed safety | `lead-engine-custom-feeds.test.ts` | PASS — SSRF guard at save AND fetch (private/loopback refused even from a hand-edited store row), attestation required, caps enforced, bad rows refused with plain reasons, mock mode network-quiet |
+| Per-trade relevance | `lead-engine-sources.test.ts` M24 block | PASS — all 8 packs map to the sources their kinds score; registry wording follows the workspace pack |
+
+## Not run (unchanged)
+- Browser e2e (Playwright) on this tree.
+- Anything against live providers — feeds tested with injected fakes only; no live feed has been pulled.
+- Applying migrations to staging or production. Proposed 0024–0053 await Darian's review; batch-7 interim store (`lead-custom-feed:*` in `memory_records`) is a candidate for a future proposed migration.
+
+# Quality gate — feature batch 8 ("Outperform the market"), 2026-12-12
+
+Run on this tree against PostgreSQL 15 (local socket), Node 22.21.1. Changes: `docs/plans/feature-batch-8.md` — M26 SAM.gov federal bid-demand source behind the new `lead_src_sam` flag (default OFF); `bid_notice` signal kind; `active_commercial` demand class gets its first honest assignment; signal-kind cap 8 → 10.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `npx eslint` (all touched files) | PASS, 0 errors |
+| Typecheck (3 packages) | `pnpm -r typecheck` | PASS, 0 errors |
+| Unit/integration | `npx vitest run` | PASS, **1675/1675** (4 skipped — pre-existing `backup-script.test.ts` env skips) |
+| Tenant isolation | `pnpm test:isolation` | PASS, **93/93** (15 files) |
+| All-endpoints isolation | `apps/web/test/all-endpoints-isolation.test.ts` | PASS, **527 checks** |
+| Production build | `next build` (heap-capped 2.5 GB) | PASS, compile 27.0s |
+| Bid-source honesty | `lead-engine-sam-gov.test.ts` | PASS — keyed + flag-gated; MM/dd/yyyy window, no-awards ptype, one bounded page; no PoP-state fallback; county honestly empty; bad rows refused with plain reasons; missing key is a CONFLICT naming `WOS_SAM_GOV_API_KEY`; mock mode network-quiet |
+| §9 classification | `lead-engine-sam-gov.test.ts` + `qualify.test.ts` | PASS — `bid_notice` → `active_commercial`; engaged still outranks (direct_demand); county-only rule supreme (unverified); storm kinds unchanged |
+
+## Not run (unchanged)
+- Browser e2e (Playwright) on this tree.
+- Anything against live providers — the SAM.gov API is tested with injected fakes only; no live request has been made; no API key has been obtained (operator action).
+- Applying migrations to staging or production. Proposed 0024–0053 (incl. 0046's `bid_notice` + `sam_gov` kinds) await Darian's review.
+
+## Integration re-verify (GitHub sync, 2026-12-12)
+
+The batch 4–8 line was rebased onto `origin/main` (`a3e7189e`, incl. PR #27 auth/onboarding UX — 2 conflicts: `.gitignore`, `setup/wizard.tsx`, both resolved keeping both intents). Re-run on the merged tree: **1703/1703** unit+integration (4 pre-existing env skips), **93/93** tenant isolation, **529** endpoint-isolation checks, typecheck 0, production build PASS.

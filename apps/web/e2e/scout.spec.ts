@@ -46,7 +46,7 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Maria Alvarez");
   for (const t of ["Why identified", "Why it may be relevant", "What's missing", "Recommended next step", "How sure"]) await expect(page.getByText(t, { exact: true })).toBeVisible();
   await expect(page.getByText("Heuristic score from fixed rules. It is not a probability.")).toBeVisible();
-  await expect(page.getByText(/not evidence of damage to this property/).first()).toBeVisible();
+  await expect(page.getByText(/not evidence of damage/).first()).toBeVisible();
   await expect(page.getByText(/Source: NOAA SPC local storm report/).first()).toBeVisible();
   await expect(page.getByText("not recorded")).toBeVisible(); // no permission to email
   await expect(page.locator("body")).not.toContainText(/roof (is|was) damaged|damaged roof/i);
@@ -94,10 +94,14 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
   await expect(page.getByText("Plan: Pro")).toBeVisible();
   await expect(page.getByText("New Lead Finder opportunities this month")).toBeVisible();
 
-  // The other org (Starter) gets an upgrade notice, not data
+  // The other org (Starter) gets direction, not data: Starter includes Lead
+  // Finder with monthly caps, so there is no upgrade wall — but with no
+  // business profile and no prospects, the page points at setup and shows
+  // nothing from the roofing org.
   await page.goto(`/orgs/${seed.orgId}/scout`);
-  await expect(page.getByText(/isn't included in the Starter plan/)).toBeVisible();
-  await shot("upgrade");
+  await expect(page.getByText(/Set up your business profile first/)).toBeVisible();
+  await expect(page.getByText("Maria Alvarez")).toHaveCount(0);
+  await shot("starter-no-data");
 
   expect(errors).toEqual([]);
 });

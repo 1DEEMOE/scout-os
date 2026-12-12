@@ -108,6 +108,7 @@ export * from "./onboarding/csv-map";
 export * from "./onboarding/zip-to-county";
 export * from "./onboarding/service";
 export * from "./onboarding/quickstart";
+export { MAX_SELF_SERVE_OWNED, selfServeOpen, startSelfServeWorkspace } from "./onboarding/self-serve";
 export * from "./platform/admin";
 export { INDUSTRY_PACKS, PACK_GROUPS, PACK_VERSION, closestPack, getPack, listPacks, packsUsing, searchPacks } from "./industries/packs";
 export { INTAKE_ONLY_DISCLAIMER, INTAKE_ONLY_PACK_IDS, intakeOnlyDisclaimer, intakeOnlyViolation } from "./industries/intake-only";
@@ -211,7 +212,7 @@ export {
   managedNumberProvisionerForTests,
 } from "./speed/managed-service";
 export type { ManagedNumberStatus } from "./speed/managed-service";
-export { SmsRegistrationBlocked, attestSmsRegistration, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./speed/sms-registration";
+export { SmsRegistrationBlocked, SmsWarmupBlocked, SMS_WARMUP_DAYS, SMS_WARMUP_SCHEDULE, attestSmsRegistration, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck, warmupCapForDay, warmupGate, warmupStatus } from "./speed/sms-registration";
 export type { RegistrationStatus, SendCheck, SmsComplianceContext } from "./speed/sms-registration";
 export { FEATURE_FLAGS, FEATURE_FLAG_LABEL, isFeatureFlag, isFlagOn, listFeatureFlags, requireFlag, setFeatureFlag, type FeatureFlag } from "./features/flags";
 export { CLAIM_TRADES, exportClaimArchive, getClaimSubject, normalizeClaimSubject, recheckStoredClaim, saveClaimSubject, verifyUploadedClaimPacket, vinOk, type ClaimSubject, type ClaimTrade } from "./job-photos/claim";
@@ -254,6 +255,57 @@ export {
 export type { PaymentEvidence, PaymentEvidenceKind, PaymentFraudFlag, PaymentFraudView, PaymentScore } from "./documents/payment-fraud";
 export { ComplianceBlocked, authorizeOutbound, exportReceipts, guardSms, listReceipts, packLicenseOk, prepareCall, receiptsToCsv, withStopAndHelp } from "./compliance/receipt";
 export type { OutboundChannel, OutboundIntent, Receipt } from "./compliance/receipt";
+export {
+  cancelEnrollment,
+  closeSequenceApproval,
+  createSequenceTemplate,
+  enrollInSequence,
+  fulfillSequenceApproval,
+  listEnrollments,
+  listSequenceTemplates,
+  runDueSequences,
+  runDueSequencesAllTenants,
+  SEQUENCE_MAX_STEPS,
+  SEQUENCE_STEP_BODY_MAX,
+  setSequenceTemplateActive,
+  stopSequencesForContact,
+} from "./sequences/engine";
+export type { Enrollment, EnrollmentState, RunDueAllResult, RunSequencesResult, SequenceStep, SequenceStepKind, SequenceStepRecord, SequenceTemplate } from "./sequences/engine";
+export {
+  cancelEstimate,
+  closeEstimateApproval,
+  createEstimate,
+  decidePublicEstimate,
+  decidePublicEstimateByLink,
+  ESTIMATE_ITEM_LABEL_MAX,
+  ESTIMATE_MAX_ITEMS,
+  ESTIMATE_NOTE_MAX,
+  fulfillEstimateApproval,
+  getPublicEstimate,
+  getPublicEstimateByLink,
+  listEstimates,
+  markEstimatePaid,
+  priceEstimate,
+  refreshEstimateLink,
+  sendEstimate,
+  wonRevenueCents,
+} from "./commerce/estimates";
+export type { Estimate, EstimateItem, EstimateStatus } from "./commerce/estimates";
+export { DEFAULT_CHAT_WIDGET, getChatWidgetConfig, getPublicChatWidget, postChatWidgetMessage, saveChatWidgetConfig } from "./chat-widget/service";
+export type { ChatWidgetConfig, ChatWidgetMessage } from "./chat-widget/service";
+export {
+  draftReceptionistReply,
+  getReceptionistDraft,
+  mockReceptionistProvider,
+  OpenAiCompatibleReceptionist,
+  resetReceptionistProviders,
+  sendReceptionistDraft,
+  setReceptionistFetchForTests,
+  setReceptionistProviderForTests,
+} from "./receptionist/service";
+export type { ReceptionistDraft, ReceptionistDraftInput, ReceptionistProvider } from "./receptionist/service";
+export { BENCHMARK_MIN_OUTCOMES, BENCHMARK_MIN_TENANTS, industryBenchmarks, readBenchmarkCells, rollupBenchmarks } from "./lead-engine/benchmarks";
+export type { BenchmarkCell, BenchmarkCellView, RollupBenchmarksResult } from "./lead-engine/benchmarks";
 export { approveWeatherDraft, draftWeatherOutreach, listWeatherDrafts, noteWeatherConsent, outreachKind, saveServiceArea } from "./outreach/weather-drafts";
 export type { OutreachKind, WeatherDraft } from "./outreach/weather-drafts";
 export { buildMonthlyReport, currentReportPeriod, monthlyReport, queueMonthlyReportEmail, releaseMonthlyReport, reportToHtml, reportToPdf, REPORT_EMAIL_TOOL } from "./reports/monthly";

@@ -88,6 +88,20 @@ export class ComplianceBlocked extends Error {
 
 const scope = (id: string) => `cmp:${id}`;
 
+/**
+ * Postgres lock_not_available. When an out-of-band blocked-receipt write waits
+ * on a lock the calling transaction itself holds, this is what breaks the wait.
+ */
+const LOCK_TIMEOUT_CODE = "55P03";
+/** Long enough for ordinary lock contention, short enough to trip a self-deadlock fast. */
+const OUT_OF_BAND_LOCK_TIMEOUT_MS = 1200;
+
+/** Drizzle wraps driver errors, so the pg code can sit on the error or its cause. */
+function isLockTimeout(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === LOCK_TIMEOUT_CODE || e?.cause?.code === LOCK_TIMEOUT_CODE;
+}
+
 function quietFor(channel: OutboundChannel, now: Date, timeZone: string): QuietResult {
   if (channel === "email") return "not_applicable";
   if (!timeZone.trim() || !smsWindowOpen(now, timeZone)) return "closed";
@@ -217,9 +231,26 @@ export async function authorizeOutbound(
       metadata: { channel: intent.channel, reason, quiet, templateId: receipt.templateId, optedOut },
     });
   };
-  // A blocked receipt is written in its own transaction so a later rollback of the send still keeps it.
-  if (reason) await withTenantOutOfBand(tenantId, write);
-  else await write(tx);
+  // A blocked receipt is written in its own transaction so a later rollback of
+  // the send still keeps it. One hazard: when the caller already holds this
+  // tenant's audit advisory lock (a fulfillment running inside decideApproval),
+  // the side writer's recordAudit can never acquire that lock while the caller
+  // awaits the side writer — an async self-deadlock Postgres cannot detect. The
+  // short lock timeout trips exactly that case, and the receipt is then written
+  // in this transaction instead: advisory locks are re-entrant on one session,
+  // and the receipt commits or rolls back together with the decision it records.
+  if (reason) {
+    try {
+      await withTenantOutOfBand(tenantId, async (store) => {
+        await store.raw.query("SELECT set_config('lock_timeout', $1, true)", [String(OUT_OF_BAND_LOCK_TIMEOUT_MS)]);
+        await write(store);
+      });
+    } catch (err) {
+      if (!isLockTimeout(err)) throw err;
+      logger.warn({ tenantId, channel: intent.channel, reason }, "out-of-band receipt write lock-bound; writing in transaction");
+      await write(tx);
+    }
+  } else await write(tx);
   logger.info({ tenantId, channel: intent.channel, outcome: receipt.outcome, reason }, "compliance receipt stored");
   return { enforced: true, allowed: !reason, reason, receipt };
 }

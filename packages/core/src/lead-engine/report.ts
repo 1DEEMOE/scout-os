@@ -4,6 +4,7 @@ import { requireFlag } from "../features/flags";
 import { readOrgJson } from "../features/memory";
 import { inOrg, requireRole, STAFF } from "../org/access";
 import { settingsOf } from "../scout/service";
+import { wonRevenueCents } from "../commerce/estimates";
 import { engineCapStatus, type EngineCapStatus } from "./caps";
 import { computeTerritoryDemand, ENGINE_CONFIG_SCOPE, type DemandCell, type EngineConfig } from "./engine";
 
@@ -26,6 +27,10 @@ export interface WeeklyReport {
   averageJobValueCents: number;
   caps: EngineCapStatus;
   topCells: DemandCell[];
+  /** Won revenue from the money loop: accepted and paid estimates — actual money, not estimates. */
+  wonAcceptedCents: number;
+  wonPaidCents: number;
+  wonCount: number;
   note: string;
 }
 
@@ -57,6 +62,7 @@ async function weeklyReportIn(tx: Tx, tenantId: string, now: Date): Promise<Week
   const cfg = settingsOf(profile?.settings);
   const caps = await engineCapStatus(tx, tenantId, now);
   const topCells = (await computeTerritoryDemand(tx, now)).slice(0, 5);
+  const won = await wonRevenueCents(tx);
 
   return {
     weekStart: weekStart.toISOString(),
@@ -71,7 +77,10 @@ async function weeklyReportIn(tx: Tx, tenantId: string, now: Date): Promise<Week
     averageJobValueCents: cfg.averageJobValueCents ?? 0,
     caps,
     topCells,
-    note: "Estimated pipeline is advanced leads times your recorded average job value — arithmetic, not a forecast.",
+    wonAcceptedCents: won.acceptedCents,
+    wonPaidCents: won.paidCents,
+    wonCount: won.accepted + won.paid,
+    note: "Estimated pipeline is advanced leads times your recorded average job value — arithmetic, not a forecast. Won revenue is accepted and paid estimates — actual money.",
   };
 }
 

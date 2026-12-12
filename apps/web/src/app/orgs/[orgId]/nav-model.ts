@@ -27,6 +27,11 @@ export interface ShellData {
     weatherOutreach?: boolean;
     complianceReceipt?: boolean;
     monthlyReport?: boolean;
+    /** Batch 4 — per-workspace flags from listFeatureFlags, mapped in layout. */
+    sequences?: boolean;
+    commerce?: boolean;
+    chatWidget?: boolean;
+    benchmarks?: boolean;
   };
 }
 
@@ -111,12 +116,15 @@ export function moreGroups(d: ShellData): NavGroup[] {
         { href: "/chat", label: "Conversations", keywords: "threads history chats" },
         ...(scout ? [{ href: "/inbox", label: "Inbox", keywords: "email messages" }] : []),
         { href: "/finance", label: "Invoices", keywords: "billing money overdue finance payments" },
+        ...(d.flags?.commerce ? [{ href: "/estimates", label: "Estimates", keywords: "quotes proposals money send accept pay link" }] : []),
         ...(scout
           ? [
               { href: "/analytics", label: "Analytics", keywords: "reports numbers" },
               { href: "/scout/signals", label: "Storm reports", keywords: "hail wind tornado signals" },
             ]
           : []),
+        ...(d.flags?.sequences ? [{ href: "/sequences", label: "Follow-up sequences", keywords: "drip follow up sms call steps nurture" }] : []),
+        ...(d.flags?.benchmarks ? [{ href: "/settings/benchmarks", label: "Benchmarks", keywords: "industry average compare conversion response time" }] : []),
       ],
     },
     {
@@ -132,6 +140,7 @@ export function moreGroups(d: ShellData): NavGroup[] {
         { href: "/settings#team", label: "Team", keywords: "members invite people roles" },
         { href: "/settings#connections", label: "Integrations", keywords: "connect gmail google hubspot stripe apps" },
         { href: "/settings/front-desk", label: "Front desk", keywords: "booking link appointments agents" },
+        ...(d.flags?.chatWidget ? [{ href: "/settings/chat-widget", label: "Website chat", keywords: "widget embed site visitors chat box" }] : []),
         { href: "/reviews", label: "Reviews", keywords: "google review request reply" },
         ...(scout
           ? [

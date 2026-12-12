@@ -9,7 +9,7 @@ const seed = JSON.parse(
 const KEY_FLOWS = [
   { suffix: "", name: "Today" },
   { suffix: "/approvals", name: "Approvals" },
-  { suffix: "/scout", name: "Leads", scout: true },
+  { suffix: "/scout", name: "Lead Finder", scout: true },
   { suffix: "/tasks", name: "Jobs" },
   { suffix: "/routines/briefing", name: "Briefing" },
 ];
@@ -38,7 +38,7 @@ test("key flows are roomy and usable at 390px with bottom nav", async ({ page })
 
   const primary = page.getByRole("navigation", { name: "Primary" });
   await expect(primary).toBeVisible();
-  for (const label of ["Today", "Approvals", "Work", "Customers", "Leads"]) {
+  for (const label of ["Today", "Approvals", "Work", "Customers", "Lead Finder"]) {
     await expect(primary.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
   }
 

@@ -28,5 +28,6 @@ test("owner creates a Morning Briefing, runs it now, the worker writes it, and i
   // Earlier specs decide some seeded approvals; at least one is still waiting.
   await expect(page.getByRole("heading", { name: /Waiting for your approval [1-9]/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Overdue invoices/ })).toBeVisible();
-  await expect(page.getByText("Lead Finder isn't included in the Starter plan.")).toBeVisible();
+  // Starter includes Lead Finder now; with no reviewed profile the briefing says so instead.
+  await expect(page.getByText(/business profile hasn't been reviewed yet/)).toBeVisible();
 });

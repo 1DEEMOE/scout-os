@@ -8,9 +8,11 @@ import {
   configureEngine,
   createOrg,
   finishOnboarding,
+  getBusinessProfile,
   getOnboardingState,
   getPreset,
   latestBriefing,
+  leadVerticalForIndustry,
   loadDemoData,
   lookupZip,
   markConnectLater,
@@ -21,7 +23,9 @@ import {
   ModelRouter,
   previewLeadCsv,
   proposeCsvMapping,
+  qualificationQuestionsFor,
   saveBasics,
+  setFeatureFlag,
   skipDataStep,
   skipInvite,
   stopBoss,
@@ -41,6 +45,12 @@ beforeEach(async () => {
   const model = new MockModelProvider(() => ({ text: "", toolCalls: [] }));
   configureEngine({ router: new ModelRouter([model], "mock"), tools: new ToolRegistry().register(...mockTools(ledger), ...scoutTools()), retryBaseSeconds: 1 });
 });
+
+/** The demo showcases the Lead Engine, so the flag goes on first — the same explicit click the wizard offers. */
+async function enableDemoAndLoad(orgId: string) {
+  await setFeatureFlag({ actorUserId: "owner", orgId, flag: "lead_engine", enabled: true });
+  return loadDemoData({ actorUserId: "owner", orgId });
+}
 
 describe("presets", () => {
   it("roofing trial plan includes scout; general uses growth", () => {
@@ -97,8 +107,10 @@ describe("wizard flow", () => {
     expect(state.orgName).toBe("Summit Roofing");
     expect(state.timezone).toBe("America/Denver");
 
-    const demo = await loadDemoData({ actorUserId: "owner", orgId });
+    const demo = await enableDemoAndLoad(orgId);
     expect(demo.prospects).toBeGreaterThan(0);
+    expect(demo.leads).toBeGreaterThan(0);
+    expect(demo.scanPending).toBe(false);
     state = await getOnboardingState({ actorUserId: "owner", orgId });
     expect(state.hasDemoData).toBe(true);
 
@@ -124,7 +136,7 @@ describe("wizard flow", () => {
     const { orgId } = await createOrg({ actorUserId: "owner", name: "Demo Roof Co" });
     await chooseIndustry({ actorUserId: "owner", orgId, industry: "roofing" });
     await saveBasics({ actorUserId: "owner", orgId, name: "Demo Roof", timezone: "America/Chicago", zip: "75201" });
-    await loadDemoData({ actorUserId: "owner", orgId });
+    await enableDemoAndLoad(orgId);
     const before = await withTenant(orgId, async (tx) => tx.select().from(prospects).where(eq(prospects.demo, true)));
     expect(before.length).toBeGreaterThan(0);
     const cleared = await clearDemoData({ actorUserId: "owner", orgId });
@@ -133,10 +145,10 @@ describe("wizard flow", () => {
     expect(after).toHaveLength(0);
   }, 60_000);
 
-  it("general preset skips Scout DEMO and still finishes a briefing", async () => {
+  it("general preset skips the DEMO step and still finishes a briefing", async () => {
     const { orgId } = await createOrg({ actorUserId: "owner", name: "Acme" });
     await chooseIndustry({ actorUserId: "owner", orgId, industry: "general" });
-    await saveBasics({ actorUserId: "owner", orgId, name: "Acme Services", timezone: "America/New_York" });
+    await saveBasics({ actorUserId: "owner", orgId, name: "Acme Services", timezone: "America/New_York", zip: "10001" });
     await skipDataStep({ actorUserId: "owner", orgId });
     await markConnectLater({ actorUserId: "owner", orgId, skipped: ["gmail"] });
     await skipInvite({ actorUserId: "owner", orgId });
@@ -145,6 +157,8 @@ describe("wizard flow", () => {
     const state = await getOnboardingState({ actorUserId: "owner", orgId });
     expect(state.plan).toBe("growth");
     expect(state.completedAt).not.toBeNull();
+    // Honest checklist: the skipped data step stays unchecked.
+    expect(state.checklist.find((c) => c.id === "data")?.done).toBe(false);
   }, 60_000);
 
   it("unknown ZIP without county fails validation (no fabrication)", async () => {
@@ -153,5 +167,106 @@ describe("wizard flow", () => {
     await expect(
       saveBasics({ actorUserId: "owner", orgId, name: "X", timezone: "UTC", zip: "99999" }),
     ).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+});
+
+describe("every-trade onboarding (batch 7)", () => {
+  it("maps onboarding industries onto lead packs", () => {
+    expect(leadVerticalForIndustry("roofing")).toBe("roofing");
+    expect(leadVerticalForIndustry("auto_glass")).toBe("auto_glass");
+    expect(leadVerticalForIndustry("hvac")).toBe("hvac");
+    expect(leadVerticalForIndustry("plumbing")).toBe("plumbing");
+    expect(leadVerticalForIndustry("pest_control")).toBe("pest_control");
+    expect(leadVerticalForIndustry("bakery")).toBe("generic");
+    expect(leadVerticalForIndustry("general")).toBe("generic");
+  });
+
+  it("roofing basics still saves and reviews the Lead Finder profile", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Profile Co" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "roofing" });
+    await saveBasics({ actorUserId: "owner", orgId, name: "Profile Co", timezone: "America/Denver", zip: "80202" });
+    const profile = await getBusinessProfile({ actorUserId: "owner", orgId });
+    expect(profile).toMatchObject({ vertical: "roofing", status: "reviewed" });
+  }, 60_000);
+
+  it("every industry requires a service area so Lead Finder knows where to watch", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "No Area Co" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "hvac" });
+    await expect(
+      saveBasics({ actorUserId: "owner", orgId, name: "No Area Co", timezone: "America/Chicago" }),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
+  }, 60_000);
+
+  it("non-roofing basics succeed even while the pre-0053 CHECK refuses the profile", async () => {
+    // Flips when 0053 lands: then the profile row exists with vertical 'hvac'
+    // and status 'reviewed'. Until then onboarding degrades honestly instead
+    // of hard-failing on a pending migration.
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Cool Air" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "hvac" });
+    const state = await saveBasics({ actorUserId: "owner", orgId, name: "Cool Air", timezone: "America/Chicago", zip: "75201" });
+    expect(state.step).toBe("data");
+    const profile = await getBusinessProfile({ actorUserId: "owner", orgId });
+    expect(profile === null || ((profile.vertical as string) === "hvac" && profile.status === "reviewed")).toBe(true);
+  }, 60_000);
+
+  it("the DEMO sample refuses to run while the Lead Engine flag is off", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Flag Off Co" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "roofing" });
+    await saveBasics({ actorUserId: "owner", orgId, name: "Flag Off Co", timezone: "America/Chicago", zip: "75201" });
+    await expect(loadDemoData({ actorUserId: "owner", orgId })).rejects.toMatchObject({ code: "CONFLICT" });
+  }, 60_000);
+
+  it("pest control DEMO imports sample customers without storm signals and never fakes matches", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Bug Off" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "pest_control" });
+    await saveBasics({ actorUserId: "owner", orgId, name: "Bug Off", timezone: "America/Chicago", zip: "75201" });
+    const demo = await enableDemoAndLoad(orgId);
+    expect(demo.prospects).toBeGreaterThan(0);
+    expect(demo.signals).toBe(0);
+    expect(demo.leads).toBe(0);
+    // Pre-0053 the profile can't save so the scan is pending; post-0053 the
+    // pest pack runs and simply finds no pest-pressure signals in the sample.
+    if (!demo.scanPending) expect(demo.leads).toBe(0);
+  }, 60_000);
+
+  it("hvac DEMO loads storm data; the scan writes leads once 0046+0053 land", async () => {
+    // Pre-migration: prospects and storm reports import, the scan reports
+    // pending (profile CHECK and/or opportunities CHECK refuse). Post-
+    // migration: leads > 0. Either way nothing throws at the new user.
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Cool Air Demo" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "hvac" });
+    await saveBasics({ actorUserId: "owner", orgId, name: "Cool Air Demo", timezone: "America/Chicago", zip: "75201" });
+    const demo = await enableDemoAndLoad(orgId);
+    expect(demo.prospects).toBeGreaterThan(0);
+    expect(demo.signals).toBe(6);
+    if (demo.scanPending) {
+      expect(demo.leads).toBe(0);
+    } else {
+      expect(demo.leads).toBeGreaterThan(0);
+    }
+  }, 60_000);
+
+  it("qualification questions come from the vertical's pack — no more roofing-only 500", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Qual Questions" });
+    await withTenant(orgId, async (tx) => {
+      // Roofing keeps the legacy registry questions with their exact ids —
+      // answered qualifications in the wild reference them.
+      const roofing = await qualificationQuestionsFor(tx, "roofing");
+      expect(roofing.length).toBeGreaterThanOrEqual(3);
+      expect(roofing.map((q) => q.id)).toContain("owns_property");
+
+      // Every other pack derives stable q0…qN ids from its questions.
+      const hvac = await qualificationQuestionsFor(tx, "hvac");
+      expect(hvac.length).toBeGreaterThanOrEqual(3);
+      expect(hvac.map((q) => q.id)).toEqual(hvac.map((_, i) => `q${i}`));
+      expect(hvac.every((q) => q.question.length > 0)).toBe(true);
+
+      // Plumbing now has its own pack — its questions resolve too.
+      const plumbing = await qualificationQuestionsFor(tx, "plumbing");
+      expect(plumbing.length).toBeGreaterThanOrEqual(3);
+
+      // Unknown verticals degrade to an empty list instead of throwing.
+      expect(await qualificationQuestionsFor(tx, "underwater_basket_weaving")).toEqual([]);
+    });
   });
 });

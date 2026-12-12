@@ -12,3 +12,5 @@ coverage/
 
 # Local job-photo uploads written by tests and dev runs
 .job-photos/
+*.tsbuildinfo
+.playwright-cli/

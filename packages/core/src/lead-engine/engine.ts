@@ -24,7 +24,11 @@ import { freshness } from "../scout/score";
 import { purgeExpiredProspects, settingsOf } from "../scout/service";
 import { engineCapStatus, takeEngineAllowance, type EngineCapStatus } from "./caps";
 import { resolvePack } from "./custom-packs";
+import { getKindMultipliers, recomputeKindMultipliers } from "./feedback";
+import { buildResearchSummary, nextBestAction } from "./nba";
+import { qualifyEngineOpportunity } from "./qualify";
 import { ingestEngineSignals } from "./ingest";
+import { customFeedBatch, customFeedConfigs, type CustomFeedConfig } from "./custom-feeds";
 import { scoreEngineMatch } from "./scoring";
 import { LEAD_SOURCES, leadSource } from "./sources";
 
@@ -124,6 +128,16 @@ export interface EngineScanResult {
   reactivated: number;
 }
 
+/** True when `e` (or anything in its cause chain) is a Postgres CHECK violation on the named constraint. */
+function isCheckViolation(e: unknown, constraint: string): boolean {
+  let err = e as { code?: string; constraint?: string; message?: string; cause?: unknown } | null;
+  while (err) {
+    if (err.code === "23514" && (err.constraint === constraint || (typeof err.message === "string" && err.message.includes(constraint)))) return true;
+    err = (err.cause ?? null) as typeof err;
+  }
+  return false;
+}
+
 const SOURCE_NAMES: Record<string, string> = {
   noaa_spc_storm_reports: "NOAA SPC local storm report",
   customer_import: "your imported list",
@@ -149,6 +163,10 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
   const cfg = settingsOf(profile.settings);
   const area = profile.serviceArea;
   const purged = await purgeExpiredProspects(tx, tenantId, now);
+  // Outcome feedback (flag lead_feedback, default OFF): learn per-kind weights
+  // from this org's won/lost history, then score with them. No-op when off.
+  await recomputeKindMultipliers(tx, tenantId, actor.id, now);
+  const kindMultipliers = await getKindMultipliers(tx);
 
   const since = new Date(now.getTime() - cfg.lookbackDays * 86_400_000);
   const signals = await tx
@@ -195,7 +213,8 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
           reliability,
           engaged,
           now,
-        }),
+        },
+        { kindMultipliers }),
       }))
       .sort((a, b) => b.score - a.score || +b.s.eventAt - +a.s.eventAt);
     const best = scored[0]!;
@@ -227,9 +246,29 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
       ...(best.d === null ? ["No exact location; matched by county or state."] : []),
     ];
     const srcKind = sourceKind.get(p.sourceId);
+    // §9/§12/§13 intelligence layer: demand class, temperature, and the
+    // three-dimension score, derived from the same evidence. Honest by
+    // construction — directory-grade data classifies "unverified" and fit
+    // without intent is never "hot".
+    const qualification = qualifyEngineOpportunity(
+      {
+        signalKinds: scored.map((m) => m.s.kind as string),
+        engaged,
+        canContact: canEmail,
+        suppressed: suppressed.has(p.email ?? ""),
+        reliability,
+        hasExactLocation: best.d !== null,
+        freshnessDays: (+now - +best.s.eventAt) / 86_400_000,
+        signalRelevanceRatio: best.breakdown.signalRelevance.max > 0 ? best.breakdown.signalRelevance.points / best.breakdown.signalRelevance.max : 0,
+      },
+      now,
+    );
+    const stageNow = openByProspect.get(p.id)?.stage ?? "prospect";
+    const whyIdentified = `${p.name} is in ${srcKind === "customer_import" ? "a list you imported" : "your records"}${p.sourceRow ? ` (row ${p.sourceRow})` : ""}, located in ${p.county ? `${p.county}, ` : ""}${p.state}, inside your reviewed service area.`;
+    const whyRelevant = `${evidence[0]!.description[0]!.toUpperCase()}${evidence[0]!.description.slice(1)} was reported ${best.d === null ? "in your service area" : `${evidence[0]!.distanceMiles} ${evidence[0]!.distanceMiles === 1 ? "mile" : "miles"} away`}. ${pack.whyRelevant}`;
     const explanation = {
-      whyIdentified: `${p.name} is in ${srcKind === "customer_import" ? "a list you imported" : "your records"}${p.sourceRow ? ` (row ${p.sourceRow})` : ""}, located in ${p.county ? `${p.county}, ` : ""}${p.state}, inside your reviewed service area.`,
-      whyRelevant: `${evidence[0]!.description[0]!.toUpperCase()}${evidence[0]!.description.slice(1)} was reported ${best.d === null ? "in your service area" : `${evidence[0]!.distanceMiles} ${evidence[0]!.distanceMiles === 1 ? "mile" : "miles"} away`}. ${pack.whyRelevant}`,
+      whyIdentified,
+      whyRelevant,
       evidence,
       missingInformation: missing,
       recommendedAction: suppressed.has(p.email ?? "")
@@ -238,6 +277,21 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
           ? "Follow up on your existing conversation. Sending still needs approval."
           : "Don't contact yet. There's no recorded permission. If they reach out, or you have an existing relationship, record it first.",
       confidenceBasis: `Heuristic score from fixed rules, not a probability. ${pack.limitations}`,
+      // §21 attribution: the engine claims "generated" only when it surfaced
+      // the demand. A prospect resting on a pre-existing CRM relationship is
+      // "assisted" — honest provenance, never inflated.
+      origin: reliability === "crm_contact" ? "assisted" : "generated",
+      qualification,
+      // §19: one recommended action with its why, always present.
+      nba: nextBestAction({ qualification, canContact: canEmail, suppressed: suppressed.has(p.email ?? ""), stage: stageNow }),
+      // §15: facts / inference / unknowns, from stored evidence only.
+      research: buildResearchSummary({
+        whyIdentified,
+        whyRelevant,
+        evidenceDescriptions: evidence.map((e) => e.description),
+        missingInformation: missing,
+        classBasis: qualification.basis[0]!,
+      }),
     };
     const existing = openByProspect.get(p.id);
     if (existing) {
@@ -271,18 +325,32 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
       }
       throw e;
     }
-    const [opp] = await tx.insert(opportunities).values({
-      tenantId,
-      prospectId: p.id,
-      // Widened by proposed 0046 to every pack id plus custom:* packs.
-      vertical: pack.id as "roofing",
-      stage: "prospect",
-      score: best.score,
-      scoreBreakdown: best.breakdown as unknown as Record<string, unknown>,
-      explanation,
-      signalIds: evidence.map((e) => e.signalId),
-      demo: p.demo,
-    }).returning({ id: opportunities.id });
+    let opp: { id: string } | undefined;
+    try {
+      [opp] = await tx.insert(opportunities).values({
+        tenantId,
+        prospectId: p.id,
+        // Widened by proposed 0046 to every pack id plus custom:* packs.
+        vertical: pack.id as "roofing",
+        stage: "prospect",
+        score: best.score,
+        scoreBreakdown: best.breakdown as unknown as Record<string, unknown>,
+        explanation,
+        signalIds: evidence.map((e) => e.signalId),
+        demo: p.demo,
+      }).returning({ id: opportunities.id });
+    } catch (e) {
+      // Until proposed 0046 lands, the opportunities vertical CHECK only
+      // allows 'roofing'. Refuse with a clear, actionable error instead of a
+      // raw constraint violation.
+      if (isCheckViolation(e, "opportunities_vertical_check")) {
+        throw new AppError(
+          "CONFLICT",
+          `The database still limits opportunities to the roofing pack (proposed update 0046 is pending review), so the ${pack.label} pack can't write leads yet.`,
+        );
+      }
+      throw e;
+    }
     await tx.insert(opportunityEvents).values({ tenantId, opportunityId: opp!.id, fromStage: null, toStage: "prospect", actorType: actor.type, actorId: actor.id, evidence: `Matched to ${evidence.length} ${pack.label} signal${evidence.length === 1 ? "" : "s"}; heuristic score ${best.score}.` });
     result.created++;
   }
@@ -330,19 +398,36 @@ export async function syncEngineSource(input: User & { sourceId: string }, now =
     const source = leadSource(input.sourceId);
     if (!source) throw new AppError("VALIDATION", "Unknown signal source.");
     if (source.flag) await requireFlag(tx, source.flag);
-    if (!source.isAvailable()) throw new AppError("CONFLICT", source.disabledReason() ?? "That source isn't set up yet.");
+    // Workspace feeds are configured per org, so availability means "at
+    // least one feed is configured", not an env key.
+    let feeds: CustomFeedConfig[] = [];
+    if (source.id === "custom_feed") {
+      feeds = await customFeedConfigs(tx);
+      if (!feeds.length) throw new AppError("CONFLICT", "Add a data feed in Settings before syncing this source.");
+    } else if (!source.isAvailable()) {
+      throw new AppError("CONFLICT", source.disabledReason() ?? "That source isn't set up yet.");
+    }
     if (await agentsPaused(tx, input.orgId)) throw new AppError("CONFLICT", "Agents are paused for this organization. Resume them in Settings to sync sources.");
     const [profile] = await tx.select().from(businessProfiles);
     if (!profile || profile.status !== "reviewed") throw new AppError("CONFLICT", "A person needs to review the business profile before the Lead Engine can sync sources.");
-    return { source, area: profile.serviceArea };
+    return { source, area: profile.serviceArea, feeds };
   });
-  const targets = prep.source.fetchTargets(prep.area);
+  const targets =
+    prep.source.id === "custom_feed"
+      ? prep.feeds.map((f) => ({ state: "", county: "", label: f.name }))
+      : prep.source.fetchTargets(prep.area);
   if (!targets.length) return { sourceId: input.sourceId, targets: 0, quiet: true, added: 0, duplicates: 0, rejected: 0 };
   // Reactivation pulls from the org's own records inside the tenant
-  // transaction, not from the network; every other source fetches outside it.
+  // transaction; custom feeds are fetched one configured feed at a time;
+  // every other source fetches its declared targets. Network stays outside
+  // the tenant transaction in all three shapes.
   const fromOwnRecords = prep.source.id === "reactivation";
   const batches: { target: (typeof targets)[number]; batch: Awaited<ReturnType<typeof prep.source.fetch>> }[] = [];
-  if (!fromOwnRecords) for (const target of targets) batches.push({ target, batch: await prep.source.fetch(target, now) });
+  if (prep.source.id === "custom_feed") {
+    for (let i = 0; i < targets.length; i++) batches.push({ target: targets[i]!, batch: await customFeedBatch(prep.feeds[i]!, now) });
+  } else if (!fromOwnRecords) {
+    for (const target of targets) batches.push({ target, batch: await prep.source.fetch(target, now) });
+  }
 
   return inOrg(input.orgId, async (tx) => {
     if (fromOwnRecords) batches.push({ target: targets[0]!, batch: await reactivationBatch(tx, now) });

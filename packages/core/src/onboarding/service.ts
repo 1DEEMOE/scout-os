@@ -16,16 +16,19 @@ import {
   prospects,
   routines,
   signalObservations,
-  withTenant,
 } from "@wos/db";
 import { recordAudit } from "../audit";
 import { applyPlan } from "../billing/plans";
 import { AppError } from "../errors";
+import { isFlagOn } from "../features/flags";
+import { engineConfig, runEngineScan, saveEngineConfig } from "../lead-engine/engine";
+import { leadPack } from "../lead-engine/packs";
+import { relevantSourcesForKinds } from "../lead-engine/sources";
+import { logger } from "../logger";
 import { inviteMember, type InviteResult } from "../org/service";
 import { ANY_ROLE, MANAGERS, inOrg, requireRole } from "../org/access";
 import { createRoutine, executeRoutineRun, listRoutines } from "../routines/service";
 import { importProspects, reviewBusinessProfile, saveBusinessProfile, uploadStormReports } from "../scout/service";
-import { runScoutScan } from "../scout/service";
 import { recordPermission } from "../scout/lifecycle";
 import { applyCsvMapping, proposeCsvMapping, type LeadField } from "./csv-map";
 import { readPackId, requirePack, legacyColumn, writePackId } from "../industries/store";
@@ -64,6 +67,24 @@ function parseIndustry(v: string | null | undefined): IndustryId | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Which Lead Engine pack an onboarding industry runs on. The trades with a
+ * dedicated pack use it; every other industry runs the generic pack until a
+ * dedicated pack ships. Custom packs are chosen later in the Lead Engine
+ * wizard, not here.
+ */
+const LEAD_VERTICAL_BY_INDUSTRY: Partial<Record<IndustryId, string>> = {
+  roofing: "roofing",
+  auto_glass: "auto_glass",
+  hvac: "hvac",
+  plumbing: "plumbing",
+  pest_control: "pest_control",
+};
+
+export function leadVerticalForIndustry(industry: string): string {
+  return (LEAD_VERTICAL_BY_INDUSTRY as Record<string, string>)[industry] ?? "generic";
 }
 
 async function loadOrg(tx: Parameters<Parameters<typeof inOrg>[1]>[0], orgId: string) {
@@ -110,8 +131,9 @@ async function checklistOf(tx: Parameters<Parameters<typeof inOrg>[1]>[0], orgId
     { id: "basics", label: "Business name, service area, time zone", done: !!(org.timezone && industry), href: `${base}?step=basics` },
     {
       id: "data",
-      label: industry === "roofing" ? "Load DEMO sample or import leads" : "Import leads (optional)",
-      done: hasData || !!org.onboardingCompletedAt || stepIdx >= ONBOARDING_STEPS.indexOf("connect"),
+      label: "Load DEMO sample or import leads",
+      // Honest: only real data counts. Skipping the step does not check it off.
+      done: hasData,
       href: `${base}?step=data`,
     },
     {
@@ -249,34 +271,108 @@ export async function saveBasics(
     });
   });
 
-  // Roofing: save + auto-review profile so Lead Finder isn't blocked. Review is still
-  // an explicit manager action (this caller is a manager). Never loosens tiers.
-  const stateAfter = await getOnboardingState(input);
-  if (stateAfter.industry === "roofing") {
-    if (!county || !state) throw new AppError("VALIDATION", "Roofing setup needs a service-area ZIP or county + state so Lead Finder knows where to watch.");
-    const preset = getPreset("roofing");
-    await saveBusinessProfile({
-      actorUserId: input.actorUserId,
-      orgId: input.orgId,
-      profile: {
-        vertical: "roofing",
-        website: "",
-        services: preset.defaultServicesOffered.map((s) => s.replace(/_/g, " ")),
-        idealCustomer: preset.idealCustomerNotes,
-        serviceArea: { states: [], counties: [{ state, county }], center: null },
-        settings: { radiusMiles: 15, lookbackDays: 30, minScore: 30, monthlyDataCostCents: 0, averageJobValueCents: 950000 },
-      },
-    });
-    await reviewBusinessProfile({ actorUserId: input.actorUserId, orgId: input.orgId });
+  // Every trade: save + auto-review the Lead Finder profile so the lead
+  // engine isn't blocked after onboarding. Review is still an explicit
+  // manager action (this caller is a manager). Never loosens tiers.
+  if (!county || !state) {
+    throw new AppError(
+      "VALIDATION",
+      "Lead Finder needs a service-area ZIP (or county + state) so it knows where to watch for work.",
+    );
   }
+  const stateAfter = await getOnboardingState(input);
+  const industry = stateAfter.industry;
+  if (!industry) throw new AppError("CONFLICT", "Pick an industry first");
+  await ensureReviewedProfile({ actorUserId: input.actorUserId, orgId: input.orgId, industry, county, state });
 
   return getOnboardingState(input);
 }
 
+/**
+ * Save + auto-review the Lead Finder profile for any trade, mapped onto its
+ * lead pack. Review is still an explicit manager action (the caller is a
+ * manager). Returns false when the pre-0053 vertical CHECK refuses the
+ * profile: onboarding must never hard-fail on a pending migration, so we log
+ * and continue — the briefing keeps showing the honest "profile needs
+ * review" guidance until the update is applied.
+ */
+export async function ensureReviewedProfile(input: Actor & { industry: string; county: string; state: string }): Promise<boolean> {
+  const preset = getPreset(requirePack(input.industry).id);
+  const vertical = leadVerticalForIndustry(input.industry);
+  try {
+    await saveBusinessProfile({
+      actorUserId: input.actorUserId,
+      orgId: input.orgId,
+      profile: {
+        vertical,
+        website: "",
+        services: preset.defaultServicesOffered.map((s) => s.replace(/_/g, " ")),
+        idealCustomer: preset.idealCustomerNotes,
+        serviceArea: { states: [], counties: [{ state: input.state, county: input.county }], center: null },
+        settings: {
+          radiusMiles: 15,
+          lookbackDays: 30,
+          minScore: 30,
+          monthlyDataCostCents: 0,
+          // Roofing keeps its established storm-job estimate; other trades get
+          // no fabricated number — analytics labels it customer-reported, so it
+          // stays unset until the customer enters it.
+          ...(input.industry === "roofing" ? { averageJobValueCents: 950000 } : {}),
+        },
+      },
+    });
+    await reviewBusinessProfile({ actorUserId: input.actorUserId, orgId: input.orgId });
+    return true;
+  } catch (e) {
+    if (isVerticalRefusal(e)) {
+      logger.warn({ orgId: input.orgId, vertical }, "business profile save refused by pre-0053 CHECK; onboarding continues without it");
+      return false;
+    }
+    throw e;
+  }
+}
+
+/** True when `e` (or anything in its cause chain) is the pre-0053 business_profiles vertical CHECK refusal. */
+function isVerticalRefusal(e: unknown): boolean {
+  let err = e as { code?: string; constraint?: string; message?: string; cause?: unknown } | null;
+  while (err) {
+    if (err.code === "23514" && (err.constraint === "business_profiles_vertical_check" || (typeof err.message === "string" && err.message.includes("business_profiles_vertical_check")))) return true;
+    err = (err.cause ?? null) as typeof err;
+  }
+  return false;
+}
+
 /** One-click DEMO sample. Every row is demo=true and labelled (DEMO). */
-export async function loadDemoData(input: Actor): Promise<{ prospects: number; signals: number }> {
+export async function loadDemoData(input: Actor): Promise<{ prospects: number; signals: number; leads: number; scanPending: boolean }> {
   const state = await getOnboardingState(input);
-  if (state.industry !== "roofing") throw new AppError("CONFLICT", "DEMO storm sample is for the roofing preset. Import a CSV instead.");
+  if (!state.industry) throw new AppError("CONFLICT", "Pick an industry first");
+  const packId = leadVerticalForIndustry(state.industry);
+  const pack = leadPack(packId);
+  if (!pack) throw new AppError("CONFLICT", `No lead pack for ${state.industry} yet. Import a CSV instead.`);
+  // The demo showcases the Lead Engine, so the flag must be on. The wizard
+  // offers an explicit one-click enable right above this button; we never
+  // flip the flag silently.
+  const flagOn = await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "onboarding.demo");
+    return isFlagOn(tx, "lead_engine");
+  });
+  if (!flagOn) {
+    throw new AppError("CONFLICT", "Turn on the Lead Engine first — one click in Settings, or the button above the sample.");
+  }
+  // Give the engine a config for this trade unless the org already chose one.
+  // Sources pre-enable by RELEVANCE: the ones whose signals this trade's pack
+  // actually scores (permits + reactivation for plumbing, storms for
+  // roofing…), never a default that watches the wrong weather.
+  const existing = await engineConfig(input);
+  if (!existing.config.updatedAt) {
+    await saveEngineConfig({
+      actorUserId: input.actorUserId,
+      orgId: input.orgId,
+      packId,
+      enabledSources: relevantSourcesForKinds(pack.signalKinds).map((s) => s.id),
+      seasonality: true,
+    });
+  }
   // Pull current profile counties for synthetic data alignment.
   const { getBusinessProfile } = await import("../scout/service");
   const profile = await getBusinessProfile(input);
@@ -286,6 +382,11 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
       : [{ state: "TX", county: "Dallas" }, { state: "TX", county: "Collin" }];
   const primary = counties[0] ?? { state: "TX", county: "Dallas" };
   const day = new Date(Date.now() - 4 * 86_400_000).toISOString().slice(0, 10);
+  // Storm signals work for every pack whose kinds include hail, wind or
+  // tornado (roofing, auto glass, HVAC, generic). Packs without storm kinds
+  // (pest control) get the sample prospects only — their live model signals
+  // arrive with the data-source update, and we say so instead of faking them.
+  const stormy = pack.signalKinds.some((k) => k === "hail" || k === "wind" || k === "tornado");
   const spc = [
     "Time,F_Scale,Location,County,State,Lat,Lon,Comments",
     `2340,UNK,4 NE Sampleville,${primary.county},${primary.state},32.95,-96.70,Brief touchdown reported by spotter. (DEMO)`,
@@ -308,7 +409,11 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
     `Carlos Ruiz (DEMO),carlos.ruiz@example.test,,5 Pecan Dr,Sampleville,${second.county},${second.state},75098,33.041,-96.505`,
   ].join("\n");
 
-  await uploadStormReports({ ...input, csv: spc, reportDay: day, demo: true });
+  let signalsLoaded = 0;
+  if (stormy) {
+    await uploadStormReports({ ...input, csv: spc, reportDay: day, demo: true });
+    signalsLoaded = 6;
+  }
   const imported = await importProspects({
     ...input,
     csv: prospectsCsv,
@@ -323,7 +428,29 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
     basis: "existing_customer",
     evidence: "DEMO: gutter repair customer in 2024",
   });
-  const scan = await withTenant(input.orgId, (tx) => runScoutScan(tx, input.orgId, { type: "system", id: "onboarding-demo" }));
+  // Scan through the Lead Engine so the sample shows the flagship scoring,
+  // qualification and next-best-action — not the legacy storm scan. The scan
+  // is skipped (not failed) when it can't run yet: either the profile isn't
+  // reviewed (pre-0053 the vertical CHECK refuses non-roofing profiles), or
+  // the opportunities vertical CHECK refuses the pack (pre-0046). The sample
+  // data stays, and the wizard says the scan is pending instead of throwing
+  // a raw constraint error at a new user.
+  let leads = 0;
+  let scanPending = false;
+  if (profile?.status !== "reviewed") {
+    scanPending = true;
+  } else {
+    try {
+      const scan = await runEngineScan({ actorUserId: input.actorUserId, orgId: input.orgId });
+      leads = scan.created;
+    } catch (e) {
+      if (e instanceof AppError && e.code === "CONFLICT" && /opportunities/.test(e.message)) {
+        scanPending = true;
+      } else {
+        throw e;
+      }
+    }
+  }
   await inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "onboarding.demo");
     await tx.update(organizations).set({ onboardingStep: "connect" }).where(eq(organizations.id, input.orgId));
@@ -335,10 +462,10 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
       target: `organization:${input.orgId}`,
       tier: 1,
       outcome: "success",
-      metadata: { prospects: (imported as { added?: number })?.added ?? null, opportunities: (scan as { created?: number })?.created ?? null },
+      metadata: { packId, prospects: (imported as { added?: number })?.added ?? null, leads, scanPending },
     });
   });
-  return { prospects: Number((imported as { added?: number })?.added ?? 0), signals: 6 };
+  return { prospects: (imported as { added?: number })?.added ?? 0, signals: signalsLoaded, leads, scanPending };
 }
 
 /** Removes every row flagged demo=true for this tenant. One click. */

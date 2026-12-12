@@ -62,7 +62,7 @@ test.describe("sidebar v2", () => {
     const main = nav.getByRole("list", { name: "Main" });
     const links = main.getByRole("link");
     await expect(links).toHaveCount(5);
-    for (const name of ["Today", "Work", "Customers", "Leads"]) await expect(main.getByRole("link", { name, exact: true })).toBeVisible();
+    for (const name of ["Today", "Work", "Customers", "Lead Finder"]) await expect(main.getByRole("link", { name, exact: true })).toBeVisible();
     await expect(main.getByRole("link", { name: /^Approvals\s*,\s*\d+ waiting$/ })).toBeVisible();
     const m = await links.evaluateAll((els) =>
       els.map((e) => {
@@ -199,7 +199,7 @@ test.describe("sidebar v2", () => {
     const tabs = page.getByRole("navigation", { name: "Primary" });
     const links = tabs.getByRole("link");
     await expect(links).toHaveCount(5);
-    for (const [i, name] of ["Today", "Approvals", "Work", "Customers", "Leads"].entries()) await expect(links.nth(i)).toHaveAccessibleName(new RegExp(`^${name}`));
+    for (const [i, name] of ["Today", "Approvals", "Work", "Customers", "Lead Finder"].entries()) await expect(links.nth(i)).toHaveAccessibleName(new RegExp(`^${name}`));
     for (const l of await links.all()) {
       expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(l.locator("svg")).toHaveCount(1);
@@ -240,7 +240,7 @@ test.describe("sidebar v2", () => {
     const box = dialog.getByRole("combobox", { name: "Search pages and actions" });
     await expect(box).toBeFocused();
     // Every sidebar destination is in the palette, plus actions.
-    for (const name of ["Today", "Approvals", "Work", "Customers", "Leads", "Conversations", "Invoices", "Settings", "Team", "Integrations", "Front desk", "Plan & billing", "Audit log", "Guided setup", "Help & install", "New chat with Nodwright", "Sign out"]) {
+    for (const name of ["Today", "Approvals", "Work", "Customers", "Lead Finder", "Conversations", "Invoices", "Settings", "Team", "Integrations", "Front desk", "Plan & billing", "Audit log", "Guided setup", "Help & install", "New chat with Nodwright", "Sign out"]) {
       await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(1);
     }
     await page.screenshot({ path: path.join(shots, "palette-open.png") });

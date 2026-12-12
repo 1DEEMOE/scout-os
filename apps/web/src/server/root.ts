@@ -13,12 +13,13 @@ import { agentBookRouter, claimsRouter, featuresRouter, reviewsRouter } from "./
 import { jobsRouter } from "./routers/jobs";
 import { batch2Router } from "./routers/batch2";
 import { leadEngineRouter } from "./routers/batch3";
+import { benchmarksRouter, chatWidgetRouter, commerceRouter, receptionistRouter, sequencesRouter } from "./routers/batch4";
 import { memoryRouter } from "./routers/memory";
 import { orgRouter } from "./routers/org";
 import { onboardingRouter } from "./routers/onboarding";
 import { agentRouter, approvalRouter, taskRouter } from "./routers/work";
 import { createCallerFactory, router } from "./trpc";
 
-export const appRouter = router({ org: orgRouter, onboarding: onboardingRouter, agent: agentRouter, task: taskRouter, approval: approvalRouter, inbox: inboxRouter, integration: integrationRouter, crm: crmRouter, finance: financeRouter, audit: auditRouter, memory: memoryRouter, billing: billingRouter, chat: chatRouter, scout: scoutRouter, routines: routinesRouter, gaps2: gaps2Router, jobs: jobsRouter, kimi: kimiRouter, features: featuresRouter, claims: claimsRouter, agentBook: agentBookRouter, reviews: reviewsRouter, batch2: batch2Router, leadEngine: leadEngineRouter });
+export const appRouter = router({ org: orgRouter, onboarding: onboardingRouter, agent: agentRouter, task: taskRouter, approval: approvalRouter, inbox: inboxRouter, integration: integrationRouter, crm: crmRouter, finance: financeRouter, audit: auditRouter, memory: memoryRouter, billing: billingRouter, chat: chatRouter, scout: scoutRouter, routines: routinesRouter, gaps2: gaps2Router, jobs: jobsRouter, kimi: kimiRouter, features: featuresRouter, claims: claimsRouter, agentBook: agentBookRouter, reviews: reviewsRouter, batch2: batch2Router, leadEngine: leadEngineRouter, sequences: sequencesRouter, commerce: commerceRouter, chatWidget: chatWidgetRouter, receptionist: receptionistRouter, benchmarks: benchmarksRouter });
 export type AppRouter = typeof appRouter;
 export const createCaller = createCallerFactory(appRouter);

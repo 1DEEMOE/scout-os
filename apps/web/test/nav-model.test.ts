@@ -42,6 +42,15 @@ describe("navigation model", () => {
     expect(viewer).not.toContain("Weather drafts");
     expect(viewer).not.toContain("Outbound receipts");
   });
+  it("shows batch 4 links only when that flag is on", () => {
+    const off = moreGroups(d()).flatMap((g) => g.items.map((i) => i.label));
+    for (const l of ["Estimates", "Follow-up sequences", "Website chat", "Benchmarks"]) expect(off).not.toContain(l);
+    const on = moreGroups(d({ flags: { sequences: true, commerce: true, chatWidget: true, benchmarks: true } })).flatMap((g) => g.items.map((i) => i.label));
+    expect(on).toEqual(expect.arrayContaining(["Estimates", "Follow-up sequences", "Website chat", "Benchmarks"]));
+    // ...and the command palette reaches them.
+    const labels = commands(d({ flags: { sequences: true, commerce: true, chatWidget: true, benchmarks: true } })).map((c) => c.label);
+    expect(labels).toEqual(expect.arrayContaining(["Estimates", "Follow-up sequences", "Website chat", "Benchmarks"]));
+  });
   it("puts routines, library, billing, integrations, team and settings behind More", () => {
     const labels = moreGroups(d()).flatMap((g) => g.items.map((i) => i.label));
     for (const l of ["Morning briefing", "Invoices", "Plan & billing", "Integrations", "Team", "Settings", "Audit log"]) expect(labels).toContain(l);

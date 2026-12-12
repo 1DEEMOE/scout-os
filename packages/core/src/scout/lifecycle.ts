@@ -20,9 +20,26 @@ import { AppError } from "../errors";
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import { normalizeAddress } from "./consent";
 import { vertical } from "./verticals";
+import { resolvePack } from "../lead-engine/custom-packs";
 
 type User = { actorUserId: string; orgId: string };
 type Actor = { type: "user" | "agent" | "system"; id: string };
+
+export type QualificationQuestion = { id: string; question: string };
+
+/**
+ * Qualification questions for any vertical. Roofing keeps the legacy registry
+ * entry (exact question ids — answered qualifications reference them). Every
+ * other vertical resolves its lead pack (shipped or owner-built custom:) and
+ * derives stable q0…qN ids from the pack's questions. Unknown verticals get
+ * an empty list rather than a 500 — a pack can always be renamed in memory.
+ */
+export async function qualificationQuestionsFor(tx: Tx, verticalId: string): Promise<QualificationQuestion[]> {
+  if (verticalId === "roofing") return vertical("roofing").qualification;
+  const pack = await resolvePack(tx, verticalId);
+  if (!pack) return [];
+  return pack.questions.map((question, i) => ({ id: `q${i}`, question }));
+}
 
 /**
  * Lifecycle (ADR-004 §5): prospect → engaged → qualified → opportunity.
@@ -83,9 +100,9 @@ export async function qualifyOpportunity(input: User & { opportunityId: string; 
   return inOrg(input.orgId, async (tx) => {
     await access(tx, input, STAFF, "scout.qualify");
     const { o } = await loadOpp(tx, input.opportunityId);
-    const v = vertical(o.vertical);
+    const questions = await qualificationQuestionsFor(tx, o.vertical);
     const answers: Record<string, string> = {};
-    for (const q of v.qualification) {
+    for (const q of questions) {
       const a = input.answers[q.id];
       const val = typeof a === "string" ? a.trim().slice(0, 500) : typeof a === "boolean" ? (a ? "yes" : "no") : "";
       if (!val) throw new AppError("VALIDATION", `Answer: ${q.question}`);
@@ -94,7 +111,7 @@ export async function qualifyOpportunity(input: User & { opportunityId: string; 
     const note = (input.note ?? "").trim().slice(0, 1000);
     const qualification = { answers, note, answeredBy: input.actorUserId, answeredAt: new Date().toISOString() };
     await moveStage(tx, input.orgId, o.id, o.stage, "qualified", { type: "user", id: input.actorUserId },
-      `Qualification answered: ${v.qualification.map((q) => `${q.question} ${answers[q.id]}`).join(" ")}${note ? ` Note: ${note}` : ""}`, { qualification });
+      `Qualification answered: ${questions.map((q) => `${q.question} ${answers[q.id]}`).join(" ")}${note ? ` Note: ${note}` : ""}`, { qualification });
   });
 }
 
@@ -241,7 +258,7 @@ export async function getOpportunity(input: User & { opportunityId: string }) {
     const [perm] = email ? await tx.select().from(communicationPermissions).where(and(eq(communicationPermissions.value, email), isNull(communicationPermissions.revokedAt))) : [];
     const [supp] = email ? await tx.select().from(suppressionList).where(eq(suppressionList.value, email)) : [];
     const [handoff] = o.handoffTaskId ? await tx.select({ id: tasks.id, state: tasks.state }).from(tasks).where(eq(tasks.id, o.handoffTaskId)) : [];
-    return { opportunity: o, prospect: p, events, outreach, permission: perm ?? null, suppressed: supp ?? null, handoff: handoff ?? null, qualificationQuestions: vertical(o.vertical).qualification };
+    return { opportunity: o, prospect: p, events, outreach, permission: perm ?? null, suppressed: supp ?? null, handoff: handoff ?? null, qualificationQuestions: await qualificationQuestionsFor(tx, o.vertical) };
   });
 }
 

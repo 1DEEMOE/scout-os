@@ -12,9 +12,11 @@ import { approvalExpiryMs } from "../kimi/cards";
 import { smsWindowOpen } from "./hours";
 import { isHelpKeyword, isStartKeyword, isStopKeyword, normalizePhone, smsPortForSend, withSmsCompliance } from "./sms";
 import { ComplianceBlocked } from "../compliance/receipt";
-import { SmsRegistrationBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck, type SmsComplianceContext } from "./sms-registration";
+import { SmsRegistrationBlocked, SmsWarmupBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck, type SmsComplianceContext } from "./sms-registration";
 import { claimSmsSend, releaseSmsSend } from "./sms-claim";
 import { intakeOnlyDisclaimer, intakeOnlyViolation } from "../industries/intake-only";
+import { stopSequencesForContact } from "../sequences/engine";
+import { recordOutcomeBestEffort } from "../lead-engine/outcomes";
 
 export type TemplateStatus = "ready_to_approve" | "approved";
 
@@ -151,7 +153,7 @@ function smsCompliance(lead: LeadRecord, templateId: string, now: Date, inbound?
 }
 
 function sendBlockReason(err: unknown): string | null {
-  if (err instanceof SmsRegistrationBlocked || err instanceof ComplianceBlocked) return err.reason;
+  if (err instanceof SmsRegistrationBlocked || err instanceof ComplianceBlocked || err instanceof SmsWarmupBlocked) return err.reason;
   if (err instanceof AppError && err.code === "QUOTA_EXCEEDED") return "quota";
   return null;
 }
@@ -214,6 +216,7 @@ async function queueCustom(tx: Tx, tenantId: string, userId: string, lead: LeadR
     actionDigest: createHash("sha256").update(`${tenantId}|${lead.id}|${lead.purpose}`).digest("hex"),
     payload: { leadId: lead.id, purpose: lead.purpose, channel: lead.phone ? "sms" : "email" },
     summary: lead.purpose === "first_response" ? "Send a first reply that isn't a pre-approved template" : "Send a follow-up that isn't a pre-approved template",
+    requestedAt: new Date(Date.now()),
     expiresAt: new Date(Date.now() + approvalExpiryMs("system:speed-to-lead", Number(process.env.WOS_BACKGROUND_APPROVAL_MINUTES ?? 45))),
   });
   const next: LeadRecord = { ...lead, outcome: "queued", approvalId };
@@ -300,7 +303,7 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     const existing = parse<LeadRecord>(prior.content);
     // A quiet-hours or registration block is not a send. A later retry the
     // same day may still go out. A sent, stopped, or consented refusal stands.
-    const retryable = existing?.outcome === "blocked" && !!existing.blockReason && /^(quiet_hours|sms_registration_)/.test(existing.blockReason);
+    const retryable = existing?.outcome === "blocked" && !!existing.blockReason && /^(quiet_hours|sms_registration_|sms_warmup_)/.test(existing.blockReason);
     if (existing && !retryable) return existing;
   }
   const phone = input.phone ? normalizePhone(input.phone) ?? "" : "";
@@ -329,6 +332,20 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     smsFrom: effectiveFromNumber(input.smsFrom) ?? undefined,
     mock: portMock,
   };
+  // §10/§21 outcomes ledger: a brand-new inbound contact is an ORGANIC
+  // inquiry — the customer found the business, the engine did not. Dedupe
+  // hits and retryable blocks already counted their inquiry; a STOP keyword
+  // is not a sales inquiry at all. Neither is double-counted.
+  if (!prior) {
+    await recordOutcomeBestEffort(tx, {
+      orgId: tenantId,
+      actorUserId: null,
+      kind: "inquiry",
+      origin: "organic",
+      ref: `lead:${input.source}:${key}`,
+      note: `Inbound ${input.source}`
+    });
+  }
   const templates = (await allScoped(tx, "speed:template:")).map((r) => parse<StagedTemplate>(r.content)).filter((t): t is StagedTemplate => !!t);
   const channel: "email" | "sms" = phone && !lead.email ? "sms" : phone && purpose !== "first_response" ? "sms" : lead.email ? "email" : "sms";
   const match = templates.find((t) => t.status === "approved" && t.purpose === purpose && t.channel === channel);
@@ -630,6 +647,7 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
   }
   if (isStopKeyword(input.body)) {
     await systemRecordSmsStop(tx, tenantId, phone, now);
+    await stopSequencesForContact(tx, tenantId, phone, "optout", now);
     return { action: "stopped" };
   }
   if (isStartKeyword(input.body)) {
@@ -685,5 +703,7 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
     intent: "Read the customer's text and reply in the thread",
     input: { leadId: lead.id, phone, body: input.body.slice(0, 500) },
   });
+  // They replied — a person is in the thread now, so any chase stops.
+  await stopSequencesForContact(tx, tenantId, phone, "reply", now);
   return { action: "received", lead, taskId };
 }

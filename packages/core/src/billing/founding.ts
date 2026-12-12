@@ -10,7 +10,8 @@ import { FOUNDING_OFFER } from "./commercial-plans";
 import { FOUNDING_PROVIDER, foundingEventType } from "./usage-caps";
 
 /**
- * First 10 workspaces: Growth at $149 for 12 months.
+ * First 10 workspaces: Growth at $49 for 12 months (Growth's features at
+ * Starter's price; re-priced 2026-12-04 when Growth's list moved to $149).
  * The seat count is a row in webhook_events (provider wos_founding, event id =
  * the org id). That table is global and already applied. Proposed 0043 has
  * founding_claims for review; this code does not read it.

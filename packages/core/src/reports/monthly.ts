@@ -176,6 +176,7 @@ export async function queueMonthlyReportEmail(input: { actorUserId: string; orgI
       actionDigest: digest,
       payload: { tool: REPORT_EMAIL_TOOL, args: { period }, step: 0 },
       summary: `Email the ${period} results to the owner. Nothing is sent until this is approved.`,
+      requestedAt: new Date(Date.now()),
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     }).returning({ id: approvalRequests.id });
     await recordAudit(tx, {

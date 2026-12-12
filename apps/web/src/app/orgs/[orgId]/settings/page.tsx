@@ -50,6 +50,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
             ["lead_src_broadband", "Lead source: broadband gaps", "Counties with underserved broadband, from a public dataset your operator connects. Off until the data URL is set."],
             ["lead_src_reactivation", "Lead source: past-customer reactivation", "Re-open ruled-out opportunities when a re-contact signal matches a past customer. Uses only your own CRM records."],
             ["territory_map", "Territory map", "A county heat map of demand right now — signal pressure × season × your open leads — with one-click campaigns, route lists and mailer CSVs."],
+            ["lead_feedback", "Lead feedback (learn from results)", "Adjusts each signal kind's weight from your own won and lost outcomes. Counts only — no content leaves the ledger. Every adjustment shows its sample size, and the engine is unchanged until at least 8 outcomes exist for a kind."],
           ] as const).map(([flag, label, detail]) => (
             <li key={flag} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
               <div>

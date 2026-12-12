@@ -23,6 +23,7 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { contacts, frontDeskChannels, memoryRecords, withTenant, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
+import { takeEngineAllowance } from "../lead-engine/caps";
 import { bumpRate, getChannelByToken, hashIp } from "../front-desk/service";
 import { ANY_ROLE, inOrg, MANAGERS, requireRole } from "../org/access";
 import { insertDealTx, listDealsTx, OPEN_STAGES } from "./pipeline";
@@ -224,6 +225,13 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
   return withTenant(ch.tenantId, async (tx) => {
     const cfg = await readConfigTx(tx, ch.tenantId);
     if (!cfg.enabled) throw new AppError("NOT_FOUND", "Form not found");
+
+    // Plan margin: each accepted submission counts once against the month's
+    // intake cap (the declared leadIntake plan limit). A cap hit refuses
+    // politely, stores nothing, and is audited by takeEngineAllowance.
+    // Honeypot submissions returned above never burn the cap.
+    const intakeGranted = await takeEngineAllowance(tx, ch.tenantId, "intake", 1, { type: "system", id: "lead_form" });
+    if (intakeGranted === 0) throw new AppError("RATE_LIMITED", "This form isn't accepting new submissions right now. Please call the business directly.");
 
     // Upsert the contact on lowercase email. Interim source is 'inbox' until
     // proposed 0027 adds 'web_form' to the contacts_source CHECK.
