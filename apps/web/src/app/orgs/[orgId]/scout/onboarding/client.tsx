@@ -77,6 +77,15 @@ export function OnboardingClient({ orgId, isManager }: { orgId: string; isManage
 
   const chosen = packs?.find((p) => p.id === packId) ?? null;
 
+  /** Pick a pack and suggest the sources whose signals it actually scores. */
+  function choosePack(id: string) {
+    setPackId(id);
+    const pack = packs?.find((p) => p.id === id);
+    if (pack && sources) {
+      setEnabledSources(new Set(sources.filter((s) => s.kinds.some((k) => pack.signalKinds.includes(k))).map((s) => s.id)));
+    }
+  }
+
   function toggleSource(id: string) {
     setEnabledSources((prev) => {
       const next = new Set(prev);
@@ -133,7 +142,7 @@ export function OnboardingClient({ orgId, isManager }: { orgId: string; isManage
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setPackId(p.id)}
+                    onClick={() => choosePack(p.id)}
                     aria-pressed={packId === p.id}
                     className={`rounded-lg border p-3 text-left ${packId === p.id ? "border-accent" : "border-line"}`}
                   >
