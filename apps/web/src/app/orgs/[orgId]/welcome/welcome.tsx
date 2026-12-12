@@ -99,7 +99,7 @@ export function Welcome(props: {
 
   const finish = (hour: number, samples: boolean, approveTemplates: boolean) =>
     run(
-      () => trpc.onboarding.finishQuickstart.mutate({ orgId: props.orgId, briefingHour: hour, samples: samples && industry === "roofing", timezone, approveTemplates }),
+      () => trpc.onboarding.finishQuickstart.mutate({ orgId: props.orgId, briefingHour: hour, samples, timezone, approveTemplates }),
       () => {
         router.push(`/orgs/${props.orgId}?welcome=1`);
         router.refresh();
@@ -257,12 +257,12 @@ export function Welcome(props: {
               ))}
             </div>
           </fieldset>
-          {industry === "roofing" && !props.hasDemoData && (
+          {!props.hasDemoData && (
             <label className="flex min-h-14 cursor-pointer items-start gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
               <input type="checkbox" name="samples" defaultChecked className="mt-1 h-5 w-5 accent-[var(--color-accent)]" />
               <span className="flex flex-col">
-                <span className="font-medium">Show me 3 sample opportunities to try right now</span>
-                <span className="text-small text-muted">Invented DEMO homeowners and storm reports in your area, clearly labelled. Remove them any time.</span>
+                <span className="font-medium">Show me sample leads to try right now</span>
+                <span className="text-small text-muted">Turns on the Lead Engine and loads invented DEMO customers (and storm reports where the trade uses weather), clearly labelled. Remove them any time.</span>
               </span>
             </label>
           )}
