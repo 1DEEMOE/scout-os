@@ -34,6 +34,10 @@ export async function writeOrgJson(tx: Tx, tenantId: string, scopeRef: string, v
   });
 }
 
+export async function deleteOrgJson(tx: Tx, tenantId: string, scopeRef: string): Promise<void> {
+  await tx.delete(memoryRecords).where(and(eq(memoryRecords.tenantId, tenantId), eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, scopeRef)));
+}
+
 export async function listOrgJson<T>(tx: Tx, prefix: string, limit = 100): Promise<{ scopeRef: string; value: T }[]> {
   const rows = await tx
     .select({ scopeRef: memoryRecords.scopeRef, content: memoryRecords.content })
