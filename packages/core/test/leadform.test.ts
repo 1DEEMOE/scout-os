@@ -5,6 +5,7 @@ import {
   contact360,
   createOrg,
   enableFrontDesk,
+  engineCapStatus,
   getLeadFormSettings,
   getPublicLeadForm,
   inviteMember,
@@ -13,6 +14,7 @@ import {
   setFrontDeskStatus,
   stopBoss,
   submitLeadForm,
+  takeEngineAllowance,
 } from "../src/index";
 import { resetDb, seedUser } from "../../db/test/helpers";
 
@@ -151,5 +153,31 @@ describe("public lead form", () => {
     await expect(submitLeadForm({ publicToken: token, name: "One too many", email: "too-many@real.test", sourceIp: ip })).rejects.toMatchObject({
       code: "RATE_LIMITED",
     });
+  });
+
+  it("the plan's monthly intake cap refuses submissions politely and stores nothing past the cap", async () => {
+    await enableForm();
+    // Starter's intake cap is 200/month; pre-consume 199 so the boundary is cheap to test.
+    const pre = await withTenant(orgId, (tx) => takeEngineAllowance(tx, orgId, "intake", 199, { type: "system", id: "test" }));
+    expect(pre).toBe(199);
+
+    // Submission 200 fits exactly.
+    await submitLeadForm({ publicToken: token, name: "Last One", email: "last@intake.test", sourceIp: "9.9.9.1" });
+    expect(await contactCount()).toBe(1);
+
+    // Submission 201 is refused and stores nothing.
+    await expect(submitLeadForm({ publicToken: token, name: "Over Cap", email: "over@intake.test", sourceIp: "9.9.9.2" })).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      message: /isn't accepting new submissions/,
+    });
+    expect(await contactCount()).toBe(1);
+
+    const status = await withTenant(orgId, (tx) => engineCapStatus(tx, orgId));
+    expect(status.used.intake).toBe(200);
+    expect(status.limits?.intake).toBe(200);
+
+    // Bots caught by the honeypot never burn the cap.
+    await submitLeadForm({ publicToken: token, name: "Bot", email: "bot@intake.test", website: "http://spam.example", sourceIp: "9.9.9.3" });
+    expect((await withTenant(orgId, (tx) => engineCapStatus(tx, orgId))).used.intake).toBe(200);
   });
 });
