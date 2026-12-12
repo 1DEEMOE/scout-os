@@ -11,7 +11,7 @@ import { resetDb, seedUser } from "../../../packages/db/test/helpers";
 
 // org.acceptInvitation exists for people who are NOT members yet (the whole point);
 // the token + invited-email match is the gate, covered in org-membership tests.
-const NOT_ORG_SCOPED = new Set(["org.create", "org.listMine", "org.acceptInvitation"]);
+const NOT_ORG_SCOPED = new Set(["org.create", "org.listMine", "org.acceptInvitation", "onboarding.startSelfServe"]);
 const NIL = "00000000-0000-4000-8000-000000000000";
 
 let orgA: string;
@@ -132,6 +132,10 @@ const input = () => ({
   seasonality: false,
   sourceId: "storms",
   cells: ["TX|DALLAS"],
+  // batch 6 — outcomes ledger + versioned ICP
+  outcomeKind: "inquiry",
+  definition: { industries: ["roofing"], states: ["TX"], counties: [], minDealCents: 0, note: "probe" },
+  rationale: "probe rationale",
   campaignId: NIL,
   signalKinds: ["hail"],
   seasonMultipliers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -141,6 +145,25 @@ const input = () => ({
   whyRelevant: "probe pack relevance explanation",
   limitations: "probe pack data limitations note",
   summary: "probe summary",
+  // batch 7 — workspace data feeds
+  feedId: NIL,
+  feedUrl: "https://feeds.example.test/rows.json",
+  feedKind: "wind",
+  fieldMap: { ref: "id", location: "address", state: "state", eventAt: "issued_at" },
+  licenseName: "probe public data",
+  // feature batch 4 — sequences / commerce / chat widget / receptionist / benchmarks
+  templateId: NIL,
+  enrollmentId: NIL,
+  estimateId: NIL,
+  steps: [{ kind: "sms", delayMinutes: 0, body: "probe step body" }],
+  items: [{ label: "probe item", qty: 1, unitCents: 100 }],
+  contact: { name: "probe", phone: "+13145550100" },
+  greeting: "probe greeting",
+  sharePath: "/e",
+  active: true,
+  taxRateBps: 825,
+  note: "probe note",
+  source: "manual",
 });
 
 beforeAll(async () => {
