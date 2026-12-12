@@ -1,5 +1,88 @@
 # Nodwright — status (2026-11-17)
 
+> **2026-12-12 update (feature batch 8 — "Outperform the market"):** the Lead
+> Engine's moat deepened by reverse-engineering the major lead platforms'
+> PUBLIC capability models (Thumbtack, Google LSA, Bark, ConstructConnect,
+> SAM.gov, Clay, Leadfeeder, Shovels — ideas only, clean-room, no signups, no
+> scraping). The matrix exposed our deepest gap: every signal was inferred;
+> nothing represented a buyer actually stating demand. M26 closes it: a
+> SAM.gov federal bid-demand source (new flag `lead_src_sam`, default OFF)
+> turns public solicitations into `bid_notice` signals — and §9's
+> `active_commercial` class gets its first honest assignment. Honesty holds:
+> place of performance comes only from the notice payload, county stays
+> empty rather than guessed, awards are excluded (demand already spent), a
+> missing API key is a CONFLICT naming `WOS_SAM_GOV_API_KEY`, and a
+> directory-grade prospect stays `unverified` even with a live solicitation.
+> `bid_notice` joins the generic pack and custom-pack kinds (cap raised to
+> 10) so any trade can opt in. Sources registry is now 8. Details:
+> `docs/plans/feature-batch-8.md`; evidence: `QUALITY_GATE.md` (1675/1675
+> unit+integration, 93/93 isolation, 527 endpoint-isolation checks, build
+> PASS). The `sam_gov` source kind and `bid_notice` signal kind land in
+> proposed 0046 for Darian's review; the API key is operator-obtained. Next:
+> M27 account watchlist + triggers (Clay's idea), M28 buyer-intent intake
+> (Thumbtack/Bark's idea).
+
+> **2026-12-12 update (feature batch 7 — "Every trade, every platform"):** the
+> Lead Engine now serves ANY trade and pulls from ANY platform the workspace
+> has rights to. Onboarding maps all 60 overlay industries to lead packs; the
+> plumbing pack ships (8 packs total: roofing, auto_glass, plumbing, hvac,
+> generic, pest_control, solar, telecom); per-trade source relevance means a
+> plumber is offered permits + reactivation, not storm reports, and every
+> channel row says honestly when it's "Not used by your trade." Roofing and
+> auto_glass gained the universal reactivation signal they were missing. New
+> flag `lead_src_custom` (default OFF) lets a workspace configure its own
+> attested JSON feeds — field mapping, declared signal kind, license + usage
+> rights, SSRF-guarded fetch — so any industry's data source becomes Lead
+> Engine signals with no code change. Details: `docs/plans/feature-batch-7.md`;
+> evidence: `QUALITY_GATE.md` (1670/1670 unit+integration, 93/93 isolation,
+> 527 endpoint-isolation checks, build PASS). The `custom_feed` source kind
+> lands in proposed 0046 for Darian's review; until applied, custom-feed
+> ingestion is refused loudly by the database, by design.
+
+> **2026-12-12 update (feature batch 6 — "Intelligence Layer"):** the engine now
+> THINKS and CLOSES THE LOOP. Every scanned opportunity carries a demand class
+> (§9), a weighted three-dimension score (§12) and a temperature with hard
+> honesty rules (§13 — a directory listing is never demand; fit without intent
+> is never hot; hot requires a permitted channel), one Next Best Action with
+> its why (§19), and a facts/inference/unknowns research summary (§15). Every
+> acquisition channel reports its own operational status with license,
+> freshness and coverage (§8/§17). The outcomes ledger records what actually
+> happened with honest attribution origins (§10/§21 — generated vs assisted vs
+> imported vs organic, never inflated), the ICP is versioned with audited,
+> rationale-bearing revisions and read-only evidence-based suggestions
+> (§11/§22), and the §18 autopilot runs bounded passes on a worker tick that
+> only ever PREPARE plan-version-bound approval cards — the send boundary
+> re-checks consent and quiet hours, so a card approved after consent was
+> revoked sends nothing. Details: `docs/plans/feature-batch-6.md`; evidence:
+> `QUALITY_GATE.md` (1643/1643 unit+integration, 91/91 isolation, 521
+> endpoint-isolation checks, build PASS). Interim stores (`out:*`, `icp:*`,
+> `auto:*`) live in `memory_records`; proposed SQL is a batch-7 candidate for
+> Darian's review. Not deployed; live providers and the independent human
+> audit remain open.
+
+> **2026-12-12 update (feature batch 5 — "Surface & Ship"):** the batch-4 engine
+> is now a product surface — 19 tRPC endpoints, the public estimate page with
+> typed-signature accept/decline, the embeddable website chat widget
+> (`/widget/<token>.js`), workspace UI for estimates/sequences/chat/benchmarks,
+> the AI-receptionist draft card on inbox tasks, a live (env-gated,
+> OpenAI-compatible) receptionist provider, and worker schedulers that run due
+> sequence steps and the benchmark rollup on their own. Estimate links are
+> hash-verified at send time and rotatable while draft. Details:
+> `docs/plans/feature-batch-5.md`; evidence: `QUALITY_GATE.md` (1573/1573
+> unit+integration, 91/91 isolation, 501 endpoint-isolation checks, build PASS).
+> Proposed migrations 0024–0052 await Darian's review
+> (`docs/plans/sql-review-manifest-0024-0052.md`); none applied anywhere.
+> Not deployed; live providers and the independent human audit remain open.
+
+> **2026-12-12 update (feature batch 4 — "the full demand loop"):** follow-up
+> sequences, the estimates money loop, website chat widget, AI receptionist
+> drafts, k-anonymous industry benchmarks, self-serve signup, and the 10DLC
+> warmup ramp shipped behind flags/env gates that default OFF — plus the
+> out-of-band receipt self-deadlock fix. Details: `docs/plans/feature-batch-4.md`;
+> evidence: `QUALITY_GATE.md` (1509/1509 unit+integration, 91/91 isolation).
+> Proposed migrations 0049–0052 await Darian's review; none applied anywhere.
+> Not deployed; live providers and the independent human audit remain open.
+
 > **2026-11-23 update (Kimi review round, merged onto the v6 series; owner approved
 > adoption):** migrations 0020–0023 (`docs/plans/migration-review-0020-0023.md`) are
 > adopted into `packages/db/migrations/` with rollbacks in `packages/db/rollback/`.
