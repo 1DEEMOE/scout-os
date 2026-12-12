@@ -72,7 +72,7 @@ gated by its own flag. Flags default OFF.
 | Source | Data | Ref scheme | Availability |
 |---|---|---|---|
 | `storms` | NOAA/SPC storm reports (ported from the Lead Finder sync) | SPC external refs | free, on when `lead_engine` is on |
-| `permits` | county/city permit feed at `WOS_PERMITS_FEED_URL` | `permit:` + sha256(permitId\|address\|issuedAt) | disabled until the env URL is set |
+| `permits` | county/city permit feed at `WOS_PERMITS_FEED_URL`; speaks the **Socrata** dialect (`https://<open-data-host>/resource/<dataset>.json` — Chicago, Dallas, Austin, …) as well as a plain JSON feed | `permit:` + sha256(permitId\|address\|issuedAt) | disabled until the env URL is set |
 | `pest` | seasonal pest-pressure model (built-in curve, no network) | `pest:YYYY-MM:STATE` | on flag `lead_src_pest` |
 | `solar` | solar-fit feed at `WOS_SOLAR_DATA_URL` | `solar:STATE:county` | disabled until the env URL is set |
 | `broadband` | broadband-gap feed at `WOS_BROADBAND_DATA_URL` | `broadband:STATE:county` | disabled until the env URL is set |
@@ -84,6 +84,20 @@ disabled with a documented env var; fetches go through `fetchOperatorUrl`
 re-checks); `WOS_MOCK_MODE=1` never fetches. Ingest audits
 `lead_engine.source.sync`, dedupes on `external_ref`, and re-touching a known
 signal is a free no-op.
+
+### Permits: the Socrata dialect
+
+Most US city/county open-data permit portals run Socrata — a free, keyless
+JSON API at `https://<host>/resource/<dataset-id>.json`. When
+`WOS_PERMITS_FEED_URL` matches that shape, the adapter probes the dataset with
+`$limit=1`, resolves its field names (an operator map in
+`WOS_PERMITS_SOCRATA_FIELDS` wins; otherwise common aliases like
+`permit_number` / `issue_date` / `work_description`), then pages recent rows
+with a SoQL `$where=<issued> >= '<day>'&$limit=5000` query. Nested
+`location.latitude/longitude` pairs and missing county/state fields fall back
+to the scan target. A dataset whose fields can't be resolved is reported
+unusable with the exact env var to set — it never guesses. URLs that only look
+like Socrata (`/resources/…`, `.jsonp`) stay on the plain-feed path.
 
 ## Scoring and "Why this lead?"
 
@@ -106,7 +120,10 @@ creates what fits and audits `lead_engine.cap.hit` as denied):
 | leadLeads | 50 | 250 | 1,000 |
 | leadIntake | 200 | 1,000 | 3,000 |
 
-Enterprise is uncapped. Prices and caps live in
+`signals` is taken at source ingest, `leads` per created opportunity in a scan,
+and `intake` per accepted public lead-form submission (`/f/<token>`; honeypot
+bots never burn it, a cap hit refuses politely and stores nothing). Enterprise
+is uncapped. Prices and caps live in
 `packages/core/src/billing/commercial-plans.ts`; plan features/limits in
 `packages/core/src/billing/plans.ts` (starter and growth now include `scout` —
 legacy no-Scout behavior is still tested by pinning `SCOUT_PLAN_CATALOG`).
@@ -139,12 +156,27 @@ same labeling discipline as Scout analytics. `weeklyReport` sums created and
 reactivated opportunities from the audit log, the cap status, and the top-5
 demand cells.
 
-## Flags (13 total, all default OFF)
+## Flags (14 total, all default OFF)
 
 `proof_of_work`, `agent_booking`, `review_requests`, `lead_assignment`,
 `contact_dedupe`, `deal_health`, **`lead_engine`**, **`lead_src_permits`**,
 **`lead_src_pest`**, **`lead_src_solar`**, **`lead_src_broadband`**,
-**`lead_src_reactivation`**, **`territory_map`**.
+**`lead_src_reactivation`**, **`territory_map`**, **`lead_feedback`**.
+
+## Learning from outcomes (`lead_feedback`)
+
+With the flag on, every scan first recomputes per-signal-kind multipliers from
+the org's **own** opportunity outcomes (`feedback.ts`): a kind's conversion is
+Laplace-smoothed `(advanced+1)/(outcomes+2)` against a baseline of kinds with at
+least 8 outcomes (`FEEDBACK_MIN_OUTCOMES`), clamped to 0.5×–1.5×, and applied to
+that kind's relevance points (capped at the pack's max). A lead whose kind
+converts at 1.5× baseline scores up to half again as relevant; one that never
+converts sinks to half. Counts only — no content leaves the ledger — and every
+adjusted "Why this lead?" carries its sample size (`adjusted ×0.50 from your
+past results (9 outcomes)`). Below the minimum sample the engine is byte-for-
+byte the old behavior. Recomputes write `lead_engine.feedback.recompute` to the
+audit log; multipliers live in `memory_records` until a proposed migration is
+reviewed.
 
 ## Proposed SQL (Darian reviews; never applied by us)
 
