@@ -289,14 +289,17 @@ describe("the autopilot platform runner (worker tick)", () => {
 
   it("reports disabled without DATABASE_URL_ADMIN", async () => {
     const admin = process.env.DATABASE_URL_ADMIN;
+    const testAdmin = process.env.TEST_DATABASE_URL_ADMIN;
     delete process.env.DATABASE_URL_ADMIN;
+    delete process.env.TEST_DATABASE_URL_ADMIN;
     try {
       const { runAutopilotAllTenants } = await import("../src/index");
       const result = await runAutopilotAllTenants({ now: NOW });
       expect(result.disabled).toBe(true);
       expect(result.tenantsScanned).toBe(0);
     } finally {
-      process.env.DATABASE_URL_ADMIN = admin;
+      if (admin !== undefined) process.env.DATABASE_URL_ADMIN = admin;
+      if (testAdmin !== undefined) process.env.TEST_DATABASE_URL_ADMIN = testAdmin;
     }
   });
 });
