@@ -129,7 +129,9 @@ export function Welcome(props: {
                 name: String(f.get("name") ?? ""),
                 industry,
                 timezone,
-                ...(selected?.weather && String(f.get("zip") ?? "").trim() ? { zip: String(f.get("zip")).trim() } : {}),
+                // ZIP is offered to every trade (the server sets the Lead
+                // Finder service area from it for any trade); send it when filled.
+                ...(String(f.get("zip") ?? "").trim() ? { zip: String(f.get("zip")).trim() } : {}),
               });
               // No email step on this server: record it as "later" and go straight to the last step.
               if (!emailStep) await trpc.onboarding.quickstartSkipConnect.mutate({ orgId: props.orgId });
@@ -154,7 +156,7 @@ export function Welcome(props: {
             </p>
             <label className={label}>
               Search industries
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. Plumbing, yoga, cafe…" className={inputCls} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. Plumbing, yoga, cafe\u2026" className={inputCls} />
             </label>
             {groups.map((group) => {
               const items = visible.filter((p) => p.group === group);
@@ -199,16 +201,16 @@ export function Welcome(props: {
               {hint && <p role="status" className="text-small">{hint}</p>}
             </div>
           </fieldset>
-          {selected?.weather && (
-            <label className={label}>
-              Service-area ZIP <span className="font-normal text-muted">(the area you serve)</span>
-              <input name="zip" defaultValue={props.zip} inputMode="numeric" maxLength={10} placeholder="e.g. 30303" className={inputCls} />
-            </label>
-          )}
+          {/* Every trade: the server sets the Lead Finder service area from the
+              ZIP for any trade. Optional \u2014 without it Lead Finder waits. */}
+          <label className={label}>
+            Service-area ZIP <span className="font-normal text-muted">(the area you serve)</span>
+            <input name="zip" defaultValue={props.zip} inputMode="numeric" maxLength={10} placeholder="e.g. 30303" className={inputCls} />
+          </label>
           <p className="text-small text-muted">Time zone: {timezone}, from this device.</p>
           <ErrorText message={error} />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={busy} className={buttonCls}>{busy ? "Saving…" : "Continue"}</button>
+            <button type="submit" disabled={busy} className={buttonCls}>{busy ? "Saving\u2026" : "Continue"}</button>
             {/* An operator-made workspace already has a trade, so this step can be skipped. */}
             {!selfServe && emailStep && (
               <button type="button" disabled={busy} className={quietButtonCls} onClick={() => setStep(2)}>Skip</button>
@@ -275,7 +277,7 @@ export function Welcome(props: {
           </label>
           <ErrorText message={error} />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={busy} className={buttonCls}>{busy ? "Making your first briefing…" : "Finish and see my briefing"}</button>
+            <button type="submit" disabled={busy} className={buttonCls}>{busy ? "Making your first briefing\u2026" : "Finish and see my briefing"}</button>
             <button type="button" disabled={busy} className={quietButtonCls} onClick={() => finish(7, true, false)}>Skip</button>
             <button type="button" disabled={busy} className="inline-flex min-h-11 items-center px-2 text-muted underline underline-offset-4" onClick={() => setStep(emailStep ? 2 : 1)}>Back</button>
           </div>
