@@ -51,8 +51,8 @@ const STATUS: Partial<Record<AppError["code"], number>> = { NOT_FOUND: 404, RATE
  * an outage: log it with context and return a generic 500, never the raw
  * message (it can hold SQL, hostnames or stack details).
  */
-export function publicErrorResponse(err: unknown, route: string): NextResponse {
-  if (err instanceof AppError) return NextResponse.json({ error: err.message, code: err.code }, { status: STATUS[err.code] ?? 400 });
+export function publicErrorResponse(err: unknown, route: string, headers?: Record<string, string>): NextResponse {
+  if (err instanceof AppError) return NextResponse.json({ error: err.message, code: err.code }, { status: STATUS[err.code] ?? 400, headers });
   logger.error({ err, route }, "public endpoint failed");
-  return NextResponse.json({ error: "Something went wrong. Try again in a moment." }, { status: 500 });
+  return NextResponse.json({ error: "Something went wrong. Try again in a moment." }, { status: 500, headers });
 }
