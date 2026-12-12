@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { approvalsForReview, batch2Flags, getPack, getPauseState, hasElitePack, listAgents, listMyOrgs, listRoutines, listThreads, planSummary, readPackId } from "@wos/core";
+import { approvalsForReview, batch2Flags, getPack, getPauseState, hasElitePack, listAgents, listFeatureFlags, listMyOrgs, listRoutines, listThreads, planSummary, readPackId } from "@wos/core";
 import { withTenant } from "@wos/db";
 import { getSessionUser } from "@/server/auth";
 import { isPlatformAdmin } from "@/server/platform-admin";
@@ -16,7 +16,7 @@ export default async function OrgLayout({ children, params }: { children: React.
   const { orgId } = await params;
   const { org, isManager, userId } = await orgContext(orgId);
   const who = { actorUserId: userId, orgId };
-  const [pause, plan, agents, routines, threads, approvals, orgs, user] = await Promise.all([
+  const [pause, plan, agents, routines, threads, approvals, orgs, user, wsFlags] = await Promise.all([
     getPauseState(who),
     planSummary(who),
     listAgents(who),
@@ -25,6 +25,7 @@ export default async function OrgLayout({ children, params }: { children: React.
     approvalsForReview(who),
     listMyOrgs({ actorUserId: userId }),
     getSessionUser(await headers()),
+    listFeatureFlags(who),
   ]);
   const model = modelStatus();
   const packId = await withTenant(orgId, (tx) => readPackId(tx));
@@ -74,7 +75,13 @@ export default async function OrgLayout({ children, params }: { children: React.
         orgs: orgs.map((o) => ({ orgId: o.orgId, name: o.name, role: o.role })),
         user: { name: user?.name ?? "", email: user?.email ?? "" },
         isPlatformAdmin: isPlatformAdmin(user),
-        flags: batch2Flags(),
+        flags: {
+          ...batch2Flags(),
+          sequences: wsFlags.sequences,
+          commerce: wsFlags.commerce,
+          chatWidget: wsFlags.chat_widget,
+          benchmarks: wsFlags.benchmarks,
+        },
       }}
     >
       <PackAccent accent={accent} />
