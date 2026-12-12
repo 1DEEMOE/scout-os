@@ -18,6 +18,8 @@ export const stormsSource: SignalSource = {
   usageRights: "Public domain US government data.",
   confidence: "Preliminary reports, not quality-controlled",
   limitations: "Locations are approximate; reports say nothing about damage to any specific property.",
+  freshness: "Continuous during severe weather; each report carries its own timestamp.",
+  coverage: "United States, county-level where reported.",
   isAvailable: () => true,
   disabledReason: () => null,
   fetchTargets: (area) =>
