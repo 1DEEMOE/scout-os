@@ -359,6 +359,7 @@ export async function requestBooking(input: BookingRequest): Promise<{ bookingId
           source: "front_desk",
         },
         summary: `Front desk: confirm ${input.requesterKind === "ai_agent" ? "AI-agent" : "person"} booking for ${input.customerName.slice(0, 60)}`,
+        requestedAt: new Date(Date.now()),
         expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
       })
       .returning({ id: approvalRequests.id });
