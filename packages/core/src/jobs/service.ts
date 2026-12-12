@@ -577,6 +577,7 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
         actionDigest: digest,
         payload: { tool: "jobs.send_estimate", args: { jobId: job.id }, step: 0, source: "jobs" },
         summary: `Send estimate for job ${job.id.slice(0, 8)} to the customer`,
+        requestedAt: new Date(Date.now()),
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       })
       .returning({ id: approvalRequests.id });
