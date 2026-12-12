@@ -4,26 +4,41 @@ import {
   ANY_ROLE,
   ASSIGN_SOURCES,
   assignUnownedContacts,
+  autopilotStatus,
   campaignDetail,
   campaignMailerCsv,
   campaignRoute,
   createCampaign,
+  CUSTOM_PACK_KINDS,
+  deleteCustomFeed,
   engineConfig,
   engineRoi,
   findDuplicateContacts,
   getAssignmentConfig,
   getDealHealthConfig,
+  getIcp,
+  icpDefinitionSchema,
+  icpHistory,
   LEAD_SOURCES,
   leadPackDto,
   listCampaigns,
+  listCustomFeeds,
   listCustomPacks,
   listLeadPacks,
+  listOutcomes,
   mergeContacts,
+  OUTCOME_KINDS,
+  outcomeOriginMix,
+  runAutopilotPass,
   runEngineScan,
   saveAssignmentConfig,
+  saveCustomFeed,
   saveCustomPack,
   saveDealHealthConfig,
   saveEngineConfig,
+  saveIcp,
+  sourceRegistryStatus,
+  suggestIcpAdjustments,
   syncEngineSource,
   getTerritoryDemand,
   inOrg,
@@ -133,7 +148,89 @@ export const leadEngineRouter = router({
     }));
   }),
 
+  /** §17: per-workspace operational status for every acquisition channel. */
+  sourceStatus: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => sourceRegistryStatus({ actorUserId: ctx.userId, orgId: input.orgId })),
+
+  /** §10/§22: the outcomes ledger — staff only, enforced in core. */
+  outcomes: protectedProcedure
+    .input(z.object({ orgId, outcomeKind: z.enum(OUTCOME_KINDS).optional() }))
+    .query(({ ctx, input }) => listOutcomes({ actorUserId: ctx.userId, orgId: input.orgId, kind: input.outcomeKind })),
+
+  /** §21: how much recorded business did the engine actually originate? */
+  outcomeOriginMix: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => outcomeOriginMix({ actorUserId: ctx.userId, orgId: input.orgId })),
+
+  /** §11: versioned ideal customer profile. */
+  icp: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getIcp({ actorUserId: ctx.userId, orgId: input.orgId })),
+
+  icpHistory: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => icpHistory({ actorUserId: ctx.userId, orgId: input.orgId })),
+
+  saveIcp: protectedProcedure
+    .input(z.object({ orgId, definition: icpDefinitionSchema, rationale: z.string().trim().min(4).max(400) }))
+    .mutation(({ ctx, input }) => saveIcp({ actorUserId: ctx.userId, orgId: input.orgId, definition: input.definition, rationale: input.rationale })),
+
+  /** §22: read-only, evidence-based ICP suggestions. Never auto-applies. */
+  icpSuggestions: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => suggestIcpAdjustments({ actorUserId: ctx.userId, orgId: input.orgId })),
+
+  /** §18: one bounded autopilot pass — prepares approval cards, never sends. */
+  runAutopilot: protectedProcedure
+    .input(z.object({ orgId, maxApprovals: z.number().int().min(1).max(5).optional() }))
+    .mutation(({ ctx, input }) => runAutopilotPass({ actorUserId: ctx.userId, orgId: input.orgId, maxApprovals: input.maxApprovals })),
+
+  autopilotStatus: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => autopilotStatus({ actorUserId: ctx.userId, orgId: input.orgId })),
+
   customPacks: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listCustomPacks({ actorUserId: ctx.userId, orgId: input.orgId })),
+
+  customFeeds: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => listCustomFeeds({ actorUserId: ctx.userId, orgId: input.orgId })),
+
+  saveCustomFeed: protectedProcedure
+    .input(
+      z.object({
+        orgId,
+        feedId: z.string().uuid().optional(),
+        name: z.string().trim().min(3).max(80),
+        feedUrl: z.string().trim().max(500),
+        feedKind: z.enum(CUSTOM_PACK_KINDS),
+        fieldMap: z.object({
+          ref: z.string().trim().min(1).max(60),
+          location: z.string().trim().min(1).max(60),
+          state: z.string().trim().min(1).max(60),
+          eventAt: z.string().trim().min(1).max(60),
+          county: z.string().trim().min(1).max(60).optional(),
+          lat: z.string().trim().min(1).max(60).optional(),
+          lon: z.string().trim().min(1).max(60).optional(),
+          magnitude: z.string().trim().min(1).max(60).optional(),
+          comments: z.string().trim().min(1).max(60).optional(),
+        }),
+        rowsPath: z.string().trim().max(60).optional(),
+        licenseName: z.string().trim().min(3).max(120),
+        usageRights: z.string().trim().min(8).max(400),
+        attest: z.boolean(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      saveCustomFeed({
+        actorUserId: ctx.userId,
+        orgId: input.orgId,
+        config: {
+          id: input.feedId ?? randomUUID(),
+          name: input.name,
+          url: input.feedUrl,
+          kind: input.feedKind,
+          fields: input.fieldMap,
+          ...(input.rowsPath ? { rowsPath: input.rowsPath } : {}),
+          licenseName: input.licenseName,
+          usageRights: input.usageRights,
+          attest: input.attest,
+          createdBy: ctx.userId,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      }),
+    ),
+
+  deleteCustomFeed: protectedProcedure
+    .input(z.object({ orgId, feedId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => deleteCustomFeed({ actorUserId: ctx.userId, orgId: input.orgId, feedId: input.feedId })),
 
   saveCustomPack: protectedProcedure
     .input(
@@ -141,7 +238,7 @@ export const leadEngineRouter = router({
         orgId,
         label: z.string().trim().min(3).max(60),
         summary: z.string().trim().min(1).max(180),
-        signalKinds: z.array(z.string().trim().min(1).max(40)).min(1).max(8),
+        signalKinds: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
         seasonMultipliers: z.array(z.number().min(0.5).max(1.5)).length(12),
         questions: z.array(z.string().trim().min(1).max(200)).min(3).max(6),
         stages: z.array(z.string().trim().min(1).max(40)).min(3).max(8),
