@@ -46,6 +46,8 @@ export const pestSource: SignalSource = {
   usageRights: "Computed in Nodwright; no external data.",
   confidence: "Seasonal model, regional only",
   limitations: "A regional seasonal model; it says nothing about any specific property.",
+  freshness: "Seasonal windows, recomputed from the calendar.",
+  coverage: "US regions covered by the seasonal model.",
   isAvailable: () => true,
   disabledReason: () => null,
   fetchTargets: (area) =>
