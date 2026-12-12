@@ -148,7 +148,7 @@ test.describe("chat-first Nodwright", () => {
             .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest(".sr-only") && el.offsetParent !== null)
             .map((el) => ({ el, r: el.getBoundingClientRect() }))
             .filter(({ el, r }) => (r.height < 24 || r.width < 24) && !(el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") && r.height >= 16))
-            .map(({ el, r }) => `${el.tagName.toLowerCase()} \"${(el.textContent || el.getAttribute(\"aria-label\") || \"\").trim().slice(0, 40)}\" ${Math.round(r.width)}x${Math.round(r.height)}`),
+            .map(({ el, r }) => `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 40)}" ${Math.round(r.width)}x${Math.round(r.height)}`),
         );
         small.push(...found.map((f) => `${vp.width}px ${suffix || "/"}: ${f}`));
       }
