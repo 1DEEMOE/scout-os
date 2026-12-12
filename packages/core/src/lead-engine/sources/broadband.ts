@@ -53,6 +53,8 @@ export const broadbandSource: SignalSource = {
   usageRights: "Public broadband-availability data from the operator-configured source.",
   confidence: "County-level estimates",
   limitations: "County estimates say nothing about service at any specific address.",
+  freshness: "County estimates; refreshed when the configured dataset updates.",
+  coverage: "Counties in the configured availability dataset.",
   isAvailable: () => !!process.env.WOS_BROADBAND_DATA_URL?.trim(),
   disabledReason: () => (process.env.WOS_BROADBAND_DATA_URL?.trim() ? null : "Set WOS_BROADBAND_DATA_URL to a public availability dataset first."),
   fetchTargets: (area) =>
