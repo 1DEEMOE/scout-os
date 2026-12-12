@@ -33,7 +33,7 @@ async function signIn(page: Page, email: string) {
 
 async function axe(page: Page, where: string) {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  expect(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" "))).join(" | ")}`), `axe on ${where}`).toEqual([]);
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`), `axe on ${where}`).toEqual([]);
 }
 
 test("invite to first briefing: pack already chosen, under 10 minutes and at most 10 client clicks", async ({ browser }) => {
