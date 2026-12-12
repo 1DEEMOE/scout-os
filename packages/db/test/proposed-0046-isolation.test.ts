@@ -58,7 +58,7 @@ describe("proposed 0046 lead engine packs (rolled back, never applied)", () => {
       await client.query("INSERT INTO organizations (id, name) VALUES ($1, 'Packs A')", [a]);
 
       // Every new source kind inserts.
-      for (const kind of ["permits_feed", "pest_pressure_model", "solar_fit_model", "broadband_gap_model"]) {
+      for (const kind of ["permits_feed", "pest_pressure_model", "solar_fit_model", "broadband_gap_model", "custom_feed", "sam_gov"]) {
         await client.query(
           "INSERT INTO intelligence_sources (tenant_id, kind, label, usage_rights, created_by) VALUES ($1, $2, $3, 'public data', 'user-a')",
           [a, kind, `Source ${kind}`],
@@ -79,7 +79,7 @@ describe("proposed 0046 lead engine packs (rolled back, never applied)", () => {
           [a],
         )
       ).rows;
-      for (const kind of ["permit", "pest_pressure", "solar_fit", "broadband_gap", "reactivation"]) {
+      for (const kind of ["permit", "pest_pressure", "solar_fit", "broadband_gap", "reactivation", "bid_notice"]) {
         await client.query(
           `INSERT INTO signal_observations (tenant_id, source_id, kind, event_at, location, county, state, confidence, limitations, external_ref)
            VALUES ($1, $2, $3, now(), 'Somewhere', 'DALLAS', 'TX', 'model', 'regional only', $4)`,
@@ -104,7 +104,7 @@ describe("proposed 0046 lead engine packs (rolled back, never applied)", () => {
         )
       ).rows;
       const [sig] = (await client.query<{ id: string }>("SELECT id FROM signal_observations LIMIT 1")).rows;
-      const verticals = ["roofing", "auto_glass", "generic", "pest_control", "solar", "telecom", "hvac", `custom:${randomUUID()}`];
+      const verticals = ["roofing", "auto_glass", "plumbing", "hvac", "generic", "pest_control", "solar", "telecom", `custom:${randomUUID()}`];
       for (const vertical of verticals) {
         await client.query(
           `INSERT INTO opportunities (tenant_id, prospect_id, vertical, stage, score, score_breakdown, explanation, signal_ids)
@@ -116,7 +116,7 @@ describe("proposed 0046 lead engine packs (rolled back, never applied)", () => {
       await expectPg(
         client,
         `INSERT INTO opportunities (tenant_id, prospect_id, vertical, stage, score, score_breakdown, explanation, signal_ids)
-         VALUES ($1, $2, 'plumbing', 'prospect', 50, '{}', '{}', ARRAY[$3]::uuid[])`,
+         VALUES ($1, $2, 'underwater_basket_weaving', 'prospect', 50, '{}', '{}', ARRAY[$3]::uuid[])`,
         [a, prospect!.id, sig!.id],
         /opportunities_vertical_check/,
       );
