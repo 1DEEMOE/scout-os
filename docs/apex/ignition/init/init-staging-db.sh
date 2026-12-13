@@ -15,7 +15,7 @@
 # What it does, in order (stops at the first failure; every step is idempotent or refuses safely):
 #  0 preflight: git SHA, docs-only diff vs the accepted SHA, psql, node 22, pnpm, the target database is the EMPTY nodwright database
 #  1 set passwords for the existing roles wos_owner and app_user (they exist; their passwords were never recorded); grant schema rights (render-db-roles.sql semantics)
-#  2 apply the accepted baseline migrations as wos_owner (packages/db/src/migrate.ts), then the 33 manifest steps in MANIFEST order:
+#  2 apply the accepted baseline migrations as wos_owner (packages/db/src/migrate.ts), then the 38 manifest steps in MANIFEST order:
 #    bootstrap/administrative steps (B001-B003) as the admin principal, everything else as wos_owner in a single transaction each
 #  3 create the wos_auth LOGIN role (member of wos_auth) AFTER B003 and BEFORE 0063
 #  4 verify restricted privileges as the real login roles and write the Render values to $HOME/nodwright-staging-secrets-<time>.env (mode 600)
@@ -89,7 +89,7 @@ SQL
   else OWN -d "$DBNAME" --single-transaction -f "$F" > /tmp/nodwright-init-step.log 2>&1 || { tail -4 /tmp/nodwright-init-step.log; die "step $id failed"; }; fi
   N=$((N+1)); echo "applied $id ($file)"
 done < /tmp/nodwright-init-steps.tsv
-[ "$N" = 33 ] || die "expected 33 manifest steps, applied $N"
+[ "$N" = 38 ] || die "expected 38 manifest steps, applied $N"
 
 say "3 restricted-privilege verification (as the real login roles)"
 APPQ() { asrole app_user "$APPPW" -d "$DBNAME" -At "$@"; }; AUTHQ() { asrole wos_auth_login "$AUTHPW" -d "$DBNAME" -At "$@"; }

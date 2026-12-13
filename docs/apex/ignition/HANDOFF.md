@@ -9,7 +9,7 @@
 ## Evidence so far (all author-run or CI; NONE is the independent human reviewer's acceptance)
 - GitHub CI on PR #29: typecheck, lint, build, unit + tenant isolation (PostgreSQL 17) success; e2e 123 passed / 13 skipped / 0 failed.
 - Author review runner from a fresh clone: full tier passes (`docs/apex/ignition/review/run-review.sh`).
-- Init script rehearsed on a local mimic of Render's role structure (33/33 manifest steps with the 0062 equivalent; restricted-privilege checks pass). Render's actual PostgreSQL 17 is untested.
+- Init script rehearsed on a local mimic of Render's role structure (33/33 manifest steps of the frozen candidate (the merged line has 38; not yet rehearsed) with the 0062 equivalent; restricted-privilege checks pass). Render's actual PostgreSQL 17 is untested.
 
 ## Render state (workspace "My Workspace", tea-d3oopm3ipnbc739d8ng0)
 - `nodwright-web` srv-dc71cr67bikc73cjt8pg: SUSPENDED, auto-deploy off, branch still `main`. `nodwright-worker` srv-dc71cr67bikc73cjt8qg: SUSPENDED and MUST STAY SUSPENDED. Legacy `scout-os-*` services untouched.
