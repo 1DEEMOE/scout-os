@@ -146,7 +146,7 @@ describe("change detection never repeats itself and never invents urgency", () =
 });
 
 describe("fencing holds at every write, not only after the scan (a lease stolen by a database trigger at precise moments)", () => {
-  const steal = "CREATE FUNCTION steal_lease() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN UPDATE discovery_schedules SET lease_token = gen_random_uuid(), lease_until = now() + interval '1 day'; RETURN NULL; END $f$";
+  const steal = "CREATE FUNCTION steal_lease() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN UPDATE discovery_schedules SET lease_token = gen_random_uuid(), lease_until = '2000-01-01T00:00:00Z'::timestamptz; RETURN NULL; END $f$";
   it("lease lost during research refresh: the run is not finished and nothing more is written", async () => {
     await withP3Scratch(async (e) => {
       const { a, ids } = await setup(e);
