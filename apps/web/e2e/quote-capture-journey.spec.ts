@@ -118,7 +118,8 @@ test("quote capture: practice request to completed job and revenue (auto glass, 
   await page.goto(jobUrl);
   await expect(page.getByRole("button", { name: "Send estimate for approval" })).toBeEnabled({ timeout: 15_000 });
   await page.getByRole("button", { name: "Send estimate for approval" }).click();
-  await expect(page.locator("main")).toContainText(/waiting for approval|approval/i, { timeout: 15_000 });
+  // wait for the job to actually reach approval_pending ("Back to draft" only renders then); the old /approval/i match was already satisfied by the button label itself, so on a slow runner the page navigated away before the approval was filed
+  await expect(page.getByRole("button", { name: "Back to draft" })).toBeVisible({ timeout: 30_000 });
 
   // 7. the owner approves it once; the (mock) mailer sends and the job moves on
   await page.goto(`/orgs/${orgId}/approvals`);
