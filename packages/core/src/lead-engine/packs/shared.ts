@@ -48,6 +48,7 @@ export function observedTier(kind: string): ScoreFactor {
     solar_fit: "County scores well for solar fit",
     broadband_gap: "County has an underserved-broadband gap",
     reactivation: "Past customer due for re-contact",
+    bid_notice: "A buyer posted a public solicitation nearby",
   };
   return tier(18, 30, why[kind] ?? `${kind} signal`);
 }

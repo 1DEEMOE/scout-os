@@ -142,7 +142,7 @@ test("scout: 5,000-row prospect import, then do-not-contact", async ({ page }) =
     await page.locator("input[name=file]").last().setInputFiles({ name: "bulk.csv", mimeType: "text/csv", buffer });
     await page.locator("input[name=label]").fill("Verify bulk list");
     await page.locator("textarea[name=usageRights]").fill("Synthetic verification data, our own test list.");
-    await page.locator("input[name=attest]").check();
+    await page.getByRole("checkbox", { name: /I confirm we have the right/ }).check();
     await page.getByRole("button", { name: "Import prospects" }).click();
   };
   // DEMO seed rows do not burn scout.prospect_rows, so the full 5,000/month allowance remains.

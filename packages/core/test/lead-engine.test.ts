@@ -11,6 +11,8 @@ import {
   MockLedger,
   MockModelProvider,
   mockTools,
+  readQualification,
+  readAttributionOrigin,
   ModelRouter,
   reviewBusinessProfile,
   runEngineScan,
@@ -81,9 +83,9 @@ afterAll(async () => {
 });
 
 describe("industry packs", () => {
-  it("ships seven packs, all structurally valid", () => {
+  it("ships eight packs, all structurally valid", () => {
     const packs = listLeadPacks();
-    expect(packs.map((p) => p.id)).toEqual(["roofing", "auto_glass", "generic", "pest_control", "solar", "telecom", "hvac"]);
+    expect(packs.map((p) => p.id)).toEqual(["roofing", "auto_glass", "plumbing", "hvac", "generic", "pest_control", "solar", "telecom"]);
     for (const p of packs) expect(validateLeadPack(p), p.id).toEqual([]);
   });
 
@@ -133,6 +135,26 @@ describe("engine scan", () => {
     expect(explanation.whyIdentified).toMatch(/imported/);
     expect(explanation.evidence[0]!.source).toBe("NOAA SPC local storm report");
     expect(explanation.missingInformation.join(" ")).toMatch(/no information about the condition/i);
+  });
+
+  it("writes the §9/§12/§13 qualification onto every scanned opportunity", async () => {
+    await setFeatureFlag({ actorUserId: OWNER, orgId, flag: "lead_engine", enabled: true });
+    await ready();
+    await runEngineScan({ actorUserId: OWNER, orgId }, NOW);
+    const opps = await listOpportunities({ actorUserId: OWNER, orgId });
+    expect(opps.length).toBeGreaterThanOrEqual(1);
+    for (const o of opps) {
+      const q = readQualification(o.explanation);
+      expect(q, `opportunity ${o.prospect.name} has a qualification`).not.toBeNull();
+      expect(q!.dims.priority).toBeGreaterThanOrEqual(1);
+      expect(q!.dims.priority).toBeLessThanOrEqual(10);
+      expect(q!.basis.length).toBe(2);
+      // Imported prospects with no recorded engagement are never "hot".
+      if (!o.prospect.email) expect(q!.temperature).not.toBe("hot");
+      // §21: these prospects came from an imported list the engine scanned —
+      // the demand is engine-generated, and the record says exactly that.
+      expect(readAttributionOrigin(o.explanation)).toBe("generated");
+    }
   });
 
   it("updates existing opportunities on rescan instead of duplicating them", async () => {
@@ -200,7 +222,7 @@ describe("engine config", () => {
 
   it("validates the pack id on save", async () => {
     await setFeatureFlag({ actorUserId: OWNER, orgId, flag: "lead_engine", enabled: true });
-    await expect(saveEngineConfig({ actorUserId: OWNER, orgId, packId: "plumbing", enabledSources: [], seasonality: true })).rejects.toSatisfy(
+    await expect(saveEngineConfig({ actorUserId: OWNER, orgId, packId: "underwater_basket_weaving", enabledSources: [], seasonality: true })).rejects.toSatisfy(
       (e: unknown) => e instanceof AppError && e.code === "VALIDATION",
     );
   });

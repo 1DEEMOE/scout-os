@@ -1,13 +1,14 @@
-import { hailTier, makePack, windTier } from "./shared";
+import { hailTier, makePack, observedTier, windTier } from "./shared";
 import type { LeadPack } from "./types";
 
 export const autoGlass: LeadPack = makePack({
   id: "auto_glass",
   label: "Auto glass",
-  summary: "Hail-driven windshield repair outreach, timed to the same public storm reports roofers use.",
-  signalKinds: ["hail", "wind"],
-  relevance: (s) => (s.kind === "hail" ? hailTier(s.magnitude) : windTier(s.magnitude)),
-  describe: (s) => (s.kind === "hail" ? "a hail report in driving range" : "a wind report in driving range"),
+  summary: "Hail-driven windshield repair outreach, timed to public storm reports, plus past-customer reactivation.",
+  signalKinds: ["hail", "wind", "reactivation"],
+  relevance: (s) => (s.kind === "hail" ? hailTier(s.magnitude) : s.kind === "wind" ? windTier(s.magnitude) : observedTier(s.kind)),
+  describe: (s) =>
+    s.kind === "hail" ? "a hail report in driving range" : s.kind === "wind" ? "a wind report in driving range" : "a past customer due for re-contact",
   seasonMultipliers: [0.8, 0.8, 1.1, 1.3, 1.4, 1.3, 1.2, 1.1, 1, 0.9, 0.8, 0.8],
   questions: ["Is the vehicle usually parked outdoors?", "Are they inside your mobile service area?", "Did they give a timeline?"],
   stages: ["New", "Contacted", "Repair booked", "Completed", "Lost"],

@@ -114,7 +114,8 @@ describe("custom packs", () => {
       expect(await resolvePack(tx, `custom:${randomUUID()}`)).toBeNull();
       expect(await resolvePack(tx, "custom:not-a-uuid")).toBeNull();
       expect(await resolvePack(tx, "roofing")).toEqual(leadPack("roofing"));
-      expect(await resolvePack(tx, "plumbing")).toBeNull();
+      expect(await resolvePack(tx, "plumbing")).toEqual(leadPack("plumbing"));
+      expect(await resolvePack(tx, "underwater_basket_weaving")).toBeNull();
     });
   });
 

@@ -1,4 +1,5 @@
 import { freshness, geographicFit, type ScoreBreakdown } from "../scout/score";
+import type { KindMultiplier } from "./feedback";
 import type { LeadPack, PackSignal } from "./packs";
 
 /**
@@ -23,9 +24,23 @@ function reliability(r: EngineScoreInput["reliability"]) {
   return { points: 5, max: 15, why: "From your attested import, county only" };
 }
 
-export function scoreEngineMatch(pack: LeadPack, input: EngineScoreInput): { score: number; breakdown: ScoreBreakdown } {
+export function scoreEngineMatch(
+  pack: LeadPack,
+  input: EngineScoreInput,
+  opts?: { kindMultipliers?: Record<string, KindMultiplier> },
+): { score: number; breakdown: ScoreBreakdown } {
+  const base = pack.signalRelevance(input.signal);
+  const km = opts?.kindMultipliers?.[input.signal.kind];
+  const signalRelevance =
+    km && km.m !== 1
+      ? {
+          points: Math.min(base.max, Math.round(base.points * km.m)),
+          max: base.max,
+          why: `${base.why} — adjusted ×${km.m.toFixed(2)} from your past results (${km.n} outcomes)`,
+        }
+      : base;
   const breakdown: ScoreBreakdown = {
-    signalRelevance: pack.signalRelevance(input.signal),
+    signalRelevance,
     freshness: freshness(input.signal.eventAt, input.now),
     geographicFit: geographicFit(input.distanceMiles),
     dataReliability: reliability(input.reliability),

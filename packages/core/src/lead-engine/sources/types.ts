@@ -13,7 +13,8 @@ export type EngineSignalKind =
   | "pest_pressure"
   | "solar_fit"
   | "broadband_gap"
-  | "reactivation";
+  | "reactivation"
+  | "bid_notice";
 
 /** One signal row, normalized to the signal_observations shape. */
 export interface NormalizedSignal {
@@ -62,6 +63,10 @@ export interface SignalSource {
   usageRights: string;
   confidence: string;
   limitations: string;
+  /** How current the data is, in plain language (§8 registry). */
+  freshness: string;
+  /** Geographic/scope coverage, in plain language (§8 registry). */
+  coverage: string;
   /** False when a required env key is missing. */
   isAvailable(): boolean;
   /** Plain reason when unavailable; null when ready. */

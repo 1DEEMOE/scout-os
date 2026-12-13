@@ -5,7 +5,7 @@ export const generic: LeadPack = makePack({
   id: "generic",
   label: "Any local service",
   summary: "Every shipped signal kind at a mid-band score — the starting point when your trade has no dedicated pack yet.",
-  signalKinds: ["hail", "wind", "tornado", "permit", "pest_pressure", "solar_fit", "broadband_gap", "reactivation"],
+  signalKinds: ["hail", "wind", "tornado", "permit", "pest_pressure", "solar_fit", "broadband_gap", "reactivation", "bid_notice"],
   relevance: (s) =>
     s.kind === "hail" ? hailTier(s.magnitude) : s.kind === "wind" ? windTier(s.magnitude) : s.kind === "tornado" ? tornadoTier() : observedTier(s.kind),
   describe: (s) => `a ${s.kind.replace(/_/g, " ")} signal`,

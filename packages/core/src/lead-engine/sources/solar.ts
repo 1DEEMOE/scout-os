@@ -54,6 +54,8 @@ export const solarSource: SignalSource = {
   usageRights: "Public irradiance data from the operator-configured source.",
   confidence: "County-level averages",
   limitations: "County averages say nothing about a specific roof, shade, or utility rate.",
+  freshness: "County averages; refreshed when the configured dataset updates.",
+  coverage: "Counties in the configured irradiance dataset.",
   isAvailable: () => !!process.env.WOS_SOLAR_DATA_URL?.trim(),
   disabledReason: () => (process.env.WOS_SOLAR_DATA_URL?.trim() ? null : "Set WOS_SOLAR_DATA_URL to a public irradiance dataset first."),
   fetchTargets: (area) =>

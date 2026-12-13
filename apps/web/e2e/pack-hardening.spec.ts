@@ -69,6 +69,10 @@ test("approve-all finish runs on a throwaway org and leaves the seeded demo alon
   await client.getByRole("button", { name: "Continue" }).click();
   // No email step: this server can't connect email (no GOOGLE_CLIENT_ID), so it isn't shown.
   await expect(client.getByRole("checkbox", { name: /Approve the ready-to-send replies/ })).toBeChecked();
+  // Samples stay off for this trade: the nail-salon lead profile needs the
+  // verticals in proposed 0053 (not yet applied), so the wizard's own "untick
+  // samples" escape is the honest path until that update lands.
+  await client.getByRole("checkbox", { name: /Show me sample leads/ }).uncheck();
   await client.getByRole("button", { name: "Finish and see my briefing" }).click();
   await expect(client).toHaveURL(/\/orgs\/[^/]+\?welcome=1/, { timeout: 60_000 });
   const orgId = new URL(client.url()).pathname.split("/")[2]!;

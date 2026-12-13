@@ -289,6 +289,7 @@ async function reraiseApproval(tx: Tx, approvalId: string, next: { digest: strin
     payload: next.payload,
     summary: next.summary,
     status: "pending",
+    requestedAt: new Date(Date.now()),
     expiresAt: new Date(Date.now() + approvalExpiryMs(next.requestedBy, minutes)),
   }).returning({ id: approvalRequests.id });
   return created!.id;

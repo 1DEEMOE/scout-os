@@ -254,6 +254,7 @@ export async function analyzeIncomingDocument(input: IncomingDocInput): Promise<
             externalDataFields: ["vendorEmail", "documentNumber", "accountLast4"],
           },
           summary: `Flagged ${input.kind}: ${flagText}`,
+          requestedAt: new Date(Date.now()),
           expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
         })
         .returning({ id: approvalRequests.id });

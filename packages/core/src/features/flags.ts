@@ -22,7 +22,15 @@ export const FEATURE_FLAGS = [
   "lead_src_solar",
   "lead_src_broadband",
   "lead_src_reactivation",
+  "lead_src_custom",
+  "lead_src_sam",
   "territory_map",
+  "lead_feedback",
+  "sequences",
+  "commerce",
+  "chat_widget",
+  "ai_receptionist",
+  "benchmarks",
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 
@@ -39,7 +47,15 @@ export const FEATURE_FLAG_LABEL: Record<FeatureFlag, string> = {
   lead_src_solar: "Lead source: solar fit",
   lead_src_broadband: "Lead source: broadband gaps",
   lead_src_reactivation: "Lead source: past-customer reactivation",
+  lead_src_custom: "Lead source: your own data feeds",
+  lead_src_sam: "Lead source: federal contract opportunities (SAM.gov)",
   territory_map: "Territory map",
+  lead_feedback: "Lead feedback (learn from won and lost deals)",
+  sequences: "Follow-up sequences",
+  commerce: "Estimates and payments",
+  chat_widget: "Website chat widget",
+  ai_receptionist: "AI receptionist drafts",
+  benchmarks: "Industry benchmarks",
 };
 
 const SCOPE = "feature-flags";
@@ -58,7 +74,15 @@ interface FlagRecord {
   lead_src_solar?: boolean;
   lead_src_broadband?: boolean;
   lead_src_reactivation?: boolean;
+  lead_src_custom?: boolean;
+  lead_src_sam?: boolean;
   territory_map?: boolean;
+  lead_feedback?: boolean;
+  sequences?: boolean;
+  commerce?: boolean;
+  chat_widget?: boolean;
+  ai_receptionist?: boolean;
+  benchmarks?: boolean;
 }
 
 function blank(): Record<FeatureFlag, boolean> {
@@ -75,7 +99,15 @@ function blank(): Record<FeatureFlag, boolean> {
     lead_src_solar: false,
     lead_src_broadband: false,
     lead_src_reactivation: false,
+    lead_src_custom: false,
+    lead_src_sam: false,
     territory_map: false,
+    lead_feedback: false,
+    sequences: false,
+    commerce: false,
+    chat_widget: false,
+    ai_receptionist: false,
+    benchmarks: false,
   };
 }
 

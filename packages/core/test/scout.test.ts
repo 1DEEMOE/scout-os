@@ -199,7 +199,7 @@ describe("business profile", () => {
   });
   it("validates input", async () => {
     await expectCode(saveBusinessProfile({ actorUserId: "owner", orgId, profile: { ...PROFILE, serviceArea: { states: [], counties: [], center: null } } }), "VALIDATION");
-    await expectCode(saveBusinessProfile({ actorUserId: "owner", orgId, profile: { ...PROFILE, vertical: "plumbing" } }), "VALIDATION");
+    await expectCode(saveBusinessProfile({ actorUserId: "owner", orgId, profile: { ...PROFILE, vertical: "underwater_basket_weaving" } }), "VALIDATION");
   });
 });
 

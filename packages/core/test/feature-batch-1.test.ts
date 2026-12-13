@@ -81,7 +81,19 @@ describe("feature flags", () => {
       lead_src_solar: false,
       lead_src_broadband: false,
       lead_src_reactivation: false,
+      lead_src_custom: false,
+      lead_src_sam: false,
       territory_map: false,
+      // Outcome feedback: scoring weights learn from won/lost results.
+      lead_feedback: false,
+      // Batch 4: follow-up sequences and the estimate/payment money loop.
+      sequences: false,
+      commerce: false,
+      // Batch 4 (M9): website chat widget and AI receptionist drafts.
+      chat_widget: false,
+      ai_receptionist: false,
+      // Batch 4 (M10): k-anonymous industry benchmarks.
+      benchmarks: false,
     });
     await setFeatureFlag({ actorUserId: "owner", orgId, flag: "proof_of_work", enabled: true });
     expect((await listFeatureFlags({ actorUserId: "owner", orgId })).proof_of_work).toBe(true);

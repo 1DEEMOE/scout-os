@@ -1,5 +1,5 @@
 {
-  "note": "Canonical execution order. Applied steps (status applied) are frozen and never renumbered. Proposed steps are unadopted; B-series steps are operator bootstrap scripts run as the administrative principal. Collisions fixed: the two 0049 and two 0051 files now have unique ids (the bootstrap files became B001/B002; role markers 'created by migration 0049/0051' are unchanged because they name the owning schema migration).",
+  "note": "Canonical execution order. Applied steps (status applied) are frozen and never renumbered. Proposed steps are unadopted; B-series steps are operator bootstrap scripts run as the administrative principal. Collisions fixed: the two 0049 and two 0051 files now have unique ids (the bootstrap files became B001/B002; role markers 'created by migration 0049/0051' are unchanged because they name the owning schema migration). Steps 0064-0068 were developed on main as 0049-0053 (sequences, commerce, chat/receptionist, benchmarks, business-profile verticals) and renumbered when main was merged into the release line; they are unreviewed.",
   "appliedIds": [
     "0001",
     "0002",
@@ -492,7 +492,7 @@
         "opportunities",
         "signal_observations"
       ],
-      "sha256": "5215d3312db85d314b1abf0a5f01e73b328a481162abdefce5a971e25f1833a5"
+      "sha256": "f28608cbe2a74129cf03e9566ee7fedd7453faaec93192afddbbd494b71ed14d"
     },
     {
       "id": "0047",
@@ -779,6 +779,69 @@
       ],
       "derivedRequires": [],
       "sha256": "5dc9f3b387a7515eab24560042af80261d1301960606cc4f81f715884b88ec16"
+    },
+    {
+      "id": "0064",
+      "file": "0064_sequences.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0064_sequences.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "1ccb9d2c7e10b10aec65a15d303de22fd4d7d1c00aef08842f8ad687f69fd266"
+    },
+    {
+      "id": "0065",
+      "file": "0065_commerce.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0065_commerce.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "bc02022461557bb9ac742c185d3d33356351449651e205f02a960aee86097500"
+    },
+    {
+      "id": "0066",
+      "file": "0066_chat_receptionist.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0066_chat_receptionist.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "ed994972c52440867a8a64cc7d4b43e87a744122ca269e9f41046f74f3c4d7c7"
+    },
+    {
+      "id": "0067",
+      "file": "0067_benchmarks.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0067_benchmarks.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [],
+      "sha256": "943f18d3635a2db97d0cb80ab6b7d561d67056be1db9d8af910a4343b96e43b0"
+    },
+    {
+      "id": "0068",
+      "file": "0068_business_profile_verticals.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0068_business_profile_verticals.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [],
+      "derivedRequires": [
+        "business_profiles"
+      ],
+      "sha256": "8f8495cd60afe28758190168def0c1caa32557dbd3d4df84fd233864d625d858"
     }
   ]
 }

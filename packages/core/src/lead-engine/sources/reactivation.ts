@@ -15,6 +15,8 @@ export const reactivationSource: SignalSource = {
   usageRights: "Your own customer records.",
   confidence: "From your own records",
   limitations: "A past relationship is not a current need; the first touch still needs consent.",
+  freshness: "As current as your own customer records.",
+  coverage: "Your recorded service history.",
   isAvailable: () => true,
   disabledReason: () => null,
   // One pseudo-target: the batch itself is built from the org's own dormant

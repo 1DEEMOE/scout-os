@@ -31,6 +31,13 @@ import { scoreMatch } from "./score";
 import { parseSpcCsv, reportDayFromFilename } from "./spc";
 import { ingestSpcSignals } from "./signal-ingest";
 import { vertical } from "./verticals";
+import { LEAD_PACK_IDS } from "../lead-engine/packs";
+
+/** Any shipped lead pack id, or an owner-built custom pack (custom:<uuid>). */
+export const PROFILE_VERTICAL = z.union([
+  z.enum(LEAD_PACK_IDS as [string, ...string[]]),
+  z.string().regex(/^custom:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+]);
 
 export const SCOUT_DEFAULTS = { radiusMiles: 10, lookbackDays: 30, minScore: 30, retentionDays: 365 } as const;
 export const MAX_UPLOAD_BYTES = 2_000_000;
@@ -52,7 +59,8 @@ export function settingsOf(s: ScoutSettings | null | undefined) {
 
 const stateCode = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/);
 export const profileInput = z.object({
-  vertical: z.literal("roofing"),
+  // Widened by proposed 0053 to every shipped lead pack plus custom:* packs.
+  vertical: PROFILE_VERTICAL,
   website: z.string().trim().max(300).url().optional().or(z.literal("")),
   services: z.array(z.string().trim().min(1).max(80)).max(20),
   idealCustomer: z.string().trim().max(2000).default(""),
@@ -92,7 +100,8 @@ export async function saveBusinessProfile(input: User & { profile: unknown }) {
     const [existing] = await tx.select({ settings: businessProfiles.settings }).from(businessProfiles);
     const keptIcp = (existing?.settings as Record<string, unknown> | null | undefined)?.icp;
     const values = {
-      vertical: p.vertical,
+      // Widened by proposed 0053 to every lead pack id plus custom:* packs.
+      vertical: p.vertical as "roofing",
       website: p.website || null,
       services: p.services,
       idealCustomer: p.idealCustomer,
@@ -276,6 +285,12 @@ export interface ScanResult {
 export async function runScoutScan(tx: Tx, tenantId: string, actor: { type: "agent" | "user" | "system"; id: string }, now = new Date()): Promise<ScanResult> {
   const [profile] = await tx.select().from(businessProfiles);
   if (!profile || profile.status !== "reviewed") throw new AppError("CONFLICT", "A person needs to review the business profile before Lead Finder can scan.");
+  if (profile.vertical !== "roofing") {
+    // The legacy storm scan only scores the roofing vertical. Every other
+    // industry scans through the Lead Engine (runEngineScan), which resolves
+    // the org's pack from its engine config.
+    throw new AppError("CONFLICT", "This industry's scans run in the Lead Engine. Use the Lead Engine tab to scan.");
+  }
   const v = vertical(profile.vertical);
   const cfg = settingsOf(profile.settings);
   const area = profile.serviceArea;

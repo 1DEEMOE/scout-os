@@ -99,7 +99,7 @@ export function Welcome(props: {
 
   const finish = (hour: number, samples: boolean, approveTemplates: boolean) =>
     run(
-      () => trpc.onboarding.finishQuickstart.mutate({ orgId: props.orgId, briefingHour: hour, samples: samples && industry === "roofing", timezone, approveTemplates }),
+      () => trpc.onboarding.finishQuickstart.mutate({ orgId: props.orgId, briefingHour: hour, samples, timezone, approveTemplates }),
       () => {
         router.push(`/orgs/${props.orgId}?welcome=1`);
         router.refresh();
@@ -129,7 +129,9 @@ export function Welcome(props: {
                 name: String(f.get("name") ?? ""),
                 industry,
                 timezone,
-                ...(selected?.weather && String(f.get("zip") ?? "").trim() ? { zip: String(f.get("zip")).trim() } : {}),
+                // ZIP is offered to every trade (the server sets the Lead
+                // Finder service area from it for any trade); send it when filled.
+                ...(String(f.get("zip") ?? "").trim() ? { zip: String(f.get("zip")).trim() } : {}),
               });
               // No email step on this server: record it as "later" and go straight to the last step.
               if (!emailStep) await trpc.onboarding.quickstartSkipConnect.mutate({ orgId: props.orgId });
@@ -199,12 +201,12 @@ export function Welcome(props: {
               {hint && <p role="status" className="text-small">{hint}</p>}
             </div>
           </fieldset>
-          {selected?.weather && (
-            <label className={label}>
-              Service-area ZIP <span className="font-normal text-muted">(the area you serve)</span>
-              <input name="zip" defaultValue={props.zip} inputMode="numeric" maxLength={10} placeholder="e.g. 30303" className={inputCls} />
-            </label>
-          )}
+          {/* Every trade: the server sets the Lead Finder service area from the
+              ZIP for any trade. Optional — without it Lead Finder waits. */}
+          <label className={label}>
+            Service-area ZIP <span className="font-normal text-muted">(the area you serve)</span>
+            <input name="zip" defaultValue={props.zip} inputMode="numeric" maxLength={10} placeholder="e.g. 30303" className={inputCls} />
+          </label>
           <p className="text-small text-muted">Time zone: {timezone}, from this device.</p>
           <ErrorText message={error} />
           <div className="flex flex-wrap items-center gap-3">
@@ -257,12 +259,12 @@ export function Welcome(props: {
               ))}
             </div>
           </fieldset>
-          {industry === "roofing" && !props.hasDemoData && (
+          {!props.hasDemoData && (
             <label className="flex min-h-14 cursor-pointer items-start gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
               <input type="checkbox" name="samples" defaultChecked className="mt-1 h-5 w-5 accent-[var(--color-accent)]" />
               <span className="flex flex-col">
-                <span className="font-medium">Show me 3 sample opportunities to try right now</span>
-                <span className="text-small text-muted">Invented DEMO homeowners and storm reports in your area, clearly labelled. Remove them any time.</span>
+                <span className="font-medium">Show me sample leads to try right now</span>
+                <span className="text-small text-muted">Turns on the Lead Engine and loads invented DEMO customers (and storm reports where the trade uses weather), clearly labelled. Remove them any time.</span>
               </span>
             </label>
           )}

@@ -110,13 +110,13 @@ export async function executeStep(task: { id: string; tenantId: string; assigned
         if (succeeded) {
           const [row] = await tx.select({ state: tasks.state }).from(tasks).where(eq(tasks.id, task.id));
           // The step row can succeed before the task is completed. That is not a finished send.
-          const reason = row?.state === "COMPLETED" ? "already_completed" : "deferred";
-          await recordStepSkipped(tx, task.tenantId, task.id, agentId, step, reason);
-          return { kind: "done" as const, output: succeeded.output };
+          // The skip audit is written after this transaction commits — see below.
+          const skipReason = row?.state === "COMPLETED" ? ("already_completed" as const) : ("deferred" as const);
+          return { kind: "done" as const, output: succeeded.output, skipReason };
         }
         if (prior.some((p) => p.status === "running")) {
-          await recordStepSkipped(tx, task.tenantId, task.id, agentId, step, "in_flight");
-          return { kind: "skipped" as const };
+          // Skip audit deferred to a fresh transaction — see below.
+          return { kind: "skipped" as const, reason: "in_flight" as const };
         }
         // Consumed with no execution is a replay, not a race. Failed attempts fall
         // through so a dropped send can reconcile.
@@ -137,6 +137,20 @@ export async function executeStep(task: { id: string; tenantId: string; assigned
       .returning({ id: workflowExecutions.id });
     return { kind: "run" as const, rowId: row!.id, hadPriorAttempt: prior.length > 0 };
   });
+
+  // Skip audits go in their own transaction, never inside the claim. The claim
+  // holds the approval row FOR UPDATE, and an audit insert that references the
+  // approval takes a KEY SHARE lock on that same row (FK from 0002) while
+  // holding the per-tenant audit-chain advisory lock — a winner doing exactly
+  // that in its post-tool transaction deadlocked against a loser holding the
+  // approval and waiting for the chain lock. Lock order is now consistent:
+  // no transaction touches the audit chain while holding the approval row,
+  // except the single exclusive consume.
+  if (claim.kind === "skipped") {
+    await withTenant(task.tenantId, (tx) => recordStepSkipped(tx, task.tenantId, task.id, agentId, step, claim.reason));
+  } else if (claim.kind === "done" && "skipReason" in claim && claim.skipReason) {
+    await withTenant(task.tenantId, (tx) => recordStepSkipped(tx, task.tenantId, task.id, agentId, step, claim.skipReason));
+  }
 
   if (claim.kind === "done") return claim.output;
   if (claim.kind === "skipped") throw new StepAlreadyDone();

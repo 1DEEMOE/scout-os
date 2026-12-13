@@ -2,6 +2,7 @@ import { autoGlass } from "./auto-glass";
 import { generic } from "./generic";
 import { hvac } from "./hvac";
 import { pestControl } from "./pest";
+import { plumbing } from "./plumbing";
 import { roofing } from "./roofing";
 import { solar } from "./solar";
 import { telecom } from "./telecom";
@@ -16,7 +17,7 @@ export const FACTOR_MAXES = { signalRelevance: 30, freshness: 20, geographicFit:
 /** CTIA notice appended to every first-touch template at the gate. */
 export const STOP_SUFFIX = " Reply STOP to opt out. Reply HELP for help.";
 
-const PACKS: readonly LeadPack[] = [roofing, autoGlass, generic, pestControl, solar, telecom, hvac];
+const PACKS: readonly LeadPack[] = [roofing, autoGlass, plumbing, hvac, generic, pestControl, solar, telecom];
 
 /** Shipped pack ids, in display order. */
 export const LEAD_PACK_IDS = PACKS.map((p) => p.id);
@@ -56,7 +57,7 @@ export function validateLeadPack(pack: LeadPack): string[] {
   const problems: string[] = [];
   if (!pack.id.trim()) problems.push("id is required");
   if (pack.label.length < 3 || pack.label.length > 60) problems.push("label must be 3–60 characters");
-  if (pack.signalKinds.length < 1 || pack.signalKinds.length > 8) problems.push("signalKinds must have 1–8 entries");
+  if (pack.signalKinds.length < 1 || pack.signalKinds.length > 10) problems.push("signalKinds must have 1–10 entries");
   if (pack.seasonMultipliers.length !== 12) problems.push("seasonMultipliers must have 12 entries");
   if (pack.seasonMultipliers.some((m) => m < 0.5 || m > 1.5)) problems.push("seasonMultipliers must be 0.5–1.5");
   if (pack.questions.length < 3 || pack.questions.length > 6) problems.push("questions must have 3–6 entries");

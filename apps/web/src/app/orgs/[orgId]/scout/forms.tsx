@@ -37,7 +37,7 @@ const lines = (s: string) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolea
 const dollarsToCents = (s: string) => (s.trim() === "" ? undefined : Math.round(Number(s) * 100));
 
 /** Business profile. Saving returns it to draft; a manager reviews it separately. */
-export function ProfileForm({ orgId, profile, suggestedServices, canEdit }: { orgId: string; profile: Profile | null; suggestedServices: string[]; canEdit: boolean }) {
+export function ProfileForm({ orgId, profile, verticalId, verticalLabel, suggestedServices, canEdit }: { orgId: string; profile: (Profile & { vertical?: string }) | null; verticalId: string; verticalLabel: string; suggestedServices: string[]; canEdit: boolean }) {
   const { busy, error, go } = useSubmit();
   const [saved, setSaved] = useState(false);
   const s = profile?.settings ?? {};
@@ -63,7 +63,7 @@ export function ProfileForm({ orgId, profile, suggestedServices, canEdit }: { or
         void go(() => trpc.scout.saveProfile.mutate({
           orgId,
           profile: {
-            vertical: "roofing", website: get("website"), services: lines(get("services")), idealCustomer: get("idealCustomer"),
+            vertical: (profile?.vertical as string | undefined) ?? verticalId, website: get("website"), services: lines(get("services")), idealCustomer: get("idealCustomer"),
             serviceArea: { states: lines(get("states")).map((x) => x.toUpperCase()), counties: countyRows, center: null }, settings,
           },
         }), () => setSaved(true));
@@ -71,8 +71,8 @@ export function ProfileForm({ orgId, profile, suggestedServices, canEdit }: { or
     >
       <fieldset disabled={!canEdit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">Industry
-          <input value="Residential roofing" readOnly className={`${inputCls} text-muted`} aria-describedby="vertical-note" />
-          <span id="vertical-note" className="text-xs text-muted">Storm reports are one signal, used when the industry pack includes weather.</span>
+          <input value={verticalLabel} readOnly className={`${inputCls} text-muted`} aria-describedby="vertical-note" />
+          <span id="vertical-note" className="text-xs text-muted">Managed in the Lead Engine tab. Storm reports are one signal, used when the industry pack includes weather.</span>
         </label>
         <label className="flex flex-col gap-1 text-sm">Website (optional)
           <input name="website" type="url" defaultValue={profile?.website ?? ""} placeholder="https://" className={inputCls} />
@@ -87,7 +87,7 @@ export function ProfileForm({ orgId, profile, suggestedServices, canEdit }: { or
         </label>
         <label className="flex flex-col gap-1 text-sm">Services
           <textarea name="services" rows={4} defaultValue={(profile?.services.length ? profile.services : suggestedServices).join("\n")} className={inputCls} />
-          {!profile && <span className="text-xs text-muted">Suggested for roofing. Nothing is used until you save and review.</span>}
+          {!profile && <span className="text-xs text-muted">Suggested for {verticalLabel.toLowerCase()}. Nothing is used until you save and review.</span>}
         </label>
         <label className="flex flex-col gap-1 text-sm">Ideal customer
           <textarea name="idealCustomer" rows={4} defaultValue={profile?.idealCustomer ?? ""} placeholder="Homeowners with roofs over 10 years old" className={inputCls} />
@@ -236,5 +236,131 @@ export function QualifyForm({ orgId, opportunityId, questions }: { orgId: string
       <ErrorText message={error} />
       <button disabled={busy} className={`${buttonCls} self-start`}>{busy ? "Saving…" : "Mark qualified"}</button>
     </form>
+  );
+}
+
+export type FeedRow = { id: string; name: string; url: string; kind: string; licenseName: string; usageRights: string; rowsPath: string | null };
+
+/**
+ * Workspace data feeds (M25): point the Lead Engine at any JSON feed the
+ * workspace has the rights to use. Same attestation bar as a CSV import —
+ * no feed is pulled without the workspace confirming its usage rights.
+ */
+export function FeedManager({ orgId, feeds, kinds, canEdit }: { orgId: string; feeds: FeedRow[]; kinds: readonly string[]; canEdit: boolean }) {
+  const { busy, error, go } = useSubmit();
+  return (
+    <div className="flex flex-col gap-4">
+      {feeds.length === 0 ? (
+        <p className="text-sm text-muted">No feeds configured yet.</p>
+      ) : (
+        <ul className="divide-y divide-line text-sm">
+          {feeds.map((feed) => (
+            <li key={feed.id} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="font-medium">{feed.name}</span>
+              <span className="rounded bg-line/60 px-1.5 py-0.5 text-xs">{feed.kind}</span>
+              <span className="text-xs text-muted">{feed.url}</span>
+              <span className="text-xs text-muted">Rights: {feed.usageRights}</span>
+              {canEdit && (
+                <button type="button" disabled={busy} className="text-xs text-red-600 underline underline-offset-2 disabled:opacity-50" onClick={() => void go(() => trpc.leadEngine.deleteCustomFeed.mutate({ orgId, feedId: feed.id }))}>
+                  Remove
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit && (
+        <form
+          className="flex flex-col gap-3 border-t border-line pt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const f = new FormData(form);
+            const get = (k: string) => String(f.get(k) ?? "").trim();
+            const opt = (k: string) => (get(k) === "" ? undefined : get(k));
+            void go(
+              () =>
+                trpc.leadEngine.saveCustomFeed.mutate({
+                  orgId,
+                  name: get("name"),
+                  feedUrl: get("feedUrl"),
+                  feedKind: get("feedKind") as never,
+                  fieldMap: { ref: get("f_ref"), location: get("f_location"), state: get("f_state"), eventAt: get("f_eventAt"), county: opt("f_county"), lat: opt("f_lat"), lon: opt("f_lon"), magnitude: opt("f_magnitude"), comments: opt("f_comments") },
+                  rowsPath: opt("rowsPath"),
+                  licenseName: get("licenseName"),
+                  usageRights: get("usageRights"),
+                  attest: f.get("attest") === "on",
+                }),
+              () => form.reset(),
+            );
+          }}
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm">Feed name
+              <input name="name" required minLength={3} maxLength={80} placeholder="County permit feed" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Signal kind
+              <select name="feedKind" required className={inputCls}>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="flex flex-col gap-1 text-sm">Feed URL (public https JSON)
+            <input name="feedUrl" type="url" required maxLength={500} placeholder="https://data.example.gov/resource/permits.json" className={inputCls} />
+            <span className="text-xs text-muted">Public JSON only — https, no credentials, no private hosts. Rows can be a top-level array or a wrapped one (set the rows path below).</span>
+          </label>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <label className="flex flex-col gap-1 text-sm">ID field
+              <input name="f_ref" required maxLength={60} placeholder="permit_id" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Place field
+              <input name="f_location" required maxLength={60} placeholder="address" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">State field
+              <input name="f_state" required maxLength={60} placeholder="state" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Date field
+              <input name="f_eventAt" required maxLength={60} placeholder="issue_date" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">County field (optional)
+              <input name="f_county" maxLength={60} placeholder="county" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Lat field (optional)
+              <input name="f_lat" maxLength={60} placeholder="latitude" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Lon field (optional)
+              <input name="f_lon" maxLength={60} placeholder="longitude" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Magnitude field (optional)
+              <input name="f_magnitude" maxLength={60} className={inputCls} />
+            </label>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm">Rows path (optional)
+              <input name="rowsPath" maxLength={60} placeholder="results" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Comment field (optional)
+              <input name="f_comments" maxLength={60} placeholder="description" className={inputCls} />
+            </label>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm">Data license
+              <input name="licenseName" required minLength={3} maxLength={120} placeholder="County open data" className={inputCls} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Your usage rights
+              <input name="usageRights" required minLength={8} maxLength={400} placeholder="Public open-data feed, free to reuse" className={inputCls} />
+            </label>
+          </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input name="attest" type="checkbox" required className="mt-1" />
+            <span>I confirm this workspace has the right to pull and use this feed, and that pulling it does not violate the publisher&apos;s terms.</span>
+          </label>
+          <ErrorText message={error} />
+          <button disabled={busy} className={`${buttonCls} self-start`}>{busy ? "Saving…" : "Add feed"}</button>
+        </form>
+      )}
+    </div>
   );
 }
