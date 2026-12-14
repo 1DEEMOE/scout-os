@@ -12,6 +12,10 @@ import {
 } from "../src/index";
 import { closePool, withTenant } from "@wos/db";
 import { seedUser } from "../../db/test/helpers";
+import { sql } from "drizzle-orm";
+import { requireScratchDatabase } from "./scratch-guard";
+
+requireScratchDatabase();
 import { AREA, prospectsCsv, spcCsv, type Row } from "./fixtures/industry-fixtures";
 
 configureEngine({ router: new ModelRouter([new MockModelProvider(() => ({ text: "", toolCalls: [] }))], "mock"), tools: new ToolRegistry().register(...scoutTools()), retryBaseSeconds: 1 });
@@ -59,8 +63,8 @@ const quoteFor = opps.find((o) => o.prospect.email === "owner@buckhead-limo.exam
 if (quoteFor) await recordOutcome({ orgId, actorUserId: userId, kind: "quote_request", origin: "organic", opportunityId: quoteFor.id, note: "SYNTHETIC: called asking for 4 windshield replacements this week" });
 
 const outcomes = await listOutcomes({ orgId, actorUserId: userId });
-const perms = await withTenant(orgId, async (tx) => (await tx.execute(`SELECT value, basis, recorded_at::text AS at FROM communication_permissions WHERE revoked_at IS NULL` as never)) as unknown as { rows: { value: string; basis: string; at: string }[] });
-const supp = await withTenant(orgId, async (tx) => (await tx.execute(`SELECT value FROM suppression_list` as never)) as unknown as { rows: { value: string }[] });
+const perms = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT value, basis, recorded_at::text AS at FROM communication_permissions WHERE revoked_at IS NULL`)) as unknown as { rows: { value: string; basis: string; at: string }[] });
+const supp = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT value FROM suppression_list`)) as unknown as { rows: { value: string }[] });
 const segOf = new Map(PILOT.map((p) => [p.name, p.segment]));
 const cards = opps
   .map((o) => {

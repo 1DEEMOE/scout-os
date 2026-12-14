@@ -21,6 +21,10 @@ import { ingestEngineSignals } from "../src/lead-engine/ingest";
 import { normalizePermitRows, permitsSource } from "../src/lead-engine/sources/permits";
 import { qualificationQuestionsFor } from "../src/scout/lifecycle";
 import { seedUser } from "../../db/test/helpers";
+import { sql } from "drizzle-orm";
+import { requireScratchDatabase } from "./scratch-guard";
+
+requireScratchDatabase();
 import { AREA, PAST_CUSTOMER_EMAIL, PROSPECTS, permitRows, prospectsCsv, RULED_OUT_EMAIL, SOURCES, spcCsv } from "./fixtures/industry-fixtures";
 
 const NOW = new Date();
@@ -54,7 +58,7 @@ async function journey(industry: string) {
     const basics = await saveBasics({ ...who, name: `SYNTHETIC ${industry}`, timezone: "America/New_York", zip: "30060" });
     ok("setup.service_area_from_zip", basics.serviceAreaSummary === "Cobb County, GA", `${basics.serviceAreaSummary}; leadFinder=${basics.leadFinder.status}`);
     // Metro service area: onboarding accepts ONE ZIP/county; a multi-county metro needs the profile page (UX gap, recorded).
-    const profileNow = await withTenant(orgId, async (tx) => (await tx.execute(`SELECT services, ideal_customer FROM business_profiles` as never)) as unknown as { rows: { services: string[]; ideal_customer: string }[] });
+    const profileNow = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT services, ideal_customer FROM business_profiles`)) as unknown as { rows: { services: string[]; ideal_customer: string }[] });
     const preset = profileNow.rows[0];
     await saveBusinessProfile({ ...who, profile: { vertical: PACK[industry], website: "", services: preset?.services ?? [], idealCustomer: preset?.ideal_customer ?? "", serviceArea: { states: [], counties: AREA, center: null }, settings: { radiusMiles: 15, lookbackDays: 30, minScore: 30, monthlyDataCostCents: 0 } } });
     await reviewBusinessProfile(who);
