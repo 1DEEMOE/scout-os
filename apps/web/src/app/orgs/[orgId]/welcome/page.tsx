@@ -44,6 +44,7 @@ export default async function WelcomePage({ params, searchParams }: { params: Pr
       zip={(sp.zip ?? "").replace(/\D/g, "").slice(0, 5)}
       serviceArea={serviceArea}
       hasDemoData={state.hasDemoData}
+      leadFinder={state.industry && state.leadFinder.status !== "ready" && state.leadFinder.status !== "no_industry" ? state.leadFinder.message : null}
       emailConnectAvailable={emailConnectAvailable}
       emailConnected={emailConnected}
     />

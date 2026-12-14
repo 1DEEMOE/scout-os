@@ -8,6 +8,18 @@
 -- value 0046 allowed is still allowed); no data change.
 -- Rollback: 0069_lead_engine_kinds_reconcile.down.sql
 
+-- Bounded wait for the table locks the constraint swaps need (finding F16).
+SET LOCAL lock_timeout = '5s';
+
+-- 0069 reconciles 0046; it refuses where 0046 never ran (finding F9), so its rollback is symmetric.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.signal_observations'::regclass
+                 AND conname = 'signal_observations_kind_check' AND pg_get_constraintdef(oid) LIKE '%permit%') THEN
+    RAISE EXCEPTION '0069 requires 0046 (signal_observations_kind_check has no ''permit'')';
+  END IF;
+END $$;
+
 ALTER TABLE signal_observations DROP CONSTRAINT IF EXISTS signal_observations_kind_check;
 ALTER TABLE signal_observations ADD CONSTRAINT signal_observations_kind_check
   CHECK (kind IN ('hail', 'wind', 'tornado', 'permit', 'pest_pressure', 'solar_fit', 'broadband_gap', 'reactivation', 'bid_notice'));

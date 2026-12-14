@@ -157,13 +157,14 @@ export async function quickstartBusiness(input: Actor & { name: string; industry
       target: `organization:${input.orgId}`,
       tier: 1,
       outcome: "success",
-      metadata: { industry: input.industry, timezone: tz.data, zip: hit ? normalizeZip(input.zip!) : null },
+      // County and state are recorded so Lead Finder setup can finish later from what the customer entered (finding F3).
+      metadata: { industry: input.industry, timezone: tz.data, zip: hit ? normalizeZip(input.zip!) : null, county: hit?.county ?? null, state: hit?.state ?? null },
     });
   });
 
   if (hit) {
     // Every trade gets its Lead Finder profile saved and reviewed here, not
-    // just roofing. Degrades honestly while proposed 0053 is pending.
+    // just roofing. Degrades honestly while proposed 0068 is pending.
     await ensureReviewedProfile({ actorUserId: input.actorUserId, orgId: input.orgId, industry: input.industry, county: hit.county, state: hit.state });
   }
   return getOnboardingState(input);

@@ -132,6 +132,16 @@ export async function disqualifyOpportunity(input: User & { opportunityId: strin
  * travels as external data, so the CRM writes need approval (G7). The stage
  * becomes "opportunity" only when that task actually completes.
  */
+/**
+ * The trade prefix on a handed-off CRM deal. Roofing keeps the "Roofing" prefix deals always had, so CRM filters
+ * and automations keyed on it keep working (finding F15); other packs use their label; an unknown or deleted
+ * custom pack falls back to "Lead Finder".
+ */
+export function dealTradeLabel(vertical: string, packLabel: string | null): string {
+  if (vertical === "roofing") return "Roofing";
+  return packLabel ?? "Lead Finder";
+}
+
 export async function requestHandoff(input: User & { opportunityId: string }) {
   return inOrg(input.orgId, async (tx) => {
     await access(tx, input, STAFF, "scout.handoff");
@@ -145,7 +155,7 @@ export async function requestHandoff(input: User & { opportunityId: string }) {
     const e = o.explanation as { whyRelevant?: string };
     const q = o.qualification as { note?: string } | null;
     // Label the deal with the lead's own trade (it was hard-coded "Roofing" for every pack).
-    const tradeLabel = (await resolvePack(tx, o.vertical))?.label ?? "Lead Finder";
+    const tradeLabel = dealTradeLabel(o.vertical, (await resolvePack(tx, o.vertical))?.label ?? null);
     const steps = [
       { tool: "crm.upsert_contact", args: { email: p.email, name: p.name, ...(p.phone ? { phone: p.phone } : {}) } },
       { tool: "crm.create_deal", args: { name: `${tradeLabel}: ${p.name}`.slice(0, 200), contactEmail: p.email } },

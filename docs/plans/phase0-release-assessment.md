@@ -54,8 +54,8 @@ Reproduced on the deployed schema shape (baseline, `business_profiles.vertical` 
 | Missing ZIP / county | Business name, time zone and step were written, **then** the request failed (half-advanced onboarding) | Validated before any write; nothing changes |
 | Roofing, valid ZIP | ready | ready (unchanged) |
 
-Readiness is read from the deployed constraint (`pg_get_constraintdef`), so it flips to `ready` by itself once
-0068 is applied. The previous test accepted **either** outcome ("profile === null || reviewed"); it is replaced by
+Readiness is read from the deployed constraints. **Correction (independent review F4):** it does not flip to `ready`
+by itself; after 0068 the owner gets "Finish Lead Finder setup" (see §15). The previous test accepted **either** outcome ("profile === null || reviewed"); it is replaced by
 deterministic tests that branch on the actual schema and a test that proves the suite runs the pre-0068 branch.
 
 ## 5. Rehearsal on an isolated copy of the schema
@@ -216,3 +216,23 @@ maintenance window, then align the worker with web. Run the journey on live with
 storm data, and build the first independent holdout for auto glass from real jobs. Fix only what that pilot shows,
 and decide the product name and per-trade DEMO data. Keep sources, sending and payments off until the pilot's
 outcome data exists.
+
+## 15. Corrections after the independent review (2026-12-14)
+
+An independent reviewer (a fresh agent with no access to this session; same model family, which is a limit on
+independence) requested changes. Their review is preserved in `docs/plans/pr32-review-evidence/independent-review.md`.
+Claims in this document that were wrong, and what changed:
+
+| Claim above | What was actually true | Fix |
+|---|---|---|
+| §4 / D5: "validated before any write; nothing changes" | A plan without Lead Finder still failed after the write (F2) | Plan and trade problems no longer fail basics; readiness reports `needs_plan` |
+| §4: readiness is correct | `ready` even when the leads table refused the trade (F1); quickstart was not covered (F3) | Readiness checks both CHECKs; quickstart records the area; banner on /welcome |
+| §4: "flips to ready by itself once 0068 is applied" | False (F4) | `finishLeadFinderSetup` (explicit manager action); transition proven on a disposable DB (`pr32-review-evidence/onboarding-transition-0068.json`) |
+| §4: manual save message "Your business details are saved" | Nothing was saved on that path (F5) | Two messages; manual save says "Nothing on this form was saved"; no migration ids in customer copy (F12) |
+| D9: e2e assertion "re-tightened" | Only the comment changed (F6) | Strict check restored on a legacy-only seeded org: every row must read "Not yet evaluated" |
+| §6: non-roofing handoff label has a regression assertion | Only roofing was asserted (F8) | Unit tests for HVAC, auto glass and missing-pack labels; roofing keeps its "Roofing" prefix (F15) |
+
+Also fixed: schema-qualified catalog reads (F7), 0069 refuses without 0046 and its down file documents its limit
+(F9), explicit tenant predicate (F10), typed recovery instead of message matching (F11), script guard and
+parameterized SQL (F13), `lock_timeout` in 0069 (F16), per-process cache of constraint checks (F17), build artifact
+untracked (F18), README table and stale "0053" references (F19), type escapes (F20).

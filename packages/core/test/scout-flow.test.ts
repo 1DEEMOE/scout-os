@@ -235,7 +235,7 @@ describe("handoff to Pipeline", () => {
     expect(await runTask(orgId, taskId)).toBe("COMPLETED");
     expect(crm.contacts.size).toBe(1);
     // The deal is labelled with the lead's own pack, not a hard-coded trade.
-    expect([...crm.deals.values()].map((d) => d.name)).toEqual(["Roofing & storm repair: Ana Diaz"]);
+    expect([...crm.deals.values()].map((d) => d.name)).toEqual(["Roofing: Ana Diaz"]); // unchanged prefix for roofing
     const d = await getOpportunity({ actorUserId: "member", orgId, opportunityId: id });
     expect(d.opportunity.stage).toBe("opportunity");
     expect(d.events.at(-1)).toMatchObject({ fromStage: "qualified", toStage: "opportunity", actorId: "pipeline-handoff", evidence: expect.stringContaining(taskId) });

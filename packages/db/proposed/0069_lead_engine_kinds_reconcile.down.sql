@@ -1,6 +1,8 @@
 -- Rollback for 0069 (PROPOSED): returns the constraints to the original 0046
 -- shapes. Fails loudly if any row already uses 'bid_notice', 'custom_feed',
 -- 'sam_gov' or 'plumbing' -- review those rows before rolling back.
+-- It returns to the ORIGINAL 0046 shape, even on a database that ran main's edited 0046 before 0069 (that
+-- database ends up narrower than it was). To reach the baseline, run 0046's down file after this one.
 
 ALTER TABLE signal_observations DROP CONSTRAINT signal_observations_kind_check;
 ALTER TABLE signal_observations ADD CONSTRAINT signal_observations_kind_check

@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { evidenceDir } from "./evidence-dir";
 
-const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { intelOrgId: string; emptyOrgId: string; scoutOrgId: string; password: string };
+const seed = JSON.parse(readFileSync(path.resolve(import.meta.dirname, ".seed.json"), "utf8")) as { intelOrgId: string; emptyOrgId: string; scoutOrgId: string; legacyOrgId: string; password: string };
 const shots = evidenceDir("lead-intelligence");
 
 async function signIn(page: Page, email: string) {
@@ -79,13 +79,17 @@ test("Lead Finder shows engine intelligence: classes, scores, filters, paginatio
   await expect(page.locator("body")).not.toContainText(/roof (is|was) damaged|damaged roof/i);
   await shot("detail");
 
-  // Legacy/demo leads (created without the engine) show NOT evaluated, never an invented class
+  // Legacy leads (created without the engine) show NOT evaluated, never an invented class. Checked on an org
+  // whose leads come only from the legacy scan and whose Lead Engine is off: EVERY row must say so.
+  await page.goto(`/orgs/${seed.legacyOrgId}/scout/leads`);
+  const notEvaluated = page.getByText(/Not yet evaluated\. Run a scan\./);
+  await expect(notEvaluated.first()).toBeVisible();
+  const rows = page.locator("ul.divide-y > li").filter({ has: page.locator("a[href*='selected=']") });
+  expect(await rows.count()).toBeGreaterThan(0);
+  expect(await rows.filter({ hasText: /Not yet evaluated\. Run a scan\./ }).count()).toBe(await rows.count());
+  await expect(page.getByText(/^Next: /)).toHaveCount(0);
+  // The roofing org's leads were re-scored by a real engine scan during seeding; public storm evidence alone is never Hot.
   await page.goto(`/orgs/${seed.scoutOrgId}/scout/leads`);
-  // The roofing org's demo leads were re-scored by a real Lead Engine scan during seeding (the territory map needs the
-  // engine on), so they legitimately carry a class. The "legacy scan never invents a class" property is asserted at the
-  // source in packages/core/test/scout-flow.test.ts; here every row must show either a real class or the honest
-  // not-evaluated text, and public storm evidence alone still yields zero Hot.
-  await expect(page.getByText(/Not yet evaluated\. Run a scan\./).or(page.getByText(/^Next: /)).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /^0\s*Hot$/ })).toBeVisible();
 
   // Empty state: nothing invented

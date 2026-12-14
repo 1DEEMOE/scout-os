@@ -76,6 +76,11 @@ await runEngineScan({ actorUserId: userId, orgId: intel.orgId });
 // An empty org on Pro: the empty state with nothing invented.
 const empty = await createOrg({ actorUserId: userId, name: "E2E Empty Finder (synthetic)" });
 await operatorSetPlan(empty.orgId, "scout_pro", "e2e seed");
+// A Pro org whose leads come only from the legacy storm scan, with the Lead Engine left off: the Lead Finder
+// must show every one of them as "Not yet evaluated" and never an engine class it did not compute.
+const legacy = await createOrg({ actorUserId: userId, name: "E2E Legacy Finder (synthetic)" });
+await operatorSetPlan(legacy.orgId, "scout_pro", "e2e seed");
+await loadScoutDemo({ actorUserId: userId, orgId: legacy.orgId });
 // A fifth org in a supported operational industry (HVAC), with synthetic jobs created through the real services, so jobs, quotes and dispatch have real screens to audit.
 // All HVAC prices come from the pack and are labelled "example" by the pack itself.
 const ops = await createOrg({ actorUserId: userId, name: "E2E HVAC Operations (synthetic)" });
@@ -154,4 +159,4 @@ await withTenant(ops.orgId, async (tx) => {
 });
 await stopBoss();
 await closePool();
-console.log(JSON.stringify({ orgId, scoutOrgId: scout.orgId, intelOrgId: intel.orgId, emptyOrgId: empty.orgId, opsOrgId: ops.orgId, emailTaskId: email.taskId, deleteTaskId: del.taskId, password: PASSWORD }));
+console.log(JSON.stringify({ orgId, scoutOrgId: scout.orgId, intelOrgId: intel.orgId, emptyOrgId: empty.orgId, legacyOrgId: legacy.orgId, opsOrgId: ops.orgId, emailTaskId: email.taskId, deleteTaskId: del.taskId, password: PASSWORD }));

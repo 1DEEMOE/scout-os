@@ -49,6 +49,8 @@ export function Welcome(props: {
   zip: string;
   serviceArea: string | null;
   hasDemoData: boolean;
+  /** Why Lead Finder can't scan yet (null when it is ready or no trade is chosen). */
+  leadFinder?: string | null;
   emailConnectAvailable: boolean;
   emailConnected: boolean;
 }) {
@@ -223,6 +225,7 @@ export function Welcome(props: {
         <section className="flex flex-col gap-7">
           <h1 id="welcome-step" tabIndex={-1} className="text-display font-semibold outline-none">Connect your email</h1>
           <p className="text-lg text-muted">Nodwright reads new leads and drafts replies for you. Nothing is sent until you OK it.</p>
+          {props.leadFinder ? <p role="status" className="rounded-2xl border border-warn/40 bg-warn/5 px-5 py-4"><span className="font-medium">Lead Finder: </span>{props.leadFinder}</p> : null}
           {props.emailConnected ? (
             <p role="status" className="rounded-2xl border border-line bg-surface px-5 py-4">Gmail is connected.</p>
           ) : props.emailConnectAvailable ? (

@@ -13,6 +13,10 @@ import {
 import { closePool, withTenant } from "@wos/db";
 import { qualificationQuestionsFor } from "../src/scout/lifecycle";
 import { seedUser } from "../../db/test/helpers";
+import { sql } from "drizzle-orm";
+import { requireScratchDatabase } from "./scratch-guard";
+
+requireScratchDatabase();
 
 const INDUSTRIES = (process.env.INDUSTRIES ?? "roofing,auto_glass,hvac,plumbing,pest_control,general").split(",");
 type Step = { step: string; ok: boolean; detail: string };
@@ -52,7 +56,7 @@ async function journey(industry: string) {
     rec("authorized_next_action", true, `engaged + qualified with ${qs.length} pack questions (human-recorded evidence; nothing sent)`);
     try {
       const h = await requestHandoff({ actorUserId: userId, orgId, opportunityId: top.id });
-      const deal = await withTenant(orgId, async (tx) => (await tx.execute(`SELECT plan FROM tasks WHERE id = '${h.taskId}'` as never)) as unknown as { rows: { plan: unknown }[] });
+      const deal = await withTenant(orgId, (tx) => tx.execute(sql`SELECT plan FROM tasks WHERE id = ${h.taskId}::uuid`));
       const plan = deal.rows[0]?.plan as { direct?: { tool: string; args: { name?: string } }[] } | undefined;
       const dealName = plan?.direct?.find((d) => d.tool === "crm.create_deal")?.args.name ?? "?";
       rec("crm_conversion", true, `handoff task created; deal name="${dealName}". Execution needs the worker (suspended in production).`);

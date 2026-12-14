@@ -31,6 +31,7 @@ import { scoreMatch } from "./score";
 import { parseSpcCsv, reportDayFromFilename } from "./spc";
 import { ingestSpcSignals } from "./signal-ingest";
 import { vertical } from "./verticals";
+import { resolvePack } from "../lead-engine/custom-packs";
 import { LEAD_PACK_IDS } from "../lead-engine/packs";
 
 /** Any shipped lead pack id, or an owner-built custom pack (custom:<uuid>). */
@@ -88,23 +89,45 @@ export async function getBusinessProfile(input: User) {
   });
 }
 
-/**
- * Whether this database's business_profiles vertical CHECK accepts `vertical`.
- * Pre-0068 databases accept only 'roofing'. Reads the catalog (public to every
- * role), so the answer reflects the schema actually deployed, not a guess.
- */
-export async function profileVerticalSupported(tx: Parameters<Parameters<typeof inOrg>[1]>[0], v: string): Promise<boolean> {
-  const res = await tx.execute(sql`SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid WHERE t.relname = 'business_profiles' AND c.conname = 'business_profiles_vertical_check'`);
-  const def = res.rows[0]?.def as string | undefined;
+/** Pure: does a CHECK definition (pg_get_constraintdef text) accept `value`? Exported for tests. */
+export function checkAllows(def: string | null | undefined, value: string): boolean {
   if (!def) return true; // no CHECK at all: nothing refuses
-  if (def.includes(`'${v}'`)) return true;
-  return v.startsWith("custom:") && def.includes("custom:");
+  if (def.includes(`'${value}'`)) return true;
+  return value.startsWith("custom:") && def.includes("custom:");
 }
 
-/** Plain-language reason a trade can't have a Lead Finder profile on this server yet. */
-export const PROFILE_VERTICAL_PENDING_MESSAGE = (v: string) =>
-  `Lead Finder for ${v.replace(/_/g, " ")} needs a database update (proposed migration 0068) that this server hasn't applied yet. ` +
-  "Your business details are saved. Ask your Nodwright administrator to apply the update; until then Lead Finder can't scan for this trade.";
+// The deployed constraints only change when someone applies a migration, so a short per-process cache keeps
+// every onboarding render from querying the catalog (finding F17). Never cached across processes.
+const checkCache = new Map<string, { def: string | null; at: number }>();
+const CHECK_TTL_MS = 60_000;
+
+/** The CHECK definition on public.<table>, read from the catalog (world-readable) and schema-qualified (F7). */
+async function checkDef(tx: Parameters<Parameters<typeof inOrg>[1]>[0], table: "business_profiles" | "opportunities", conname: string): Promise<string | null> {
+  const key = `${table}.${conname}`;
+  const hit = checkCache.get(key);
+  if (hit && Date.now() - hit.at < CHECK_TTL_MS) return hit.def;
+  const res = await tx.execute(sql`SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c WHERE c.conrelid = to_regclass(${`public.${table}`}) AND c.conname = ${conname}`);
+  const def = (res.rows[0]?.def as string | undefined) ?? null;
+  checkCache.set(key, { def, at: Date.now() });
+  return def;
+}
+export function clearCheckCache() { checkCache.clear(); }
+
+/** Whether this database accepts a Lead Finder profile for `vertical` (proposed 0068 widens it beyond roofing). */
+export async function profileVerticalSupported(tx: Parameters<Parameters<typeof inOrg>[1]>[0], v: string): Promise<boolean> {
+  return checkAllows(await checkDef(tx, "business_profiles", "business_profiles_vertical_check"), v);
+}
+/** Whether this database lets the scan write leads for `vertical` (proposed 0046 + 0069 widen it beyond roofing). */
+export async function opportunityVerticalSupported(tx: Parameters<Parameters<typeof inOrg>[1]>[0], v: string): Promise<boolean> {
+  return checkAllows(await checkDef(tx, "opportunities", "opportunities_vertical_check"), v);
+}
+
+/** Customer copy when a trade isn't switched on in this database yet. No migration ids (they go in logs/details). */
+export const tradePendingMessage = (tradeLabel: string, saved: "onboarding" | "nothing") =>
+  `Lead Finder isn't switched on for ${tradeLabel} on this Nodwright server yet. ` +
+  (saved === "onboarding"
+    ? "Your business name, time zone and service area are saved, and Lead Finder setup can finish once it is switched on."
+    : "Nothing on this form was saved.");
 
 /** Saving always puts the profile back to draft: a person must review it again before Lead Finder scans. */
 export async function saveBusinessProfile(input: User & { profile: unknown }) {
@@ -115,7 +138,9 @@ export async function saveBusinessProfile(input: User & { profile: unknown }) {
     const p = parsed.data;
     if (!p.serviceArea.states.length && !p.serviceArea.counties.length) throw new AppError("VALIDATION", "Add at least one state or county you serve.");
     // Saving the business profile must not erase an ICP (settings.icp) saved on its own page.
-    if (!(await profileVerticalSupported(tx, p.vertical))) throw new AppError("CONFLICT", PROFILE_VERTICAL_PENDING_MESSAGE(p.vertical));
+    if (!(await profileVerticalSupported(tx, p.vertical))) {
+      throw new AppError("CONFLICT", tradePendingMessage((await resolvePack(tx, p.vertical))?.label ?? p.vertical.replace(/_/g, " "), "nothing"), { reason: "schema_pending", migration: "0068", vertical: p.vertical });
+    }
     const [existing] = await tx.select({ settings: businessProfiles.settings }).from(businessProfiles);
     const keptIcp = (existing?.settings as Record<string, unknown> | null | undefined)?.icp;
     const values = {

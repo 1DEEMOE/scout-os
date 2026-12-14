@@ -11,11 +11,19 @@ import { describe, expect, it } from "vitest";
  * schema_migrations is not touched.
  */
 function statements(file: string): string[] {
-  const raw = readFileSync(path.resolve(import.meta.dirname, "../proposed", file), "utf8");
-  return raw
-    .split(/;\s*(?:\n|$)/)
-    .map((s) => s.replace(/--[^\n]*/g, "").trim())
-    .filter(Boolean);
+  // Split on semicolons outside dollar-quoted blocks (DO $$ ... $$), after dropping line comments.
+  const raw = readFileSync(path.resolve(import.meta.dirname, "../proposed", file), "utf8").replace(/--[^\n]*/g, "");
+  const out: string[] = [];
+  let cur = "";
+  let inDollar = false;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw.startsWith("$$", i)) { inDollar = !inDollar; cur += "$$"; i++; continue; }
+    const ch = raw[i]!;
+    if (ch === ";" && !inDollar) { if (cur.trim()) out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
 }
 
 function adminUrl(): string {
@@ -35,7 +43,7 @@ async function defs(client: pg.Client): Promise<Record<string, string>> {
 }
 
 describe("proposed 0069 reconciles 0046 forward-only (rolled back, never applied)", () => {
-  it("same end state whether 0046 ran or not, idempotent on a re-run, and the 0046 file is unchanged from what was rehearsed", async () => {
+  it("idempotent after 0046 (including the edited-0046 end state), refused where 0046 never ran, and the 0046 file is unchanged from what was rehearsed", async () => {
     const original = createHash("sha256").update(readFileSync(path.resolve(import.meta.dirname, "../proposed/0046_lead_engine_packs.sql"))).digest("hex");
     const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../proposed/MANIFEST.json"), "utf8")) as { steps: { id: string; sha256: string }[] };
     expect(manifest.steps.find((x) => x.id === "0046")?.sha256).toBe(original);
@@ -56,9 +64,12 @@ describe("proposed 0069 reconciles 0046 forward-only (rolled back, never applied
       for (const s of statements("0069_lead_engine_kinds_reconcile.sql")) await client.query(s);
       expect(await defs(client)).toEqual(a);
       await client.query("ROLLBACK TO SAVEPOINT pre");
-      // Path B: 0069 directly on a database where 0046 never ran.
-      for (const s of statements("0069_lead_engine_kinds_reconcile.sql")) await client.query(s);
-      expect(await defs(client)).toEqual(a);
+      // Path B: 0069 where 0046 never ran is refused (it reconciles 0046; it does not replace it).
+      await client.query("SAVEPOINT b");
+      const refused = await (async () => { for (const s of statements("0069_lead_engine_kinds_reconcile.sql")) await client.query(s); })().then(() => null, (e: Error) => e.message);
+      expect(refused).toMatch(/0069 requires 0046/);
+      await client.query("ROLLBACK TO SAVEPOINT b");
+      expect(await defs(client)).toEqual(baseline);
       for (const k of ["'bid_notice'", "'custom_feed'", "'sam_gov'", "'plumbing'", "'hvac'", "custom:"]) expect(Object.values(a).join(" ")).toContain(k);
     } finally {
       await client.query("ROLLBACK").catch(() => undefined);

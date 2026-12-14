@@ -26,6 +26,9 @@ import {
   qualificationQuestionsFor,
   saveBasics,
   saveBusinessProfile,
+  finishLeadFinderSetup,
+  quickstartBusiness,
+  resetPlanCatalogCache,
   setFeatureFlag,
   skipDataStep,
   skipInvite,
@@ -213,8 +216,7 @@ describe("every-trade onboarding (batch 7)", () => {
     } else {
       expect(profile).toBeNull();
       expect(state.leadFinder.status).toBe("pending_database_update");
-      expect(state.leadFinder.message).toMatch(/migration 0068/);
-      expect(state.leadFinder.message).toMatch(/business details are saved/);
+      expect(state.leadFinder.message).toBe("Lead Finder isn't switched on for HVAC on this Nodwright server yet. Your business name, time zone and service area are saved, and Lead Finder setup can finish once it is switched on.");
     }
   }, 60_000);
 
@@ -225,7 +227,7 @@ describe("every-trade onboarding (batch 7)", () => {
     await chooseIndustry({ actorUserId: "owner", orgId, industry: "hvac" });
     await expect(
       saveBusinessProfile({ actorUserId: "owner", orgId, profile: { vertical: "hvac", website: "", services: ["ac repair"], idealCustomer: "", serviceArea: { states: ["TX"], counties: [], center: null }, settings: { radiusMiles: 15, lookbackDays: 30, minScore: 30, monthlyDataCostCents: 0 } } }),
-    ).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringMatching(/migration 0068/) });
+    ).rejects.toMatchObject({ code: "CONFLICT", message: "Lead Finder isn't switched on for HVAC on this Nodwright server yet. Nothing on this form was saved.", details: { reason: "schema_pending", migration: "0068" } });
   }, 60_000);
 
   it("a missing service area is refused before anything is written (no half-advanced onboarding)", async () => {
@@ -238,6 +240,40 @@ describe("every-trade onboarding (batch 7)", () => {
     expect(after.orgName).toBe(before.orgName);
     expect(after.timezone).toBe(before.timezone);
     expect(after.leadFinder.status).toBe("needs_service_area");
+  }, 60_000);
+
+  it("a plan without Lead Finder: basics succeed with nothing half-written, and readiness says it is the plan, not a database update (finding F2)", async () => {
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents", "chat", "crm", "finance"], limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 1, "routine.runs": 62 } },
+      { id: "growth", label: "Growth", features: ["core_agents", "chat", "crm", "finance"], limits: { seats: 15, tasks: 5000, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 5, "routine.runs": 310 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "chat", "crm", "finance", "scout"], limits: { seats: 15, tasks: 5000, "scout.opportunities": 500, "scout.prospect_rows": 5000, routines: 10, "routine.runs": 1000 } },
+    ]);
+    resetPlanCatalogCache();
+    try {
+      const { orgId } = await createOrg({ actorUserId: "owner", name: "Books Co" });
+      await chooseIndustry({ actorUserId: "owner", orgId, industry: "general" }); // general's trial plan is growth
+      const state = await saveBasics({ actorUserId: "owner", orgId, name: "Books Co", timezone: "America/Denver", zip: "80202" });
+      expect(state).toMatchObject({ step: "data", orgName: "Books Co", timezone: "America/Denver", serviceAreaSummary: "Denver County, CO" });
+      expect(state.leadFinder).toEqual({ status: "needs_plan", message: "Lead Finder isn't included in the Growth plan. See plans in Billing to add it." });
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
+  }, 60_000);
+
+  it("quickstart (the default self-serve path) keeps the service area for a non-roofing trade (finding F3)", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Quick Air" });
+    const state = await quickstartBusiness({ actorUserId: "owner", orgId, name: "Quick Air", industry: "hvac", timezone: "America/Chicago", zip: "75201" });
+    expect(state.serviceAreaSummary).toBe("Dallas County, TX");
+    expect(state.leadFinder.status).toBe("pending_database_update");
+  }, 60_000);
+
+  it("finishing Lead Finder setup while the trade is not switched on says why and changes nothing (finding F4; the post-0068 path is exercised on a migrated database by scripts/audit-onboarding-transition.ts)", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Later Air" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "hvac" });
+    await saveBasics({ actorUserId: "owner", orgId, name: "Later Air", timezone: "America/Chicago", zip: "75201" });
+    await expect(finishLeadFinderSetup({ actorUserId: "owner", orgId })).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringMatching(/isn't switched on for HVAC/) });
+    expect(await getBusinessProfile({ actorUserId: "owner", orgId })).toBeNull();
   }, 60_000);
 
   it("roofing with a valid ZIP is ready", async () => {
@@ -263,7 +299,7 @@ describe("every-trade onboarding (batch 7)", () => {
     expect(demo.prospects).toBeGreaterThan(0);
     expect(demo.signals).toBe(0);
     expect(demo.leads).toBe(0);
-    // Pre-0053 the profile can't save so the scan is pending; post-0053 the
+    // Pre-0068 the profile cannot save so the scan is pending; post-0068 the
     // pest pack runs and simply finds no pest-pressure signals in the sample.
     if (!demo.scanPending) {
       expect(demo.leads).toBe(0);
@@ -272,7 +308,7 @@ describe("every-trade onboarding (batch 7)", () => {
     }
   }, 60_000);
 
-  it("hvac DEMO loads storm data; the scan writes leads once 0046+0053 land", async () => {
+  it("hvac DEMO loads storm data; the scan writes leads once 0046+0069+0068 land", async () => {
     // Pre-migration: prospects and storm reports import, the scan reports
     // pending (profile CHECK and/or opportunities CHECK refuse). Post-
     // migration: leads > 0. Either way nothing throws at the new user.
