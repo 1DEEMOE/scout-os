@@ -327,7 +327,7 @@ export async function fulfillEstimateApproval(tx: Tx, tenantId: string, estimate
   const sharePath = (ap?.payload as { sharePath?: string } | null)?.sharePath ?? "";
   const body = `${est.number} from us — your estimate is ready: ${sharePath} Reply STOP to opt out. Reply HELP for help.`;
   try {
-    await sendSmsGuarded(tx, tenantId, undefined, { to: est.phone!, body, idempotencyKey: `estimate:${est.id}:${est.updatedAt}` }, {
+    await sendSmsGuarded(tx, tenantId, undefined, { to: est.phone!, body, idempotencyKey: `estimate:${est.id}:${est.updatedAt}`, purpose: "sales_followup" }, {
       templateId: `commerce.estimate:${est.id}`,
       senderId: "system:commerce",
       timezone: est.timezone,

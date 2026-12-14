@@ -1,0 +1,17 @@
+{
+  "businessName": "Ascend Auto Glass (PILOT DRAFT: owner must review)",
+  "targetDescription": "Commercial accounts and referral partners for mobile auto glass in metro Atlanta",
+  "acquisitionModel": "commercial_account",
+  "center": {
+    "lat": 33.749,
+    "lon": -84.388
+  },
+  "radiusMiles": 50,
+  "targetCategories": [],
+  "excludeCategories": [],
+  "minConfidence": 0.6,
+  "customerCategory": "commercial_vehicle_account",
+  "industry": "auto_glass",
+  "reviewedBy": "OWNER NAME HERE",
+  "_notes": "Phase 5 draft. 50 miles is the proposed radius from the owner's Phase 5 brief, SUBJECT TO OWNER CONFIRMATION (the earlier draft used 20). Center is downtown Atlanta. targetCategories is empty ON PURPOSE: run -Inspect first, choose EXACT labels from categories.md, then fill them in and set reviewedBy. These are categories of potential commercial relevance, not verified buyers."
+}

@@ -44,6 +44,7 @@ export function GettingStarted({
     { key: "teammate", href: `/orgs/${orgId}/settings#team`, label: "Invite a teammate", detail: "You get a link to send them yourself." },
     ...(emailAvailable ? [{ key: "email" as const, href: `/orgs/${orgId}/settings#connections`, label: "Connect your email", detail: "Read-only until you say otherwise." }] : []),
   ];
+  if (done.search !== undefined) items.splice(1, 0, { key: "search", href: `/orgs/${orgId}/scout/start`, label: "Find customers looking for your services", detail: "Search, review the evidence, and save the ones worth a call." });
   const next = items.find((i) => !done[i.key]);
   const allDone = !next;
 

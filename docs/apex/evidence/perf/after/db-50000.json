@@ -1,0 +1,147 @@
+{
+ "database": "wos_perf_50000",
+ "runsPerCase": 5,
+ "rowsInDatabase": {
+  "accepted": 50000,
+  "outcomes": 36160,
+  "research": 16665,
+  "drafts": 2499
+ },
+ "radarItemsReturned": 200,
+ "radarHeadlineCounts": {
+  "total": 50000,
+  "fresh": 0,
+  "saved": 16665,
+  "monitoring": 0,
+  "dismissed": 0,
+  "researched": 16665,
+  "byCategory": [
+   {
+    "label": "Commercial fleets",
+    "count": 4168
+   },
+   {
+    "label": "Rental vehicle businesses",
+    "count": 4168
+   },
+   {
+    "label": "Courier",
+    "count": 4167
+   },
+   {
+    "label": "Bus Charter",
+    "count": 4167
+   },
+   {
+    "label": "Auto Dealer",
+    "count": 4167
+   },
+   {
+    "label": "Limousine",
+    "count": 4166
+   },
+   {
+    "label": "School Bus",
+    "count": 4166
+   },
+   {
+    "label": "Fleet Leasing",
+    "count": 4166
+   },
+   {
+    "label": "Tow Service",
+    "count": 4166
+   },
+   {
+    "label": "Airport Shuttle",
+    "count": 4166
+   },
+   {
+    "label": "Delivery",
+    "count": 4166
+   },
+   {
+    "label": "Rideshare Fleet",
+    "count": 4166
+   },
+   {
+    "label": "Automotive dealerships",
+    "count": 1
+   }
+  ]
+ },
+ "results": [
+  {
+   "label": "getRadar (default limit 200)",
+   "firstMs": 330,
+   "medianMs": 335.4,
+   "minMs": 308.2,
+   "maxMs": 335.9,
+   "resultJsonKB": 501.9,
+   "heapGrowthMB": 0
+  },
+  {
+   "label": "listOutcomeEntries (all, unbounded)",
+   "firstMs": 231.4,
+   "medianMs": 236,
+   "minMs": 229.6,
+   "maxMs": 241.9,
+   "resultJsonKB": 105,
+   "heapGrowthMB": 127.4
+  },
+  {
+   "label": "getRevenueReport (all history)",
+   "firstMs": 905,
+   "medianMs": 979.9,
+   "minMs": 736,
+   "maxMs": 987.2,
+   "resultJsonKB": 15.3,
+   "heapGrowthMB": 112.3
+  },
+  {
+   "label": "getPeriodReport all",
+   "firstMs": 353.3,
+   "medianMs": 271.3,
+   "minMs": 253,
+   "maxMs": 325,
+   "resultJsonKB": 2.2,
+   "heapGrowthMB": 22
+  },
+  {
+   "label": "getPeriodReport month",
+   "firstMs": 317.2,
+   "medianMs": 279.7,
+   "minMs": 252,
+   "maxMs": 310.4,
+   "resultJsonKB": 1.6,
+   "heapGrowthMB": 60.1
+  },
+  {
+   "label": "getPeriodReport ytd",
+   "firstMs": 247,
+   "medianMs": 292.9,
+   "minMs": 242.6,
+   "maxMs": 304,
+   "resultJsonKB": 2.8,
+   "heapGrowthMB": 66.6
+  },
+  {
+   "label": "getPeriodReport last30",
+   "firstMs": 237,
+   "medianMs": 277.7,
+   "minMs": 210.7,
+   "maxMs": 289.2,
+   "resultJsonKB": 1.6,
+   "heapGrowthMB": 151.8
+  },
+  {
+   "label": "getPeriodReport prev_month",
+   "firstMs": 265.2,
+   "medianMs": 263.9,
+   "minMs": 236.1,
+   "maxMs": 283.1,
+   "resultJsonKB": 1.8,
+   "heapGrowthMB": 0
+  }
+ ]
+}

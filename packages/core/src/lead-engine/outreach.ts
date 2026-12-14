@@ -181,7 +181,7 @@ export async function fulfillFirstTouchApproval(tx: Tx, tenantId: string, opport
     return;
   }
   try {
-    await sendSmsGuarded(tx, tenantId, undefined, { to: gate.to, body: gate.body, idempotencyKey: `leadtouch:${opportunityId}:${approvalId}` }, {
+    await sendSmsGuarded(tx, tenantId, undefined, { to: gate.to, body: gate.body, idempotencyKey: `leadtouch:${opportunityId}:${approvalId}`, purpose: "marketing" }, {
       templateId: FIRST_TOUCH_TOOL,
       senderId: "system:lead_engine",
       timezone: timeZone,

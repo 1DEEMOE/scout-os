@@ -27,7 +27,10 @@ export class SmtpMailSender implements MailSender {
     if (!url) return null;
     if (!/^smtps?:\/\//.test(url)) throw new Error("SMTP_URL must start with smtp:// or smtps://");
     if (!from) throw new Error("MAIL_FROM is required when SMTP_URL is set");
-    return new SmtpMailSender(nodemailer.createTransport(url), from);
+    // Bounded waits so a dead or stalled provider fails the send instead of hanging the request (SMTP_TIMEOUT_MS, default 15 s, 1 s minimum).
+    const ms = Math.max(1000, Number(env.SMTP_TIMEOUT_MS ?? "15000") || 15000);
+    const staging = (env.WOS_DEPLOY_ENV ?? "").trim().toLowerCase() === "staging";
+    return new SmtpMailSender(nodemailer.createTransport({ url, connectionTimeout: ms, greetingTimeout: ms, socketTimeout: ms * 2, dnsTimeout: ms, ...(staging ? { requireTLS: true, tls: { rejectUnauthorized: true } } : {}) }), from);
   }
 
   async send(mail: OutboundMail): Promise<{ id: string }> {

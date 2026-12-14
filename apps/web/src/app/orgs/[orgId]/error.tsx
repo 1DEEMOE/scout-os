@@ -8,7 +8,7 @@ export default function OrgError({ reset }: { error: Error & { digest?: string }
       <p>Nodwright couldn&apos;t finish loading it. Nothing was sent, paid, or approved because of this.</p>
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={() => reset()} className="accent-fill inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-on-accent">Try again</button>
-        {orgId ? <a href={`/orgs/${orgId}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-5">Back to Today</a> : <a href="/orgs" className="inline-flex min-h-11 items-center rounded-full border border-line px-5">Back to workspaces</a>}
+        {orgId ? <a href={`/orgs/${orgId}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-5">Back to Command Center</a> : <a href="/orgs" className="inline-flex min-h-11 items-center rounded-full border border-line px-5">Back to workspaces</a>}
       </div>
     </main>
   );

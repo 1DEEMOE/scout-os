@@ -1,0 +1,16 @@
+-- NOTE: constraint definitions are compared with parentheses removed (PostgreSQL re-deparses redundant CHECK parentheses after a dump/restore; the semantics are unchanged),
+-- and a NULL ACL is compared as the object's DEFAULT ACL (pg_dump emits nothing for an owner-only ACL, which is the same privilege set).
+-- Deterministic catalog + data fingerprint for restore verification (read-only). Compare the output of two databases with diff.
+select 'tables' k, count(*)::text v from pg_tables where schemaname='public'
+union all select 'columns', md5(string_agg(table_name||'.'||column_name||':'||data_type||':'||is_nullable||':'||coalesce(column_default,''), ',' order by table_name, ordinal_position)) from information_schema.columns where table_schema='public'
+union all select 'constraints', md5(string_agg(conrelid::regclass||':'||conname||':'||translate(pg_get_constraintdef(oid), '()', ''), ',' order by conrelid::regclass::text, conname)) from pg_constraint where connamespace='public'::regnamespace
+union all select 'indexes', md5(string_agg(indexdef, ',' order by indexname)) from pg_indexes where schemaname='public'
+union all select 'policies', md5(string_agg(tablename||':'||policyname||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'')||':'||array_to_string(roles,'+'), ',' order by tablename, policyname)) from pg_policies where schemaname='public'
+union all select 'rls_flags', md5(string_agg(relname||':'||relrowsecurity||':'||relforcerowsecurity, ',' order by relname)) from pg_class where relnamespace='public'::regnamespace and relkind='r'
+union all select 'functions', md5(string_agg(p.oid::regprocedure::text||':'||md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text)) from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind in ('f','p')
+union all select 'function_acls', md5(string_agg(p.oid::regprocedure::text||':'||coalesce(p.proacl, acldefault('f'::"char", p.proowner))::text, ',' order by p.oid::regprocedure::text)) from pg_proc p where p.pronamespace='public'::regnamespace
+union all select 'table_acls', md5(string_agg(relname||':'||coalesce(relacl, acldefault((case relkind when 'S' then 's' else 'r' end)::"char", relowner))::text, ',' order by relname)) from pg_class where relnamespace='public'::regnamespace and relkind in ('r','S')
+union all select 'column_acls', md5(coalesce(string_agg(attrelid::regclass||'.'||attname||':'||attacl::text, ',' order by attrelid::regclass::text, attname),'')) from pg_attribute where attacl is not null and attrelid in (select oid from pg_class where relnamespace='public'::regnamespace)
+union all select 'triggers', md5(string_agg(tgrelid::regclass||':'||tgname||':'||md5(pg_get_triggerdef(oid)), ',' order by tgrelid::regclass::text, tgname)) from pg_trigger where not tgisinternal and tgrelid in (select oid from pg_class where relnamespace='public'::regnamespace)
+union all select 'extensions', string_agg(extname, ',' order by extname) from pg_extension
+union all select 'row_counts', md5(string_agg(c, ',' order by c)) from (select format('%s=%s', relname, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from %I', relname), false, true, '')))[1]::text) c from pg_class where relnamespace='public'::regnamespace and relkind='r') t;

@@ -1,0 +1,69 @@
+{
+ "when": "2026-12-07T20:46:55.447Z",
+ "journeys": [
+  {
+   "journey": "authentication",
+   "steps": [
+    "reached Email by Tab and typed",
+    "Tab moved to Password in reading order",
+    "Enter submitted the form and signed in"
+   ]
+  },
+  {
+   "journey": "workspace-switching",
+   "steps": [
+    "workspace link reached in 3 Tab presses with a visible focus indicator",
+    "Enter opened the workspace"
+   ]
+  },
+  {
+   "journey": "navigation",
+   "steps": [
+    "first Tab shows the skip link; Enter lands on #main",
+    "focus after skip link is inside main content: true",
+    "sidebar link reached by Tab, opened by Enter"
+   ]
+  },
+  {
+   "journey": "dialogs",
+   "steps": [
+    "Ctrl+K opened the palette and moved focus into its field",
+    "six Tab presses never left the palette",
+    "Escape closed it; focus returned to a real element (not the page body): true; to the exact control that opened it: true",
+    "phone More menu: focus stayed inside for 8 Tab presses, Escape closed it",
+    "phone More menu: focus restored to a real element: true"
+   ]
+  },
+  {
+   "journey": "reporting-period",
+   "steps": [
+    "\"This month\" reached in 28 Tab presses; Enter changed the period; aria-current moved to it"
+   ]
+  },
+  {
+   "journey": "disclosures",
+   "steps": [
+    "Enter opened and Space closed the disclosure, focus stayed on its summary"
+   ]
+  },
+  {
+   "journey": "opportunity-browsing",
+   "steps": [
+    "first business reached in 34 Tab presses; Enter opened its record",
+    "browser Back returned to the list"
+   ]
+  },
+  {
+   "journey": "research-inspection",
+   "steps": [
+    "record shows research and evidence state as text in the page flow (reachable by reading order, no hover-only content)"
+   ]
+  },
+  {
+   "journey": "settings",
+   "steps": [
+    "invite role selector reached in 56 Tab presses, named by its label, focus visible"
+   ]
+  }
+ ]
+}

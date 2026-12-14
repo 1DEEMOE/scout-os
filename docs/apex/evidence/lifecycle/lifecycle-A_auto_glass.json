@@ -1,0 +1,76 @@
+{
+  "label": "SYNTHETIC DATA. Proves workflow wiring, not commercial results.",
+  "scenario": "A_auto_glass",
+  "steps": {
+    "strategy": {
+      "industry": "auto_glass",
+      "model": "commercial_account",
+      "enabledDirectoryCategories": [
+        "fleets",
+        "dealerships",
+        "rentals",
+        "transportation"
+      ],
+      "sources": [
+        "overture_places",
+        "official_business_research",
+        "first_party_signals",
+        "sam_gov_opportunities"
+      ],
+      "exclusions": [
+        "other auto glass shops (competitors)",
+        "individual consumers (not directory prospects)"
+      ]
+    },
+    "import": {
+      "received": 4,
+      "accepted": 4,
+      "rejected": 0,
+      "prospectsCreated": 4
+    },
+    "beforeResearch": {
+      "recommendation": "Research this business",
+      "unknowns": 4
+    },
+    "afterResearch": {
+      "research": "completed",
+      "recommendation": "Save for later",
+      "blockedBy": [],
+      "contact": "Not authorized. No permission is recorded."
+    },
+    "communication": {
+      "draft": "prepared from the business's own words, owner-approved",
+      "send": "handed to the labelled MOCK provider; nothing reached anyone"
+    },
+    "revenue": {
+      "funnel": {
+        "discovered": 4,
+        "accepted": 0,
+        "researched": 1,
+        "contacted": 1,
+        "responded": 0,
+        "quoted": 1,
+        "appointments": 0,
+        "customers": 1,
+        "withRevenue": 1
+      },
+      "bookedUsd": 0,
+      "invoicedUsd": 0,
+      "collectedUsd": 2400,
+      "netUsd": 2400,
+      "manualVsConfirmed": [
+        2400,
+        0
+      ],
+      "assistedCustomers": 1,
+      "roi": {
+        "definitive": null,
+        "limitedEstimate": null,
+        "note": "Not shown: needs collected revenue and measured cost."
+      },
+      "costPerCustomer": "withheld",
+      "contributionProfit": null
+    },
+    "observations": "none: fewer than 30 businesses and 5 outcomes, so nothing is claimed"
+  }
+}

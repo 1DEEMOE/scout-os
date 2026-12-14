@@ -17,17 +17,20 @@ export const SECURITY_HEADERS = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
 ];
 
-// Render's build host exposes every CPU of its machine (the failed deploy logged
-// "Collecting page data using 47 workers"), and each page-data worker holds
-// ~0.5 GB. Cap build parallelism to keep the build well under memory limits.
-// Override with NEXT_BUILD_CPUS if a bigger build machine is ever used.
-const buildCpus = Number(process.env.NEXT_BUILD_CPUS) > 0 ? Number(process.env.NEXT_BUILD_CPUS) : 2;
+/**
+ * Render's builder reports the HOST's core count (47 in the failed deploys), so Next.js started 47 page-data workers inside a memory-limited
+ * build container (~0.5 GB each) and the build ended silently at "Collecting page data". Bound the worker count explicitly. WOS_BUILD_CPUS is
+ * canonical; NEXT_BUILD_CPUS (the name main introduced) is still honoured so neither deployment setting stops working. Default 2, clamped 1-8.
+ * Build parallelism only; no runtime effect.
+ */
+const requestedCpus = Number.parseInt(process.env.WOS_BUILD_CPUS ?? process.env.NEXT_BUILD_CPUS ?? "2", 10);
+const BUILD_CPUS = Math.max(1, Math.min(8, Number.isFinite(requestedCpus) && requestedCpus > 0 ? requestedCpus : 2));
 
 const config: NextConfig = {
+  experimental: { cpus: BUILD_CPUS },
   transpilePackages: ["@wos/core", "@wos/db"],
   serverExternalPackages: ["pg", "pino", "@opentelemetry/sdk-node"],
   poweredByHeader: false,
-  experimental: { cpus: buildCpus },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

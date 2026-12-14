@@ -18,32 +18,38 @@
  * Checked by apps/web/test/contrast.test.ts.
  * Theme: data-theme="light" | "dark" on <html>, or follow the system when unset.
  * Reading size: data-text="large" | "larger" (default is 18px).
- * Industry: data-accent shifts only the accent. Status still has words.
+ * One emerald identity in every workspace. Industry shows up in wording and workflow, never in hue.
  * --color-signal is not a Tailwind text color on purpose.
  */
 @theme {
-  --color-paper: #f7f6f2;
+  --color-paper: #f7f9f8;
   --color-surface: #ffffff;
-  --color-soft: #e6eee6;
-  --color-ink: #0b1f17;
-  --color-muted: #3c5146;
-  --color-line: #d5e0d6;
-  --color-accent: #0f5132;
-  --color-accent-soft: #e4f2d8;
+  --color-soft: #eff3f0;
+  --color-ink: #101813;
+  --color-muted: #526158;
+  --color-line: #dfe6e1;
+  --color-control: #6b7c72;
+  --color-hairline: #e9eeea;
+  --color-focus: var(--color-ink);
+  --color-error-edge: var(--color-danger);
+  --color-disabled-edge: var(--color-line);
+  --color-accent: #087c45;
+  --color-accent-soft: #e3f3ea;
   --color-on-accent: #ffffff;
-  --color-accent-from: #0f5132;
-  --color-accent-to: #146b42;
+  --color-accent-from: #087c45;
+  --color-accent-to: #087c45;
   --color-danger: #9f1239;
   --color-warn: #8a4b00;
   --color-caution: #9a3412;
-  --color-chrome: #0b1f17;
-  --color-chrome-ink: #ffffff;
-  --color-chrome-muted: #d5e2d8;
-  --color-chrome-accent: #b6f03c;
-  --color-chrome-soft: #163328;
-  --color-chrome-line: #2a4a3c;
+  --color-chrome: #f1f5f2;
+  --color-chrome-ink: #101813;
+  --color-chrome-muted: #4b5b51;
+  --color-chrome-accent: #066b3a;
+  --color-chrome-soft: #e1eae4;
+  --color-chrome-line: #c9d5cd;
+  --color-chrome-control: #6b7c72;
 
-  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* Type scale. Body is the root (18px+). Small never drops under 16px. */
   --text-xs: 1rem;
@@ -52,6 +58,9 @@
   --text-sm--line-height: 1.5;
   --text-small: 1rem;
   --text-small--line-height: 1.5;
+  /* Bottom tab labels on phones narrower than 400px: the one place text is intentionally 12px so six labels fit. */
+  --text-tab: 0.75rem;
+  --text-tab--line-height: 1.25;
   --text-message: 1.125rem;
   --text-message--line-height: 1.6;
   --text-display: 2.25rem;
@@ -66,6 +75,26 @@
 
   --shadow-raised: 0 1px 2px rgb(11 31 23 / 0.06), 0 12px 28px -14px rgb(11 31 23 / 0.16);
 
+  /* Elevation: three steps only. Flat surfaces use a border, not a shadow. */
+  --shadow-1: 0 1px 2px rgb(16 24 19 / 0.06);
+  --shadow-2: var(--shadow-raised);
+  --shadow-overlay: 0 24px 60px -20px rgb(16 24 19 / 0.35);
+
+  /* Density: one place to tune row height and padding. Targets never go under 44px on touch (WCAG 2.5.8 needs 24). */
+  --density-row: 2.75rem;
+  --density-pad-card: 1.25rem;
+  --density-gap-stack: 1rem;
+
+  /* Chart colours, categorical. Each is at least 3:1 on the card surface (tested). Never the only cue: charts also
+     carry labels, direct values and a table alternative. Emerald leads; the others are chosen to stay apart for
+     people with colour-vision differences and are not used for status. */
+  --chart-1: #087c45;
+  --chart-2: #8a4b00;
+  --chart-3: #0f6f8f;
+  --chart-4: #526158;
+  --chart-5: #9f1239;
+  --chart-grid: var(--color-line);
+
   --ease-calm: cubic-bezier(0.2, 0.7, 0.2, 1);
   --motion-rise: 220ms;
 }
@@ -76,89 +105,78 @@
 }
 
 :root[data-theme="dark"] {
-  --color-paper: #0b1f17;
-  --color-surface: #12281f;
-  --color-soft: #1a3328;
-  --color-ink: #f7f6f2;
-  --color-muted: #d5e2d8;
-  --color-line: #2a4a3c;
-  --color-accent: #b6f03c;
-  --color-accent-soft: #243816;
-  --color-on-accent: #0b1f17;
-  --color-accent-from: #b6f03c;
-  --color-accent-to: #c6f56a;
+  --color-paper: #080c0a;
+  --color-surface: #111a15;
+  --color-soft: #16221b;
+  --color-ink: #f4f7f5;
+  --color-muted: #a8b5ad;
+  --color-line: #2b3b31;
+  --color-control: #61776a;
+  --color-hairline: #1d2a22;
+  --color-accent: #00d66b;
+  --color-accent-soft: #102b1d;
+  --color-on-accent: #080c0a;
+  --color-accent-from: #00d66b;
+  --color-accent-to: #00d66b;
   --color-danger: #ffb4a8;
   --color-warn: #f0c36a;
   --color-caution: #f5b48a;
-  --color-chrome: #0b1f17;
-  --color-chrome-ink: #ffffff;
-  --color-chrome-muted: #d5e2d8;
-  --color-chrome-accent: #b6f03c;
-  --color-chrome-soft: #163328;
-  --color-chrome-line: #2a4a3c;
+  --color-chrome: #080c0a;
+  --color-chrome-ink: #f4f7f5;
+  --color-chrome-muted: #a8b5ad;
+  --color-chrome-accent: #00d66b;
+  --color-chrome-soft: #111a15;
+  --color-chrome-line: #34473b;
+  --color-chrome-control: #61776a;
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
   color-scheme: dark;
+  --chart-1: #00d66b;
+  --chart-2: #f0c36a;
+  --chart-3: #6cc4e6;
+  --chart-4: #a8b5ad;
+  --chart-5: #ffb4a8;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-overlay: 0 24px 60px -20px rgb(0 0 0 / 0.8);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-paper: #0b1f17;
-    --color-surface: #12281f;
-    --color-soft: #1a3328;
-    --color-ink: #f7f6f2;
-    --color-muted: #d5e2d8;
-    --color-line: #2a4a3c;
-    --color-accent: #b6f03c;
-    --color-accent-soft: #243816;
-    --color-on-accent: #0b1f17;
-    --color-accent-from: #b6f03c;
-    --color-accent-to: #c6f56a;
+    --color-paper: #080c0a;
+    --color-surface: #111a15;
+    --color-soft: #16221b;
+    --color-ink: #f4f7f5;
+    --color-muted: #a8b5ad;
+    --color-line: #2b3b31;
+  --color-control: #61776a;
+  --color-hairline: #1d2a22;
+    --color-accent: #00d66b;
+    --color-accent-soft: #102b1d;
+    --color-on-accent: #080c0a;
+    --color-accent-from: #00d66b;
+    --color-accent-to: #00d66b;
     --color-danger: #ffb4a8;
     --color-warn: #f0c36a;
     --color-caution: #f5b48a;
-    --color-chrome: #0b1f17;
-    --color-chrome-ink: #ffffff;
-    --color-chrome-muted: #d5e2d8;
-    --color-chrome-accent: #b6f03c;
-    --color-chrome-soft: #163328;
-    --color-chrome-line: #2a4a3c;
+    --color-chrome: #080c0a;
+    --color-chrome-ink: #f4f7f5;
+    --color-chrome-muted: #a8b5ad;
+    --color-chrome-accent: #00d66b;
+    --color-chrome-soft: #111a15;
+    --color-chrome-line: #34473b;
+    --color-chrome-control: #61776a;
     --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.7);
     color-scheme: dark;
+    --chart-1: #00d66b;
+    --chart-2: #f0c36a;
+    --chart-3: #6cc4e6;
+    --chart-4: #a8b5ad;
+    --chart-5: #ffb4a8;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-overlay: 0 24px 60px -20px rgb(0 0 0 / 0.8);
   }
-  :root:not([data-theme="light"])[data-accent="home"] { --color-accent: #7ddec0; --color-accent-soft: #143028; --color-on-accent: #1a0a14; --color-accent-from: #7ddec0; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="shops"] { --color-accent: #ffb086; --color-accent-soft: #3a2418; --color-on-accent: #1a0a14; --color-accent-from: #ffb086; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="beauty"] { --color-accent: #ffb0cc; --color-accent-soft: #3a1828; --color-on-accent: #1a0a14; --color-accent-from: #ffb0cc; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="health"] { --color-accent: #7ee0d6; --color-accent-soft: #12302c; --color-on-accent: #1a0a14; --color-accent-from: #7ee0d6; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="pets"] { --color-accent: #f0c36a; --color-accent-soft: #3a2c12; --color-on-accent: #1a0a14; --color-accent-from: #f0c36a; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="food"] { --color-accent: #ffb0a4; --color-accent-soft: #3a1c18; --color-on-accent: #1a0a14; --color-accent-from: #ffb0a4; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="retail"] { --color-accent: #c6e07a; --color-accent-soft: #243014; --color-on-accent: #1a0a14; --color-accent-from: #c6e07a; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="professional"] { --color-accent: #a8c4ff; --color-accent-soft: #1a2444; --color-on-accent: #1a0a14; --color-accent-from: #a8c4ff; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="education"] { --color-accent: #d2b4ff; --color-accent-soft: #2a1844; --color-on-accent: #1a0a14; --color-accent-from: #d2b4ff; --color-accent-to: #fda4af; }
-  :root:not([data-theme="light"])[data-accent="events"] { --color-accent: #f0a0e8; --color-accent-soft: #3a1840; --color-on-accent: #1a0a14; --color-accent-from: #f0a0e8; --color-accent-to: #fda4af; }
 }
 
-/* Industry accents. Words still name the status. Only the accent hue moves. */
-html[data-accent="home"] { --color-accent: #0b6a3c; --color-accent-soft: #d8f3e4; --color-on-accent: #ffffff; --color-accent-from: #0b6a3c; --color-accent-to: #e11d48; }
-html[data-accent="shops"] { --color-accent: #a83208; --color-accent-soft: #ffe8dc; --color-on-accent: #ffffff; --color-accent-from: #a83208; --color-accent-to: #e11d48; }
-html[data-accent="beauty"] { --color-accent: #a81450; --color-accent-soft: #fde4f0; --color-on-accent: #ffffff; --color-accent-from: #a81450; --color-accent-to: #e11d48; }
-html[data-accent="health"] { --color-accent: #0c6860; --color-accent-soft: #d4f4f0; --color-on-accent: #ffffff; --color-accent-from: #0c6860; --color-accent-to: #e11d48; }
-html[data-accent="pets"] { --color-accent: #8a4e04; --color-accent-soft: #feefd0; --color-on-accent: #ffffff; --color-accent-from: #8a4e04; --color-accent-to: #e11d48; }
-html[data-accent="food"] { --color-accent: #b01c14; --color-accent-soft: #fde4de; --color-on-accent: #ffffff; --color-accent-from: #b01c14; --color-accent-to: #e11d48; }
-html[data-accent="retail"] { --color-accent: #3f6a0c; --color-accent-soft: #e8f5cc; --color-on-accent: #ffffff; --color-accent-from: #3f6a0c; --color-accent-to: #e11d48; }
-html[data-accent="professional"] { --color-accent: #1d4ed8; --color-accent-soft: #dce8ff; --color-on-accent: #ffffff; --color-accent-from: #1d4ed8; --color-accent-to: #e11d48; }
-html[data-accent="education"] { --color-accent: #6d28d9; --color-accent-soft: #f0e6ff; --color-on-accent: #ffffff; --color-accent-from: #6d28d9; --color-accent-to: #e11d48; }
-html[data-accent="events"] { --color-accent: #8e1898; --color-accent-soft: #f8e4ff; --color-on-accent: #ffffff; --color-accent-from: #8e1898; --color-accent-to: #e11d48; }
 
-:root[data-theme="dark"][data-accent="home"] { --color-accent: #7ddec0; --color-accent-soft: #143028; --color-on-accent: #1a0a14; --color-accent-from: #7ddec0; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="shops"] { --color-accent: #ffb086; --color-accent-soft: #3a2418; --color-on-accent: #1a0a14; --color-accent-from: #ffb086; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="beauty"] { --color-accent: #ffb0cc; --color-accent-soft: #3a1828; --color-on-accent: #1a0a14; --color-accent-from: #ffb0cc; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="health"] { --color-accent: #7ee0d6; --color-accent-soft: #12302c; --color-on-accent: #1a0a14; --color-accent-from: #7ee0d6; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="pets"] { --color-accent: #f0c36a; --color-accent-soft: #3a2c12; --color-on-accent: #1a0a14; --color-accent-from: #f0c36a; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="food"] { --color-accent: #ffb0a4; --color-accent-soft: #3a1c18; --color-on-accent: #1a0a14; --color-accent-from: #ffb0a4; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="retail"] { --color-accent: #c6e07a; --color-accent-soft: #243014; --color-on-accent: #1a0a14; --color-accent-from: #c6e07a; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="professional"] { --color-accent: #a8c4ff; --color-accent-soft: #1a2444; --color-on-accent: #1a0a14; --color-accent-from: #a8c4ff; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="education"] { --color-accent: #d2b4ff; --color-accent-soft: #2a1844; --color-on-accent: #1a0a14; --color-accent-from: #d2b4ff; --color-accent-to: #fda4af; }
-:root[data-theme="dark"][data-accent="events"] { --color-accent: #f0a0e8; --color-accent-soft: #3a1840; --color-on-accent: #1a0a14; --color-accent-from: #f0a0e8; --color-accent-to: #fda4af; }
 
 /* Primary buttons and links only. Badges, meters, and charts stay a flat accent. */
 .accent-fill {
@@ -178,6 +196,14 @@ body {
   line-height: 1.6;
   font-size: 1.125rem;
   font-feature-settings: "ss01", "tnum" 0;
+}
+
+/* Money and measurements: figures line up in columns. Use .tnum on any figure, or <Money>. */
+.tnum,
+table,
+[data-numeric] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 h1,
@@ -284,4 +310,13 @@ p {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The sidebar lockup follows the theme: white lockup on the dark shell, dark lockup on the light shell. */
+.brand-on-dark { display: none; }
+:root[data-theme="dark"] .brand-on-dark { display: inline-flex; }
+:root[data-theme="dark"] .brand-on-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-on-dark { display: inline-flex; }
+  :root:not([data-theme="light"]) .brand-on-light { display: none; }
 }

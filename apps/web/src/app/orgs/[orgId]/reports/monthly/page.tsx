@@ -2,7 +2,7 @@ import { flagOn, FLAGS, monthlyReport } from "@wos/core";
 import { notFound } from "next/navigation";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
-import { Card, PageTitle } from "../../../../ui";
+import { Card, money, PageTitle } from "../../../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +16,8 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
   const rows: [string, string][] = [
     ["Leads", String(report.leads)],
     ["Booked jobs", String(report.bookedJobs)],
-    ["Paid invoices", `$${(report.revenueCents / 100).toFixed(2)}`],
-    ["Revenue attributed to a job email", `$${(report.attributedRevenueCents / 100).toFixed(2)}`],
+    ["Paid invoices", money(report.revenueCents)],
+    ["Revenue attributed to a job email", money(report.attributedRevenueCents)],
     ["Reviews recorded", String(report.reviews)],
     ["Review requests sent", String(report.reviewsRequested)],
     ["Incoming reviews", String(report.reviewsReceived)],

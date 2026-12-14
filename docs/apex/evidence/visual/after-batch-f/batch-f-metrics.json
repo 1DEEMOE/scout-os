@@ -1,0 +1,148 @@
+[
+ {
+  "page": "results",
+  "scheme": "dark",
+  "vp": "desktop-empty",
+  "loadMs": 913,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 553
+ },
+ {
+  "page": "results",
+  "scheme": "dark",
+  "vp": "phone-empty",
+  "loadMs": 828,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 553
+ },
+ {
+  "page": "results",
+  "scheme": "light",
+  "vp": "desktop-empty",
+  "loadMs": 875,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 553
+ },
+ {
+  "page": "results",
+  "scheme": "light",
+  "vp": "phone-empty",
+  "loadMs": 824,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 553
+ },
+ {
+  "page": "results",
+  "scheme": "dark",
+  "vp": "desktop-populated",
+  "loadMs": 809,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 557
+ },
+ {
+  "page": "autopilot",
+  "scheme": "dark",
+  "vp": "desktop-populated",
+  "loadMs": 954,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 746
+ },
+ {
+  "consistency": "today-vs-results",
+  "resultsNetCollected": "$9,881,516.71",
+  "todayContainsIt": true
+ },
+ {
+  "page": "results",
+  "scheme": "dark",
+  "vp": "phone-populated",
+  "loadMs": 876,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 557
+ },
+ {
+  "page": "autopilot",
+  "scheme": "dark",
+  "vp": "phone-populated",
+  "loadMs": 858,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 754
+ },
+ {
+  "page": "results",
+  "scheme": "light",
+  "vp": "desktop-populated",
+  "loadMs": 854,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 557
+ },
+ {
+  "page": "autopilot",
+  "scheme": "light",
+  "vp": "desktop-populated",
+  "loadMs": 812,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 741
+ },
+ {
+  "consistency": "today-vs-results",
+  "resultsNetCollected": "$9,881,516.71",
+  "todayContainsIt": true
+ },
+ {
+  "page": "results",
+  "scheme": "light",
+  "vp": "phone-populated",
+  "loadMs": 803,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 557
+ },
+ {
+  "page": "autopilot",
+  "scheme": "light",
+  "vp": "phone-populated",
+  "loadMs": 813,
+  "cls": 0,
+  "overflow": 0,
+  "axe": [],
+  "nodes": 754
+ },
+ {
+  "selector": "desktop-dark",
+  "overflow": 0
+ },
+ {
+  "selector": "phone-dark",
+  "overflow": 0
+ },
+ {
+  "selector": "desktop-light",
+  "overflow": 0
+ },
+ {
+  "selector": "phone-light",
+  "overflow": 0
+ }
+]

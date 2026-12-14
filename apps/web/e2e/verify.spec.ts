@@ -15,7 +15,7 @@ async function signIn(page: Page, email: string, password = seed.password) {
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     try { await expect(page).toHaveURL(/\/orgs$/, { timeout: 5000 }); return; }
-    catch (err) { if (attempt >= 4) throw err; await page.waitForTimeout(11_000); }
+    catch (err) { if (attempt >= 3) throw err; await page.waitForTimeout(61_000); }
   }
 }
 
@@ -58,7 +58,7 @@ for (const [email, role, orgs] of [
         // Hidden-by-role pages answer 404 by design; anything else must be 200.
         expect([200, 404], `${role} ${p}`).toContain(status);
         if (role === "viewer" && (p === "/audit" || p.startsWith("/scout") || p === "/analytics")) expect(status, `${role} ${p}`).toBe(404);
-        if (role === "viewer") await expect(page.getByRole("navigation", { name: "Organization" }).getByRole("link", { name: /^(Lead Finder|Analytics|Audit log|Recovery)$/ })).toHaveCount(0);
+        if (role === "viewer") await expect(page.getByRole("navigation", { name: "Organization" }).getByRole("link", { name: /^(Lead Finder|Live Opportunity Engine|Acquisition Autopilot|Reports|Analytics|Audit log|Recovery)$/ })).toHaveCount(0);
         if (status === 200) {
           await expect(page.getByText(/Application error|Something went wrong|Internal Server Error/i)).toHaveCount(0);
           await expect(page.getByRole("heading").first()).toBeVisible();

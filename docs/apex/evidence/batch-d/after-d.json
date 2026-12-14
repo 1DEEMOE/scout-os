@@ -1,0 +1,84 @@
+{
+  "label": "after-d",
+  "runs": 5,
+  "results": {
+    "phone-390-seed": {
+      "runs": 5,
+      "clsAll": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "clsMedian": 0,
+      "clsMax": 0,
+      "lcpMedianMs": 268,
+      "loadMedianMs": 347,
+      "jsKB": 172,
+      "shiftsRun1": []
+    },
+    "phone-390-populated": {
+      "runs": 5,
+      "clsAll": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "clsMedian": 0,
+      "clsMax": 0,
+      "lcpMedianMs": 276,
+      "loadMedianMs": 436,
+      "jsKB": 172,
+      "shiftsRun1": []
+    },
+    "desktop-1366-seed": {
+      "runs": 5,
+      "clsAll": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "clsMedian": 0,
+      "clsMax": 0,
+      "lcpMedianMs": 252,
+      "loadMedianMs": 362,
+      "jsKB": 172,
+      "shiftsRun1": []
+    },
+    "desktop-1366-populated": {
+      "runs": 5,
+      "clsAll": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "clsMedian": 0,
+      "clsMax": 0,
+      "lcpMedianMs": 272,
+      "loadMedianMs": 359,
+      "jsKB": 172,
+      "shiftsRun1": []
+    },
+    "navigationMs": [
+      {
+        "to": "/^Approvals/",
+        "ms": 355
+      },
+      {
+        "to": "/^Tasks/",
+        "ms": 286
+      },
+      {
+        "to": "/^Command Center/",
+        "ms": 285
+      }
+    ]
+  }
+}

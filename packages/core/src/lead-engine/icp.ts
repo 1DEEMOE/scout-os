@@ -70,7 +70,7 @@ function readIcpVersion(value: unknown): IcpVersion | null {
 }
 
 /** The current ICP, or null when the workspace has never saved one. */
-export async function getIcp(input: { orgId: string; actorUserId: string }): Promise<IcpVersion | null> {
+export async function getLeadEngineIcp(input: { orgId: string; actorUserId: string }): Promise<IcpVersion | null> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, STAFF, "lead_engine.icp.read");
     const pointer = await readOrgJson<IcpPointer>(tx, "icp:current");
@@ -104,7 +104,7 @@ const saveSchema = z.object({
  * Save a new ICP version — managers only, behind the lead_engine flag,
  * tier-1 audited. Always a NEW version; history is never rewritten.
  */
-export async function saveIcp(rawInput: z.input<typeof saveSchema>): Promise<IcpVersion> {
+export async function saveLeadEngineIcp(rawInput: z.input<typeof saveSchema>): Promise<IcpVersion> {
   const parsed = saveSchema.safeParse(rawInput);
   if (!parsed.success) throw new AppError("VALIDATION", "Check the profile fields and give a reason for this version (4–400 characters).");
   const input = parsed.data;

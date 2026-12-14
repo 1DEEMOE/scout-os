@@ -1,0 +1,17 @@
+{
+ "industry": "tax-preparation",
+ "viewport": "390x844",
+ "interactions": 28,
+ "millisecondsFromStart": {
+  "registered": 765,
+  "workspace": 1725,
+  "plan_confirmed": 5736,
+  "services_confirmed": 6446,
+  "first_search": 7603,
+  "first_results": 7784,
+  "saved": 9240,
+  "next_action": 10457
+ },
+ "note": "Measures account + business configuration + search over SYNTHETIC records. It says nothing about how long finding real customers takes.",
+ "pageErrors": []
+}

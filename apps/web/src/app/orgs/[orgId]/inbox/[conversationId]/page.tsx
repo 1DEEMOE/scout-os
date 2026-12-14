@@ -3,6 +3,7 @@ import { AppError, getConversation } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
 import { Badge, Card, PageTitle, When } from "../../../../ui";
+import { Avatar, Notice } from "../../../../ops-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ o
       </PageTitle>
 
       {c.draftBody && (
-        <Card title="Draft reply (saved, not sent)">
+        <Card title="Draft reply · saved, not sent">
           <p className="mb-5 whitespace-pre-wrap text-base leading-relaxed">{c.draftBody}</p>
           {staff && (
             <ActionButton path="inbox.requestSend" input={{ orgId, conversationId: c.id }} label="Send for your OK" variant="primary" redirectToTask={{ orgId }} />
@@ -50,11 +51,24 @@ export default async function ConversationPage({ params }: { params: Promise<{ o
         </details>
       )}
 
-      {messages.map((m) => (
-        <Card key={m.id} title={<span className="text-base font-normal"><span className="font-medium">{m.sender}</span> <span className="text-muted">· {m.direction === "inbound" ? "received" : "sent"}</span></span>} actions={<span className="text-sm text-muted"><When date={m.sentAt} /></span>}>
-          <p className="whitespace-pre-wrap text-base leading-relaxed">{m.body}</p>
-        </Card>
-      ))}
+      <section aria-label="Messages" className="flex flex-col gap-4">
+        {messages.length === 0 && <Notice title="No messages stored">This conversation has no stored messages yet.</Notice>}
+        {messages.map((m) => {
+          const out = m.direction === "outbound";
+          return (
+            <article key={m.id} className={`flex gap-4 rounded-[var(--radius-card)] border border-line p-5 ${out ? "bg-soft" : "bg-surface"}`}>
+              <Avatar name={m.sender} />
+              <div className="min-w-0 flex-1">
+                <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p className="truncate"><span className="font-medium">{m.sender}</span> <span className="text-sm text-muted">· {out ? "sent (recorded)" : "received"}</span></p>
+                  <span className="text-sm text-muted tabular-nums"><When date={m.sentAt} /></span>
+                </header>
+                <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed">{m.body}</p>
+              </div>
+            </article>
+          );
+        })}
+      </section>
     </div>
   );
 }

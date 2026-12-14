@@ -22,6 +22,7 @@ describe("/api/healthz", () => {
     expect(body.ok).toBe(true);
     expect(body).toHaveProperty("queueBacklog");
     expect(body).toHaveProperty("degraded");
+    expect(body.intelligence).toEqual({ ready: expect.any(Boolean), failing: expect.any(Array) });   // F02: restricted detail exists only behind the token
     delete process.env.WOS_HEALTHZ_TOKEN;
   });
 });

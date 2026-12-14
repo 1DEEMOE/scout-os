@@ -1,0 +1,342 @@
+{
+ "when": "2026-12-07T22:02:35.967Z",
+ "note": "Viewport equivalents of browser zoom; fixed 1280x800 base.",
+ "rows": [
+  {
+   "page": "command-center",
+   "zoom": "100%",
+   "overflowX": false,
+   "scrollW": 1280,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "command-center",
+   "zoom": "200%",
+   "overflowX": false,
+   "scrollW": 640,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "command-center",
+   "zoom": "400%",
+   "overflowX": false,
+   "scrollW": 320,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "radar",
+   "zoom": "100%",
+   "overflowX": false,
+   "scrollW": 1280,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "radar",
+   "zoom": "200%",
+   "overflowX": false,
+   "scrollW": 640,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "radar",
+   "zoom": "400%",
+   "overflowX": false,
+   "scrollW": 320,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "autopilot",
+   "zoom": "100%",
+   "overflowX": false,
+   "scrollW": 1280,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "autopilot",
+   "zoom": "200%",
+   "overflowX": false,
+   "scrollW": 640,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "autopilot",
+   "zoom": "400%",
+   "overflowX": false,
+   "scrollW": 320,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "approvals",
+   "zoom": "100%",
+   "overflowX": false,
+   "scrollW": 1280,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "approvals",
+   "zoom": "200%",
+   "overflowX": false,
+   "scrollW": 640,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "approvals",
+   "zoom": "400%",
+   "overflowX": false,
+   "scrollW": 320,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "results",
+   "zoom": "100%",
+   "overflowX": false,
+   "scrollW": 1280,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "results",
+   "zoom": "200%",
+   "overflowX": false,
+   "scrollW": 640,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "results",
+   "zoom": "400%",
+   "overflowX": false,
+   "scrollW": 320,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "results-month",
+   "zoom": "100%",
+   "overflowX": false,
+   "scrollW": 1280,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "results-month",
+   "zoom": "200%",
+   "overflowX": false,
+   "scrollW": 640,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "results-month",
+   "zoom": "400%",
+   "overflowX": false,
+   "scrollW": 320,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "settings",
+   "zoom": "100%",
+   "overflowX": false,
+   "scrollW": 1280,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "settings",
+   "zoom": "200%",
+   "overflowX": false,
+   "scrollW": 640,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "settings",
+   "zoom": "400%",
+   "overflowX": false,
+   "scrollW": 320,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "billing",
+   "zoom": "100%",
+   "overflowX": false,
+   "scrollW": 1280,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "billing",
+   "zoom": "200%",
+   "overflowX": false,
+   "scrollW": 640,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  },
+  {
+   "page": "billing",
+   "zoom": "400%",
+   "overflowX": false,
+   "scrollW": 320,
+   "clipped": [],
+   "fixedCoverMax": 0,
+   "h1Visible": true,
+   "navReachable": true,
+   "focus": {
+    "visible": true,
+    "inView": true
+   }
+  }
+ ]
+}

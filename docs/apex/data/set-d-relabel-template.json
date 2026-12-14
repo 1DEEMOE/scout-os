@@ -1,0 +1,20 @@
+{
+  "_readme": "Template for an INDEPENDENT evaluator. This file contains NO labels. Do not fill it in if you have read packages/core/src/demand or Sets A, B or C. Delete this _readme before returning.",
+  "schemaVersion": 1,
+  "provenance": { "labelledBy": "", "authorOfSystem": "Claude (Anthropic) working for Darian Owens", "hadAccessToCode": null, "hadAccessToSetAOrBOrC": null, "attestedAt": null },
+  "records": [
+    {
+      "id": "D-001 (assigned by the evaluator; do not reuse ids from Sets A-C)",
+      "supplierProfile": "one of the five supplier descriptions in docs/apex/86-set-d-instructions section 2",
+      "sourceText": "the full text of the request, notice or listing as published",
+      "label": {
+        "relevant": null,
+        "directDemand": null,
+        "inRadius": null,
+        "duplicateGroup": null,
+        "activeAsOf": null,
+        "reason": "one sentence, mandatory for every record"
+      }
+    }
+  ]
+}

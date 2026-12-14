@@ -7,12 +7,15 @@ import { NAV_BOOT, THEME_BOOT } from "./boot";
 import { nonceFromCsp } from "@/server/csp";
 import "./globals.css";
 
-const outfit = localFont({
-  src: "../fonts/Outfit.ttf",
-  variable: "--font-outfit",
+// Inter (SIL OFL 1.1, licence beside the file). Self-hosted variable font: no third-party request,
+// and `adjustFontFallback` sizes the system fallback to match so the swap does not move the layout.
+const inter = localFont({
+  src: "../fonts/Inter-latin-wght.woff2",
+  variable: "--font-inter",
   display: "swap",
   weight: "100 900",
-  fallback: ["Segoe UI", "sans-serif"],
+  adjustFontFallback: "Arial",
+  fallback: ["ui-sans-serif", "system-ui", "Segoe UI", "sans-serif"],
 });
 
 export const metadata: Metadata = {
@@ -54,7 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // already is (every route is session-dependent).
   const nonce = nonceFromCsp((await headers()).get("content-security-policy"));
   return (
-    <html lang="en" className={outfit.variable} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT + NAV_BOOT }} />
       </head>

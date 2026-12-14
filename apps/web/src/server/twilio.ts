@@ -10,14 +10,18 @@ import { PUBLIC_MAX_BODY_BYTES } from "./public-api";
  */
 
 /** Parses the form body, keeping empty-valued params (they are signed). */
-export async function readTwilioForm(req: Request): Promise<Record<string, string> | NextResponse> {
+export async function readTwilioBody(req: Request): Promise<{ raw: string; params: Record<string, string> } | NextResponse> {
   const declared = Number(req.headers.get("content-length") ?? "0");
   if (declared > PUBLIC_MAX_BODY_BYTES) return NextResponse.json({ error: "Request too large" }, { status: 413 });
   const text = await req.text();
   if (Buffer.byteLength(text) > PUBLIC_MAX_BODY_BYTES) return NextResponse.json({ error: "Request too large" }, { status: 413 });
   const params: Record<string, string> = {};
   for (const [k, v] of new URLSearchParams(text)) params[k] = v;
-  return params;
+  return { raw: text, params };
+}
+export async function readTwilioForm(req: Request): Promise<Record<string, string> | NextResponse> {
+  const b = await readTwilioBody(req);
+  return b instanceof NextResponse ? b : b.params;
 }
 
 /**

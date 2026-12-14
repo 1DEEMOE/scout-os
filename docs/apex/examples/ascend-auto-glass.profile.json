@@ -1,0 +1,14 @@
+{
+  "businessName": "Ascend Auto Glass (PILOT DRAFT: owner must review)",
+  "targetDescription": "Commercial accounts and referral partners for mobile auto glass in metro Atlanta",
+  "acquisitionModel": "commercial_account",
+  "center": { "lat": 33.749, "lon": -84.388 },
+  "radiusMiles": 20,
+  "targetCategories": [],
+  "excludeCategories": [],
+  "minConfidence": 0.6,
+  "customerCategory": "commercial_vehicle_account",
+  "industry": "auto_glass",
+  "reviewedBy": "OWNER NAME HERE",
+  "_notes": "targetCategories is empty ON PURPOSE. Run with -Inspect first, choose EXACT labels from categories.md, then fill them in. The center is downtown Atlanta and the 20-mile radius is a placeholder for the owner to set; no service radius has been reviewed."
+}

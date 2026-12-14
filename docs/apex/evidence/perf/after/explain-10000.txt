@@ -1,0 +1,81 @@
+Scale 10,000 businesses, 7,227 outcome events, application role with row-level security. EXPLAIN (ANALYZE, BUFFERS). Step 1 uses a previous-scan id of all zeros when none exists, which makes every business new (the realistic worst case for the ranking).
+=== Step 1: global ranking, one page of ids ===
+                                                                                                                                       QUERY PLAN                                                                                                                                        
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=11.193..11.229 rows=200 loops=1)
+   Buffers: shared hit=348
+   ->  Sort (actual time=11.192..11.201 rows=200 loops=1)
+         Sort Key: ((NOT (hashed SubPlan 2))) DESC, (COALESCE(CASE WHEN (jsonb_typeof((e.evidence -> 'distanceMiles'::text)) = 'number'::text) THEN ((e.evidence ->> 'distanceMiles'::text))::double precision ELSE NULL::double precision END, '1000000000'::double precision)), e.name
+         Sort Method: top-N heapsort  Memory: 51kB
+         Buffers: shared hit=348
+         ->  WindowAgg (actual time=7.991..9.449 rows=10000 loops=1)
+               Buffers: shared hit=337
+               ->  Seq Scan on discovered_entities e (actual time=0.011..5.201 rows=10000 loops=1)
+                     Filter: ((scan_id = '5973cf2c-742c-4e68-ad9f-9e7b149a34a2'::uuid) AND (decision = 'accepted'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                     Rows Removed by Filter: 12
+                     Buffers: shared hit=334
+               SubPlan 2
+                 ->  Index Scan using discovered_entities_tenant_id_scan_id_provider_entity_id_key on discovered_entities q (actual time=0.023..0.024 rows=0 loops=1)
+                       Index Cond: ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) AND (scan_id = '00000000-0000-0000-0000-000000000000'::uuid))
+                       Filter: (decision = 'accepted'::text)
+                       Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=324
+ Planning Time: 0.755 ms
+ Execution Time: 11.412 ms
+(21 rows)
+
+=== Counts aggregate ===
+                                                                                                    QUERY PLAN                                                                                                     
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate (actual time=31.578..32.741 rows=16 loops=1)
+   Group Key: (COALESCE((((e.evidence -> 'evidence'::text) -> 0) ->> 'matchedLabel'::text), e.category, 'business'::text)), (COALESCE(x.kind, ''::text))
+   Buffers: shared hit=25059
+   ->  Sort (actual time=31.466..31.916 rows=10000 loops=1)
+         Sort Key: (COALESCE((((e.evidence -> 'evidence'::text) -> 0) ->> 'matchedLabel'::text), e.category, 'business'::text)), (COALESCE(x.kind, ''::text))
+         Sort Method: quicksort  Memory: 808kB
+         Buffers: shared hit=25059
+         ->  Nested Loop Left Join (actual time=0.063..28.510 rows=10000 loops=1)
+               Buffers: shared hit=25059
+               ->  Seq Scan on discovered_entities e (actual time=0.022..5.323 rows=10000 loops=1)
+                     Filter: ((scan_id = '5973cf2c-742c-4e68-ad9f-9e7b149a34a2'::uuid) AND (decision = 'accepted'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                     Rows Removed by Filter: 12
+                     Buffers: shared hit=334
+               ->  Limit (actual time=0.002..0.002 rows=0 loops=10000)
+                     Buffers: shared hit=24725
+                     ->  Incremental Sort (actual time=0.002..0.002 rows=0 loops=10000)
+                           Sort Key: x.occurred_at DESC, x.id DESC
+                           Presorted Key: x.occurred_at
+                           Full-sort Groups: 10000  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+                           Buffers: shared hit=24725
+                           ->  Result (actual time=0.002..0.002 rows=0 loops=10000)
+                                 One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = e.tenant_id)
+                                 Buffers: shared hit=24719
+                                 ->  Index Scan using discovery_outcome_events_entity_idx on discovery_outcome_events x (actual time=0.001..0.001 rows=0 loops=10000)
+                                       Index Cond: ((tenant_id = e.tenant_id) AND (entity_id = e.id))
+                                       Filter: (kind = ANY ('{saved,dismissed,monitoring}'::text[]))
+                                       Rows Removed by Filter: 0
+                                       Buffers: shared hit=24719
+ Planning:
+   Buffers: shared hit=152
+ Planning Time: 0.571 ms
+ Execution Time: 32.787 ms
+(32 rows)
+
+=== All outcome events read (loadEvents, used by revenue and period reports) ===
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Sort (actual time=5.708..6.067 rows=7227 loops=1)
+   Sort Key: occurred_at, id
+   Sort Method: quicksort  Memory: 821kB
+   Buffers: shared hit=123
+   ->  Seq Scan on discovery_outcome_events (actual time=0.010..3.049 rows=7227 loops=1)
+         Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)
+         Rows Removed by Filter: 9
+         Buffers: shared hit=123
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.220 ms
+ Execution Time: 6.353 ms
+(12 rows)
+

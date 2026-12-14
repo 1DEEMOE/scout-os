@@ -1,0 +1,240 @@
+{
+  "label": "before-d",
+  "rows": [
+    {
+      "height": 600,
+      "client": 600,
+      "content": 1138,
+      "scrolls": true,
+      "blocks": [
+        {
+          "tag": "div",
+          "h": 44
+        },
+        {
+          "tag": "button",
+          "h": 44
+        },
+        {
+          "tag": "nav[Organization]",
+          "h": 826
+        },
+        {
+          "tag": "div",
+          "h": 80
+        }
+      ],
+      "navRows": [
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        0,
+        0,
+        0,
+        0,
+        0,
+        44
+      ],
+      "padTop": 24,
+      "gap": "32px",
+      "switcherVisibleWithoutScrolling": false
+    },
+    {
+      "height": 720,
+      "client": 720,
+      "content": 1138,
+      "scrolls": true,
+      "blocks": [
+        {
+          "tag": "div",
+          "h": 44
+        },
+        {
+          "tag": "button",
+          "h": 44
+        },
+        {
+          "tag": "nav[Organization]",
+          "h": 826
+        },
+        {
+          "tag": "div",
+          "h": 80
+        }
+      ],
+      "navRows": [
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        0,
+        0,
+        0,
+        0,
+        0,
+        44
+      ],
+      "padTop": 24,
+      "gap": "32px",
+      "switcherVisibleWithoutScrolling": false
+    },
+    {
+      "height": 768,
+      "client": 768,
+      "content": 1138,
+      "scrolls": true,
+      "blocks": [
+        {
+          "tag": "div",
+          "h": 44
+        },
+        {
+          "tag": "button",
+          "h": 44
+        },
+        {
+          "tag": "nav[Organization]",
+          "h": 826
+        },
+        {
+          "tag": "div",
+          "h": 80
+        }
+      ],
+      "navRows": [
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        0,
+        0,
+        0,
+        0,
+        0,
+        44
+      ],
+      "padTop": 24,
+      "gap": "32px",
+      "switcherVisibleWithoutScrolling": false
+    },
+    {
+      "height": 900,
+      "client": 900,
+      "content": 1138,
+      "scrolls": true,
+      "blocks": [
+        {
+          "tag": "div",
+          "h": 44
+        },
+        {
+          "tag": "button",
+          "h": 44
+        },
+        {
+          "tag": "nav[Organization]",
+          "h": 826
+        },
+        {
+          "tag": "div",
+          "h": 80
+        }
+      ],
+      "navRows": [
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        0,
+        0,
+        0,
+        0,
+        0,
+        44
+      ],
+      "padTop": 24,
+      "gap": "32px",
+      "switcherVisibleWithoutScrolling": false
+    },
+    {
+      "height": 1080,
+      "client": 1080,
+      "content": 1138,
+      "scrolls": true,
+      "blocks": [
+        {
+          "tag": "div",
+          "h": 44
+        },
+        {
+          "tag": "button",
+          "h": 44
+        },
+        {
+          "tag": "nav[Organization]",
+          "h": 826
+        },
+        {
+          "tag": "div",
+          "h": 80
+        }
+      ],
+      "navRows": [
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44,
+        0,
+        0,
+        0,
+        0,
+        0,
+        44
+      ],
+      "padTop": 24,
+      "gap": "32px",
+      "switcherVisibleWithoutScrolling": false
+    }
+  ]
+}

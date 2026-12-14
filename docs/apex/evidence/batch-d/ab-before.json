@@ -1,0 +1,91 @@
+{
+  "label": "ab-before",
+  "runs": 15,
+  "results": {
+    "phone-390-populated": {
+      "runs": 15,
+      "clsAll": [
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132
+      ],
+      "clsMedian": 0.132,
+      "clsMax": 0.132,
+      "lcpMedianMs": 268,
+      "loadMedianMs": 354,
+      "jsKB": 172,
+      "shiftsRun1": [
+        {
+          "value": 0.1325,
+          "t": 605,
+          "nodes": [
+            "div.mb-14 y 440->674 h 403->170"
+          ]
+        }
+      ]
+    },
+    "desktop-1366-populated": {
+      "runs": 15,
+      "clsAll": [
+        0.039,
+        0.039,
+        0.039,
+        0.039,
+        0.039,
+        0.043,
+        0.039,
+        0.039,
+        0.039,
+        0.039,
+        0.039,
+        0.039,
+        0.039,
+        0.039,
+        0.039
+      ],
+      "clsMedian": 0.039,
+      "clsMax": 0.043,
+      "lcpMedianMs": 292,
+      "loadMedianMs": 365,
+      "jsKB": 172,
+      "shiftsRun1": [
+        {
+          "value": 0.039,
+          "t": 519,
+          "nodes": [
+            "div.mb-14 y 339->484 h 227->227",
+            "li#briefing.motion-rise.flex.gap-3.5 y 622->767 h 149->133",
+            "ol.flex.flex-col.gap-9 y 622->767 h 278->133",
+            "li#pilot.motion-rise.flex.gap-3.5 y 807->0 h 93->0"
+          ]
+        }
+      ]
+    },
+    "navigationMs": [
+      {
+        "to": "/^Approvals/",
+        "ms": 583
+      },
+      {
+        "to": "/^Tasks/",
+        "ms": 381
+      },
+      {
+        "to": "/^Command Center/",
+        "ms": 402
+      }
+    ]
+  }
+}

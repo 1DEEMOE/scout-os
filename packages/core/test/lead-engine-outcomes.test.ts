@@ -5,7 +5,7 @@ import {
   decideApproval,
   decidePublicEstimate,
   FLAGS,
-  getIcp,
+  getLeadEngineIcp,
   icpHistory,
   ingestLead,
   inviteMember,
@@ -20,7 +20,7 @@ import {
   recordOutcome,
   recordSmsConsent,
   resetSmsPorts,
-  saveIcp,
+  saveLeadEngineIcp,
   sendEstimate,
   setFeatureFlag,
   setSmsPortForTests,
@@ -199,12 +199,12 @@ describe("versioned ICP (§11)", () => {
 
   it("starts empty, then versions monotonically and never rewrites history", async () => {
     await setFeatureFlag({ actorUserId: OWNER, orgId, flag: "lead_engine", enabled: true });
-    expect(await getIcp({ orgId, actorUserId: OWNER })).toBeNull();
-    const v1 = await saveIcp({ orgId, actorUserId: OWNER, definition: DEF, rationale: "Initial profile from our best customers" });
+    expect(await getLeadEngineIcp({ orgId, actorUserId: OWNER })).toBeNull();
+    const v1 = await saveLeadEngineIcp({ orgId, actorUserId: OWNER, definition: DEF, rationale: "Initial profile from our best customers" });
     expect(v1.version).toBe(1);
-    const v2 = await saveIcp({ orgId, actorUserId: OWNER, definition: { ...DEF, minDealCents: 750000 }, rationale: "Raising the floor after small-job losses" });
+    const v2 = await saveLeadEngineIcp({ orgId, actorUserId: OWNER, definition: { ...DEF, minDealCents: 750000 }, rationale: "Raising the floor after small-job losses" });
     expect(v2.version).toBe(2);
-    const current = await getIcp({ orgId, actorUserId: MEMBER });
+    const current = await getLeadEngineIcp({ orgId, actorUserId: MEMBER });
     expect(current?.version).toBe(2);
     expect(current?.definition.minDealCents).toBe(750000);
     const history = await icpHistory({ orgId, actorUserId: MEMBER });
@@ -215,12 +215,12 @@ describe("versioned ICP (§11)", () => {
   });
 
   it("requires the lead_engine flag, a manager, and a rationale", async () => {
-    await expect(saveIcp({ orgId, actorUserId: OWNER, definition: DEF, rationale: "Initial" })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(saveLeadEngineIcp({ orgId, actorUserId: OWNER, definition: DEF, rationale: "Initial" })).rejects.toMatchObject({ code: "VALIDATION" });
     await setFeatureFlag({ actorUserId: OWNER, orgId, flag: "lead_engine", enabled: true });
-    await expect(saveIcp({ orgId, actorUserId: MEMBER, definition: DEF, rationale: "Initial" })).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(saveIcp({ orgId, actorUserId: OUTSIDER, definition: DEF, rationale: "Initial" })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(saveIcp({ orgId, actorUserId: OWNER, definition: DEF, rationale: "x" })).rejects.toMatchObject({ code: "VALIDATION" });
-    await expect(saveIcp({ orgId, actorUserId: OWNER, definition: { ...DEF, states: ["Texas"] }, rationale: "Bad state code" })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(saveLeadEngineIcp({ orgId, actorUserId: MEMBER, definition: DEF, rationale: "Initial" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(saveLeadEngineIcp({ orgId, actorUserId: OUTSIDER, definition: DEF, rationale: "Initial" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(saveLeadEngineIcp({ orgId, actorUserId: OWNER, definition: DEF, rationale: "x" })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(saveLeadEngineIcp({ orgId, actorUserId: OWNER, definition: { ...DEF, states: ["Texas"] }, rationale: "Bad state code" })).rejects.toMatchObject({ code: "VALIDATION" });
   });
 });
 

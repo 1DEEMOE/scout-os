@@ -16,7 +16,7 @@ import {
   findDuplicateContacts,
   getAssignmentConfig,
   getDealHealthConfig,
-  getIcp,
+  getLeadEngineIcp,
   icpDefinitionSchema,
   icpHistory,
   LEAD_SOURCES,
@@ -36,7 +36,7 @@ import {
   saveCustomPack,
   saveDealHealthConfig,
   saveEngineConfig,
-  saveIcp,
+  saveLeadEngineIcp,
   sourceRegistryStatus,
   suggestIcpAdjustments,
   syncEngineSource,
@@ -160,13 +160,13 @@ export const leadEngineRouter = router({
   outcomeOriginMix: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => outcomeOriginMix({ actorUserId: ctx.userId, orgId: input.orgId })),
 
   /** §11: versioned ideal customer profile. */
-  icp: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getIcp({ actorUserId: ctx.userId, orgId: input.orgId })),
+  icp: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getLeadEngineIcp({ actorUserId: ctx.userId, orgId: input.orgId })),
 
   icpHistory: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => icpHistory({ actorUserId: ctx.userId, orgId: input.orgId })),
 
   saveIcp: protectedProcedure
     .input(z.object({ orgId, definition: icpDefinitionSchema, rationale: z.string().trim().min(4).max(400) }))
-    .mutation(({ ctx, input }) => saveIcp({ actorUserId: ctx.userId, orgId: input.orgId, definition: input.definition, rationale: input.rationale })),
+    .mutation(({ ctx, input }) => saveLeadEngineIcp({ actorUserId: ctx.userId, orgId: input.orgId, definition: input.definition, rationale: input.rationale })),
 
   /** §22: read-only, evidence-based ICP suggestions. Never auto-applies. */
   icpSuggestions: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => suggestIcpAdjustments({ actorUserId: ctx.userId, orgId: input.orgId })),

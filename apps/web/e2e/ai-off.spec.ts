@@ -201,7 +201,7 @@ test.describe("no AI key (production's setting)", () => {
         await page.getByRole("button", { name: "Sign in" }).click();
         const msg = page.getByText(/don't match|Too many attempts/);
         await expect(msg).toBeVisible({ timeout: 15_000 });
-        if (/don't match/.test((await msg.textContent()) ?? "") || attempt >= 4) return (await msg.textContent()) ?? "";
+        if (/don't match/.test((await msg.textContent()) ?? "") || attempt >= 7) return (await msg.textContent()) ?? "";
         await page.waitForTimeout(11_000);
       }
     };

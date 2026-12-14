@@ -55,3 +55,10 @@ export function buildCsp(nonce: string, dev: boolean): string {
     "frame-ancestors 'none'",
   ].join("; ");
 }
+
+/**
+ * Paths that get the nonce CSP. Exactly the exclusions of the matcher this replaced: APIs, static build output and public asset files
+ * never carry HTML. (The middleware now matches every path so the staging gate can cover them; this keeps the CSP behavior unchanged.)
+ */
+const CSP_EXCLUDED = /^(?:api|_next\/static|_next\/image|brand|icons|.*\.(?:png|svg|ico|webmanifest|txt|xml|json))/;
+export const needsCsp = (pathname: string): boolean => !CSP_EXCLUDED.test(pathname.slice(1));

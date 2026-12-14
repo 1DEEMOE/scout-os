@@ -50,7 +50,7 @@ export function JobActions(props: {
   if (status === "done" || status === "cancelled" || status === "lost") return null;
 
   return (
-    <section aria-label="Actions" className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-canvas px-5 py-5">
+    <section aria-label="Actions" className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface px-5 py-5">
       <h2 className="text-lg font-semibold">Next step</h2>
 
       <div className="flex flex-wrap gap-3">

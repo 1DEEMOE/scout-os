@@ -68,7 +68,7 @@ const at = (dayIndex: number) => new Date(T0.getTime() + dayIndex * DAY_MS);
 
 async function sendOne(now: Date) {
   return withTenant(orgId, (tx) =>
-    sendSmsGuarded(tx, orgId, FROM, { to: TO, body: "still on for Thursday?", idempotencyKey: `warm:${now.toISOString()}:${sentTexts.length}` }, {
+    sendSmsGuarded(tx, orgId, FROM, { to: TO, body: "still on for Thursday?", idempotencyKey: `warm:${now.toISOString()}:${sentTexts.length}`, purpose: "customer_requested" }, {
       templateId: "warmup-test",
       senderId: OWNER,
       timezone: "America/Chicago",

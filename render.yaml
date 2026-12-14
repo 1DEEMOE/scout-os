@@ -2,10 +2,11 @@
 # Renaming these services or the database in this file does not rename resources
 # that already exist. Do that in the Render dashboard before the first live
 # deploy, or Render will create new services and a new database.
-# Does not run database migrations. Apply packages/db/migrations (0001–0023)
-# with DATABASE_URL_OWNER after a backup (docs/plans/staging-runbook.md).
-# 0024–0027 are unreviewed proposals in packages/db/proposed/ and are never
-# applied automatically.
+# Does not run database migrations. The canonical, ordered list is
+# packages/db/proposed/MANIFEST.json (applied 0001-0023, 0028, 0029; proposed
+# steps and B-series bootstrap scripts are applied ONLY after independent
+# acceptance and explicit owner approval, in manifest order, on a backed-up
+# database). Never apply "everything in a number range".
 # No secret values are stored here.
 #
 # Database roles (least privilege, CLAUDE.md law 5): the app must NOT connect
@@ -74,6 +75,21 @@ services:
       # app_user connection string (NOT the database's default connectionString).
       - key: DATABASE_URL
         sync: false
+      # Private staging gate (HTTP Basic). WOS_DEPLOY_ENV=staging makes the gate
+      # MANDATORY: without WOS_STAGING_GATE=on and a password of 20+ characters
+      # every request except /api/healthz is refused (503). Remove all three
+      # (and use real-user access control) only for a reviewed production release.
+      - key: WOS_DEPLOY_ENV
+        value: staging
+      - key: WOS_STAGING_GATE
+        value: "on"
+      - key: WOS_STAGING_GATE_PASSWORD
+        sync: false
+      # Comma-separated recipients that may receive ANY email from staging.
+      # Anyone else is blocked ("recipient_not_allowlisted"). Set before enabling
+      # email verification so test mail can only reach the owner.
+      - key: WOS_MAIL_ALLOWED_RECIPIENTS
+        sync: false
       # No DATABASE_URL_ADMIN here: public booking links use a narrow RLS
       # policy (migration 0019), so the web process holds no cross-tenant credential.
       - key: BETTER_AUTH_URL
@@ -114,13 +130,14 @@ services:
     startCommand: cd apps/web && node node_modules/tsx/dist/cli.mjs worker.ts
     envVars:
       - fromGroup: nodwright-shared
+      # Staging worker boundary (worker-boundary.ts). WOS_DEPLOY_ENV=staging ALONE activates it: the worker then refuses to start unless WOS_MOCK_MODE=1,
+      # no provider/privileged variable is set, and SIGNAL_WORKER_DATABASE_URL is a restricted *_signal_worker login. It starts only the signal/identity
+      # and evaluation loops. The service stays SUSPENDED for the first private release (the web app needs no worker).
+      - key: WOS_DEPLOY_ENV
+        value: staging
+      - key: WOS_MOCK_MODE
+        value: "1"
       # app_user connection string, as for the web service.
       - key: DATABASE_URL
         sync: false
-      # Optional: a BYPASSRLS role for the lost-routine-run reconciler only.
-      # Leave unset if the host can't grant BYPASSRLS; routines still run,
-      # only recovery of runs lost to a crash is skipped (logged at startup).
-      - key: DATABASE_URL_ADMIN
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
+      # DATABASE_URL_ADMIN and ANTHROPIC_API_KEY are deliberately absent: the staging boundary refuses a worker that has either.

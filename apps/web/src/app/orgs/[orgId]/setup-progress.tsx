@@ -6,18 +6,24 @@ import { minutesText } from "./welcome/progress";
  * Slim, dismissible setup progress. Dismissing hides it in this browser only
  * (a per-viewer convenience); it never marks anything done.
  */
+/** The server reads this cookie, so a dismissed card is never rendered and a visible one never appears late (that late appearance shifted the whole page). */
+const cookieName = (orgId: string) => `scout-setup-dismissed-${orgId}`;
+const remember = (orgId: string) => { try { document.cookie = `${cookieName(orgId)}=1; path=/orgs/${orgId}; max-age=31536000; SameSite=Lax`; } catch { /* Hidden for this page view only. */ } };
+
 export function SetupProgress({ orgId, done, total, nextLabel, minutesLeft }: { orgId: string; done: number; total: number; nextLabel: string | null; minutesLeft: number }) {
   const key = `scout-setup-dismissed:${orgId}`;
-  const [hidden, setHidden] = useState(true); // avoid a flash before we know
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
-    let dismissed = false;
+    // Dismissals recorded before the cookie existed lived only in localStorage. Honour them once and move them to the cookie.
     try {
-      dismissed = localStorage.getItem(key) === "1";
+      if (localStorage.getItem(key) === "1") {
+        setHidden(true);
+        remember(orgId);
+      }
     } catch {
-      // Storage blocked: show it.
+      // Storage blocked: keep showing it.
     }
-    setHidden(dismissed);
-  }, [key]);
+  }, [key, orgId]);
   if (hidden) return null;
   const pct = Math.round((done / Math.max(total, 1)) * 100);
   return (
@@ -37,10 +43,11 @@ export function SetupProgress({ orgId, done, total, nextLabel, minutesLeft }: { 
           type="button"
           onClick={() => {
             setHidden(true);
+            remember(orgId);
             try {
               localStorage.setItem(key, "1");
             } catch {
-              // Hidden for this page view only.
+              // The cookie already holds it.
             }
           }}
           className="inline-flex min-h-11 items-center rounded-full px-4 text-small text-muted transition-colors duration-150 hover:bg-soft hover:text-ink"

@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@types/nodemailer": "8.0.2",
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "twilio": "6.4.0"
   }
 }
