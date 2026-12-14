@@ -265,7 +265,11 @@ describe("every-trade onboarding (batch 7)", () => {
     expect(demo.leads).toBe(0);
     // Pre-0053 the profile can't save so the scan is pending; post-0053 the
     // pest pack runs and simply finds no pest-pressure signals in the sample.
-    if (!demo.scanPending) expect(demo.leads).toBe(0);
+    if (!demo.scanPending) {
+      expect(demo.leads).toBe(0);
+      // Not a bare "0 leads" dead end: the result says why and what to do next.
+      expect(demo.note).toMatch(/expected, not an error/);
+    }
   }, 60_000);
 
   it("hvac DEMO loads storm data; the scan writes leads once 0046+0053 land", async () => {

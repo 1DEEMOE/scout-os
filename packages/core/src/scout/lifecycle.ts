@@ -144,9 +144,11 @@ export async function requestHandoff(input: User & { opportunityId: string }) {
     if (!p.email) throw new AppError("VALIDATION", "Pipeline needs an email address for this person. Add one to your records and re-import.");
     const e = o.explanation as { whyRelevant?: string };
     const q = o.qualification as { note?: string } | null;
+    // Label the deal with the lead's own trade (it was hard-coded "Roofing" for every pack).
+    const tradeLabel = (await resolvePack(tx, o.vertical))?.label ?? "Lead Finder";
     const steps = [
       { tool: "crm.upsert_contact", args: { email: p.email, name: p.name, ...(p.phone ? { phone: p.phone } : {}) } },
-      { tool: "crm.create_deal", args: { name: `Roofing: ${p.name}`.slice(0, 200), contactEmail: p.email } },
+      { tool: "crm.create_deal", args: { name: `${tradeLabel}: ${p.name}`.slice(0, 200), contactEmail: p.email } },
       { tool: "crm.add_note", args: { contactEmail: p.email, body: [`Handed off from Lead Finder (heuristic score ${o.score}).`, e.whyRelevant ?? "", q?.note ? `Qualification note: ${q.note}` : ""].filter(Boolean).join("\n").slice(0, 5000) } },
     ];
     const { taskId } = await insertTask(tx, {

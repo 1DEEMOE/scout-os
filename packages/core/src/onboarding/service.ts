@@ -117,6 +117,8 @@ async function loadOrg(tx: Parameters<Parameters<typeof inOrg>[1]>[0], orgId: st
 
 type Tx = Parameters<Parameters<typeof inOrg>[1]>[0];
 
+const SIGNAL_WORDS: Record<string, string> = { permit: "building-permit", reactivation: "past-customer", pest_pressure: "seasonal pest-pressure", solar_fit: "solar-fit", broadband_gap: "broadband-gap", bid_notice: "bid-notice" };
+
 /** "Dallas County, TX" from the saved profile, else from the last onboarding basics the workspace recorded. */
 async function serviceAreaOf(tx: Tx, serviceArea: unknown): Promise<string | null> {
   const counties = (serviceArea as { counties?: { county: string; state: string }[] } | null)?.counties ?? [];
@@ -385,7 +387,7 @@ function isVerticalRefusal(e: unknown): boolean {
 }
 
 /** One-click DEMO sample. Every row is demo=true and labelled (DEMO). */
-export async function loadDemoData(input: Actor): Promise<{ prospects: number; signals: number; leads: number; scanPending: boolean }> {
+export async function loadDemoData(input: Actor): Promise<{ prospects: number; signals: number; leads: number; scanPending: boolean; note: string | null }> {
   const state = await getOnboardingState(input);
   if (!state.industry) throw new AppError("CONFLICT", "Pick an industry first");
   const packId = leadVerticalForIndustry(state.industry);
@@ -473,8 +475,8 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
   // Scan through the Lead Engine so the sample shows the flagship scoring,
   // qualification and next-best-action — not the legacy storm scan. The scan
   // is skipped (not failed) when it can't run yet: either the profile isn't
-  // reviewed (pre-0053 the vertical CHECK refuses non-roofing profiles), or
-  // the opportunities vertical CHECK refuses the pack (pre-0046). The sample
+  // reviewed (pre-0068 the vertical CHECK refuses non-roofing profiles), or
+  // the opportunities vertical CHECK refuses the pack (pre-0046/0069). The sample
   // data stays, and the wizard says the scan is pending instead of throwing
   // a raw constraint error at a new user.
   let leads = 0;
@@ -507,7 +509,15 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
       metadata: { packId, prospects: (imported as { added?: number })?.added ?? null, leads, scanPending },
     });
   });
-  return { prospects: (imported as { added?: number })?.added ?? 0, signals: signalsLoaded, leads, scanPending };
+  // A trade whose pack scores no storm kinds gets sample customers but no sample
+  // signals, so 0 leads is the honest result. Say why and what to do next instead
+  // of a bare "0 leads found" dead end.
+  const note = !stormy && !scanPending && leads === 0
+    ? `The ${pack.label} sample has customers but no ${pack.signalKinds.map((k) => SIGNAL_WORDS[k] ?? k.replace(/_/g, " ")).join(" or ")} records, so the first scan found no leads. That's expected, not an error. ` +
+      (pack.signalKinds.includes("reactivation" as never) ? "Import your real past customers (with last service dates) and Lead Finder will look for re-contact timing. " : "") +
+      (pack.signalKinds.includes("permit" as never) ? "Building-permit data needs a permit feed your administrator connects. " : "")
+    : null;
+  return { prospects: (imported as { added?: number })?.added ?? 0, signals: signalsLoaded, leads, scanPending, note: note?.trim() ?? null };
 }
 
 /** Removes every row flagged demo=true for this tenant. One click. */

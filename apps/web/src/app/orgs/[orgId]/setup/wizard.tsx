@@ -256,7 +256,9 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
                     }
                     const r = await trpc.onboarding.loadDemo.mutate({ orgId });
                     setDemoNote(
-                      r.scanPending
+                      r.note
+                        ? `Sample loaded: ${r.prospects} sample customers (DEMO). ${r.note}`
+                        : r.scanPending
                         ? `Sample loaded: ${r.prospects} sample customers${r.signals ? ` and ${r.signals} storm reports` : ""} (DEMO). The first scan runs once Lead Finder setup finishes for this business — the sample is ready and waiting.`
                         : `Sample loaded and scanned: ${r.leads} lead${r.leads === 1 ? "" : "s"} found from ${r.prospects} sample customers (DEMO). Open the Lead Finder to see them.`,
                     );
