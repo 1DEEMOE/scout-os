@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { reactivationSignalsFor, signalMatchesProspect } from "../src/lead-engine/engine";
+import { reactivationSignalsFor, signalMatchesProspect, withCountyStates } from "../src/lead-engine/engine";
+import { pestSource, permitsSource } from "../src/lead-engine/sources";
 
 const NOW = new Date("2026-12-14T12:00:00Z");
 const ann = { id: "11111111-1111-4111-8111-111111111111", lat: null, lon: null, state: "GA", county: "Fulton" };
@@ -26,5 +27,15 @@ describe("reactivation is about one attested past customer, never a neighbourhoo
     expect(signalMatchesProspect(hail, { ...ann, lat: 34.9, lon: -85.3 }, 15)).toBeNull(); // ~95 miles away
     expect(signalMatchesProspect({ ...hail, lat: null, lon: null }, bob, 15)).toEqual({ d: null });
     expect(signalMatchesProspect({ ...hail, lat: null, lon: null, county: "Cobb" }, bob, 15)).toBeNull();
+  });
+});
+
+describe("county-only service areas (what onboarding saves) still drive state-scoped sources", () => {
+  it("adds each county's state once; a county-only area used to yield zero pulls", () => {
+    const area = { states: [], counties: [{ state: "GA", county: "Fulton" }, { state: "ga", county: "Cobb" }] };
+    expect(pestSource.fetchTargets(area)).toHaveLength(0); // the defect, at the adapter level
+    expect(withCountyStates(area).states).toEqual(["GA"]);
+    expect(pestSource.fetchTargets(withCountyStates(area)).map((t) => t.state)).toEqual(["GA"]);
+    expect(permitsSource.fetchTargets(withCountyStates({ states: ["TX"], counties: [{ state: "GA", county: "Fulton" }] })).map((t) => t.state).sort()).toEqual(["GA", "TX"]);
   });
 });

@@ -427,7 +427,7 @@ export async function syncEngineSource(input: User & { sourceId: string }, now =
   const targets =
     prep.source.id === "custom_feed"
       ? prep.feeds.map((f) => ({ state: "", county: "", label: f.name }))
-      : prep.source.fetchTargets(prep.area);
+      : prep.source.fetchTargets(withCountyStates(prep.area));
   if (!targets.length) return { sourceId: input.sourceId, targets: 0, quiet: true, added: 0, duplicates: 0, rejected: 0 };
   // Reactivation pulls from the org's own records inside the tenant
   // transaction; custom feeds are fetched one configured feed at a time;
@@ -509,7 +509,7 @@ export function reactivationSignalsFor(pastCustomers: { id: string; state: strin
     .map((r) => ({
       kind: "reactivation" as const,
       eventAt: now,
-      location: r.county ? `${r.county.replace(/ county$/i, "")} County, ${r.state}` : `${r.state}`,
+      location: "Your customer records",
       county: r.county ?? "",
       state: r.state!,
       lat: null,
@@ -519,6 +519,16 @@ export function reactivationSignalsFor(pastCustomers: { id: string; state: strin
       comments: "Past customer (you recorded them as an existing customer) due for a re-contact check",
       externalRef: `${REACTIVATION_REF_PREFIX}${month}:prospect:${r.id}`,
     }));
+}
+
+/**
+ * Service areas saved by onboarding list counties only (states: []). State-scoped sources (storms, permits,
+ * pest, solar, broadband, SAM.gov) build their pulls from area.states, so a county-only area produced no
+ * pulls at all. Add each county's state; the scan still filters prospects to the exact counties.
+ */
+export function withCountyStates(area: { states: string[]; counties: { state: string; county: string }[] }) {
+  const states = [...new Set([...area.states, ...area.counties.map((c) => c.state)].map((x) => x.toUpperCase()).filter(Boolean))];
+  return { ...area, states };
 }
 
 export const REACTIVATION_REF_PREFIX = "reactivation:";

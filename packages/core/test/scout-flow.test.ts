@@ -222,6 +222,16 @@ describe("handoff to Pipeline", () => {
     await scanNow();
   });
 
+  it("without an active Pipeline teammate the handoff is refused up front and no task is created (it used to fail later with NO_AGENT)", async () => {
+    const id = await qualified("Ana Diaz");
+    await withTenant(orgId, (tx) => tx.execute(sql`UPDATE agents SET status = 'paused' WHERE kind = 'sales'`));
+    const before = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT count(*)::int AS n FROM tasks`)).rows[0]!.n);
+    await expect(requestHandoff({ actorUserId: "member", orgId, opportunityId: id })).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringMatching(/Add recommended teammates/) });
+    const after = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT count(*)::int AS n FROM tasks`)).rows[0]!.n);
+    expect(after).toBe(before);
+    expect((await getOpportunity({ actorUserId: "member", orgId, opportunityId: id })).opportunity).toMatchObject({ stage: "qualified", handoffTaskId: null });
+  });
+
   it("goes through approvals (the prospect's details are external data) and only then becomes an opportunity", async () => {
     const id = await qualified("Ana Diaz");
     const { taskId } = await requestHandoff({ actorUserId: "member", orgId, opportunityId: id });
