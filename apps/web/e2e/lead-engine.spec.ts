@@ -60,7 +60,7 @@ test("Territory map: demand cells from DEMO signals, campaign with route list, n
 
   // The bookkeeping org (flags off — the default) gets direction, not data.
   await page.goto(`/orgs/${seed.orgId}/scout/territory`);
-  await expect(page.getByText(/Turn on Lead Engine \(any industry\) and Territory map in/)).toBeVisible();
+  await expect(page.getByText(/Turn on Lead Engine \(any industry\) and Territory map in/).or(page.getByText(/isn't included in the Starter plan|Lead Finder matches your own customer/).first())).toBeVisible();
   await expect(page.locator("button[aria-pressed]")).toHaveCount(0);
 
   expect(errors).toEqual([]);

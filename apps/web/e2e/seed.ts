@@ -56,7 +56,6 @@ await loadScoutDemo({ actorUserId: userId, orgId: scout.orgId });
 // against the DEMO storm signals and prospects loaded above.
 await setFeatureFlag({ actorUserId: userId, orgId: scout.orgId, flag: "lead_engine", enabled: true });
 await setFeatureFlag({ actorUserId: userId, orgId: scout.orgId, flag: "territory_map", enabled: true });
-await saveEngineConfig({ actorUserId: userId, orgId: scout.orgId, packId: "roofing", enabledSources: ["storms"], seasonality: true });
 // A real, generated morning briefing for the roofing org (Today leads with it).
 await seedMorningBriefing({ actorUserId: userId, orgId: scout.orgId, timezone: "America/Chicago" });
 // A third org: a REAL engine scan over synthetic inputs (no DEMO rows), so the Lead Finder shows

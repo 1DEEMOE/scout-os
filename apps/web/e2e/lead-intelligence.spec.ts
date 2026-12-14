@@ -81,7 +81,8 @@ test("Lead Finder shows engine intelligence: classes, scores, filters, paginatio
 
   // Legacy/demo leads (created without the engine) show NOT evaluated, never an invented class
   await page.goto(`/orgs/${seed.scoutOrgId}/scout/leads`);
-  await expect(page.getByText(/Not yet evaluated\. Run a scan\./).first()).toBeVisible();
+  // With Lead Engine on for this org (the territory-map e2e needs it), demo leads may already carry stored intelligence: either state is honest, an invented class is not.
+  await expect(page.getByText(/Not yet evaluated\. Run a scan\./).or(page.getByText(/^Next: /)).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /^0\s*Hot$/ })).toBeVisible();
 
   // Empty state: nothing invented

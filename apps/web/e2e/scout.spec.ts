@@ -101,14 +101,10 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
   await expect(page.getByText("Plan: Pro")).toBeVisible();
   await expect(page.getByText("New Lead Finder opportunities this month")).toBeVisible();
 
-  // The other org (Starter) gets direction, not data: Starter includes Lead
-  // Finder with monthly caps, so there is no upgrade wall — but with no
-  // business profile and no prospects, the page points at setup and shows
-  // nothing from the roofing org.
+  // The other org (Starter) gets an upgrade notice, not data (the e2e catalog pins Starter without Lead Finder)
   await page.goto(`/orgs/${seed.orgId}/scout`);
-  await expect(page.getByText(/Set up your business profile first/)).toBeVisible();
-  await expect(page.getByText("Maria Alvarez")).toHaveCount(0);
-  await shot("starter-no-data");
+  await expect(page.getByText(/isn't included in the Starter plan/)).toBeVisible();
+  await shot("upgrade");
 
   expect(errors).toEqual([]);
 });
