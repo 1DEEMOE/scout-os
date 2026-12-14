@@ -69,7 +69,7 @@ const cards = opps
       segment: segOf.get(o.prospect.name) ?? "?",
       card: opportunityCard({
         opportunity: { id: o.id, vertical: o.vertical, stage: o.stage, score: o.score, createdAt: o.createdAt, updatedAt: o.updatedAt, explanation: o.explanation },
-        prospect: { name: o.prospect.name, email: o.prospect.email, phone: o.prospect.phone, address: o.prospect.address, county: o.prospect.county, state: o.prospect.state, lat: o.prospect.lat, lon: o.prospect.lon, demo: o.prospect.demo },
+        prospect: { name: o.prospect.name, email: o.prospect.email, phone: o.prospect.phone, address: o.prospect.address, county: o.prospect.county, state: o.prospect.state, lat: null, lon: null, demo: o.prospect.demo },
         permission: perm ? { basis: perm.basis, recordedAt: perm.at } : null,
         suppressed: supp.rows.some((s) => s.value === o.prospect.email),
         outcomes: outcomes.filter((x) => x.opportunityId === o.id),
