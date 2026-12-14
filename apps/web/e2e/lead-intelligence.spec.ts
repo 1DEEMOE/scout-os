@@ -81,7 +81,10 @@ test("Lead Finder shows engine intelligence: classes, scores, filters, paginatio
 
   // Legacy/demo leads (created without the engine) show NOT evaluated, never an invented class
   await page.goto(`/orgs/${seed.scoutOrgId}/scout/leads`);
-  // With Lead Engine on for this org (the territory-map e2e needs it), demo leads may already carry stored intelligence: either state is honest, an invented class is not.
+  // The roofing org's demo leads were re-scored by a real Lead Engine scan during seeding (the territory map needs the
+  // engine on), so they legitimately carry a class. The "legacy scan never invents a class" property is asserted at the
+  // source in packages/core/test/scout-flow.test.ts; here every row must show either a real class or the honest
+  // not-evaluated text, and public storm evidence alone still yields zero Hot.
   await expect(page.getByText(/Not yet evaluated\. Run a scan\./).or(page.getByText(/^Next: /)).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /^0\s*Hot$/ })).toBeVisible();
 

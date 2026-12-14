@@ -122,7 +122,11 @@ describe("Lead Finder scan as an agent task", () => {
     expect(state).toBe("COMPLETED");
     const t = await taskRow(orgId, taskId);
     expect((t.plan as { model: { provider: string } }).model.provider).toBe("direct"); // no model in the loop
-    expect(await listOpportunities({ actorUserId: "member", orgId })).toHaveLength(2);
+    const legacy = await listOpportunities({ actorUserId: "member", orgId });
+    expect(legacy).toHaveLength(2);
+    // The legacy storm scan never invents an engine classification: only a Lead Engine scan writes one,
+    // so the Lead Finder shows "Not yet evaluated" for these until a real engine scan runs.
+    for (const o of legacy) expect(o.explanation as Record<string, unknown>).not.toHaveProperty("intelligence");
     const audit = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT a.actor_type, g.kind FROM audit_events a JOIN agents g ON g.id::text = a.actor_id WHERE a.action = 'scout.scan'`)).rows);
     expect(audit).toEqual([{ actor_type: "agent", kind: "scout" }]);
   });
