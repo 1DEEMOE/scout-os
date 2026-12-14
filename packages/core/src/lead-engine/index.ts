@@ -22,3 +22,4 @@ export * from "./finder";
 // Two unrelated types were both called Temperature (qualification classes on main; the 0-100 lead temperature on the release line). Keep the release meaning under the plain name and expose main's as QualificationTemperature.
 export type { Temperature } from "./temperature";
 export type { Temperature as QualificationTemperature } from "./qualify";
+export * from "./opportunity-card";

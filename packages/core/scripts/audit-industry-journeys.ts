@@ -12,7 +12,7 @@
 import { randomUUID } from "node:crypto";
 import {
   chooseIndustry, configureEngine, createOrg, crmTools, decideApproval, disqualifyOpportunity, FakeCrmProvider, getOpportunity,
-  importProspects, listApprovals, listOpportunities, listOutcomes, markEngaged, MockModelProvider, ModelRouter, qualifyOpportunity,
+  importProspects, listApprovals, provisionRecommendedAgents, inboxTools, financeTools, memoryTools, taskContinueTools, frontDeskTools, jobsTools, reportTools, listOpportunities, listOutcomes, markEngaged, MockModelProvider, ModelRouter, qualifyOpportunity,
   recordOutcome, recordPermission, requestHandoff, reviewBusinessProfile, runEngineScan, runTask, saveBasics, saveBusinessProfile,
   saveEngineConfig, scoutTools, setFeatureFlag, stopBoss, syncEngineSource, ToolRegistry, uploadStormReports,
 } from "../src/index";
@@ -27,7 +27,9 @@ const NOW = new Date();
 const crm = new FakeCrmProvider();
 configureEngine({
   router: new ModelRouter([new MockModelProvider(() => ({ text: "", toolCalls: [] }))], "mock"),
-  tools: new ToolRegistry().register(...crmTools(async () => crm), ...scoutTools()),
+  // Same tool families the app registers (apps/web/src/server/tools.ts). Mailbox and invoicing resolve to nothing
+  // (not connected), CRM to the in-process MOCK provider.
+  tools: new ToolRegistry().register(...inboxTools(async () => null), ...crmTools(async () => crm), ...financeTools(async () => null), ...memoryTools(), ...taskContinueTools(), ...scoutTools(), ...frontDeskTools(), ...jobsTools(), ...reportTools()),
   retryBaseSeconds: 1,
 });
 
@@ -116,7 +118,12 @@ async function journey(industry: string) {
     await markEngaged({ ...who, opportunityId: top.id, evidence: "SYNTHETIC: the owner phoned them; nothing was sent by Nodwright" });
     const qs = await withTenant(orgId, (tx) => qualificationQuestionsFor(tx, top.vertical));
     await qualifyOpportunity({ ...who, opportunityId: top.id, answers: Object.fromEntries(qs.map((q) => [q.id, q.id === "timeline" ? "this month" : true])), note: "SYNTHETIC" });
-    const { taskId } = await requestHandoff({ ...who, opportunityId: top.id });
+    // A workspace set up through onboarding has no Pipeline (sales) teammate. The handoff is refused with a
+    // next step; the owner adds the recommended teammates and tries again.
+    const first = await requestHandoff({ ...who, opportunityId: top.id }).then(() => "created", (e: Error) => `refused: ${e.message}`);
+    states.handoff_first_attempt = first;
+    if (first !== "created") await provisionRecommendedAgents(who);
+    const { taskId } = first === "created" ? { taskId: (await getOpportunity({ ...who, opportunityId: top.id }) as { opportunity: { handoffTaskId: string } }).opportunity.handoffTaskId } : await requestHandoff({ ...who, opportunityId: top.id });
     states.task_created = `yes (task ${taskId.slice(0, 8)})`;
     const s1 = await runTask(orgId, taskId);
     const pending = (await listApprovals({ ...who, status: "pending" })).filter((a) => a.taskId === taskId);
@@ -125,7 +132,7 @@ async function journey(industry: string) {
     states.task_approved = `yes (${pending.length} approved by the owner)`;
     const s2 = await runTask(orgId, taskId);
     states.task_executed = s2;
-    const deal = [...crm.deals.values()].find((d) => d.name.includes(top.prospect.name));
+    const deal = [...crm.deals.values()].filter((d) => d.name.includes(top.prospect.name)).at(-1); // newest: the shared mock CRM persists across journeys
     states.external_provider_confirmation = `NONE: executed against FakeCrmProvider (mock=${crm.mock}); deal "${deal?.name ?? "?"}" exists only in process memory`;
     await recordOutcome({ orgId, actorUserId: userId, kind: "booking", opportunityId: top.id, note: "SYNTHETIC manual entry" });
     states.manual_booking_entry = "yes (owner-entered outcome)";
