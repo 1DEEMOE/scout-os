@@ -6,7 +6,7 @@
  */
 import { randomUUID } from "node:crypto";
 import {
-  chooseIndustry, configureEngine, createOrg, getOnboardingState, getOpportunity, listOpportunities, loadDemoData,
+  chooseIndustry, configureEngine, createOrg, getOpportunity, listOpportunities, loadDemoData,
   markEngaged, MockLedger, MockModelProvider, mockTools, ModelRouter, qualifyOpportunity, recordOutcome, listOutcomes,
   requestHandoff, saveBasics, scoutTools, setFeatureFlag, stopBoss, ToolRegistry, finishOnboarding,
 } from "../src/index";
