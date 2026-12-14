@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, like, sql } from "drizzle-orm";
 import {
+  businessProfiles,
   communicationPermissions,
   intelligenceSources,
   opportunities,
@@ -28,7 +29,7 @@ import { logger } from "../logger";
 import { inviteMember, type InviteResult } from "../org/service";
 import { ANY_ROLE, MANAGERS, inOrg, requireRole } from "../org/access";
 import { createRoutine, executeRoutineRun, listRoutines } from "../routines/service";
-import { importProspects, reviewBusinessProfile, saveBusinessProfile, uploadStormReports } from "../scout/service";
+import { importProspects, PROFILE_VERTICAL_PENDING_MESSAGE, profileVerticalSupported, reviewBusinessProfile, saveBusinessProfile, uploadStormReports } from "../scout/service";
 import { recordPermission } from "../scout/lifecycle";
 import { applyCsvMapping, proposeCsvMapping, type LeadField } from "./csv-map";
 import { readPackId, requirePack, legacyColumn, writePackId } from "../industries/store";
@@ -56,7 +57,16 @@ export interface OnboardingState {
   hasMorningBriefing: boolean;
   hasBriefingRun: boolean;
   serviceAreaSummary: string | null;
+  /** Why Lead Finder can or can't scan for this workspace, in words a customer can act on. */
+  leadFinder: LeadFinderReadiness;
 }
+
+export type LeadFinderReadiness =
+  | { status: "ready"; message: string }
+  | { status: "needs_review"; message: string }
+  | { status: "needs_service_area"; message: string }
+  | { status: "pending_database_update"; message: string }
+  | { status: "no_industry"; message: string };
 
 type Actor = { actorUserId: string; orgId: string };
 
@@ -104,6 +114,29 @@ async function loadOrg(tx: Parameters<Parameters<typeof inOrg>[1]>[0], orgId: st
   return org;
 }
 
+
+type Tx = Parameters<Parameters<typeof inOrg>[1]>[0];
+
+/** "Dallas County, TX" from the saved profile, else from the last onboarding basics the workspace recorded. */
+async function serviceAreaOf(tx: Tx, serviceArea: unknown): Promise<string | null> {
+  const counties = (serviceArea as { counties?: { county: string; state: string }[] } | null)?.counties ?? [];
+  if (counties.length) return counties.map((c) => countyLabel(c.county, c.state)).join("; ");
+  const res = await tx.execute(sql`SELECT metadata FROM audit_events WHERE action = 'onboarding.basics' ORDER BY at DESC LIMIT 1`);
+  const m = res.rows[0]?.metadata as { county?: string | null; state?: string | null } | undefined;
+  return m?.county && m?.state ? countyLabel(m.county, m.state) : null;
+}
+
+const countyLabel = (county: string, state: string) => `${/\b(county|parish|borough|census area|municipality)\b/i.test(county) ? county : `${county} County`}, ${state}`;
+
+async function leadFinderReadiness(tx: Tx, industry: IndustryId | null, profileStatus: string | null, area: string | null): Promise<LeadFinderReadiness> {
+  if (!industry) return { status: "no_industry", message: "Pick your industry so Lead Finder knows what work to look for." };
+  if (profileStatus === "reviewed") return { status: "ready", message: "Lead Finder is set up for your service area." };
+  if (profileStatus === "draft") return { status: "needs_review", message: "Your Lead Finder profile is a draft. A manager reviews it before the first scan." };
+  const vertical = leadVerticalForIndustry(industry);
+  if (!(await profileVerticalSupported(tx, vertical))) return { status: "pending_database_update", message: PROFILE_VERTICAL_PENDING_MESSAGE(vertical) };
+  if (!area) return { status: "needs_service_area", message: "Add a service-area ZIP (or county + state) so Lead Finder knows where to watch." };
+  return { status: "needs_review", message: "Set up and review your Lead Finder profile to run the first scan." };
+}
 
 async function briefingRunCount(tx: Parameters<Parameters<typeof inOrg>[1]>[0], orgId: string): Promise<number> {
   const res = await tx.execute(sql`
@@ -160,10 +193,14 @@ export async function getOnboardingState(input: Actor): Promise<OnboardingState>
     const [demoS] = await tx.select({ n: sql<number>`count(*)::int` }).from(intelligenceSources).where(eq(intelligenceSources.demo, true));
     const list = await checklistOf(tx, input.orgId, org);
     const [rout] = await tx.select({ n: sql<number>`count(*)::int` }).from(routines).where(eq(routines.kind, "morning_briefing"));
+    const industryId = (await readPackId(tx)) ?? parseIndustry(org.industry);
+    const [profile] = await tx.select({ status: businessProfiles.status, serviceArea: businessProfiles.serviceArea }).from(businessProfiles);
+    const area = await serviceAreaOf(tx, profile?.serviceArea ?? null);
+    const leadFinder = await leadFinderReadiness(tx, industryId, profile?.status ?? null, area);
     return {
       orgId: org.id,
       orgName: org.name,
-      industry: (await readPackId(tx)) ?? parseIndustry(org.industry),
+      industry: industryId,
       timezone: org.timezone,
       step: (org.onboardingStep as OnboardingStepId | null) ?? null,
       completedAt: org.onboardingCompletedAt?.toISOString() ?? null,
@@ -172,7 +209,8 @@ export async function getOnboardingState(input: Actor): Promise<OnboardingState>
       hasDemoData: (demoP?.n ?? 0) + (demoS?.n ?? 0) > 0,
       hasMorningBriefing: (rout?.n ?? 0) > 0,
       hasBriefingRun: list.find((c) => c.id === "briefing")?.done ?? false,
-      serviceAreaSummary: null,
+      serviceAreaSummary: area,
+      leadFinder,
     };
   });
 }
@@ -249,6 +287,16 @@ export async function saveBasics(
     state = input.state.trim().toUpperCase();
   }
 
+  // Validate the service area before writing anything, so a refusal never leaves
+  // the workspace half-advanced (step moved on, area missing).
+  if (!county || !state) {
+    throw new AppError(
+      "VALIDATION",
+      "Lead Finder needs a service-area ZIP (or county + state) so it knows where to watch for work.",
+    );
+  }
+  if (!/^[A-Z]{2}$/.test(state)) throw new AppError("VALIDATION", "Use the 2-letter state code, e.g. TX.");
+
   await inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "onboarding.basics");
     const org = await loadOrg(tx, input.orgId);
@@ -274,12 +322,6 @@ export async function saveBasics(
   // Every trade: save + auto-review the Lead Finder profile so the lead
   // engine isn't blocked after onboarding. Review is still an explicit
   // manager action (this caller is a manager). Never loosens tiers.
-  if (!county || !state) {
-    throw new AppError(
-      "VALIDATION",
-      "Lead Finder needs a service-area ZIP (or county + state) so it knows where to watch for work.",
-    );
-  }
   const stateAfter = await getOnboardingState(input);
   const industry = stateAfter.industry;
   if (!industry) throw new AppError("CONFLICT", "Pick an industry first");
@@ -291,7 +333,7 @@ export async function saveBasics(
 /**
  * Save + auto-review the Lead Finder profile for any trade, mapped onto its
  * lead pack. Review is still an explicit manager action (the caller is a
- * manager). Returns false when the pre-0053 vertical CHECK refuses the
+ * manager). Returns false when the pre-0068 vertical CHECK refuses the
  * profile: onboarding must never hard-fail on a pending migration, so we log
  * and continue — the briefing keeps showing the honest "profile needs
  * review" guidance until the update is applied.
@@ -324,15 +366,15 @@ export async function ensureReviewedProfile(input: Actor & { industry: string; c
     await reviewBusinessProfile({ actorUserId: input.actorUserId, orgId: input.orgId });
     return true;
   } catch (e) {
-    if (isVerticalRefusal(e)) {
-      logger.warn({ orgId: input.orgId, vertical }, "business profile save refused by pre-0053 CHECK; onboarding continues without it");
+    if (isVerticalRefusal(e) || (e instanceof AppError && e.code === "CONFLICT" && /migration 0068/.test(e.message))) {
+      logger.warn({ orgId: input.orgId, vertical }, "business profile vertical not supported by this database (proposed 0068 not applied); onboarding continues without it");
       return false;
     }
     throw e;
   }
 }
 
-/** True when `e` (or anything in its cause chain) is the pre-0053 business_profiles vertical CHECK refusal. */
+/** True when `e` (or anything in its cause chain) is the pre-0068 business_profiles vertical CHECK refusal. */
 function isVerticalRefusal(e: unknown): boolean {
   let err = e as { code?: string; constraint?: string; message?: string; cause?: unknown } | null;
   while (err) {

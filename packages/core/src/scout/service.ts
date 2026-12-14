@@ -88,6 +88,24 @@ export async function getBusinessProfile(input: User) {
   });
 }
 
+/**
+ * Whether this database's business_profiles vertical CHECK accepts `vertical`.
+ * Pre-0068 databases accept only 'roofing'. Reads the catalog (public to every
+ * role), so the answer reflects the schema actually deployed, not a guess.
+ */
+export async function profileVerticalSupported(tx: Parameters<Parameters<typeof inOrg>[1]>[0], v: string): Promise<boolean> {
+  const res = await tx.execute(sql`SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid WHERE t.relname = 'business_profiles' AND c.conname = 'business_profiles_vertical_check'`);
+  const def = res.rows[0]?.def as string | undefined;
+  if (!def) return true; // no CHECK at all: nothing refuses
+  if (def.includes(`'${v}'`)) return true;
+  return v.startsWith("custom:") && def.includes("custom:");
+}
+
+/** Plain-language reason a trade can't have a Lead Finder profile on this server yet. */
+export const PROFILE_VERTICAL_PENDING_MESSAGE = (v: string) =>
+  `Lead Finder for ${v.replace(/_/g, " ")} needs a database update (proposed migration 0068) that this server hasn't applied yet. ` +
+  "Your business details are saved. Ask your Nodwright administrator to apply the update; until then Lead Finder can't scan for this trade.";
+
 /** Saving always puts the profile back to draft: a person must review it again before Lead Finder scans. */
 export async function saveBusinessProfile(input: User & { profile: unknown }) {
   return inOrg(input.orgId, async (tx) => {
@@ -97,6 +115,7 @@ export async function saveBusinessProfile(input: User & { profile: unknown }) {
     const p = parsed.data;
     if (!p.serviceArea.states.length && !p.serviceArea.counties.length) throw new AppError("VALIDATION", "Add at least one state or county you serve.");
     // Saving the business profile must not erase an ICP (settings.icp) saved on its own page.
+    if (!(await profileVerticalSupported(tx, p.vertical))) throw new AppError("CONFLICT", PROFILE_VERTICAL_PENDING_MESSAGE(p.vertical));
     const [existing] = await tx.select({ settings: businessProfiles.settings }).from(businessProfiles);
     const keptIcp = (existing?.settings as Record<string, unknown> | null | undefined)?.icp;
     const values = {

@@ -22,6 +22,7 @@ type State = {
   hasMorningBriefing: boolean;
   hasBriefingRun: boolean;
   serviceAreaSummary: string | null;
+  leadFinder?: { status: string; message: string };
 };
 
 type Step = "industry" | "basics" | "data" | "connect" | "invite" | "finish";
@@ -228,6 +229,12 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
       {step === "data" && (
         <section className="flex flex-col gap-4 rounded-md border border-line p-4">
           <h2 className="font-semibold">Get to first value</h2>
+          {state.leadFinder && state.leadFinder.status !== "ready" && (
+            <p role="status" className="rounded-md border border-warn/40 bg-warn/5 p-3 text-sm">
+              <span className="font-medium">Lead Finder: </span>{state.leadFinder.message}
+              {state.serviceAreaSummary ? <> Service area on file: {state.serviceAreaSummary}.</> : null}
+            </p>
+          )}
           <div className="flex flex-col gap-2 rounded-md border border-warn/40 bg-warn/5 p-3">
             <div className="flex items-center gap-2">
               <Badge tone="warn">DEMO</Badge>

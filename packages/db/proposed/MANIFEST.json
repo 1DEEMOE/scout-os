@@ -492,7 +492,7 @@
         "opportunities",
         "signal_observations"
       ],
-      "sha256": "f28608cbe2a74129cf03e9566ee7fedd7453faaec93192afddbbd494b71ed14d"
+      "sha256": "5215d3312db85d314b1abf0a5f01e73b328a481162abdefce5a971e25f1833a5"
     },
     {
       "id": "0047",
@@ -842,6 +842,23 @@
         "business_profiles"
       ],
       "sha256": "8f8495cd60afe28758190168def0c1caa32557dbd3d4df84fd233864d625d858"
+    },
+    {
+      "id": "0069",
+      "file": "0069_lead_engine_kinds_reconcile.sql",
+      "kind": "migration",
+      "status": "proposed",
+      "down": "0069_lead_engine_kinds_reconcile.down.sql",
+      "principal": "wos_owner",
+      "requiresSteps": [
+        "0046"
+      ],
+      "derivedRequires": [
+        "intelligence_sources",
+        "opportunities",
+        "signal_observations"
+      ],
+      "sha256": "ae2dd19b8b8e0deb485e8925276e447a5b7981c1bba986b07305897458081074"
     }
   ]
 }

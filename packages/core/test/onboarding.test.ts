@@ -25,13 +25,14 @@ import {
   proposeCsvMapping,
   qualificationQuestionsFor,
   saveBasics,
+  saveBusinessProfile,
   setFeatureFlag,
   skipDataStep,
   skipInvite,
   stopBoss,
   ToolRegistry,
 } from "../src/index";
-import { resetDb, seedUser } from "../../db/test/helpers";
+import { ownerQuery, resetDb, seedUser } from "../../db/test/helpers";
 
 afterAll(async () => {
   await stopBoss();
@@ -197,16 +198,54 @@ describe("every-trade onboarding (batch 7)", () => {
     ).rejects.toMatchObject({ code: "VALIDATION" });
   }, 60_000);
 
-  it("non-roofing basics succeed even while the pre-0053 CHECK refuses the profile", async () => {
-    // Flips when 0053 lands: then the profile row exists with vertical 'hvac'
-    // and status 'reviewed'. Until then onboarding degrades honestly instead
-    // of hard-failing on a pending migration.
+  it("non-roofing basics with a valid ZIP: onboarding continues and says exactly why Lead Finder can't scan yet (schema-aware)", async () => {
     const { orgId } = await createOrg({ actorUserId: "owner", name: "Cool Air" });
     await chooseIndustry({ actorUserId: "owner", orgId, industry: "hvac" });
     const state = await saveBasics({ actorUserId: "owner", orgId, name: "Cool Air", timezone: "America/Chicago", zip: "75201" });
     expect(state.step).toBe("data");
+    expect(state.serviceAreaSummary).toBe("Dallas County, TX");
     const profile = await getBusinessProfile({ actorUserId: "owner", orgId });
-    expect(profile === null || ((profile.vertical as string) === "hvac" && profile.status === "reviewed")).toBe(true);
+    // Deterministic by the schema actually present, never "either outcome passes".
+    const def = (await ownerQuery<{ d: string }>("SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'business_profiles_vertical_check'"))[0]!.d;
+    if (def.includes("'hvac'")) {
+      expect(profile).toMatchObject({ vertical: "hvac", status: "reviewed" });
+      expect(state.leadFinder.status).toBe("ready");
+    } else {
+      expect(profile).toBeNull();
+      expect(state.leadFinder.status).toBe("pending_database_update");
+      expect(state.leadFinder.message).toMatch(/migration 0068/);
+      expect(state.leadFinder.message).toMatch(/business details are saved/);
+    }
+  }, 60_000);
+
+  it("the baseline test schema is pre-0068: a manual non-roofing profile save is refused with an actionable CONFLICT, not a raw database error", async () => {
+    const def = (await ownerQuery<{ d: string }>("SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'business_profiles_vertical_check'"))[0]!.d;
+    expect(def).not.toContain("'hvac'"); // proves the branch above is exercised in this suite
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Manual HVAC" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "hvac" });
+    await expect(
+      saveBusinessProfile({ actorUserId: "owner", orgId, profile: { vertical: "hvac", website: "", services: ["ac repair"], idealCustomer: "", serviceArea: { states: ["TX"], counties: [], center: null }, settings: { radiusMiles: 15, lookbackDays: 30, minScore: 30, monthlyDataCostCents: 0 } } }),
+    ).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringMatching(/migration 0068/) });
+  }, 60_000);
+
+  it("a missing service area is refused before anything is written (no half-advanced onboarding)", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Half Co" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "roofing" });
+    const before = await getOnboardingState({ actorUserId: "owner", orgId });
+    await expect(saveBasics({ actorUserId: "owner", orgId, name: "Renamed", timezone: "America/Chicago" })).rejects.toMatchObject({ code: "VALIDATION" });
+    const after = await getOnboardingState({ actorUserId: "owner", orgId });
+    expect(after.step).toBe(before.step);
+    expect(after.orgName).toBe(before.orgName);
+    expect(after.timezone).toBe(before.timezone);
+    expect(after.leadFinder.status).toBe("needs_service_area");
+  }, 60_000);
+
+  it("roofing with a valid ZIP is ready", async () => {
+    const { orgId } = await createOrg({ actorUserId: "owner", name: "Roof Ready" });
+    await chooseIndustry({ actorUserId: "owner", orgId, industry: "roofing" });
+    const state = await saveBasics({ actorUserId: "owner", orgId, name: "Roof Ready", timezone: "America/Chicago", zip: "75201" });
+    expect(state.leadFinder.status).toBe("ready");
+    expect(state.serviceAreaSummary).toBe("Dallas County, TX");
   }, 60_000);
 
   it("the DEMO sample refuses to run while the Lead Engine flag is off", async () => {
