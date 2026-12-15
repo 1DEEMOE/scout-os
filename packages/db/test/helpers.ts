@@ -24,7 +24,9 @@ export function resetDb(): Promise<void> {
 
 export function seedUser(id: string, email: string, name = id): Promise<void> {
   return asOwner(async (c) => {
-    await c.query("INSERT INTO users (id, name, email) VALUES ($1, $2, $3)", [id, name, email]);
+    // Verified: seeded users model completed signups. inviteMember only
+    // direct-adds verified accounts (SEC-02); unverified cases seed raw SQL.
+    await c.query("INSERT INTO users (id, name, email, email_verified) VALUES ($1, $2, $3, true)", [id, name, email]);
   });
 }
 

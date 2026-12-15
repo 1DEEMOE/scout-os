@@ -95,10 +95,13 @@ export type InviteResult =
   | { kind: "invitation"; invitationId: string; acceptUrl: string; emailed: boolean; emailDelivery: "sent" | "failed" | "not_configured" };
 
 /**
- * Adds a member to the organization. If the email already has an account the
- * user is added directly (same as before); otherwise a pending invitation is
- * created and emailed. Only the SHA-256 of the invite token is stored, so a
- * database leak does not expose usable invite links.
+ * Adds a member to the organization. If the email already has a VERIFIED
+ * account the user is added directly; otherwise a pending invitation is
+ * created and emailed. An unverified account proves nothing about who
+ * controls the inbox, so direct-adding it would let a pre-registered
+ * account inherit an invite meant for the real owner (audit SEC-02); the
+ * token path proves inbox control instead. Only the SHA-256 of the invite
+ * token is stored, so a database leak does not expose usable invite links.
  */
 export async function inviteMember(input: { actorUserId: string; orgId: string; email: string; role: string }): Promise<InviteResult> {
   const { email, role } = parse(inviteSchema, { email: input.email, role: input.role });
@@ -112,9 +115,9 @@ export async function inviteMember(input: { actorUserId: string; orgId: string; 
 
       // Users is a global table, so the lookup happens outside the tenant transaction.
       const target = await withGlobal((tx2) =>
-        tx2.select({ id: users.id }).from(users).where(eq(sql`lower(${users.email})`, email)),
+        tx2.select({ id: users.id, emailVerified: users.emailVerified }).from(users).where(eq(sql`lower(${users.email})`, email)),
       );
-      const targetId = target[0]?.id;
+      const targetId = target[0]?.emailVerified ? target[0].id : undefined;
 
       if (targetId) {
         if (await roleOf(tx, input.orgId, targetId)) throw new AppError("CONFLICT", "That person is already a member");
