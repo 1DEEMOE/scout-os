@@ -106,7 +106,7 @@ export async function entitlementsIn(tx: Tx, tenantId: string, now = new Date())
   // subscription behind it, entitles the base plan. The stored plan row is
   // left alone (a later payment restores it via the Stripe webhook); only
   // the entitlement falls back. NULL trial end = paid/operator grant or a
-  // pre-0030 trial, grandfathered.
+  // pre-0070 trial, grandfathered.
   const paying = sub !== undefined && ["active", "trialing", "past_due"].includes(sub.status);
   const trialExpired = trialEndsAt !== null && trialEndsAt.getTime() <= now.getTime() && !paying;
   return {

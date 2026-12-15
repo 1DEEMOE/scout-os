@@ -25,7 +25,9 @@
     "0022",
     "0023",
     "0028",
-    "0029"
+    "0029",
+    "0070",
+    "0071"
   ],
   "steps": [
     {
@@ -859,6 +861,28 @@
         "signal_observations"
       ],
       "sha256": "d008d45a93ed39e88c335c1880029ecfffcdf639ae5cf58d08a2183bd7e2f83f"
+    },
+    {
+      "id": "0070",
+      "file": "0070_trial_expiry.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0070_trial_expiry.down.sql",
+      "derivedRequires": [
+        "organizations"
+      ],
+      "sha256": "2c9d88f777a32676f4c20789a03cde767de457fd901db86a1b81e35bad539486"
+    },
+    {
+      "id": "0071",
+      "file": "0071_scoped_front_desk_tokens.sql",
+      "kind": "migration",
+      "status": "applied",
+      "down": "0071_scoped_front_desk_tokens.down.sql",
+      "derivedRequires": [
+        "front_desk_channels"
+      ],
+      "sha256": "8078c5ca1f275d41104c7cc0679ac4fd6d75e8ff9ab765f3a7beb61267a95417"
     }
   ]
 }

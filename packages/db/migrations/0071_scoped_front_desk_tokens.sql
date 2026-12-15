@@ -1,4 +1,4 @@
--- 0031: scoped public tokens (audit SEC-10). One token credentialed booking,
+-- 0071: scoped public tokens (audit SEC-10). One token credentialed booking,
 -- lead form, chat widget, agent-book API and the Twilio webhook path, and the
 -- widget embed publishes it by design. Now each surface has its own token:
 -- the existing token_hash keeps booking+lead scope (live links don't break),

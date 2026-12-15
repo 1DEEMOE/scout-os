@@ -29,9 +29,9 @@ describe("canonical migration manifest (no database)", () => {
     expect(ids.filter((i) => i === "0049")).toHaveLength(1);
     expect(ids.filter((i) => i === "0051")).toHaveLength(1);
   });
-  it("applied migrations are frozen: the applied set is exactly 0001-0023, 0028, 0029", () => {
+  it("applied migrations are frozen: the applied set is exactly 0001-0023, 0028, 0029, 0070, 0071", () => {
     const applied = real.steps.filter((s) => s.status === "applied").map((s) => s.id);
-    expect(applied).toEqual([...Array.from({ length: 23 }, (_, i) => String(i + 1).padStart(4, "0")), "0028", "0029"]);
+    expect(applied).toEqual([...Array.from({ length: 23 }, (_, i) => String(i + 1).padStart(4, "0")), "0028", "0029", "0070", "0071"]);
   });
   it("bootstrap steps precede the migrations that grant to their roles", () => {
     const idx = (id: string) => real.steps.findIndex((s) => s.id === id);

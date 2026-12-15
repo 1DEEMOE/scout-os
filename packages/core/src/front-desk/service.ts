@@ -157,7 +157,7 @@ const SCOPE_COLUMN: Record<FrontDeskTokenScope, string> = {
 
 export async function getChannelByToken(publicToken: string, scope: FrontDeskTokenScope = "booking") {
   // The link carries no tenant, so look the channel up through the narrow
-  // 0019/0031 policy: this transaction can read only the row whose token
+  // 0019/0071 policy: this transaction can read only the row whose token
   // hash matches. Scope is enforced here: a widget token (published in the
   // embed by design) cannot book, submit leads, or call the agent API.
   // Twilio accepts the legacy booking token until a dedicated one is minted

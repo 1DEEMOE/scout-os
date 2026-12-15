@@ -23,7 +23,7 @@ export const organizations = pgTable("organizations", {
   id: uuid("id").primaryKey(),
   name: text("name").notNull(),
   plan: text("plan").notNull().default("free"),
-  /** Trial end (migration 0030). NULL = not a trial grant. */
+  /** Trial end (migration 0070). NULL = not a trial grant. */
   planTrialEndsAt: ts("plan_trial_ends_at"),
   status: text("status").notNull().default("active"),
   monthlyAiBudgetMicros: bigint("monthly_ai_budget_micros", { mode: "number" }).notNull().default(5_000_000),
@@ -716,7 +716,7 @@ export const frontDeskChannels = pgTable("front_desk_channels", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
   // Only the SHA-256 of the public token is stored; the plaintext is shown once at creation.
-  // Scoped tokens (migration 0031): tokenHash = booking+lead; the rest are per-surface.
+  // Scoped tokens (migration 0071): tokenHash = booking+lead; the rest are per-surface.
   tokenHash: text("token_hash").notNull(),
   widgetTokenHash: text("widget_token_hash"),
   agentTokenHash: text("agent_token_hash"),

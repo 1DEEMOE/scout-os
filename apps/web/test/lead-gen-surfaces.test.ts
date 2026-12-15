@@ -4,6 +4,7 @@ import {
   createOrg,
   decideApproval,
   enableFrontDesk,
+  mintScopedFrontDeskToken,
   recordSmsConsent,
   resetSmsPorts,
   saveChatWidgetConfig,
@@ -49,7 +50,7 @@ beforeEach(async () => {
   await seedUser(OWNER, `${OWNER}@example.test`);
   orgId = (await createOrg({ actorUserId: OWNER, name: "Surface Co" })).orgId;
   const ch = await enableFrontDesk({ actorUserId: OWNER, orgId, displayName: "Surface Co" });
-  channelToken = ch.publicToken;
+  channelToken = (await mintScopedFrontDeskToken({ actorUserId: OWNER, orgId, channelId: ch.channelId, scope: "widget" })).publicToken;
   await setFeatureFlag({ actorUserId: OWNER, orgId, flag: "chat_widget", enabled: true });
   await saveChatWidgetConfig({ actorUserId: OWNER, orgId, enabled: true, greeting: "Text us — a person replies within the hour." });
 });
