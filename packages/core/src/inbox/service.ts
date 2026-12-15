@@ -118,3 +118,48 @@ export async function requestSendDraft(input: { actorUserId: string; orgId: stri
     direct: { agentKind: "inbox", steps: [{ tool: "inbox.send_draft", args }] },
   });
 }
+
+/**
+ * Edit the saved draft reply (audit P1-15: drafts were read-only — a
+ * one-word fix meant a full AI redraft). Updates the provider draft and
+ * the local snapshot together, so what a person approves is what sends.
+ * Staff only; sending still needs its tier-2 approval afterwards.
+ */
+export async function updateDraftBody(input: { actorUserId: string; orgId: string; conversationId: string; body: string }) {
+  const body = input.body.trim();
+  if (!body || body.length > 20000) throw new AppError("VALIDATION", "Draft must be 1–20000 characters");
+  await inOrg(input.orgId, (tx) => requireRole(tx, input.orgId, input.actorUserId, STAFF, "inbox.draft.update"));
+  const { conversation } = await getConversation(input);
+  if (!conversation.draftExternalId || !conversation.draftMessageId || !conversation.draftBody) {
+    throw new AppError("CONFLICT", "There is no draft to edit");
+  }
+  const box = await getEngine().mailbox?.(input.orgId);
+  if (!box) throw new AppError("CONFLICT", "No mailbox is connected");
+  const live = await box.provider.findDraft(conversation.draftMessageId);
+  const snap = live && live.draftId === conversation.draftExternalId ? snapshotFromDraft(conversation.id, conversation.draftMessageId, live) : null;
+  if (!snap) throw new AppError("CONFLICT", "The mailbox draft is gone. Redraft the reply instead.");
+  await box.provider.updateDraft(conversation.draftExternalId, {
+    messageId: conversation.draftMessageId,
+    to: snap.to,
+    cc: snap.cc.length ? snap.cc : undefined,
+    bcc: snap.bcc.length ? snap.bcc : undefined,
+    replyTo: snap.replyTo.length ? snap.replyTo : undefined,
+    subject: snap.subject,
+    body,
+    attachments: snap.attachments.length ? snap.attachments : undefined,
+  });
+  await inOrg(input.orgId, async (tx) => {
+    await tx.update(conversations).set({ draftBody: body, updatedAt: new Date() }).where(eq(conversations.id, conversation.id));
+    await recordAudit(tx, {
+      tenantId: input.orgId,
+      actorType: "user",
+      actorId: input.actorUserId,
+      action: "inbox.draft.update",
+      target: `conversation:${conversation.id}`,
+      tier: 1,
+      outcome: "success",
+      metadata: { chars: body.length },
+    });
+  });
+  return { conversationId: conversation.id, body };
+}

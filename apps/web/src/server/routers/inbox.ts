@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getConversation, listConversations, listMailboxes, requestSendDraft, setMailboxMode, syncInbox, triageConversation } from "@wos/core";
+import { getConversation, listConversations, listMailboxes, requestSendDraft, setMailboxMode, syncInbox, triageConversation, updateDraftBody } from "@wos/core";
 import { protectedProcedure, router } from "../trpc";
 
 const orgId = z.string().max(64);
@@ -15,4 +15,7 @@ export const inboxRouter = router({
   get: protectedProcedure.input(z.object({ orgId, conversationId })).query(({ ctx, input }) => getConversation({ actorUserId: ctx.userId, ...input })),
   triage: protectedProcedure.input(z.object({ orgId, conversationId })).mutation(({ ctx, input }) => triageConversation({ actorUserId: ctx.userId, ...input })),
   requestSend: protectedProcedure.input(z.object({ orgId, conversationId })).mutation(({ ctx, input }) => requestSendDraft({ actorUserId: ctx.userId, ...input })),
+  updateDraft: protectedProcedure
+    .input(z.object({ orgId, conversationId, body: z.string().trim().min(1).max(20000) }))
+    .mutation(({ ctx, input }) => updateDraftBody({ actorUserId: ctx.userId, ...input })),
 });

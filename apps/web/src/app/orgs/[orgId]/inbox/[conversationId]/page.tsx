@@ -4,6 +4,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
 import { Badge, Card, PageTitle, When } from "../../../../ui";
 import { Avatar, Notice } from "../../../../ops-ui";
+import { DraftEditor } from "./draft-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,13 @@ export default async function ConversationPage({ params }: { params: Promise<{ o
 
       {c.draftBody && (
         <Card title="Draft reply · saved, not sent">
-          <p className="mb-5 whitespace-pre-wrap text-base leading-relaxed">{c.draftBody}</p>
+          {staff ? (
+            <div className="mb-5">
+              <DraftEditor orgId={orgId} conversationId={c.id} initialBody={c.draftBody} />
+            </div>
+          ) : (
+            <p className="mb-5 whitespace-pre-wrap text-base leading-relaxed">{c.draftBody}</p>
+          )}
           {staff && (
             <ActionButton path="inbox.requestSend" input={{ orgId, conversationId: c.id }} label="Send for your OK" variant="primary" redirectToTask={{ orgId }} />
           )}

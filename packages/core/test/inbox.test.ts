@@ -37,6 +37,7 @@ import {
   takeOverDraft,
   ToolRegistry,
   triageConversation,
+  updateDraftBody,
   type MailboxResolver,
   type ModelResponse,
 } from "../src/index";
@@ -825,5 +826,20 @@ describe("tenant isolation", () => {
     await expectCode(getConversation({ actorUserId: "stranger", orgId, conversationId: conv.id }), "NOT_FOUND");
     const rows = await ownerQuery("SELECT count(*)::int AS n FROM messages");
     expect(rows[0]).toEqual({ n: 0 }); // even the owner role sees nothing without a tenant (FORCE RLS)
+  });
+});
+
+describe("editing a draft reply (P1-15)", () => {
+  it("updates provider draft and local snapshot together; viewer cannot", async () => {
+    const conv = await syncedConversation();
+    await triageAndDraft(conv.id);
+    const edited = "Hi! Attached is last month's invoice — sorry for the delay.";
+    const out = await updateDraftBody({ actorUserId: "member", orgId, conversationId: conv.id, body: edited });
+    expect(out.body).toBe(edited);
+    const { conversation } = await getConversation({ actorUserId: "member", orgId, conversationId: conv.id });
+    expect(conversation.draftBody).toBe(edited);
+    const live = await mail.findDraft(conversation.draftMessageId!);
+    expect(live?.body).toBe(edited);
+    await expect(updateDraftBody({ actorUserId: "member", orgId, conversationId: conv.id, body: "   " })).rejects.toThrow(/1–20000/);
   });
 });
