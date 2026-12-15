@@ -47,9 +47,10 @@ describe("demand classification (§9)", () => {
     expect(classifyDemand({ ...BASE, engaged: true, freshnessDays: 45 }).class).toBe("emerging_demand");
   });
 
-  it("reactivation: engaged past customer is direct demand; silent one is strategic", () => {
-    expect(classifyDemand({ ...BASE, signalKinds: ["reactivation"], engaged: true }).class).toBe("direct_demand");
+  it("reactivation alone is strategic, never direct (P1-2); fresh engagement with a live signal still is", () => {
+    expect(classifyDemand({ ...BASE, signalKinds: ["reactivation"], engaged: true }).class).toBe("strategic");
     expect(classifyDemand({ ...BASE, signalKinds: ["reactivation"] }).class).toBe("strategic");
+    expect(classifyDemand({ ...BASE, signalKinds: ["reactivation", "hail"], engaged: true }).class).toBe("direct_demand");
   });
 
   it("suppression and disqualification are terminal", () => {

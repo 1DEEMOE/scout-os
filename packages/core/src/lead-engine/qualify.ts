@@ -102,11 +102,12 @@ const RELIABILITY_SCORE: Record<Reliability, number> = {
 export function classifyDemand(input: QualifyInput): { class: DemandClass; basis: string } {
   if (input.disqualified) return { class: "unverified", basis: "Ruled out by a person." };
   if (input.suppressed) return { class: "unverified", basis: "On your do-not-contact list — no permitted channel exists." };
-  const reactivation = input.signalKinds.includes("reactivation");
-  if (reactivation) {
-    return input.engaged
-      ? { class: "direct_demand", basis: "A past customer with recorded contact and a live reactivation signal." }
-      : { class: "strategic", basis: "A past customer who fits your profile; no current buying intent is recorded." };
+  const reactivationOnly = input.signalKinds.length > 0 && input.signalKinds.every((k) => k === "reactivation");
+  if (reactivationOnly) {
+    // Strategic, never direct (audit P1-2): a re-contact check is our idea,
+    // not their demand. Fresh inbound contact classifies direct on its own
+    // evidence via the engaged branch below when other signals are present.
+    return { class: "strategic", basis: "A customer in your records who fits your profile; no current buying intent is recorded." };
   }
   if (input.engaged && input.freshnessDays <= 30) {
     return { class: "direct_demand", basis: "Recorded contact from them within a live signal window." };
