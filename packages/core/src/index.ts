@@ -4,6 +4,7 @@ export { entryHashOf, recordAudit, type AuditEntryContent, type AuditInput } fro
 export {
   acceptInvitation,
   createOrg,
+  createOrgForUser,
   inviteMember,
   listInvitations,
   listMembers,

@@ -92,7 +92,7 @@ export async function provisionClientWorkspace(input: {
     await writePackId(tx, orgId, pack.id, input.actorUserId);
     await noteSetupStarted(tx, orgId, input.actorUserId);
     await stagePackTemplates(tx, orgId, input.actorUserId, pack.id);
-    await applyPlan(tx, orgId, preset.trialPlan, { type: "system", id: "provisioning" }, `client workspace trial: ${v.industry} by platform admin user:${input.actorUserId}`);
+    await applyPlan(tx, orgId, preset.trialPlan, { type: "system", id: "provisioning" }, `client workspace trial: ${v.industry} by platform admin user:${input.actorUserId}`, { trial: true });
     await tx.insert(organizationInvitations).values({
       id: invitationId,
       tenantId: orgId,
@@ -148,7 +148,7 @@ export async function quickstartBusiness(input: Actor & { name: string; industry
     await noteSetupStarted(tx, input.orgId, input.actorUserId);
     await writePackId(tx, input.orgId, pack.id, input.actorUserId);
     await stagePackTemplates(tx, input.orgId, input.actorUserId, pack.id);
-    if (industryChanged) await applyPlan(tx, input.orgId, getPreset(input.industry).trialPlan, { type: "system", id: "onboarding" }, `onboarding trial: ${input.industry} by user:${input.actorUserId}`);
+    if (industryChanged) await applyPlan(tx, input.orgId, getPreset(input.industry).trialPlan, { type: "system", id: "onboarding" }, `onboarding trial: ${input.industry} by user:${input.actorUserId}`, { trial: true });
     await recordAudit(tx, {
       tenantId: input.orgId,
       actorType: "user",

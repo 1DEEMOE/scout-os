@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   acceptInvitation,
-  createOrg,
+  createOrgForUser,
   inviteMember,
   listInvitations,
   listMembers,
@@ -16,7 +16,7 @@ import { protectedProcedure, router } from "../trpc";
 export const orgRouter = router({
   create: protectedProcedure
     .input(z.object({ name: z.string().max(500) }))
-    .mutation(({ ctx, input }) => createOrg({ actorUserId: ctx.userId, name: input.name })),
+    .mutation(({ ctx, input }) => createOrgForUser({ actorUserId: ctx.userId, name: input.name })),
 
   invite: protectedProcedure
     .input(z.object({ orgId: z.string().max(64), email: z.string().max(320), role: z.string().max(20) }))

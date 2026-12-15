@@ -23,6 +23,8 @@ export const organizations = pgTable("organizations", {
   id: uuid("id").primaryKey(),
   name: text("name").notNull(),
   plan: text("plan").notNull().default("free"),
+  /** Trial end (migration 0030). NULL = not a trial grant. */
+  planTrialEndsAt: ts("plan_trial_ends_at"),
   status: text("status").notNull().default("active"),
   monthlyAiBudgetMicros: bigint("monthly_ai_budget_micros", { mode: "number" }).notNull().default(5_000_000),
   agentsPausedAt: ts("agents_paused_at"),

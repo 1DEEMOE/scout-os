@@ -20,6 +20,9 @@ export default defineConfig({
       BETTER_AUTH_URL: "http://localhost:3000",
       LOG_LEVEL: "silent",
       WOS_MOCK_MODE: "1",
+      // Router tests create orgs through org.create, which is self-serve
+      // gated (SEC-01). Gate-closed tests delete this explicitly.
+      WOS_SELF_SERVE_SIGNUP: "1",
       // Test-only key (32 zero bytes). Real deployments set their own.
       WOS_SECRETS_KEY: Buffer.alloc(32).toString("base64"),
       ANTHROPIC_API_KEY: "",

@@ -5,7 +5,7 @@ import { applyPlan, planSpec } from "../billing/plans";
 import { AppError } from "../errors";
 import { logger } from "../logger";
 import { inOrg } from "../org/access";
-import { createOrg } from "../org/service";
+import { createOrg, MAX_SELF_SERVE_OWNED, selfServeOpen } from "../org/service";
 import { type OnboardingState } from "./service";
 import { getPreset, type IndustryId } from "./presets";
 import { quickstartBusiness, tzSchema } from "./quickstart";
@@ -30,12 +30,7 @@ import { lookupZip, normalizeZip } from "./zip-to-county";
  * starting a business's workspace, not for farming orgs.
  */
 
-/** Workspaces one person may own before self-serve politely stops them. */
-export const MAX_SELF_SERVE_OWNED = 3;
-
-export function selfServeOpen(): boolean {
-  return process.env.WOS_SELF_SERVE_SIGNUP === "1";
-}
+export { MAX_SELF_SERVE_OWNED, selfServeOpen };
 
 /**
  * Create + set up a workspace for the signed-in user in one go. Returns the
@@ -91,7 +86,7 @@ export async function startSelfServeWorkspace(input: {
     const [org] = await tx.select({ plan: organizations.plan }).from(organizations).where(eq(organizations.id, orgId));
     if (org && planSpec(org.plan).id === "free") {
       const preset = getPreset(input.industry);
-      await applyPlan(tx, orgId, preset.trialPlan, { type: "system", id: "self-serve" }, `self-serve trial: ${input.industry} for user:${input.actorUserId}`);
+      await applyPlan(tx, orgId, preset.trialPlan, { type: "system", id: "self-serve" }, `self-serve trial: ${input.industry} for user:${input.actorUserId}`, { trial: true });
     }
     await recordAudit(tx, {
       tenantId: orgId,

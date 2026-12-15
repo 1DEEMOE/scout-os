@@ -21,6 +21,7 @@ import { logger } from "../logger";
 import { brandEmailHtml, PRODUCT_NAME } from "../brand";
 import { getMailSender } from "../mail/sender";
 import { assertSeatAvailable } from "../billing/plans";
+import { isPlatformAdmin } from "../platform/admin";
 import { withSpan } from "../tracing";
 
 const nameSchema = z.string().trim().min(1, "Name is required").max(120, "Name is too long");
@@ -47,6 +48,42 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const r = schema.safeParse(input);
   if (!r.success) throw new AppError("VALIDATION", r.error.issues[0]?.message ?? "Invalid input");
   return r.data;
+}
+
+/** Workspaces one person may own before self-serve politely stops them. */
+export const MAX_SELF_SERVE_OWNED = 3;
+
+export function selfServeOpen(): boolean {
+  return process.env.WOS_SELF_SERVE_SIGNUP === "1";
+}
+
+/**
+ * User-facing org creation (audit SEC-01): the same gate as the self-serve
+ * funnel. Platform admins are exempt (they provision client workspaces);
+ * everyone else needs self-serve open and fewer than MAX_SELF_SERVE_OWNED
+ * owned workspaces. Internal callers that already gated (self-serve,
+ * provisioning) use createOrg directly.
+ */
+export async function createOrgForUser(input: { actorUserId: string; name: string }): Promise<{ orgId: string }> {
+  const [u] = await withGlobal((tx) =>
+    tx.select({ id: users.id, email: users.email, emailVerified: users.emailVerified }).from(users).where(eq(users.id, input.actorUserId)),
+  );
+  if (!isPlatformAdmin(u ?? null)) {
+    if (!selfServeOpen()) {
+      throw new AppError("VALIDATION", "Self-serve signup isn't open yet. Ask us for an invite and we'll set you up the same day.");
+    }
+    const owned = await withUser(input.actorUserId, async (tx) => {
+      const rows = await tx
+        .select({ tenantId: organizationMembers.tenantId })
+        .from(organizationMembers)
+        .where(and(eq(organizationMembers.userId, input.actorUserId), eq(organizationMembers.role, "owner")));
+      return rows.length;
+    });
+    if (owned >= MAX_SELF_SERVE_OWNED) {
+      throw new AppError("RATE_LIMITED", `You already run ${owned} workspaces. If you need another, talk to us — we'll sort it out.`);
+    }
+  }
+  return createOrg(input);
 }
 
 export async function createOrg(input: { actorUserId: string; name: string }): Promise<{ orgId: string }> {

@@ -147,6 +147,16 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
             Stripe couldn&apos;t take the last payment. Your plan stays active for now; update the card in Stripe to keep it.
           </p>
         )}
+        {plan.trialExpired && plan.trialEndsAt && (
+          <p role="alert" className="mb-3 rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-sm">
+            Your trial ended <When date={plan.trialEndsAt} />, so this workspace is on the {plan.plan.label} plan. Choose a plan below to restore the higher limits.
+          </p>
+        )}
+        {!plan.trialExpired && plan.trialEndsAt && (
+          <p className="mb-3 text-sm text-muted">
+            Trial ends <When date={plan.trialEndsAt} />. After that this workspace falls back to the base plan unless a subscription is active.
+          </p>
+        )}
         <dl className="mb-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <Allowance label="Seats" used={plan.seatsUsed} limit={plan.plan.limits.seats} />
           {QUOTA_ROWS.filter((m) => plan.plan.limits[m.metric] !== 0).map((m) => (

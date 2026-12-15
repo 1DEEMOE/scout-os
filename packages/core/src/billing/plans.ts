@@ -88,12 +88,34 @@ export interface Entitlements {
   billingStatus: string | null;
   /** Payment failed; access kept for now (grace). */
   pastDue: boolean;
+  /** When the current trial grant ends, or null when the plan is not a trial. */
+  trialEndsAt: Date | null;
+  /** Trial ended with no paying subscription: entitlements are the base plan. */
+  trialExpired: boolean;
 }
 
-export async function entitlementsIn(tx: Tx, tenantId: string): Promise<Entitlements> {
-  const [org] = await tx.select({ plan: organizations.plan }).from(organizations).where(eq(organizations.id, tenantId));
+export async function entitlementsIn(tx: Tx, tenantId: string, now = new Date()): Promise<Entitlements> {
+  const [org] = await tx
+    .select({ plan: organizations.plan, planTrialEndsAt: organizations.planTrialEndsAt })
+    .from(organizations)
+    .where(eq(organizations.id, tenantId));
   const [sub] = await tx.select({ status: subscriptions.status }).from(subscriptions).orderBy(desc(subscriptions.updatedAt)).limit(1);
-  return { plan: planSpec(org?.plan), billingStatus: sub?.status ?? null, pastDue: sub?.status === "past_due" };
+  const granted = planSpec(org?.plan);
+  const trialEndsAt = org?.planTrialEndsAt ?? null;
+  // Trial expiry (SEC-01): a trial grant past its end date, with no live
+  // subscription behind it, entitles the base plan. The stored plan row is
+  // left alone (a later payment restores it via the Stripe webhook); only
+  // the entitlement falls back. NULL trial end = paid/operator grant or a
+  // pre-0030 trial, grandfathered.
+  const paying = sub !== undefined && ["active", "trialing", "past_due"].includes(sub.status);
+  const trialExpired = trialEndsAt !== null && trialEndsAt.getTime() <= now.getTime() && !paying;
+  return {
+    plan: trialExpired ? planSpec(BASE_PLAN) : granted,
+    billingStatus: sub?.status ?? null,
+    pastDue: sub?.status === "past_due",
+    trialEndsAt,
+    trialExpired,
+  };
 }
 
 export const currentPeriod = (d = new Date()) => d.toISOString().slice(0, 7);
@@ -197,14 +219,39 @@ export function planForSubscription(status: string, priceId: string | null): { p
   return { plan: mapped, reason: `subscription ${status}` };
 }
 
-/** Writes the plan inside a tenant transaction and audits a change. */
-export async function applyPlan(tx: Tx, tenantId: string, plan: string, actor: { type: "system"; id: string }, reason: string): Promise<{ changed: boolean; from: string }> {
-  const [org] = await tx.select({ plan: organizations.plan }).from(organizations).where(eq(organizations.id, tenantId));
+/**
+ * Writes the plan inside a tenant transaction and audits a change.
+ * `trial: true` stamps plan_trial_ends_at from the plan's trialDays
+ * (SEC-01); any non-trial grant clears it, so paying/operator plans never
+ * expire. Re-applying the same trial plan does not extend the trial.
+ */
+export async function applyPlan(
+  tx: Tx,
+  tenantId: string,
+  plan: string,
+  actor: { type: "system"; id: string },
+  reason: string,
+  opts: { trial?: boolean; now?: Date } = {},
+): Promise<{ changed: boolean; from: string }> {
+  const [org] = await tx
+    .select({ plan: organizations.plan, planTrialEndsAt: organizations.planTrialEndsAt })
+    .from(organizations)
+    .where(eq(organizations.id, tenantId));
   const from = planSpec(org?.plan).id;
-  const to = planSpec(plan).id;
-  if (from === to && org?.plan === to) return { changed: false, from };
-  await tx.update(organizations).set({ plan: to }).where(and(eq(organizations.id, tenantId)));
-  await recordAudit(tx, { tenantId, actorType: actor.type, actorId: actor.id, action: "billing.plan.change", target: `organization:${tenantId}`, tier: 3, outcome: "success", metadata: { from, to, reason } });
+  const spec = planSpec(plan);
+  const to = spec.id;
+  const trialEndsAt = opts.trial && spec.trialDays > 0 ? new Date((opts.now ?? new Date()).getTime() + spec.trialDays * 86_400_000) : null;
+  if (from === to && org?.plan === to) {
+    // Same plan: only reconcile the trial stamp (e.g. trial -> paid same tier).
+    const current = org?.planTrialEndsAt?.getTime() ?? null;
+    if (opts.trial && current !== null) return { changed: false, from }; // never extend
+    if ((trialEndsAt?.getTime() ?? null) === current) return { changed: false, from };
+    await tx.update(organizations).set({ planTrialEndsAt: trialEndsAt }).where(eq(organizations.id, tenantId));
+    await recordAudit(tx, { tenantId, actorType: actor.type, actorId: actor.id, action: "billing.plan.change", target: `organization:${tenantId}`, tier: 3, outcome: "success", metadata: { from, to, reason, trialEndsAt: trialEndsAt?.toISOString() ?? null } });
+    return { changed: true, from };
+  }
+  await tx.update(organizations).set({ plan: to, planTrialEndsAt: trialEndsAt }).where(and(eq(organizations.id, tenantId)));
+  await recordAudit(tx, { tenantId, actorType: actor.type, actorId: actor.id, action: "billing.plan.change", target: `organization:${tenantId}`, tier: 3, outcome: "success", metadata: { from, to, reason, trialEndsAt: trialEndsAt?.toISOString() ?? null } });
   logger.info({ tenantId, from, to, reason }, "plan changed");
   return { changed: from !== to, from };
 }
