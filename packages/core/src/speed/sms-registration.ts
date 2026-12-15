@@ -9,7 +9,7 @@ import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { FLAGS, flagOn } from "../flags";
 import { MANAGERS, inOrg, requireRole } from "../org/access";
-import { normalizePhone, smsPortForSend, twilioConfigFromEnv, type OutboundSms, type SmsSendResult } from "./sms";
+import { SmsNotConfigured, normalizePhone, smsPortForSend, twilioConfigFromEnv, type OutboundSms, type SmsSendResult } from "./sms";
 
 export interface SmsComplianceContext {
   templateId: string;
@@ -56,7 +56,13 @@ export function effectiveFromNumber(smsFrom?: string): string | null {
  */
 export async function smsRegistrationCheck(tx: Tx, tenantId: string, smsFrom?: string): Promise<SendCheck> {
   // The mock port sends nothing, so registration is irrelevant to it.
-  if (smsPortForSend(smsFrom).mock) return { ok: true };
+  // Unconfigured Twilio (outside explicit mock mode) blocks, never mocks.
+  try {
+    if (smsPortForSend(smsFrom).mock) return { ok: true };
+  } catch (e) {
+    if (e instanceof SmsNotConfigured) return { ok: false, reason: "sms_not_configured" };
+    throw e;
+  }
   try {
     const from = effectiveFromNumber(smsFrom);
     if (!from) return { ok: false, reason: "sms_registration_unverified" };

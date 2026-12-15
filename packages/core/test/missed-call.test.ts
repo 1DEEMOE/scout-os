@@ -18,7 +18,7 @@ import {
   voiceAnswerTwiml,
   type SmsPort,
 } from "../src/index";
-import { smsPortForSend, twilioSmsPort } from "../src/speed/sms";
+import { SmsNotConfigured, smsPortForSend, twilioSmsPort } from "../src/speed/sms";
 import { resetDb, seedUser } from "../../db/test/helpers";
 
 const ENV_KEYS = ["WOS_MOCK_MODE", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"] as const;
@@ -150,11 +150,12 @@ describe("smsPortForSend selection", () => {
     expect(smsPortForSend("+15550001111")).toBe(smsPortForSend("+15550001111")); // cached per from-number
 
     delete process.env.TWILIO_FROM_NUMBER;
-    expect(smsPortForSend().mock).toBe(true); // creds but nothing to send from
+    // SEC-07: unconfigured SMS blocks; it never silently downgrades to mock.
+    expect(() => smsPortForSend()).toThrow(SmsNotConfigured); // creds but nothing to send from
     expect(smsPortForSend("+15550002222").mock).toBe(false); // per-call from-number covers it
 
     delete process.env.TWILIO_ACCOUNT_SID;
-    expect(smsPortForSend("+15550002222").mock).toBe(true); // no creds → MOCK
+    expect(() => smsPortForSend("+15550002222")).toThrow(SmsNotConfigured); // no creds → blocked, not MOCK
   });
 });
 

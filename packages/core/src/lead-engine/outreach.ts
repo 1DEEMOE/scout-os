@@ -180,20 +180,23 @@ export async function fulfillFirstTouchApproval(tx: Tx, tenantId: string, opport
     });
     return;
   }
+  let sentMock = false;
   try {
-    await sendSmsGuarded(tx, tenantId, undefined, { to: gate.to, body: gate.body, idempotencyKey: `leadtouch:${opportunityId}:${approvalId}`, purpose: "marketing" }, {
+    sentMock = (await sendSmsGuarded(tx, tenantId, undefined, { to: gate.to, body: gate.body, idempotencyKey: `leadtouch:${opportunityId}:${approvalId}`, purpose: "marketing" }, {
       templateId: FIRST_TOUCH_TOOL,
       senderId: "system:lead_engine",
       timezone: timeZone,
       basis: "stored",
       now
-    });
+    })).mock;
   } catch (err) {
     const reason =
       err instanceof ComplianceBlocked
         ? err.reason
         : err instanceof SmsRegistrationBlocked
-          ? "sms_registration"
+          ? err.reason === "sms_not_configured"
+            ? err.reason
+            : "sms_registration"
           : err instanceof SmsWarmupBlocked
             ? "sms_warmup_daily_cap"
             : err instanceof AppError
@@ -226,7 +229,7 @@ export async function fulfillFirstTouchApproval(tx: Tx, tenantId: string, opport
     target: `opportunity:${opportunityId}`,
     tier: 2,
     outcome: "success",
-    metadata: { approvalId }
+    metadata: { approvalId, mock: sentMock }
   });
   logger.info({ tenantId, opportunityId }, "lead engine first touch sent");
 }

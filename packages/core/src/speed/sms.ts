@@ -174,9 +174,21 @@ export function resetSmsPorts(): void {
   warnedNoConfig = false;
 }
 
+/** Twilio is not configured and mock mode is not explicitly on: no send may pretend to happen. */
+export class SmsNotConfigured extends Error {
+  readonly reason = "sms_not_configured";
+  constructor() {
+    super("SMS is not configured (TWILIO_ACCOUNT_SID/AUTH_TOKEN/FROM_NUMBER), so nothing was sent.");
+    this.name = "SmsNotConfigured";
+  }
+}
+
 /**
  * The port a send should use right now. Live only with credentials AND a
- * from-number outside mock mode; the labelled MOCK otherwise. `fromNumber`
+ * from-number; the labelled MOCK only when mock mode is explicitly on (or a
+ * test pinned a port). Otherwise this throws SmsNotConfigured — audit
+ * 2026-12-14 (SEC-07): silently downgrading to mock recorded real-looking
+ * "sent" outcomes in sequences, estimates and first-touch. `fromNumber`
  * is the number the customer contacted (per-tenant line) and beats the
  * platform default TWILIO_FROM_NUMBER.
  */
@@ -188,9 +200,9 @@ export function smsPortForSend(fromNumber?: string): SmsPort {
   if (!config || !from) {
     if (!warnedNoConfig) {
       warnedNoConfig = true;
-      logger.warn("Twilio is not configured (TWILIO_ACCOUNT_SID/AUTH_TOKEN/FROM_NUMBER); SMS sends stay MOCK");
+      logger.warn("Twilio is not configured (TWILIO_ACCOUNT_SID/AUTH_TOKEN/FROM_NUMBER); SMS sends are blocked, not mocked");
     }
-    return mockSmsPort();
+    throw new SmsNotConfigured();
   }
   let port = livePorts.get(from);
   if (!port) {

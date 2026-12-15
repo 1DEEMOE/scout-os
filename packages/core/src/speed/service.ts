@@ -14,7 +14,7 @@ import { getPack, type OutreachPurpose, type PackTemplate } from "../industries/
 import { readPackId } from "../industries/store";
 import { approvalExpiryMs } from "../kimi/cards";
 import { smsWindowOpen } from "./hours";
-import { isHelpKeyword, isStartKeyword, isStopKeyword, normalizePhone, smsPortForSend, withSmsCompliance } from "./sms";
+import { SmsNotConfigured, isHelpKeyword, isStartKeyword, isStopKeyword, normalizePhone, smsPortForSend, withSmsCompliance } from "./sms";
 import { ComplianceBlocked } from "../compliance/receipt";
 import { SmsRegistrationBlocked, SmsWarmupBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck, type SmsComplianceContext } from "./sms-registration";
 import { claimSmsSend, releaseSmsSend } from "./sms-claim";
@@ -162,6 +162,7 @@ function smsCompliance(lead: LeadRecord, templateId: string, now: Date, inbound?
 function keepsClaim(err: unknown): boolean { return err instanceof DispatchUncertain || err instanceof DuplicateDispatch; }
 
 function sendBlockReason(err: unknown): string | null {
+  if (err instanceof SmsNotConfigured) return err.reason;
   if (err instanceof SmsRegistrationBlocked || err instanceof ComplianceBlocked || err instanceof SmsWarmupBlocked) return err.reason;
   if (err instanceof SuppressedRecipient) return err.reason === "opted_out" ? "stop" : err.reason;
   if (err instanceof DispatchUncertain) return "delivery_uncertain";
@@ -375,7 +376,13 @@ export async function ingestLead(input: Actor & IngestLeadInput): Promise<LeadRe
  */
 export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string, input: IngestLeadInput): Promise<LeadRecord> {
   const now = input.now ?? new Date();
-  const portMock = smsPortForSend(input.smsFrom).mock;
+  // Unconfigured SMS blocks at the gate (sms_not_configured); it is not mock.
+  let portMock = false;
+  try {
+    portMock = smsPortForSend(input.smsFrom).mock;
+  } catch (e) {
+    if (!(e instanceof SmsNotConfigured)) throw e;
+  }
   const key = input.externalKey.slice(0, 80);
   // Serialize same-key ingests for this tenant until this transaction ends.
   // The loser then sees the winner's committed lead and does not send again.
@@ -385,7 +392,7 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     const existing = parse<LeadRecord>(prior.content);
     // A quiet-hours or registration block is not a send. A later retry the
     // same day may still go out. A sent, stopped, or consented refusal stands.
-    const retryable = existing?.outcome === "blocked" && !!existing.blockReason && /^(quiet_hours|sms_registration_|sms_warmup_)/.test(existing.blockReason);
+    const retryable = existing?.outcome === "blocked" && !!existing.blockReason && /^(quiet_hours|sms_registration_|sms_warmup_|sms_not_configured)/.test(existing.blockReason);
     if (existing && !retryable) return existing;
   }
   const phone = input.phone ? normalizePhone(input.phone) ?? "" : "";

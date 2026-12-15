@@ -75,6 +75,8 @@ export interface Estimate {
   createdAt: string;
   updatedAt: string;
   sentAt: string | null;
+  /** True when the send was the labelled mock (explicit mock mode only). */
+  sentMock?: boolean;
   viewedAt: string | null;
   decidedAt: string | null;
   signerName: string | null;
@@ -326,16 +328,17 @@ export async function fulfillEstimateApproval(tx: Tx, tenantId: string, estimate
   }
   const sharePath = (ap?.payload as { sharePath?: string } | null)?.sharePath ?? "";
   const body = `${est.number} from us — your estimate is ready: ${sharePath} Reply STOP to opt out. Reply HELP for help.`;
+  let sentMock = false;
   try {
-    await sendSmsGuarded(tx, tenantId, undefined, { to: est.phone!, body, idempotencyKey: `estimate:${est.id}:${est.updatedAt}`, purpose: "sales_followup" }, {
+    sentMock = (await sendSmsGuarded(tx, tenantId, undefined, { to: est.phone!, body, idempotencyKey: `estimate:${est.id}:${est.updatedAt}`, purpose: "sales_followup" }, {
       templateId: `commerce.estimate:${est.id}`,
       senderId: "system:commerce",
       timezone: est.timezone,
       basis: "stored",
       now,
-    });
+    })).mock;
   } catch (err) {
-    const reason = err instanceof ComplianceBlocked ? err.reason : err instanceof SmsRegistrationBlocked ? "sms_registration" : err instanceof SmsWarmupBlocked ? "sms_warmup_daily_cap" : err instanceof AppError ? err.code.toLowerCase() : null;
+    const reason = err instanceof ComplianceBlocked ? err.reason : err instanceof SmsRegistrationBlocked ? (err.reason === "sms_not_configured" ? err.reason : "sms_registration") : err instanceof SmsWarmupBlocked ? "sms_warmup_daily_cap" : err instanceof AppError ? err.code.toLowerCase() : null;
     if (!reason) throw err;
     await finishTask("FAILED");
     est.pendingApprovalId = null;
@@ -355,6 +358,7 @@ export async function fulfillEstimateApproval(tx: Tx, tenantId: string, estimate
   }
   est.status = "sent";
   est.sentAt = now.toISOString();
+  est.sentMock = sentMock;
   est.pendingApprovalId = null;
   est.updatedAt = now.toISOString();
   await finishTask("COMPLETED");
@@ -367,7 +371,7 @@ export async function fulfillEstimateApproval(tx: Tx, tenantId: string, estimate
     target: `estimate:${est.id}`,
     tier: 3,
     outcome: "success",
-    metadata: { number: est.number, totalCents: est.totalCents },
+    metadata: { number: est.number, totalCents: est.totalCents, mock: sentMock },
   });
   logger.info({ tenantId, estimateId: est.id }, "estimate link sent");
 }

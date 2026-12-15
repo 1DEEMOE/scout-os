@@ -76,6 +76,8 @@ export interface SequenceStepRecord {
   r: "sent" | "blocked" | "skipped" | "tasked";
   at: string;
   reason?: string;
+  /** True when the "send" was the labelled mock (explicit mock mode only). */
+  mock?: boolean;
 }
 
 export interface Enrollment {
@@ -564,18 +566,19 @@ export async function fulfillSequenceApproval(tx: Tx, tenantId: string, enrollme
 
   const business = await businessName(tx, tenantId);
   const body = withStopAndHelp(renderBody(step.body, { name: enr.name, business })).slice(0, 1000);
+  let sentMock = false;
   try {
-    await sendSmsGuarded(tx, tenantId, undefined, { to: enr.phone, body, idempotencyKey: `seqstep:${enr.id}:${stepIndex}`, purpose: "sales_followup" }, {
+    sentMock = (await sendSmsGuarded(tx, tenantId, undefined, { to: enr.phone, body, idempotencyKey: `seqstep:${enr.id}:${stepIndex}`, purpose: "sales_followup" }, {
       templateId: `sequences.step:${enr.templateId}:${stepIndex}`,
       senderId: "system:sequences",
       timezone: enr.timezone,
       basis: "stored",
       now,
-    });
+    })).mock;
   } catch (err) {
     // Gate refusals (consent gone, quiet hours, cap, registration, warmup) end
     // or pause the enrollment; anything unexpected still throws.
-    const reason = err instanceof ComplianceBlocked ? err.reason : err instanceof SmsRegistrationBlocked ? "sms_registration" : err instanceof SmsWarmupBlocked ? "sms_warmup_daily_cap" : err instanceof AppError && err.code === "QUOTA_EXCEEDED" ? "quota" : null;
+    const reason = err instanceof ComplianceBlocked ? err.reason : err instanceof SmsRegistrationBlocked ? (err.reason === "sms_not_configured" ? err.reason : "sms_registration") : err instanceof SmsWarmupBlocked ? "sms_warmup_daily_cap" : err instanceof AppError && err.code === "QUOTA_EXCEEDED" ? "quota" : null;
     if (!reason) throw err;
     pushHistory(enr, { s: stepIndex, r: "blocked", at: now.toISOString(), reason });
     enr.pending = null;
@@ -598,7 +601,7 @@ export async function fulfillSequenceApproval(tx: Tx, tenantId: string, enrollme
     return;
   }
 
-  pushHistory(enr, { s: stepIndex, r: "sent", at: now.toISOString() });
+  pushHistory(enr, { s: stepIndex, r: "sent", at: now.toISOString(), mock: sentMock });
   enr.pending = null;
   if (tpl) advanceOrComplete(enr, tpl, now);
   else enr.state = "cancelled";
@@ -612,7 +615,7 @@ export async function fulfillSequenceApproval(tx: Tx, tenantId: string, enrollme
     target: `seq_enrollment:${enr.id}`,
     tier: 2,
     outcome: "success",
-    metadata: { stepIndex, last4: enr.phone.slice(-4) },
+    metadata: { stepIndex, last4: enr.phone.slice(-4), mock: sentMock },
   });
   logger.info({ tenantId, enrollmentId: enr.id, stepIndex }, "sequence step sent");
 }
