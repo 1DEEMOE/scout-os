@@ -241,8 +241,15 @@ export default async function SettingsPage({ params, searchParams }: { params: P
             ["lead_src_solar", "Lead source: solar fit", "County-level solar-fit scores from a public dataset your operator connects. Off until the data URL is set."],
             ["lead_src_broadband", "Lead source: broadband gaps", "Counties with underserved broadband, from a public dataset your operator connects. Off until the data URL is set."],
             ["lead_src_reactivation", "Lead source: past-customer reactivation", "Re-open ruled-out opportunities when a re-contact signal matches a past customer. Uses only your own CRM records."],
+            ["lead_src_custom", "Lead source: your own data feeds", "Point the Lead Engine at a public JSON feed you have the rights to use, with your own field mapping. Feeds are added on the Lead Finder setup page; nothing is pulled without your usage-rights confirmation."],
+            ["lead_src_sam", "Lead source: federal contract opportunities (SAM.gov)", "Public federal solicitations near your service area become bid signals. Needs an operator SAM.gov API key; stays off until then. Awards are excluded — only open demand counts."],
             ["territory_map", "Territory map", "A county heat map of demand right now — signal pressure × season × your open leads — with one-click campaigns, route lists and mailer CSVs."],
             ["lead_feedback", "Lead feedback (learn from results)", "Adjusts each signal kind's weight from your own won and lost outcomes. Counts only — no content leaves the ledger. Every adjustment shows its sample size, and the engine is unchanged until at least 8 outcomes exist for a kind."],
+            ["sequences", "Follow-up sequences", "Multi-step follow-up templates. Every send still waits for a person in Approvals, and consent, suppression, and quiet hours are re-checked at send time."],
+            ["commerce", "Estimates and payments", "Send estimates customers can accept or decline by typed signature on a public page. Sending waits for approval; payment links stay off until Stripe is connected."],
+            ["chat_widget", "Website chat widget", "An embeddable chat box for your website. Conversations land in your inbox; nothing is answered automatically."],
+            ["ai_receptionist", "AI receptionist drafts", "Draft replies for inbox tasks, written for a person to review and send. Drafts never send themselves."],
+            ["benchmarks", "Industry benchmarks", "Anonymous, k-anonymous comparisons against other workspaces in your trade. Your numbers are never shown to anyone else."],
           ] as const).map(([flag, label, detail]) => (
             <li key={flag} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
               <div>
