@@ -578,15 +578,18 @@ export async function computeTerritoryDemand(tx: Tx, now = new Date()): Promise<
   const since = new Date(now.getTime() - 30 * 86_400_000);
   const season = config.seasonality ? pack.seasonMultipliers[now.getMonth()] ?? 1 : 1;
 
+  // Demo rows never count as demand (audit P1-3): they are seeded in the
+  // user's own counties and would otherwise drive campaigns and mailers
+  // toward invented people.
   const leadRows = await tx
     .select({ id: opportunities.id, score: opportunities.score, name: prospects.name, state: prospects.state, county: prospects.county })
     .from(opportunities)
     .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
-    .where(sql`${opportunities.stage} <> 'disqualified'`);
+    .where(and(sql`${opportunities.stage} <> 'disqualified'`, eq(opportunities.demo, false), eq(prospects.demo, false)));
   const signalRows = await tx
     .select({ kind: signalObservations.kind, magnitude: signalObservations.magnitude, magnitudeUnit: signalObservations.magnitudeUnit, eventAt: signalObservations.eventAt, state: signalObservations.state, county: signalObservations.county })
     .from(signalObservations)
-    .where(and(sql`${signalObservations.eventAt} >= ${since}`, sql`${signalObservations.eventAt} <= ${now}`, inArray(signalObservations.kind, [...pack.signalKinds] as ["hail"])));
+    .where(and(sql`${signalObservations.eventAt} >= ${since}`, sql`${signalObservations.eventAt} <= ${now}`, inArray(signalObservations.kind, [...pack.signalKinds] as ["hail"]), eq(signalObservations.demo, false)));
 
   const keyOf = (state: string | null, county: string | null) => (state ? `${state.toUpperCase()}|${county ? normCounty(county) : "*"}` : null);
   const cells = new Map<string, DemandCell & { pressureSum: number }>();
@@ -660,11 +663,13 @@ async function readCampaign(tx: Tx, campaignId: string): Promise<CampaignRecord>
 
 async function campaignLeads(tx: Tx, rec: CampaignRecord) {
   if (!rec.leadIds.length) return [];
+  // Demo leads are excluded even from older snapshots: a route list or
+  // mailer CSV must never contain invented people (audit P1-3).
   const rows = await tx
     .select({ o: opportunities, p: prospects })
     .from(opportunities)
     .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
-    .where(inArray(opportunities.id, rec.leadIds));
+    .where(and(inArray(opportunities.id, rec.leadIds), eq(opportunities.demo, false), eq(prospects.demo, false)));
   const order = new Map(rec.leadIds.map((id, i) => [id, i]));
   return rows
     .sort((a, b) => (order.get(a.o.id) ?? 0) - (order.get(b.o.id) ?? 0))

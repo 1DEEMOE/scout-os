@@ -152,3 +152,17 @@ describe("campaigns", () => {
     );
   });
 });
+
+describe("demo rows never count as demand (P1-3)", () => {
+  it("excludes demo leads and signals from territory cells", async () => {
+    const { adminQuery } = await import("../../db/test/helpers");
+    await ready();
+    const before = await getTerritoryDemand({ actorUserId: OWNER, orgId }, NOW);
+    expect(before.some((c) => c.leads > 0)).toBe(true);
+    await adminQuery("UPDATE opportunities SET demo = true");
+    await adminQuery("UPDATE prospects SET demo = true");
+    await adminQuery("UPDATE signal_observations SET demo = true");
+    const after = await getTerritoryDemand({ actorUserId: OWNER, orgId }, NOW);
+    expect(after.every((c) => c.leads === 0 && c.signals === 0 && c.top.length === 0)).toBe(true);
+  });
+});
