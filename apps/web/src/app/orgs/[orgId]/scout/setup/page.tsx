@@ -59,7 +59,8 @@ export default async function SetupPage({ params }: { params: Promise<{ orgId: s
         <Card title="Acquisition channels">
           <p className="mb-3 text-sm text-muted">
             Every channel the Lead Engine can pull from, with exactly what it may be used for. A channel is never promised
-            unless it's operational — "needs setup" names the missing key, "off" names the flag.
+            unless it's operational — "needs setup" names the missing key, "off" names the flag. Operational channels
+            pull only when a manager presses "Sync now"; nothing is fetched on a schedule yet, and syncing never contacts anyone.
           </p>
           <ul className="divide-y divide-line text-sm">
             {channels.map((c) => (
@@ -79,6 +80,9 @@ export default async function SetupPage({ params }: { params: Promise<{ orgId: s
                   Freshness: {c.freshness} · Coverage: {c.coverage}
                 </span>
                 <span className="text-xs text-muted">Limits: {c.limitations}</span>
+                {isManager && c.status === "operational" && c.relevant && (
+                  <ActionButton path="leadEngine.syncSource" input={{ orgId, sourceId: c.id }} label="Sync now" busyLabel="Syncing…" />
+                )}
               </li>
             ))}
           </ul>
