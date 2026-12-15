@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withLiveSuppression } from "../lead-engine/intelligence-wiring";
 import {
+  agents,
   communicationPermissions,
   opportunities,
   opportunityEvents,
@@ -152,6 +153,10 @@ export async function requestHandoff(input: User & { opportunityId: string }) {
       if (t && !["FAILED", "COMPLETED"].includes(t.state)) throw new AppError("CONFLICT", "A handoff for this opportunity is already in progress.");
     }
     if (!p.email) throw new AppError("VALIDATION", "Pipeline needs an email address for this person. Add one to your records and re-import.");
+    // The handoff runs on the Pipeline (sales) teammate. Without an active one the task would be created and
+    // fail at once with NO_AGENT, which looks like a handoff happened. Refuse up front and say how to fix it.
+    const [sales] = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.kind, "sales"), eq(agents.status, "active"))).limit(1);
+    if (!sales) throw new AppError("CONFLICT", "Handing off needs your Pipeline teammate. Open AI teammates (under Teammates & routines) and choose \"Add recommended teammates\", then try again.");
     const e = o.explanation as { whyRelevant?: string };
     const q = o.qualification as { note?: string } | null;
     // Label the deal with the lead's own trade (it was hard-coded "Roofing" for every pack).

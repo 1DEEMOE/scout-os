@@ -195,13 +195,8 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
   for (const p of candidates) {
     if (disqByProspect.has(p.id) && !openByProspect.has(p.id)) continue; // a person ruled them out; don't resurface
     const matches = signals.flatMap((s) => {
-      if (p.lat !== null && p.lon !== null && s.lat !== null && s.lon !== null) {
-        const d = milesBetween({ lat: p.lat, lon: p.lon }, { lat: s.lat, lon: s.lon });
-        return d <= cfg.radiusMiles ? [{ s, d }] : [];
-      }
-      // Signals with no county (state-wide model rows) match every prospect in the state.
-      const sameCounty = !s.county || normCounty(s.county) === normCounty(p.county);
-      return s.state === p.state && sameCounty ? [{ s, d: null as number | null }] : [];
+      const m = signalMatchesProspect({ ...s, kind: s.kind as string, lat: s.lat === null ? null : Number(s.lat), lon: s.lon === null ? null : Number(s.lon) }, { ...p, lat: p.lat === null ? null : Number(p.lat), lon: p.lon === null ? null : Number(p.lon) }, cfg.radiusMiles);
+      return m ? [{ s, d: m.d }] : [];
     });
     if (!matches.length) {
       // Stale evidence loses influence: re-evaluate an already-evaluated open lead with no signals in the window,
@@ -325,17 +320,8 @@ export async function runEngineScanTx(tx: Tx, tenantId: string, actor: { type: "
       result.updated++;
       continue;
     }
-    // Reactivation: a past-customer signal re-opens a disqualified opportunity
-    // for a fresh look. The stage history records where it came from.
-    const disqId = disqByProspect.get(p.id);
-    if (disqId && scored.some((m) => (m.s.kind as string) === "reactivation")) {
-      await tx.update(opportunities).set({ stage: "prospect", score: best.score, scoreBreakdown: best.breakdown as unknown as Record<string, unknown>, explanation, signalIds: evidence.map((e) => e.signalId), updatedAt: now }).where(eq(opportunities.id, disqId));
-      await tx.insert(opportunityEvents).values({ tenantId, opportunityId: disqId, fromStage: "disqualified", toStage: "prospect", actorType: actor.type, actorId: actor.id, evidence: `Reactivated by a ${pack.label} signal; heuristic score ${best.score}.` });
-      disqByProspect.delete(p.id);
-      openByProspect.set(p.id, { id: disqId, prospectId: p.id, stage: "prospect", explanation });
-      result.reactivated++;
-      continue;
-    }
+    // A person's disqualification is never reversed by a scan (reactivation included): they stay ruled out
+    // until a person reopens them. Prospects with only a disqualified lead were skipped above.
     // Brakes, in order: the plan's monthly lead cap, then the opportunity quota.
     const granted = await takeEngineAllowance(tx, tenantId, "leads", 1, { type: actor.type === "agent" ? "system" : actor.type, id: actor.id }, now);
     if (granted === 0) {
@@ -441,7 +427,7 @@ export async function syncEngineSource(input: User & { sourceId: string }, now =
   const targets =
     prep.source.id === "custom_feed"
       ? prep.feeds.map((f) => ({ state: "", county: "", label: f.name }))
-      : prep.source.fetchTargets(prep.area);
+      : prep.source.fetchTargets(withCountyStates(prep.area));
   if (!targets.length) return { sourceId: input.sourceId, targets: 0, quiet: true, added: 0, duplicates: 0, rejected: 0 };
   // Reactivation pulls from the org's own records inside the tenant
   // transaction; custom feeds are fetched one configured feed at a time;
@@ -503,31 +489,68 @@ export async function syncEngineSource(input: User & { sourceId: string }, now =
  * each month's re-sync a dedupe no-op.
  */
 async function reactivationBatch(tx: Tx, now: Date) {
+  // Past customers are the people the owner attested as existing customers (a recorded
+  // existing_customer permission that is not revoked) and that are not suppressed. Never
+  // disqualified leads: a person a teammate ruled out is not a past customer.
   const rows = await tx
-    .select({ state: prospects.state, county: prospects.county, n: sql<number>`count(*)::int` })
-    .from(opportunities)
-    .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
-    .where(eq(opportunities.stage, "disqualified"))
-    .groupBy(prospects.state, prospects.county);
+    .select({ id: prospects.id, state: prospects.state, county: prospects.county })
+    .from(prospects)
+    .innerJoin(communicationPermissions, and(eq(communicationPermissions.tenantId, prospects.tenantId), eq(communicationPermissions.value, prospects.email)))
+    .where(and(eq(communicationPermissions.basis, "existing_customer"), isNull(communicationPermissions.revokedAt), sql`${prospects.email} NOT IN (SELECT value FROM suppression_list)`));
+  return { signals: reactivationSignalsFor(rows, now), rejected: [] as { ref: string; reason: string }[] };
+}
+
+/** One reactivation signal per attested past customer, tied to that person only (see signalMatchesProspect). */
+export function reactivationSignalsFor(pastCustomers: { id: string; state: string | null; county: string | null }[], now: Date) {
   const month = now.toISOString().slice(0, 7);
-  return {
-    signals: rows
-      .filter((r) => !!r.state)
-      .map((r) => ({
-        kind: "reactivation" as const,
-        eventAt: now,
-        location: r.county ? `${r.county.replace(/ county$/i, "")} County, ${r.state}` : `${r.state} (state-wide)`,
-        county: r.county ?? "",
-        state: r.state!,
-        lat: null,
-        lon: null,
-        magnitude: null,
-        magnitudeUnit: null,
-        comments: `${r.n} past customer${r.n === 1 ? "" : "s"} due for a re-contact check`,
-        externalRef: `reactivation:${month}:${r.state}:${r.county ? normCounty(r.county) : "*"}`,
-      })),
-    rejected: [] as { ref: string; reason: string }[],
-  };
+  const seen = new Set<string>();
+  return pastCustomers
+    .filter((r) => !!r.state && !seen.has(r.id) && (seen.add(r.id), true))
+    .map((r) => ({
+      kind: "reactivation" as const,
+      eventAt: now,
+      location: "Your customer records",
+      county: r.county ?? "",
+      state: r.state!,
+      lat: null,
+      lon: null,
+      magnitude: null,
+      magnitudeUnit: null,
+      comments: "Past customer (you recorded them as an existing customer) due for a re-contact check",
+      externalRef: `${REACTIVATION_REF_PREFIX}${month}:prospect:${r.id}`,
+    }));
+}
+
+/**
+ * Service areas saved by onboarding list counties only (states: []). State-scoped sources (storms, permits,
+ * pest, solar, broadband, SAM.gov) build their pulls from area.states, so a county-only area produced no
+ * pulls at all. Add each county's state; the scan still filters prospects to the exact counties.
+ */
+export function withCountyStates(area: { states: string[]; counties: { state: string; county: string }[] }) {
+  const states = [...new Set([...area.states, ...area.counties.map((c) => c.state)].map((x) => x.toUpperCase()).filter(Boolean))];
+  return { ...area, states };
+}
+
+export const REACTIVATION_REF_PREFIX = "reactivation:";
+
+/**
+ * Whether a signal applies to a prospect. Place-based signals match by radius (both have
+ * coordinates) or by state + county. A reactivation signal is about one person, so it
+ * matches only the prospect it names, never their neighbours.
+ */
+export function signalMatchesProspect(
+  s: { kind: string; lat: number | null; lon: number | null; state: string; county: string | null; externalRef: string | null },
+  p: { id: string; lat: number | null; lon: number | null; state: string | null; county: string | null },
+  radiusMiles: number,
+): { d: number | null } | null {
+  if (s.kind === "reactivation") return s.externalRef?.endsWith(`:prospect:${p.id}`) ? { d: null } : null;
+  if (p.lat !== null && p.lon !== null && s.lat !== null && s.lon !== null) {
+    const d = milesBetween({ lat: p.lat, lon: p.lon }, { lat: s.lat, lon: s.lon });
+    return d <= radiusMiles ? { d } : null;
+  }
+  // Signals with no county (state-wide model rows) match every prospect in the state.
+  const sameCounty = !s.county || normCounty(s.county) === normCounty(p.county);
+  return s.state === p.state && sameCounty ? { d: null } : null;
 }
 
 // ---------- territory demand ----------

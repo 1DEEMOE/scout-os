@@ -67,6 +67,11 @@ describe("presets", () => {
 describe("zip lookup", () => {
   it("resolves known metro ZIPs and never fabricates unknown ones", () => {
     expect(lookupZip("80202")).toMatchObject({ county: "Denver", state: "CO" });
+    // Metro Atlanta (auto glass pilot): single-county ZIPs only.
+    expect(lookupZip("30318")).toMatchObject({ county: "Fulton", state: "GA" });
+    expect(lookupZip("30144")).toMatchObject({ county: "Cobb", state: "GA" });
+    expect(lookupZip("30096")).toMatchObject({ county: "Gwinnett", state: "GA" });
+    expect(lookupZip("30236")).toMatchObject({ county: "Clayton", state: "GA" });
     expect(lookupZip("00000")).toBeNull();
     expect(lookupZip("abc")).toBeNull();
   });

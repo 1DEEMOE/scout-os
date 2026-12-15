@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nodwright blind labeler</title>
+<style>
+  :root { --ink:#1b1d21; --muted:#5c6470; --line:#d9dde3; --bg:#fbfbfa; --accent:#1f5fbf; --ok:#1d7a46; --bad:#b3261e; --amb:#8a6100; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 80px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  .muted { color:var(--muted); }
+  section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; }
+  label { display:block; margin:6px 0; }
+  button { font:inherit; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#fff; cursor:pointer; min-height:44px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .verdicts button[aria-pressed="true"] { outline:3px solid var(--accent); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  ul.evidence { padding-left:20px; }
+  .hidden { display:none; }
+  .progress { font-variant-numeric:tabular-nums; }
+  textarea { width:100%; min-height:64px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Blind labeler</h1>
+  <p class="muted">Judge each business on the facts shown. You will not see any score, rank or system verdict; that is on purpose. Your labels stay in this browser until you export them.</p>
+
+  <section id="load">
+    <h2>1. Load the packet</h2>
+    <p class="muted">Open the <code>blind-packet.json</code> file you were given.</p>
+    <input type="file" id="file" accept="application/json">
+    <p id="loadError" class="muted" role="alert"></p>
+  </section>
+
+  <section id="attest" class="hidden">
+    <h2>2. About you</h2>
+    <label>Your name or initials <input id="labeller" autocomplete="off"></label>
+    <label><input type="checkbox" id="author"> I helped build Nodwright</label>
+    <label><input type="checkbox" id="rules"> I have seen Nodwright's scoring rules</label>
+    <label><input type="checkbox" id="output"> I have seen Nodwright's results for these businesses</label>
+    <p class="muted">Answer honestly. Ticking any box is fine; it only means your labels will be reported as not independent.</p>
+    <button class="primary" id="start">Start labelling</button>
+  </section>
+
+  <section id="work" class="hidden" aria-live="polite">
+    <div class="row"><strong id="area"></strong><span class="progress muted" id="progress"></span></div>
+    <details><summary>Instructions</summary><ul id="instructions"></ul></details>
+    <h2 id="name"></h2>
+    <p class="muted" id="where"></p>
+    <p><strong>What the sources say</strong></p>
+    <ul class="evidence" id="evidence"></ul>
+    <p class="muted" id="contact"></p>
+    <div class="verdicts row" role="group" aria-label="Verdict">
+      <button data-v="positive">Worth contacting now</button>
+      <button data-v="negative">Not worth it</button>
+      <button data-v="ambiguous">Can't tell</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>Inside the service area?
+        <select id="inArea"><option value="">Can't tell</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+      <label>Could you reach a decision maker?
+        <select id="contactable"><option value="">Can't tell</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+    </div>
+    <label>Why (required for "Can't tell")<textarea id="reason"></textarea></label>
+    <div class="row">
+      <button id="prev">Back</button>
+      <button class="primary" id="next">Save and next</button>
+      <button id="export">Export labels</button>
+    </div>
+    <p id="msg" class="muted" role="status"></p>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let packet = null, i = 0, labels = {}, who = null, verdict = null;
+  const KEY = () => "nodwright-labels:" + (packet ? packet.candidates.length + ":" + packet.candidates[0].id : "");
+  const save = () => { try { localStorage.setItem(KEY(), JSON.stringify({ labels, who })); } catch (_) { /* storage may be unavailable; export still works */ } };
+  const restore = () => { try { const x = JSON.parse(localStorage.getItem(KEY()) || "null"); if (x) { labels = x.labels || {}; who = x.who || null; } } catch (_) {} };
+  const FORBIDDEN = /^(score|scores|classification|class|priority|rank|nextaction|next_action|intelligence|confidence|opportunity|intent|icpfit|reasons|whyrelevant|whyidentified|breakdown)$/i;
+  const leaks = (v, p = "packet") => {
+    if (Array.isArray(v)) { for (let k = 0; k < v.length; k++) { const r = leaks(v[k], p + "[" + k + "]"); if (r) return r; } return null; }
+    if (v && typeof v === "object") { for (const [k, x] of Object.entries(v)) { if (FORBIDDEN.test(k)) return p + "." + k; const r = leaks(x, p + "." + k); if (r) return r; } }
+    return null;
+  };
+  $("file").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const p = JSON.parse(await f.text());
+      const leak = leaks(p);
+      if (leak) { $("loadError").textContent = "This packet contains a scoring field (" + leak + "). It is not blind; ask for a new packet."; return; }
+      if (!Array.isArray(p.candidates) || !p.candidates.length) throw new Error("no candidates");
+      packet = p; restore();
+      $("load").classList.add("hidden"); $("attest").classList.remove("hidden");
+      if (who) { $("labeller").value = who.labeller; $("author").checked = who.isSystemAuthor; $("rules").checked = who.hasSeenScoringRules; $("output").checked = who.hasSeenEngineOutputForTheseCandidates; }
+    } catch (err) { $("loadError").textContent = "That file is not a labelling packet (" + err.message + ")."; }
+  });
+  $("start").addEventListener("click", () => {
+    const name = $("labeller").value.trim(); if (!name) { $("labeller").focus(); return; }
+    who = { labeller: name, isSystemAuthor: $("author").checked, hasSeenScoringRules: $("rules").checked, hasSeenEngineOutputForTheseCandidates: $("output").checked, attestedAt: new Date().toISOString() };
+    save(); $("attest").classList.add("hidden"); $("work").classList.remove("hidden");
+    $("area").textContent = "Service area: " + packet.serviceArea;
+    $("instructions").innerHTML = ""; (packet.instructions || []).forEach((t) => { const li = document.createElement("li"); li.textContent = t; $("instructions").appendChild(li); });
+    i = Math.max(0, packet.candidates.findIndex((c) => !labels[c.id])); if (i < 0) i = 0; show();
+  });
+  const show = () => {
+    const c = packet.candidates[i]; const l = labels[c.id];
+    $("progress").textContent = " " + (i + 1) + " of " + packet.candidates.length + " (" + Object.keys(labels).length + " labelled)";
+    $("name").textContent = c.name;
+    $("where").textContent = [c.location.city, c.location.county && c.location.county + " County", c.location.state].filter(Boolean).join(", ") + " · observed " + c.observedAt.slice(0, 10);
+    $("evidence").innerHTML = ""; (c.evidence.length ? c.evidence : ["(nothing beyond a listing)"]).forEach((t) => { const li = document.createElement("li"); li.textContent = t; $("evidence").appendChild(li); });
+    $("contact").textContent = "On file: " + ["email", "phone", "address"].filter((k) => c.contactFields[k]).join(", ") || "On file: nothing";
+    verdict = l ? l.verdict : null;
+    document.querySelectorAll(".verdicts button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === verdict)));
+    $("inArea").value = l ? (l.inServiceArea === null ? "" : l.inServiceArea ? "yes" : "no") : "";
+    $("contactable").value = l ? (l.contactable === null ? "" : l.contactable ? "yes" : "no") : "";
+    $("reason").value = l ? l.reasons.join("; ") : ""; $("msg").textContent = "";
+  };
+  document.querySelectorAll(".verdicts button").forEach((b) => b.addEventListener("click", () => { verdict = b.dataset.v; document.querySelectorAll(".verdicts button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  const tri = (v) => (v === "" ? null : v === "yes");
+  $("next").addEventListener("click", () => {
+    if (!verdict) { $("msg").textContent = "Choose a verdict first."; return; }
+    const reason = $("reason").value.trim();
+    if (verdict === "ambiguous" && !reason) { $("msg").textContent = "Say why you can't tell."; return; }
+    const c = packet.candidates[i];
+    labels[c.id] = { candidateId: c.id, labeller: who.labeller, labelledAt: new Date().toISOString(), verdict, inServiceArea: tri($("inArea").value), contactable: tri($("contactable").value), reasons: reason ? [reason] : [] };
+    save(); if (i < packet.candidates.length - 1) { i++; show(); } else { $("msg").textContent = "All done. Export your labels."; }
+  });
+  $("prev").addEventListener("click", () => { if (i > 0) { i--; show(); } });
+  $("export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ attestation: who, labels: Object.values(labels) }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "labels-" + who.labeller.replace(/[^a-z0-9]+/gi, "-") + ".json"; a.click();
+  });
+})();
+</script>
+</body>
+</html>
