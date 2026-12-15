@@ -21,6 +21,8 @@ import { claimSmsSend, releaseSmsSend } from "./sms-claim";
 import { intakeOnlyDisclaimer, intakeOnlyViolation } from "../industries/intake-only";
 import { stopSequencesForContact } from "../sequences/engine";
 import { recordOutcomeBestEffort } from "../lead-engine/outcomes";
+import { applyCommercialMail, readPostalAddress } from "../mail/commercial";
+import { MailBlocked, sendCustomerMail } from "../mail/dispatch";
 
 export type TemplateStatus = "ready_to_approve" | "approved";
 
@@ -296,6 +298,41 @@ async function gate(tx: Tx, tenantId: string, lead: LeadRecord, channel: "email"
   return { ok: true };
 }
 
+/**
+ * Email dispatch for speed-to-lead (audit 2026-12-14, SEC-06: email leads
+ * were recorded "sent" with no send call at all). Commercial mail rules
+ * apply, mirroring reviews: postal address + unsubscribe footer, suppression
+ * re-checked inside sendCustomerMail. Returns the mock flag; throws
+ * MailBlocked / AppError with a block reason the caller records honestly.
+ */
+async function sendSpeedEmail(
+  tx: Tx,
+  tenantId: string,
+  lead: LeadRecord,
+  body: string,
+  businessName: string | undefined,
+  idempotencyKey: string,
+): Promise<{ mock: boolean }> {
+  // A first reply to someone who contacted the business is customer-driven
+  // (the lead record is the relationship on record). Follow-up purposes are
+  // commercial and need recorded consent at the gateway, or they block.
+  // (Literal purposes below: the comms-boundary AST test requires them.)
+  const postal = await readPostalAddress(tx);
+  if (!postal) throw new AppError("VALIDATION", "no_postal_address");
+  let text;
+  try {
+    text = applyCommercialMail(body, { postalAddress: postal, tenantId, email: lead.email });
+  } catch (e) {
+    if (e instanceof AppError && /APP_ORIGIN/.test(e.message)) throw new MailBlocked("unsubscribe_required");
+    throw e;
+  }
+  const subject = businessName?.trim() ? `Thanks for reaching out to ${businessName.trim().slice(0, 80)}` : "Thanks for reaching out";
+  const mail = { to: lead.email, subject, text: text.text, headers: text.headers };
+  return lead.purpose === "first_response"
+    ? sendCustomerMail(tx, tenantId, "customer_requested", mail, { idempotencyKey })
+    : sendCustomerMail(tx, tenantId, "sales_followup", mail, { idempotencyKey });
+}
+
 export interface IngestLeadInput {
   source: LeadRecord["source"];
   externalKey: string;
@@ -419,7 +456,8 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     return blocked;
   }
   const packId = await readPackId(tx);
-  const rendered = withSmsCompliance(renderTemplate(match.body, { name: lead.name, business: input.businessName }), input.businessName);
+  const renderedRaw = renderTemplate(match.body, { name: lead.name, business: input.businessName });
+  const rendered = channel === "sms" ? withSmsCompliance(renderedRaw, input.businessName) : renderedRaw;
   const violation = intakeOnlyViolation(packId, rendered);
   if (violation) {
     const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason: "intake_only", templateId: match.id };
@@ -451,6 +489,22 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
       const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason, templateId: match.id };
       await put(tx, tenantId, createdBy, scopeLead(key), blocked);
       await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: blockReason, purpose, atSendBoundary: true } });
+      return blocked;
+    }
+  } else {
+    // Email channel: actually dispatch (SEC-06). A blocked or unconfigured
+    // send is recorded blocked, never "sent". Persist the lead first so the
+    // gateway's relationship check sees the inbound inquiry on record.
+    await put(tx, tenantId, createdBy, scopeLead(key), lead);
+    try {
+      sentMock = (await sendSpeedEmail(tx, tenantId, lead, body, input.businessName, `speed:${key}:email`)).mock;
+    } catch (e) {
+      const blockReason =
+        e instanceof MailBlocked ? e.reason : e instanceof AppError && e.message === "no_postal_address" ? "no_postal_address" : null;
+      if (!blockReason) throw e;
+      const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason, templateId: match.id };
+      await put(tx, tenantId, createdBy, scopeLead(key), blocked);
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: blockReason, purpose, channel, atSendBoundary: true } });
       return blocked;
     }
   }
@@ -521,6 +575,30 @@ export async function fulfillSpeedApproval(tx: Tx, tenantId: string, leadId: str
       await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason });
       await taskUpdate("FAILED");
       await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: blockReason, atSendBoundary: true } });
+      return;
+    }
+  } else if (channel === "email") {
+    // SEC-06: approval fulfillment used to record email leads "sent" with no
+    // dispatch. Send for real, or record blocked with the reason.
+    if (!lead.customBody || !lead.email) {
+      await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason: "no_email_body" });
+      await taskUpdate("FAILED");
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: "no_email_body", channel } });
+      return;
+    }
+    try {
+      const sentMail = await sendSpeedEmail(tx, tenantId, lead, lead.customBody, undefined, `speed:${lead.externalKey}:approval:email`);
+      await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "sent", firstResponseAt: now.toISOString(), mock: sentMail.mock });
+      await taskUpdate("COMPLETED");
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.send", target: `lead:${lead.id}`, tier: 2, outcome: "success", metadata: { channel, mock: sentMail.mock, approved: true } });
+      return;
+    } catch (e) {
+      const blockReason =
+        e instanceof MailBlocked ? e.reason : e instanceof AppError && e.message === "no_postal_address" ? "no_postal_address" : null;
+      if (!blockReason) throw e;
+      await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason });
+      await taskUpdate("FAILED");
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: blockReason, channel, atSendBoundary: true } });
       return;
     }
   }
