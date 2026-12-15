@@ -473,7 +473,7 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     return blocked;
   }
   const body = rendered;
-  let sentMock = portMock;
+  let sentMock: boolean;
   if (channel === "sms") {
     // Stable key: the lead's external key (CallSid, MessageSid, or reminder day), never a fresh UUID.
     const idempotencyKey = `sms:${key}`;

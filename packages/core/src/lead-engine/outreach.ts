@@ -180,7 +180,7 @@ export async function fulfillFirstTouchApproval(tx: Tx, tenantId: string, opport
     });
     return;
   }
-  let sentMock = false;
+  let sentMock: boolean;
   try {
     sentMock = (await sendSmsGuarded(tx, tenantId, undefined, { to: gate.to, body: gate.body, idempotencyKey: `leadtouch:${opportunityId}:${approvalId}`, purpose: "marketing" }, {
       templateId: FIRST_TOUCH_TOOL,

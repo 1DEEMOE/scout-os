@@ -566,7 +566,7 @@ export async function fulfillSequenceApproval(tx: Tx, tenantId: string, enrollme
 
   const business = await businessName(tx, tenantId);
   const body = withStopAndHelp(renderBody(step.body, { name: enr.name, business })).slice(0, 1000);
-  let sentMock = false;
+  let sentMock: boolean;
   try {
     sentMock = (await sendSmsGuarded(tx, tenantId, undefined, { to: enr.phone, body, idempotencyKey: `seqstep:${enr.id}:${stepIndex}`, purpose: "sales_followup" }, {
       templateId: `sequences.step:${enr.templateId}:${stepIndex}`,
