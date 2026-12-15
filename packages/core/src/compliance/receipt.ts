@@ -19,7 +19,7 @@ import { normalizePhone } from "../speed/sms";
  * are stored. SMS and calls outside 08:00–21:00 local time are blocked.
  * Email records quiet hours as not applicable (the existing texting window
  * does not cover email). Missing consent or an opt-out blocks every channel.
- * Flag off: nothing is stored and nothing new is blocked.
+ * Flag off: no receipt is stored, but suppression and quiet hours still block.
  *
  * There is no live dialer. An allowed call is recorded as not placed.
  */
@@ -186,6 +186,12 @@ export async function authorizeOutbound(
     if (e instanceof SuppressedRecipient) return { enforced: true, allowed: false, reason: e.reason === "opted_out" ? "opted_out" : "no_consent", receipt: null };
     throw e;
   }
+  // Quiet hours are mandatory like suppression (audit SEC-05): the flag
+  // controls receipts/consent-hint bookkeeping, not whether a text may go
+  // out at 3am. Email has no quiet window.
+  if (intent.channel !== "email" && quietFor(intent.channel, intent.now ?? new Date(), intent.timezone ?? "") === "closed") {
+    return { enforced: true, allowed: false, reason: "quiet_hours", receipt: null };
+  }
   if (!flagOn(FLAGS.complianceReceipt)) return { enforced: false, allowed: true, reason: null, receipt: null };
   const now = intent.now ?? new Date();
   const optedOut = intent.channel === "email" ? await emailOptedOut(tx, intent.recipient) : await phoneOptedOut(tx, tenantId, intent.recipient);
@@ -340,14 +346,25 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** Used by the SMS choke point. Flag off does nothing. */
+/**
+ * Used by the SMS choke point. Receipts are flag-gated; quiet hours are
+ * not (SEC-05). With a compliance context, a closed window blocks even
+ * when the flag is off. No context (immediate customer-initiated replies
+ * like HELP, review requests without a known zone) keeps prior behavior;
+ * suppression and consent are still enforced at the gateway.
+ */
 export async function guardSms(
   tx: Tx,
   tenantId: string,
   msg: { to: string; body?: string },
   compliance: { templateId: string; senderId: string; timezone: string; basis?: OutboundIntent["basis"]; recordedAt?: string; now?: Date } | undefined,
 ): Promise<void> {
-  if (!flagOn(FLAGS.complianceReceipt)) return;
+  if (!flagOn(FLAGS.complianceReceipt)) {
+    if (compliance && quietFor("sms", compliance.now ?? new Date(), compliance.timezone ?? "") === "closed") {
+      throw new ComplianceBlocked("quiet_hours");
+    }
+    return;
+  }
   if (!compliance) throw new ComplianceBlocked("compliance_context_required");
   const decision = await authorizeOutbound(tx, tenantId, compliance.senderId, {
     channel: "sms",

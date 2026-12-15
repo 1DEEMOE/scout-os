@@ -240,7 +240,8 @@ export async function sendSmsGuarded(
     const from = effectiveFromNumber(smsFrom);
     if (from) await warmupGate(tx, tenantId, from, compliance?.now ?? new Date());
   }
-  const body = flagOn(FLAGS.complianceReceipt) ? withStopAndHelp(msg.body) : msg.body;
+  // STOP/HELP footer is mandatory, not a receipts-flag extra (SEC-05).
+  const body = withStopAndHelp(msg.body);
   await guardSms(tx, tenantId, { to: msg.to, body }, compliance);
   if (flagOn(FLAGS.usageCaps)) await consumeCapped(tx, tenantId, "sms", smsSegmentCount(body), compliance?.senderId ?? "sms");
   return dispatchCommunication({

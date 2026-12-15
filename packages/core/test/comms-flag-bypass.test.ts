@@ -80,3 +80,27 @@ describe("authorizeOutbound and voice preparation: suppression is mandatory, rec
     expect(sent).toHaveLength(0);
   });
 });
+
+describe("quiet hours are mandatory with the receipts flag OFF (SEC-05)", () => {
+  const THREE_AM_CHICAGO = new Date("2026-06-15T08:00:00Z"); // 03:00 CDT
+  it("sendSmsGuarded blocks a 3am text and authorizeOutbound refuses it", async () => {
+    await recordSmsConsent({ actorUserId: "owner", orgId, phone: CUSTOMER, evidence: "checkbox on the booking form" });
+    await expect(
+      tx((t) =>
+        sendSmsGuarded(
+          t, orgId, LINE,
+          { to: CUSTOMER, body: "Your appointment is tomorrow.", purpose: "sales_followup", idempotencyKey: "quiet-1" },
+          { templateId: "t", senderId: "s", timezone: "America/Chicago", basis: "stored", now: THREE_AM_CHICAGO },
+        ),
+      ),
+    ).rejects.toMatchObject({ reason: "quiet_hours" });
+    expect(sent).toHaveLength(0);
+    const d = await tx((t) =>
+      authorizeOutbound(t, orgId, "owner", {
+        channel: "sms", recipient: CUSTOMER, body: "Hello STOP HELP", templateId: "t", senderId: "s",
+        timezone: "America/Chicago", basis: "stored", recordedAt: new Date().toISOString(), now: THREE_AM_CHICAGO,
+      }),
+    );
+    expect(d).toMatchObject({ allowed: false, reason: "quiet_hours" });
+  });
+});
