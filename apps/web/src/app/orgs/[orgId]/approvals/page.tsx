@@ -84,11 +84,10 @@ function OpenCard({ item, orgId, mockTool }: { item: ApprovalForReview; orgId: s
                 label={a.tier === 4 ? "Approve once (needs a second owner)" : "Approve once"}
                 variant="primary"
               />
-              {card.alwaysAllowBlocked ? (
-                <p className="text-base text-muted">{card.alwaysAllowBlocked}</p>
-              ) : (
-                <ActionButton path="kimi.saveRule" input={{ orgId, text: card.suggestedRule ?? card.line, tier: a.tier, toolName: a.toolName }} label="Always allow" />
-              )}
+              {/* No "Always allow" here: saved rules are not consumed by the
+                  policy engine yet, so offering one would promise automation
+                  that does not exist. Tier 2+ always needs a person. */}
+              {card.alwaysAllowBlocked && <p className="text-base text-muted">{card.alwaysAllowBlocked}</p>}
               <ActionButton path="approval.decide" input={{ orgId, approvalId: a.id, decision: "reject" }} label="Not now" />
             </div>
           </div>
