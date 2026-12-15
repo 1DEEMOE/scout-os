@@ -189,10 +189,12 @@ export async function authorizeOutbound(
   // Quiet hours are mandatory like suppression (audit SEC-05): the flag
   // controls receipts/consent-hint bookkeeping, not whether a text may go
   // out at 3am. Email has no quiet window.
-  if (intent.channel !== "email" && quietFor(intent.channel, intent.now ?? new Date(), intent.timezone ?? "") === "closed") {
-    return { enforced: true, allowed: false, reason: "quiet_hours", receipt: null };
+  if (!flagOn(FLAGS.complianceReceipt)) {
+    if (intent.channel !== "email" && quietFor(intent.channel, intent.now ?? new Date(), intent.timezone ?? "") === "closed") {
+      return { enforced: true, allowed: false, reason: "quiet_hours", receipt: null };
+    }
+    return { enforced: false, allowed: true, reason: null, receipt: null };
   }
-  if (!flagOn(FLAGS.complianceReceipt)) return { enforced: false, allowed: true, reason: null, receipt: null };
   const now = intent.now ?? new Date();
   const optedOut = intent.channel === "email" ? await emailOptedOut(tx, intent.recipient) : await phoneOptedOut(tx, tenantId, intent.recipient);
   const stored = intent.channel === "email" ? null : await storedPhoneConsent(tx, intent.recipient);

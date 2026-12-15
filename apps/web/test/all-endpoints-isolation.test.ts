@@ -180,6 +180,7 @@ const input = () => ({
   taxRateBps: 825,
   note: "probe note",
   source: "manual",
+  body: "probe draft body",
 });
 
 beforeAll(async () => {
