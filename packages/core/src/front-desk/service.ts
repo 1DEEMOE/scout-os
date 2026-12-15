@@ -27,6 +27,11 @@ export const FRONT_DESK_TOOL = "front_desk.confirm_booking";
 const PER_WINDOW = 20;
 const WINDOW_MS = 60_000;
 const ABUSE_PER_DAY = 100;
+// Pending-hold ceilings (audit SEC-12): per-IP limits alone let a rotating
+// attacker fill every slot with 48h pending holds. Cap unconfirmed holds
+// per email and per channel so capacity cannot be warehoused.
+const MAX_PENDING_PER_EMAIL = 3;
+const MAX_PENDING_PER_CHANNEL = 100;
 
 function sha256(s: string): string {
   return createHash("sha256").update(s).digest("hex");
@@ -290,6 +295,23 @@ export async function requestBooking(input: BookingRequest): Promise<{ bookingId
         .from(frontDeskBookings)
         .where(and(eq(frontDeskBookings.channelId, ch.id), eq(frontDeskBookings.clientRef, input.clientRef)));
       if (prior) return { bookingId: prior.id, status: prior.status, approvalRequired: true as const };
+    }
+
+    // Serialize pending-count checks per channel so concurrent requests
+    // cannot all pass under the ceiling.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`front-desk-pending:${ch.id}`}, 0))`);
+    const [pending] = await tx
+      .select({
+        total: sql<number>`count(*)::int`,
+        mine: sql<number>`count(*) FILTER (WHERE lower(${frontDeskBookings.customerEmail}) = ${email})::int`,
+      })
+      .from(frontDeskBookings)
+      .where(and(eq(frontDeskBookings.channelId, ch.id), eq(frontDeskBookings.status, "pending_approval")));
+    if ((pending?.mine ?? 0) >= MAX_PENDING_PER_EMAIL) {
+      throw new AppError("RATE_LIMITED", "You already have booking requests waiting for confirmation. Please wait for the business to respond.");
+    }
+    if ((pending?.total ?? 0) >= MAX_PENDING_PER_CHANNEL) {
+      throw new AppError("RATE_LIMITED", "This business has too many unconfirmed booking requests right now. Try again later.");
     }
 
     // Atomic capacity hold: the WHERE clause is the only place the slot can

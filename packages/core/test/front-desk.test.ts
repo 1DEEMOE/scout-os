@@ -342,3 +342,36 @@ describe("AI front desk", () => {
     expect(card?.requestedByName).toBe("Front desk: Denise Harper (AI assistant: Ava)");
   });
 });
+
+describe("pending-hold ceiling (SEC-12)", () => {
+  it("caps unconfirmed holds per email at 3", async () => {
+    const avail = await listAvailability(token, new Date(), new Date(Date.now() + 7 * 86_400_000));
+    const slotId = avail.slots[0]!.id;
+    const book = (ip: string) =>
+      requestBooking({
+        publicToken: token,
+        slotId,
+        requesterKind: "person",
+        disclosureAck: true,
+        customerName: "Pat",
+        customerEmail: "pat@example.test",
+        sourceIp: ip,
+      });
+    // Rotating IPs defeat the per-IP limit; the per-email pending cap does not care.
+    await book("1.1.1.1");
+    await book("2.2.2.2");
+    await book("3.3.3.3");
+    await expect(book("4.4.4.4")).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    // A different customer is unaffected.
+    const other = await requestBooking({
+      publicToken: token,
+      slotId,
+      requesterKind: "person",
+      disclosureAck: true,
+      customerName: "Sam",
+      customerEmail: "sam@example.test",
+      sourceIp: "5.5.5.5",
+    });
+    expect(other.status).toBe("pending_approval");
+  });
+});
