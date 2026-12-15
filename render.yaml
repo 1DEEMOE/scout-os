@@ -45,6 +45,11 @@ envVarGroups:
         value: "1"
       - key: LOG_LEVEL
         value: info
+      # Quiet hours, consent checks and STOP/HELP footer for sequences and
+      # estimates sit behind this flag (suppression is always enforced).
+      # It must be on anywhere real customers can be contacted.
+      - key: WOS_FLAG_COMPLIANCE_RECEIPT
+        value: "1"
       - key: MODEL_PRICE_INPUT_USD_PER_MTOK
         value: "3"
       - key: MODEL_PRICE_OUTPUT_USD_PER_MTOK
@@ -139,5 +144,10 @@ services:
         value: "1"
       # app_user connection string, as for the web service.
       - key: DATABASE_URL
+        sync: false
+      # Required by the staging worker boundary: a restricted *_signal_worker
+      # login. Without it the worker refuses to start in staging (by design);
+      # declared here so the requirement is visible, not discovered at boot.
+      - key: SIGNAL_WORKER_DATABASE_URL
         sync: false
       # DATABASE_URL_ADMIN and ANTHROPIC_API_KEY are deliberately absent: the staging boundary refuses a worker that has either.
