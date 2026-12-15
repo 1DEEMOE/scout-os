@@ -131,3 +131,12 @@ No schema change was needed for plug and play itself: provisioning reuses `organ
 ### Proposed migrations 0040–0044 — batch 2 shop operations (NOT APPLIED)
 
 See `docs/design/batch2-shop-ops.md`. The running app does not read these tables. It uses `memory_records` for payment scores, weather drafts, compliance receipts, and usage buckets, and `webhook_events` (`provider = wos_founding`) for the 10 founding seats. 0043 also widens `usage_counters.metric` with `voice.minutes`, `sms.segments`, and `ai.actions`. The down file puts that check back to the 0013 list.
+
+### Proposed migration 0069 — Lead Engine CHECK reconciliation (NOT APPLIED)
+
+`packages/db/proposed/0069_lead_engine_kinds_reconcile.sql` (rollback alongside). Forward-only fix for an in-place edit
+of proposed 0046: 0046 is restored to its rehearsed text, and 0069 re-asserts the widened CHECKs on
+`signal_observations.kind` (+`bid_notice`), `intelligence_sources.kind` (+`custom_feed`, `sam_gov`) and
+`opportunities.vertical` (+`plumbing`). Idempotent and additive; no data change. Requires 0046. The app detects the
+deployed `business_profiles` vertical CHECK (proposed 0068) at runtime and tells the customer when a trade is waiting
+for it (`OnboardingState.leadFinder`). See `docs/plans/phase0-release-assessment.md`.

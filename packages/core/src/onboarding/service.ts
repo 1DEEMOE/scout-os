@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, like, sql } from "drizzle-orm";
 import {
+  businessProfiles,
   communicationPermissions,
   intelligenceSources,
   opportunities,
@@ -18,7 +19,7 @@ import {
   signalObservations,
 } from "@wos/db";
 import { recordAudit } from "../audit";
-import { applyPlan } from "../billing/plans";
+import { applyPlan, entitlementsIn } from "../billing/plans";
 import { AppError } from "../errors";
 import { isFlagOn } from "../features/flags";
 import { engineConfig, runEngineScan, saveEngineConfig } from "../lead-engine/engine";
@@ -28,7 +29,7 @@ import { logger } from "../logger";
 import { inviteMember, type InviteResult } from "../org/service";
 import { ANY_ROLE, MANAGERS, inOrg, requireRole } from "../org/access";
 import { createRoutine, executeRoutineRun, listRoutines } from "../routines/service";
-import { importProspects, reviewBusinessProfile, saveBusinessProfile, uploadStormReports } from "../scout/service";
+import { importProspects, opportunityVerticalSupported, profileVerticalSupported, reviewBusinessProfile, saveBusinessProfile, tradePendingMessage, uploadStormReports } from "../scout/service";
 import { recordPermission } from "../scout/lifecycle";
 import { applyCsvMapping, proposeCsvMapping, type LeadField } from "./csv-map";
 import { readPackId, requirePack, legacyColumn, writePackId } from "../industries/store";
@@ -56,7 +57,17 @@ export interface OnboardingState {
   hasMorningBriefing: boolean;
   hasBriefingRun: boolean;
   serviceAreaSummary: string | null;
+  /** Why Lead Finder can or can't scan for this workspace, in words a customer can act on. */
+  leadFinder: LeadFinderReadiness;
 }
+
+export type LeadFinderReadiness =
+  | { status: "ready"; message: string }
+  | { status: "needs_review"; message: string }
+  | { status: "needs_service_area"; message: string }
+  | { status: "pending_database_update"; message: string }
+  | { status: "no_industry"; message: string }
+  | { status: "needs_plan"; message: string };
 
 type Actor = { actorUserId: string; orgId: string };
 
@@ -104,6 +115,39 @@ async function loadOrg(tx: Parameters<Parameters<typeof inOrg>[1]>[0], orgId: st
   return org;
 }
 
+
+type Tx = Parameters<Parameters<typeof inOrg>[1]>[0];
+
+const SIGNAL_WORDS: Record<string, string> = { permit: "building-permit", reactivation: "past-customer", pest_pressure: "seasonal pest-pressure", solar_fit: "solar-fit", broadband_gap: "broadband-gap", bid_notice: "bid-notice" };
+
+/** The service area on file: the saved profile, else the last area recorded by onboarding (basics or quickstart). */
+async function recordedArea(tx: Tx, orgId: string, serviceArea: unknown): Promise<{ county: string; state: string }[]> {
+  const counties = (serviceArea as { counties?: { county: string; state: string }[] } | null)?.counties ?? [];
+  if (counties.length) return counties;
+  // Explicit tenant predicate as well as RLS (F10).
+  const res = await tx.execute(sql`SELECT metadata FROM audit_events WHERE tenant_id = ${orgId}::uuid AND action IN ('onboarding.basics', 'onboarding.quickstart.business') AND metadata ? 'county' ORDER BY at DESC LIMIT 1`);
+  const m = res.rows[0]?.metadata as { county?: string | null; state?: string | null } | undefined;
+  return m?.county && m?.state ? [{ county: m.county, state: m.state }] : [];
+}
+const areaSummary = (area: { county: string; state: string }[]) => (area.length ? area.map((c) => countyLabel(c.county, c.state)).join("; ") : null);
+
+const countyLabel = (county: string, state: string) => `${/\b(county|parish|borough|census area|municipality)\b/i.test(county) ? county : `${county} County`}, ${state}`;
+
+async function leadFinderReadiness(tx: Tx, orgId: string, industry: IndustryId | null, profileStatus: string | null, area: string | null): Promise<LeadFinderReadiness> {
+  if (!industry) return { status: "no_industry", message: "Pick your industry so Lead Finder knows what work to look for." };
+  const ent = await entitlementsIn(tx, orgId);
+  if (!ent.plan.features.includes("scout")) return { status: "needs_plan", message: `Lead Finder isn't included in the ${ent.plan.label} plan. See plans in Billing to add it.` };
+  const vertical = leadVerticalForIndustry(industry);
+  const label = leadPack(vertical)?.label ?? vertical.replace(/_/g, " ");
+  // Both CHECKs must accept the trade: the profile (0068) and the leads the scan writes (0046 + 0069) (finding F1).
+  const profileOk = await profileVerticalSupported(tx, vertical);
+  const leadsOk = await opportunityVerticalSupported(tx, vertical);
+  if (!profileOk || !leadsOk) return { status: "pending_database_update", message: tradePendingMessage(label, "onboarding") };
+  if (profileStatus === "reviewed") return { status: "ready", message: "Lead Finder is set up for your service area." };
+  if (profileStatus === "draft") return { status: "needs_review", message: "Your Lead Finder profile is a draft. A manager reviews it before the first scan." };
+  if (!area) return { status: "needs_service_area", message: "Add a service-area ZIP (or county + state) so Lead Finder knows where to watch." };
+  return { status: "needs_review", message: `Lead Finder can now be set up for ${label} in ${area}. Finish Lead Finder setup to run the first scan.` };
+}
 
 async function briefingRunCount(tx: Parameters<Parameters<typeof inOrg>[1]>[0], orgId: string): Promise<number> {
   const res = await tx.execute(sql`
@@ -160,10 +204,14 @@ export async function getOnboardingState(input: Actor): Promise<OnboardingState>
     const [demoS] = await tx.select({ n: sql<number>`count(*)::int` }).from(intelligenceSources).where(eq(intelligenceSources.demo, true));
     const list = await checklistOf(tx, input.orgId, org);
     const [rout] = await tx.select({ n: sql<number>`count(*)::int` }).from(routines).where(eq(routines.kind, "morning_briefing"));
+    const industryId = (await readPackId(tx)) ?? parseIndustry(org.industry);
+    const [profile] = await tx.select({ status: businessProfiles.status, serviceArea: businessProfiles.serviceArea }).from(businessProfiles);
+    const area = areaSummary(await recordedArea(tx, input.orgId, profile?.serviceArea ?? null));
+    const leadFinder = await leadFinderReadiness(tx, input.orgId, industryId, profile?.status ?? null, area);
     return {
       orgId: org.id,
       orgName: org.name,
-      industry: (await readPackId(tx)) ?? parseIndustry(org.industry),
+      industry: industryId,
       timezone: org.timezone,
       step: (org.onboardingStep as OnboardingStepId | null) ?? null,
       completedAt: org.onboardingCompletedAt?.toISOString() ?? null,
@@ -172,7 +220,8 @@ export async function getOnboardingState(input: Actor): Promise<OnboardingState>
       hasDemoData: (demoP?.n ?? 0) + (demoS?.n ?? 0) > 0,
       hasMorningBriefing: (rout?.n ?? 0) > 0,
       hasBriefingRun: list.find((c) => c.id === "briefing")?.done ?? false,
-      serviceAreaSummary: null,
+      serviceAreaSummary: area,
+      leadFinder,
     };
   });
 }
@@ -249,6 +298,16 @@ export async function saveBasics(
     state = input.state.trim().toUpperCase();
   }
 
+  // Validate the service area before writing anything, so a refusal never leaves
+  // the workspace half-advanced (step moved on, area missing).
+  if (!county || !state) {
+    throw new AppError(
+      "VALIDATION",
+      "Lead Finder needs a service-area ZIP (or county + state) so it knows where to watch for work.",
+    );
+  }
+  if (!/^[A-Z]{2}$/.test(state)) throw new AppError("VALIDATION", "Use the 2-letter state code, e.g. TX.");
+
   await inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "onboarding.basics");
     const org = await loadOrg(tx, input.orgId);
@@ -274,12 +333,6 @@ export async function saveBasics(
   // Every trade: save + auto-review the Lead Finder profile so the lead
   // engine isn't blocked after onboarding. Review is still an explicit
   // manager action (this caller is a manager). Never loosens tiers.
-  if (!county || !state) {
-    throw new AppError(
-      "VALIDATION",
-      "Lead Finder needs a service-area ZIP (or county + state) so it knows where to watch for work.",
-    );
-  }
   const stateAfter = await getOnboardingState(input);
   const industry = stateAfter.industry;
   if (!industry) throw new AppError("CONFLICT", "Pick an industry first");
@@ -291,7 +344,7 @@ export async function saveBasics(
 /**
  * Save + auto-review the Lead Finder profile for any trade, mapped onto its
  * lead pack. Review is still an explicit manager action (the caller is a
- * manager). Returns false when the pre-0053 vertical CHECK refuses the
+ * manager). Returns false when the pre-0068 vertical CHECK refuses the
  * profile: onboarding must never hard-fail on a pending migration, so we log
  * and continue — the briefing keeps showing the honest "profile needs
  * review" guidance until the update is applied.
@@ -324,15 +377,42 @@ export async function ensureReviewedProfile(input: Actor & { industry: string; c
     await reviewBusinessProfile({ actorUserId: input.actorUserId, orgId: input.orgId });
     return true;
   } catch (e) {
-    if (isVerticalRefusal(e)) {
-      logger.warn({ orgId: input.orgId, vertical }, "business profile save refused by pre-0053 CHECK; onboarding continues without it");
+    // Typed recovery, not message matching (F11). Onboarding never fails after its own write because Lead Finder
+    // can't be set up yet: the readiness state says why (pending update, or a plan without Lead Finder) (F2).
+    if (isVerticalRefusal(e) || (e instanceof AppError && e.code === "CONFLICT" && e.details?.reason === "schema_pending")) {
+      logger.warn({ orgId: input.orgId, vertical, migration: "0068" }, "lead finder profile not supported by this database yet; onboarding continues without it");
+      return false;
+    }
+    if (e instanceof AppError && e.code === "UPGRADE_REQUIRED") {
+      logger.info({ orgId: input.orgId, vertical }, "plan has no Lead Finder; onboarding continues without a profile");
       return false;
     }
     throw e;
   }
 }
 
-/** True when `e` (or anything in its cause chain) is the pre-0053 business_profiles vertical CHECK refusal. */
+/**
+ * Finishes Lead Finder setup from the service area onboarding already recorded, for a workspace whose trade
+ * could not be set up earlier (the database update was pending). An explicit manager action, audited by the
+ * profile save and review it performs; nothing happens on page views (finding F4).
+ */
+export async function finishLeadFinderSetup(input: Actor): Promise<OnboardingState> {
+  const state = await getOnboardingState(input);
+  if (!state.industry) throw new AppError("CONFLICT", "Pick an industry first");
+  if (state.leadFinder.status === "ready") return state;
+  if (state.leadFinder.status !== "needs_review" && state.leadFinder.status !== "needs_service_area") throw new AppError("CONFLICT", state.leadFinder.message);
+  const area = await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "onboarding.lead_finder.finish");
+    const [profile] = await tx.select({ serviceArea: businessProfiles.serviceArea }).from(businessProfiles);
+    return recordedArea(tx, input.orgId, profile?.serviceArea ?? null);
+  });
+  if (!area.length) throw new AppError("VALIDATION", "Add a service-area ZIP (or county + state) first.");
+  const ok = await ensureReviewedProfile({ ...input, industry: state.industry, county: area[0]!.county, state: area[0]!.state });
+  if (!ok) throw new AppError("CONFLICT", (await getOnboardingState(input)).leadFinder.message);
+  return getOnboardingState(input);
+}
+
+/** True when `e` (or anything in its cause chain) is the pre-0068 business_profiles vertical CHECK refusal. */
 function isVerticalRefusal(e: unknown): boolean {
   let err = e as { code?: string; constraint?: string; message?: string; cause?: unknown } | null;
   while (err) {
@@ -343,7 +423,7 @@ function isVerticalRefusal(e: unknown): boolean {
 }
 
 /** One-click DEMO sample. Every row is demo=true and labelled (DEMO). */
-export async function loadDemoData(input: Actor): Promise<{ prospects: number; signals: number; leads: number; scanPending: boolean }> {
+export async function loadDemoData(input: Actor): Promise<{ prospects: number; signals: number; leads: number; scanPending: boolean; note: string | null }> {
   const state = await getOnboardingState(input);
   if (!state.industry) throw new AppError("CONFLICT", "Pick an industry first");
   const packId = leadVerticalForIndustry(state.industry);
@@ -431,8 +511,8 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
   // Scan through the Lead Engine so the sample shows the flagship scoring,
   // qualification and next-best-action — not the legacy storm scan. The scan
   // is skipped (not failed) when it can't run yet: either the profile isn't
-  // reviewed (pre-0053 the vertical CHECK refuses non-roofing profiles), or
-  // the opportunities vertical CHECK refuses the pack (pre-0046). The sample
+  // reviewed (pre-0068 the vertical CHECK refuses non-roofing profiles), or
+  // the opportunities vertical CHECK refuses the pack (pre-0046/0069). The sample
   // data stays, and the wizard says the scan is pending instead of throwing
   // a raw constraint error at a new user.
   let leads = 0;
@@ -465,7 +545,15 @@ export async function loadDemoData(input: Actor): Promise<{ prospects: number; s
       metadata: { packId, prospects: (imported as { added?: number })?.added ?? null, leads, scanPending },
     });
   });
-  return { prospects: (imported as { added?: number })?.added ?? 0, signals: signalsLoaded, leads, scanPending };
+  // A trade whose pack scores no storm kinds gets sample customers but no sample
+  // signals, so 0 leads is the honest result. Say why and what to do next instead
+  // of a bare "0 leads found" dead end.
+  const note = !stormy && !scanPending && leads === 0
+    ? `The ${pack.label} sample has customers but no ${pack.signalKinds.map((k) => SIGNAL_WORDS[k] ?? k.replace(/_/g, " ")).join(" or ")} records, so the first scan found no leads. That's expected, not an error. ` +
+      ((pack.signalKinds as readonly string[]).includes("reactivation") ? "Import your real past customers (with last service dates) and Lead Finder will look for re-contact timing. " : "") +
+      ((pack.signalKinds as readonly string[]).includes("permit") ? "Building-permit data needs a permit feed your administrator connects. " : "")
+    : null;
+  return { prospects: (imported as { added?: number })?.added ?? 0, signals: signalsLoaded, leads, scanPending, note: note?.trim() ?? null };
 }
 
 /** Removes every row flagged demo=true for this tenant. One click. */

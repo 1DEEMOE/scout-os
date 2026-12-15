@@ -12,11 +12,19 @@ import { ownerQuery } from "./helpers";
  * schema_migrations is not touched.
  */
 function statements(file: string): string[] {
-  const raw = readFileSync(path.resolve(import.meta.dirname, "../proposed", file), "utf8");
-  return raw
-    .split(/;\s*(?:\n|$)/)
-    .map((s) => s.replace(/--[^\n]*/g, "").trim())
-    .filter(Boolean);
+  // Split on semicolons outside dollar-quoted blocks (DO $$ ... $$), after dropping line comments.
+  const raw = readFileSync(path.resolve(import.meta.dirname, "../proposed", file), "utf8").replace(/--[^\n]*/g, "");
+  const out: string[] = [];
+  let cur = "";
+  let inDollar = false;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw.startsWith("$$", i)) { inDollar = !inDollar; cur += "$$"; i++; continue; }
+    const ch = raw[i]!;
+    if (ch === ";" && !inDollar) { if (cur.trim()) out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
 }
 
 function adminUrl(): string {
@@ -40,8 +48,8 @@ async function expectPg(client: pg.Client, sqlText: string, params: unknown[], p
 }
 
 describe("proposed 0046 lead engine packs (rolled back, never applied)", () => {
-  const sqlUp = statements("0046_lead_engine_packs.sql");
-  const sqlDown = statements("0046_lead_engine_packs.down.sql");
+  const sqlUp = [...statements("0046_lead_engine_packs.sql"), ...statements("0069_lead_engine_kinds_reconcile.sql")];
+  const sqlDown = [...statements("0069_lead_engine_kinds_reconcile.down.sql"), ...statements("0046_lead_engine_packs.down.sql")];
 
   it("accepts the new signal kinds, source kinds and verticals, refuses junk, then disappears on rollback", async () => {
     const before = await ownerQuery<{ name: string }>("SELECT name FROM schema_migrations WHERE name LIKE '0046%'");

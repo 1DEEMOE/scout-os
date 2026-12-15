@@ -15,6 +15,7 @@ import {
   quickstartBusiness,
   quickstartSkipConnect,
   saveBasics,
+  finishLeadFinderSetup,
   skipDataStep,
   skipInvite,
   startSelfServeWorkspace,
@@ -73,6 +74,11 @@ export const onboardingRouter = router({
       const hit = closestPack(input.words);
       return { packId: hit.pack.id, label: hit.pack.label, matched: hit.matched, summary: hit.pack.summary };
     }),
+
+  /** Finishes Lead Finder setup from the service area already recorded (explicit manager action). */
+  finishLeadFinderSetup: protectedProcedure
+    .input(z.object({ orgId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => finishLeadFinderSetup({ actorUserId: ctx.userId, orgId: input.orgId })),
 
   saveBasics: protectedProcedure
     .input(z.object({

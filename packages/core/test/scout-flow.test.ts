@@ -122,7 +122,11 @@ describe("Lead Finder scan as an agent task", () => {
     expect(state).toBe("COMPLETED");
     const t = await taskRow(orgId, taskId);
     expect((t.plan as { model: { provider: string } }).model.provider).toBe("direct"); // no model in the loop
-    expect(await listOpportunities({ actorUserId: "member", orgId })).toHaveLength(2);
+    const legacy = await listOpportunities({ actorUserId: "member", orgId });
+    expect(legacy).toHaveLength(2);
+    // The legacy storm scan never invents an engine classification: only a Lead Engine scan writes one,
+    // so the Lead Finder shows "Not yet evaluated" for these until a real engine scan runs.
+    for (const o of legacy) expect(o.explanation as Record<string, unknown>).not.toHaveProperty("intelligence");
     const audit = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT a.actor_type, g.kind FROM audit_events a JOIN agents g ON g.id::text = a.actor_id WHERE a.action = 'scout.scan'`)).rows);
     expect(audit).toEqual([{ actor_type: "agent", kind: "scout" }]);
   });
@@ -230,6 +234,8 @@ describe("handoff to Pipeline", () => {
     for (const a of approvals) await decideApproval({ actorUserId: "owner", orgId, approvalId: a.id, decision: "approve" });
     expect(await runTask(orgId, taskId)).toBe("COMPLETED");
     expect(crm.contacts.size).toBe(1);
+    // The deal is labelled with the lead's own pack, not a hard-coded trade.
+    expect([...crm.deals.values()].map((d) => d.name)).toEqual(["Roofing: Ana Diaz"]); // unchanged prefix for roofing
     const d = await getOpportunity({ actorUserId: "member", orgId, opportunityId: id });
     expect(d.opportunity.stage).toBe("opportunity");
     expect(d.events.at(-1)).toMatchObject({ fromStage: "qualified", toStage: "opportunity", actorId: "pipeline-handoff", evidence: expect.stringContaining(taskId) });

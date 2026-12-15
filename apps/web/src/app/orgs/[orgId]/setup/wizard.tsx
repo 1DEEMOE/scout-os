@@ -22,6 +22,7 @@ type State = {
   hasMorningBriefing: boolean;
   hasBriefingRun: boolean;
   serviceAreaSummary: string | null;
+  leadFinder?: { status: string; message: string };
 };
 
 type Step = "industry" | "basics" | "data" | "connect" | "invite" | "finish";
@@ -228,6 +229,17 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
       {step === "data" && (
         <section className="flex flex-col gap-4 rounded-md border border-line p-4">
           <h2 className="font-semibold">Get to first value</h2>
+          {state.leadFinder && state.leadFinder.status !== "ready" && (
+            <p role="status" className="rounded-md border border-warn/40 bg-warn/5 p-3 text-sm">
+              <span className="font-medium">Lead Finder: </span>{state.leadFinder.message}
+              {state.serviceAreaSummary ? <> Service area on file: {state.serviceAreaSummary}.</> : null}
+              {state.leadFinder.status === "needs_review" && state.serviceAreaSummary ? (
+                <button type="button" disabled={busy} className={`${buttonCls} mt-2 block`} onClick={() => void run(() => trpc.onboarding.finishLeadFinderSetup.mutate({ orgId }), "data")}>
+                  {busy ? "Finishing…" : "Finish Lead Finder setup"}
+                </button>
+              ) : null}
+            </p>
+          )}
           <div className="flex flex-col gap-2 rounded-md border border-warn/40 bg-warn/5 p-3">
             <div className="flex items-center gap-2">
               <Badge tone="warn">DEMO</Badge>
@@ -249,7 +261,9 @@ export function SetupWizard({ orgId, initial, packs = [], emailConfigured = fals
                     }
                     const r = await trpc.onboarding.loadDemo.mutate({ orgId });
                     setDemoNote(
-                      r.scanPending
+                      r.note
+                        ? `Sample loaded: ${r.prospects} sample customers (DEMO). ${r.note}`
+                        : r.scanPending
                         ? `Sample loaded: ${r.prospects} sample customers${r.signals ? ` and ${r.signals} storm reports` : ""} (DEMO). The first scan runs once Lead Finder setup finishes for this business — the sample is ready and waiting.`
                         : `Sample loaded and scanned: ${r.leads} lead${r.leads === 1 ? "" : "s"} found from ${r.prospects} sample customers (DEMO). Open the Lead Finder to see them.`,
                     );
