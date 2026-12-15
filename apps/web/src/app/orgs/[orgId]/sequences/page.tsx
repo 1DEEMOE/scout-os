@@ -1,7 +1,7 @@
 import { listEnrollments, listFeatureFlags, listSequenceTemplates } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { Badge, Card, Empty, PageTitle } from "../../../ui";
-import { EnrollmentRow, NewSequence, SequenceToggle } from "./sequences-client";
+import { EnrollForm, EnrollmentRow, NewSequence, SequenceToggle } from "./sequences-client";
 
 export const dynamic = "force-dynamic";
 
@@ -58,9 +58,15 @@ export default async function SequencesPage({ params }: { params: Promise<{ orgI
         )}
       </Card>
 
+      {isManager && templates.some((t) => t.active) && (
+        <Card title="Enroll someone">
+          <EnrollForm orgId={orgId} templates={templates.filter((t) => t.active).map((t) => ({ id: t.id, name: t.name }))} />
+        </Card>
+      )}
+
       <Card title={<span className="flex items-center gap-2">People mid-sequence {enrollments.length > 0 && <Badge>{enrollments.length}</Badge>}</span>}>
         {enrollments.length === 0 ? (
-          <Empty>Nobody is mid-sequence. Enrollments come from the lead form, campaigns, or a contact&apos;s page.</Empty>
+          <Empty>Nobody is mid-sequence yet. Enroll someone above and the first step will wait in Approvals.</Empty>
         ) : (
           <ul className="divide-y divide-line text-sm">
             {enrollments.map((e) => (

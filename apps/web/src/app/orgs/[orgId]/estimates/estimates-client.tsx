@@ -140,7 +140,7 @@ export function NewEstimate({ orgId }: { orgId: string }) {
   );
 }
 
-/** Row actions: fresh link + send for drafts, mark paid for accepted, cancel for open ones. */
+/** Row actions: fresh link + send/resend while open, mark paid for accepted, cancel for open ones. */
 export function EstimateActions({ orgId, estimateId, status, hasPhone }: { orgId: string; estimateId: string; status: string; hasPhone: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -164,7 +164,7 @@ export function EstimateActions({ orgId, estimateId, status, hasPhone }: { orgId
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {status === "draft" && (
+      {(status === "draft" || status === "sent" || status === "viewed" || status === "declined") && (
         <>
           <button
             type="button"
@@ -192,7 +192,7 @@ export function EstimateActions({ orgId, estimateId, status, hasPhone }: { orgId
                 }, "Send queued in Approvals.")
               }
             >
-              Send by text
+              {status === "draft" ? "Send by text" : "Resend by text"}
             </button>
           )}
         </>

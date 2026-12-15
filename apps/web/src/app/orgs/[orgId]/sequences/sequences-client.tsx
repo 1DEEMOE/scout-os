@@ -172,3 +172,72 @@ export function EnrollmentRow({ orgId, enrollment, isManager }: { orgId: string;
     </li>
   );
 }
+
+/**
+ * Manual enrollment (audit P1-4: templates were creatable but nobody could
+ * be enrolled — the enroll mutation had zero UI callers). Consent and quiet
+ * hours are still enforced at send time; enrolling sends nothing itself.
+ */
+export function EnrollForm({ orgId, templates }: { orgId: string; templates: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    try {
+      await trpc.sequences.enroll.mutate({
+        orgId,
+        templateId,
+        contact: { name: name.trim(), phone: phone.trim(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        source: "manual",
+      });
+      setDone(`${name.trim()} is enrolled. The first text step will wait in Approvals.`);
+      setName("");
+      setPhone("");
+      router.refresh();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-muted">Sequence</span>
+          <select className={inputCls} value={templateId} onChange={(e) => setTemplateId(e.target.value)} required>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-muted">Name</span>
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required placeholder="Ana Diaz" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-muted">Mobile number</span>
+          <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} required placeholder="(312) 555-0100" inputMode="tel" />
+        </label>
+        <button type="submit" disabled={busy || !templateId} className={buttonCls}>
+          Enroll
+        </button>
+      </div>
+      <p className="text-sm text-muted">Only enroll people who agreed to hear from you by text. Consent, suppression, and quiet hours are re-checked before every send.</p>
+      {done && <span className="text-sm text-muted">{done}</span>}
+      <ErrorText message={error} />
+    </form>
+  );
+}
