@@ -18,6 +18,7 @@ import { getPack, isPackId } from "../industries/packs";
 import { readPackId } from "../industries/store";
 import { logger } from "../logger";
 import { ANY_ROLE, MANAGERS, inOrg, requireRole } from "../org/access";
+import { agentsPaused } from "../org/pause";
 import { agentBookingLlmsTxt, agentBookingMcpManifest, agentBookingOpenApi, type DiscoveryProfile, type DiscoveryService } from "./discovery";
 
 /**
@@ -193,6 +194,12 @@ export async function requestAgentBooking(input: AgentBookingRequest): Promise<{
   });
   if (profile.bookingPolicy !== "auto_confirm" || created.status !== "pending_approval") {
     return { bookingId: created.bookingId, status: created.status, approvalRequired: created.status === "pending_approval" };
+  }
+  // Kill switch beats auto-confirm: while agents are paused the booking
+  // stays pending for a person, exactly as if auto-confirm were off.
+  const paused = await withTenant(ch.tenantId, (tx) => agentsPaused(tx, ch.tenantId));
+  if (paused) {
+    return { bookingId: created.bookingId, status: created.status, approvalRequired: true };
   }
   await withTenant(ch.tenantId, async (tx) => {
     await confirmFrontDeskBooking(tx, ch.tenantId, created.bookingId);

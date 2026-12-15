@@ -3,6 +3,7 @@ import { approvalRequests, isUuid, organizationMembers, tasks, type ApprovalStat
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
 import { ANY_ROLE, auditDenied, inOrg, MANAGERS, requireRole } from "../org/access";
+import { agentsPaused } from "../org/pause";
 import { enqueueTaskRun } from "./queue";
 import { assertPaymentCallbackVerified, markPaymentChangeRejected } from "../finance/payment-guard";
 import { FRONT_DESK_TOOL, rejectFrontDeskBooking } from "../front-desk/service";
@@ -57,6 +58,13 @@ export async function decideApproval(input: { actorUserId: string; orgId: string
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "approval.decide");
     const row = await loadForDecision(tx, input.orgId, input.approvalId);
     if (row.status !== "pending") throw new AppError("CONFLICT", `This request is already ${row.status.replace("_", " ")}`);
+
+    // Kill switch: pausing agents must stop approval-fulfillment sends too,
+    // not just new work. Rejecting while paused stays allowed.
+    if (input.decision === "approve" && (await agentsPaused(tx, input.orgId))) {
+      await auditDenied(input.orgId, input.actorUserId, "approval.approve", { approvalId: row.id, reason: "agents_paused" });
+      throw new AppError("CONFLICT", "Agents are paused for this organization, so nothing can be approved to send or run. Resume them in Settings first.");
+    }
 
     // No self-approval: the person who asked for the work can't be the human
     // check on it, unless they are the only manager (solo org), which is audited.
@@ -141,6 +149,10 @@ export async function confirmApproval(input: { actorUserId: string; orgId: strin
     if (row.decidedBy === input.actorUserId) {
       await auditDenied(input.orgId, input.actorUserId, "approval.confirm", { approvalId: row.id, reason: "same_person" });
       throw new AppError("FORBIDDEN", "The second confirmation has to come from a different owner");
+    }
+    if (await agentsPaused(tx, input.orgId)) {
+      await auditDenied(input.orgId, input.actorUserId, "approval.confirm", { approvalId: row.id, reason: "agents_paused" });
+      throw new AppError("CONFLICT", "Agents are paused for this organization, so nothing can be confirmed to run. Resume them in Settings first.");
     }
     await tx
       .update(approvalRequests)

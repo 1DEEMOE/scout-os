@@ -35,7 +35,9 @@ const RESUMABLE = ["REQUESTED", "CLASSIFIED", "PLANNED", "POLICY_CHECKED", "WAIT
 
 /**
  * The kill switch. While on, the engine takes no step on any task and the lead
- * bot hands nothing off; approvals can still be decided. Owners only, because
+ * bot hands nothing off; approvals can still be rejected, but approving (which
+ * fulfills sends immediately) and agent-booking auto-confirm are blocked.
+ * Owners only, because
  * it changes what the business's agents may do (tier 4, privileged).
  */
 export async function setAgentsPaused(input: { actorUserId: string; orgId: string; paused: boolean }): Promise<PauseState & { resumedTasks: number }> {
