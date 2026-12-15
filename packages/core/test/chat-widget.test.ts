@@ -8,6 +8,7 @@ import {
   getChatWidgetConfig,
   getPublicChatWidget,
   inviteMember,
+  mintScopedFrontDeskToken,
   postChatWidgetMessage,
   resetSmsPorts,
   saveChatWidgetConfig,
@@ -51,7 +52,7 @@ beforeEach(async () => {
   await inviteMember({ actorUserId: OWNER, orgId, email: `${VIEWER}@example.test`, role: "viewer" });
   const ch = await enableFrontDesk({ actorUserId: OWNER, orgId, displayName: "Widget Co" });
   channelId = ch.channelId;
-  token = ch.publicToken;
+  token = (await mintScopedFrontDeskToken({ actorUserId: OWNER, orgId, channelId: ch.channelId, scope: "widget" })).publicToken;
   await setFeatureFlag({ actorUserId: OWNER, orgId, flag: "chat_widget", enabled: true });
 });
 

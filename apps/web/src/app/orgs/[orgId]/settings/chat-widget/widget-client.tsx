@@ -50,26 +50,49 @@ export function ChatWidgetSettings({ orgId, initial }: { orgId: string; initial:
 }
 
 /**
- * Builds the one-line embed snippet. The widget uses the same link token as
- * the booking page; the token is only ever shown at creation/rotation, so the
- * owner pastes it here — it never leaves the browser (pure client-side string
- * assembly, no request is made).
+ * Builds the one-line embed snippet around the WIDGET token (SEC-10): the
+ * embed publishes whatever token it carries, so it gets its own scoped
+ * token that cannot book, submit leads, or use the agent API. Minting
+ * rotates it; the old embed stops working.
  */
-export function SnippetBuilder() {
+export function SnippetBuilder({ orgId, channelId, hasWidgetToken, isManager }: { orgId: string; channelId: string; hasWidgetToken: boolean; isManager: boolean }) {
   const [token, setToken] = useState("");
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const clean = token.trim();
   const valid = /^[A-Za-z0-9_-]{16,128}$/.test(clean);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const snippet = valid ? `<script src="${origin}/widget/${clean}.js" async></script>` : "";
 
+  async function mint() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await trpc.gaps2.frontDeskMintToken.mutate({ orgId, channelId, scope: "widget" });
+      setToken(r.publicToken);
+      setCopied(false);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p className="text-muted">
-        Paste the token from your booking link (the part after <code>/book/</code>, saved when the link was created or last rotated). It stays in this
-        browser tab — nothing is sent anywhere.
+        The embed carries its own widget token — separate from your booking link, so publishing it on your site can't be used to book or submit
+        leads. {hasWidgetToken ? "Minting a new one replaces the old embed." : "Mint one to get your snippet."}
       </p>
-      <input className={inputCls} value={token} onChange={(e) => { setToken(e.target.value); setCopied(false); }} placeholder="Booking link token" aria-label="Booking link token" />
+      {isManager && (
+        <div>
+          <button type="button" disabled={busy} className={buttonCls} onClick={() => void mint()}>
+            {hasWidgetToken ? "Mint a new widget token" : "Mint widget token"}
+          </button>
+        </div>
+      )}
+      <ErrorText message={error} />
       {valid && (
         <>
           <pre className="overflow-x-auto rounded-md border border-line bg-soft p-3 text-xs break-all whitespace-pre-wrap">{snippet}</pre>
@@ -85,7 +108,7 @@ export function SnippetBuilder() {
               {copied ? "Copied" : "Copy snippet"}
             </button>
           </div>
-          <p className="text-xs text-muted">Paste it just before the closing &lt;/body&gt; tag of your site. Lost the token? Rotate the link on the Front desk page and the old link stops working.</p>
+          <p className="text-xs text-muted">Paste it just before the closing &lt;/body&gt; tag of your site. This token is shown once — mint a new one if you lose it.</p>
         </>
       )}
     </div>

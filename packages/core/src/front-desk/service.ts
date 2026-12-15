@@ -144,16 +144,35 @@ export async function addFrontDeskSlots(input: {
   });
 }
 
-export async function getChannelByToken(publicToken: string) {
+/** Public surfaces a front-desk token can credential (SEC-10). */
+export type FrontDeskTokenScope = "booking" | "lead" | "widget" | "agent" | "twilio";
+
+const SCOPE_COLUMN: Record<FrontDeskTokenScope, string> = {
+  booking: "token_hash",
+  lead: "token_hash",
+  widget: "widget_token_hash",
+  agent: "agent_token_hash",
+  twilio: "twilio_token_hash",
+};
+
+export async function getChannelByToken(publicToken: string, scope: FrontDeskTokenScope = "booking") {
   // The link carries no tenant, so look the channel up through the narrow
-  // 0019 policy: this transaction can read only the row whose token hash
-  // matches. No admin/BYPASSRLS connection in the web process (Law 5).
+  // 0019/0031 policy: this transaction can read only the row whose token
+  // hash matches. Scope is enforced here: a widget token (published in the
+  // embed by design) cannot book, submit leads, or call the agent API.
+  // Twilio accepts the legacy booking token until a dedicated one is minted
+  // (webhook signatures are still verified by the caller).
   if (typeof publicToken !== "string" || publicToken.length < 16 || publicToken.length > 128) return null;
+  const column = SCOPE_COLUMN[scope];
+  const where =
+    scope === "twilio"
+      ? `(twilio_token_hash = $1 OR (twilio_token_hash IS NULL AND token_hash = $1))`
+      : `${column} = $1`;
   const rows = await withFrontDeskToken(sha256(publicToken), async (tx) =>
     (
       await tx.raw.query(
         `SELECT id, tenant_id, display_name, timezone, disclosure, status
-         FROM front_desk_channels WHERE token_hash = $1 LIMIT 1`,
+         FROM front_desk_channels WHERE ${where} LIMIT 1`,
         [sha256(publicToken)],
       )
     ).rows as { id: string; tenant_id: string; display_name: string; timezone: string; disclosure: string; status: string }[],
@@ -171,8 +190,8 @@ export async function getChannelByToken(publicToken: string) {
   };
 }
 
-export async function listAvailability(publicToken: string, from: Date, to: Date) {
-  const ch = await getChannelByToken(publicToken);
+export async function listAvailability(publicToken: string, from: Date, to: Date, scope: FrontDeskTokenScope = "booking") {
+  const ch = await getChannelByToken(publicToken, scope);
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Front desk not found");
   return withTenant(ch.tenantId, async (tx) => {
     const slots = await tx
@@ -206,6 +225,8 @@ export async function listAvailability(publicToken: string, from: Date, to: Date
 
 export type BookingRequest = {
   publicToken: string;
+  /** Which scoped token credentials this request (default booking). */
+  tokenScope?: FrontDeskTokenScope;
   slotId: string;
   requesterKind: "person" | "ai_agent";
   agentName?: string;
@@ -251,7 +272,7 @@ export async function requestBooking(input: BookingRequest): Promise<{ bookingId
   const local = email.split("@")[0] ?? "";
   if (local.length > 40) throw new AppError("VALIDATION", "Email looks invalid");
 
-  const ch = await getChannelByToken(input.publicToken);
+  const ch = await getChannelByToken(input.publicToken, input.tokenScope ?? "booking");
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Front desk not found");
 
   const ipHash = hashIp(input.sourceIp || "unknown");
@@ -550,6 +571,10 @@ export async function listFrontDeskChannels(input: { actorUserId: string; orgId:
         status: frontDeskChannels.status,
         createdAt: frontDeskChannels.createdAt,
         updatedAt: frontDeskChannels.updatedAt,
+        // Which scoped tokens exist (never the hashes themselves).
+        hasWidgetToken: sql<boolean>`${frontDeskChannels.widgetTokenHash} IS NOT NULL`,
+        hasAgentToken: sql<boolean>`${frontDeskChannels.agentTokenHash} IS NOT NULL`,
+        hasTwilioToken: sql<boolean>`${frontDeskChannels.twilioTokenHash} IS NOT NULL`,
       })
       .from(frontDeskChannels)
       .orderBy(asc(frontDeskChannels.createdAt))
@@ -609,5 +634,50 @@ export async function listFrontDeskSlots(input: { actorUserId: string; orgId: st
       .where(and(eq(frontDeskSlots.channelId, input.channelId), gt(frontDeskSlots.endsAt, new Date())))
       .orderBy(asc(frontDeskSlots.startsAt))
       .limit(200);
+  });
+}
+
+/**
+ * Mint (or rotate) a scoped public token for one surface (SEC-10). The
+ * widget token is published in the embed by design, so it must never
+ * credential booking/lead/agent; each surface gets its own. Returned
+ * exactly once; only the hash is stored. Credential change: tier 4 audit.
+ * Booking/lead keep the channel token (rotateFrontDeskLink).
+ */
+export async function mintScopedFrontDeskToken(input: {
+  actorUserId: string;
+  orgId: string;
+  channelId: string;
+  scope: "widget" | "agent" | "twilio";
+}): Promise<{ publicToken: string; scope: string }> {
+  if (!["widget", "agent", "twilio"].includes(input.scope)) {
+    throw new AppError("VALIDATION", "Scope must be widget, agent, or twilio");
+  }
+  return inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "front_desk.token.mint");
+    const publicToken = randomBytes(24).toString("base64url");
+    const set =
+      input.scope === "widget"
+        ? { widgetTokenHash: sha256(publicToken), updatedAt: new Date() }
+        : input.scope === "agent"
+          ? { agentTokenHash: sha256(publicToken), updatedAt: new Date() }
+          : { twilioTokenHash: sha256(publicToken), updatedAt: new Date() };
+    const rows = await tx
+      .update(frontDeskChannels)
+      .set(set)
+      .where(eq(frontDeskChannels.id, input.channelId))
+      .returning({ id: frontDeskChannels.id });
+    if (!rows.length) throw new AppError("NOT_FOUND", "Front desk channel not found");
+    await recordAudit(tx, {
+      tenantId: input.orgId,
+      actorType: "user",
+      actorId: input.actorUserId,
+      action: "front_desk.token.mint",
+      target: `front_desk_channel:${input.channelId}`,
+      tier: 4,
+      outcome: "success",
+      metadata: { scope: input.scope },
+    });
+    return { publicToken, scope: input.scope };
   });
 }

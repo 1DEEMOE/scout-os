@@ -82,7 +82,7 @@ interface Channel {
 
 /** Same 404 for an unknown token, a paused desk, and a flag that is off. */
 async function requireAgentChannel(publicToken: string): Promise<Channel> {
-  const ch = await getChannelByToken(publicToken);
+  const ch = await getChannelByToken(publicToken, "agent");
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Booking link not found");
   const on = await withTenant(ch.tenantId, (tx) => isFlagOn(tx, "agent_booking"));
   if (!on) throw new AppError("NOT_FOUND", "Booking link not found");
@@ -154,7 +154,7 @@ export async function agentBookingProfile(input: { publicToken: string; sourceIp
 export async function agentBookingAvailability(input: { publicToken: string; sourceIp: string; from: Date; to: Date }) {
   const ch = await requireAgentChannel(input.publicToken);
   await limitRead(ch, input.sourceIp);
-  const avail = await listAvailability(input.publicToken, input.from, input.to);
+  const avail = await listAvailability(input.publicToken, input.from, input.to, "agent");
   return {
     timezone: avail.channel.timezone,
     disclosure: avail.channel.disclosure,
@@ -188,6 +188,7 @@ export async function requestAgentBooking(input: AgentBookingRequest): Promise<{
   const notes = [input.serviceId ? `Service: ${input.serviceId}` : "", input.notes ?? ""].filter(Boolean).join("\n").slice(0, 1000);
   const created = await requestBooking({
     ...input,
+    tokenScope: "agent",
     notes: notes || undefined,
     requesterKind: "ai_agent",
     agentName: input.agentName,

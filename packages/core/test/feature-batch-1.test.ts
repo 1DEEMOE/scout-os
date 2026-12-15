@@ -13,6 +13,7 @@ import {
   createTask,
   decideReviewReply,
   enableFrontDesk,
+  mintScopedFrontDeskToken,
   exportClaimArchive,
   listFeatureFlags,
   listReviewDesk,
@@ -176,7 +177,8 @@ describe("claim packets", () => {
 
 describe("agent booking", () => {
   it("stays hidden until the flag is on, then pending unless auto-confirm is explicit", async () => {
-    const desk = await enableFrontDesk({ actorUserId: "owner", orgId, displayName: "Glass desk" });
+    const deskChannel = await enableFrontDesk({ actorUserId: "owner", orgId, displayName: "Glass desk" });
+    const desk = { ...deskChannel, publicToken: (await mintScopedFrontDeskToken({ actorUserId: "owner", orgId, channelId: deskChannel.channelId, scope: "agent" })).publicToken };
     const start = new Date(Date.now() + 2 * 86_400_000);
     await addFrontDeskSlots({
       actorUserId: "owner",
@@ -206,7 +208,7 @@ describe("agent booking", () => {
     })).slots[0]!.id;
 
     await requestBooking({
-      publicToken: desk.publicToken,
+      publicToken: deskChannel.publicToken,
       slotId,
       requesterKind: "person",
       disclosureAck: true,
@@ -263,7 +265,8 @@ describe("agent booking", () => {
     expect(row?.status).toBe("confirmed");
 
     // Another workspace's token cannot see this desk's name through a forged call: the token is the credential.
-    const other = await enableFrontDesk({ actorUserId: "outsider", orgId: otherId, displayName: "Other desk" });
+    const otherChannel = await enableFrontDesk({ actorUserId: "outsider", orgId: otherId, displayName: "Other desk" });
+    const other = { ...otherChannel, publicToken: (await mintScopedFrontDeskToken({ actorUserId: "outsider", orgId: otherId, channelId: otherChannel.channelId, scope: "agent" })).publicToken };
     await setFeatureFlag({ actorUserId: "outsider", orgId: otherId, flag: "agent_booking", enabled: true });
     const otherProfile = await agentBookingProfile({ publicToken: other.publicToken, sourceIp: "203.0.113.18" });
     expect(otherProfile.businessName).toBe("Other desk");

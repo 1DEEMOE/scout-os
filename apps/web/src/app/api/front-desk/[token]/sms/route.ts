@@ -40,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const runtime = ingestRuntime();
   if (runtime.mode !== "off") {
     // The tenant comes from the endpoint registry; the URL token's tenant is only a cross-check. A token that does not resolve is not trusted.
-    const expectedTenantId = await getChannelByToken(token).then((c) => c?.tenantId ?? "", () => "");
+    const expectedTenantId = await getChannelByToken(token, "twilio").then((c) => c?.tenantId ?? "", () => "");
     const decision = await ingestInboundSms(runtime, {
       rawBody: body.raw, contentType: req.headers.get("content-type"), signatureHeader: req.headers.get("x-twilio-signature"),
       urlCandidates: twilioUrlCandidates(req), authToken: process.env.TWILIO_AUTH_TOKEN, expectedTenantId, isOptOut: isStopKeyword(text), receivedAt,

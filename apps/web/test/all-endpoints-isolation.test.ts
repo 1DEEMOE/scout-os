@@ -181,6 +181,7 @@ const input = () => ({
   note: "probe note",
   source: "manual",
   body: "probe draft body",
+  scope: "widget",
 });
 
 beforeAll(async () => {

@@ -238,7 +238,7 @@ describe("AI front desk", () => {
     await forbidden(enableFrontDesk({ actorUserId: "fd-member", orgId, displayName: "Sneaky" }));
     const channels = await listFrontDeskChannels({ actorUserId: "fd-member", orgId });
     expect(channels).toHaveLength(1);
-    expect(JSON.stringify(channels)).not.toMatch(/token|[0-9a-f]{64}/i);
+    expect(JSON.stringify(channels)).not.toMatch(/tokenHash|[0-9a-f]{64}/i); // has*Token booleans are fine; hashes never leave
   });
 
   it("refuses slots in the past, too long, too far out or over capacity", async () => {

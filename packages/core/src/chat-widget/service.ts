@@ -80,7 +80,7 @@ export async function saveChatWidgetConfig(input: { actorUserId: string; orgId: 
 
 /** What the embedded box shows. No config internals, no tenant data. */
 export async function getPublicChatWidget(publicToken: string): Promise<{ businessName: string; greeting: string; disclosure: string }> {
-  const ch = await getChannelByToken(publicToken);
+  const ch = await getChannelByToken(publicToken, "widget");
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Chat not found");
   return withTenant(ch.tenantId, async (tx) => {
     if (!(await isFlagOn(tx, "chat_widget"))) throw new AppError("NOT_FOUND", "Chat not found");
@@ -135,7 +135,7 @@ export async function postChatWidgetMessage(input: ChatWidgetMessage): Promise<{
   const clientMessageId = input.clientMessageId.trim();
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(clientMessageId)) throw new AppError("VALIDATION", "Missing or invalid message id.");
 
-  const ch = await getChannelByToken(input.publicToken);
+  const ch = await getChannelByToken(input.publicToken, "widget");
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Chat not found");
 
   // Count the attempt in its own committed transaction BEFORE storing, so

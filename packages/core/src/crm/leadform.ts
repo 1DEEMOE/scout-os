@@ -155,7 +155,7 @@ export interface PublicLeadForm {
 }
 
 export async function getPublicLeadForm(publicToken: string): Promise<PublicLeadForm> {
-  const ch = await getChannelByToken(publicToken);
+  const ch = await getChannelByToken(publicToken, "lead");
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Form not found");
   return withTenant(ch.tenantId, async (tx) => {
     const cfg = await readConfigTx(tx, ch.tenantId);
@@ -204,7 +204,7 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
     try { assertNoClientTrustClaims(input.clientClaims); } catch { throw new AppError("VALIDATION", "Unsupported field in submission"); }
   }
 
-  const ch = await getChannelByToken(input.publicToken);
+  const ch = await getChannelByToken(input.publicToken, "lead");
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Form not found");
 
   // Count the attempt in its own committed transaction BEFORE storing, so

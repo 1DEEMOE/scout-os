@@ -31,7 +31,7 @@ export default async function ChatWidgetPage({ params }: { params: Promise<{ org
       ) : !channel ? (
         <Card title="Set up your booking link first">
           <p className="text-sm text-muted">
-            The chat widget rides on your front-desk link (it shares the link token and disclosure). Create it under{" "}
+            The chat widget rides on your front-desk channel (it shares the disclosure, with its own widget token). Create it under{" "}
             <a className="text-accent underline" href={`/orgs/${orgId}/settings/front-desk`}>
               Front desk
             </a>{" "}
@@ -49,7 +49,7 @@ export default async function ChatWidgetPage({ params }: { params: Promise<{ org
           </Card>
 
           <Card title="Put it on your website">
-            <SnippetBuilder />
+            <SnippetBuilder orgId={orgId} channelId={channel.id} hasWidgetToken={channel.hasWidgetToken} isManager={isManager} />
           </Card>
         </>
       )}

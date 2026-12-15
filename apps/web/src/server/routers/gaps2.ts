@@ -7,6 +7,7 @@ import {
   listPendingFrontDeskBookings,
   listFrontDeskChannels,
   listFrontDeskSlots,
+  mintScopedFrontDeskToken,
   rotateFrontDeskLink,
   setFrontDeskStatus,
   latestAiAnswersCheck,
@@ -68,6 +69,9 @@ export const gaps2Router = router({
     .mutation(({ ctx, input }) =>
       setFrontDeskStatus({ actorUserId: ctx.userId, orgId: input.orgId, channelId: input.channelId, status: input.paused ? "paused" : "active" }),
     ),
+  frontDeskMintToken: protectedProcedure
+    .input(z.object({ orgId, channelId: id, scope: z.enum(["widget", "agent", "twilio"]) }))
+    .mutation(({ ctx, input }) => mintScopedFrontDeskToken({ actorUserId: ctx.userId, ...input })),
   frontDeskRotateLink: protectedProcedure.input(z.object({ orgId, channelId: id })).mutation(async ({ ctx, input }) => {
     const r = await rotateFrontDeskLink({ actorUserId: ctx.userId, ...input });
     // A managed number's webhooks carry the token; re-point them or calls/texts go dark.

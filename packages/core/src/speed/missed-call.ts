@@ -70,7 +70,7 @@ export interface TwilioVoiceInput {
  * get a polite not-in-service message instead of an error tone.
  */
 export async function handleInboundVoice(input: TwilioVoiceInput): Promise<string> {
-  const ch = await getChannelByToken(input.publicToken);
+  const ch = await getChannelByToken(input.publicToken, "twilio");
   if (!ch || ch.status !== "active") return sayTwiml("This answering service is not currently available. Goodbye.");
   if (!input.callSid || input.callSid.length > 64) return sayTwiml("We're unable to take your call right now. Goodbye.");
   await withTenant(ch.tenantId, async (tx) => {
@@ -116,7 +116,7 @@ export interface TwilioRecordingInput {
  * Idempotent by call ID, so Twilio retries never double-text.
  */
 export async function handleVoiceRecording(input: TwilioRecordingInput): Promise<MissedCallResult | null> {
-  const ch = await getChannelByToken(input.publicToken);
+  const ch = await getChannelByToken(input.publicToken, "twilio");
   if (!ch || ch.status !== "active") return null;
   if (!input.callSid || input.callSid.length > 64) return null;
   return withTenant(ch.tenantId, async (tx) =>
@@ -154,7 +154,7 @@ export interface TwilioSmsInput {
 export async function handleInboundSms(input: TwilioSmsInput): Promise<{ twiml: string; result: InboundSmsResult | null; accepted: boolean }> {
   let ch: Awaited<ReturnType<typeof getChannelByToken>>;
   try {
-    ch = await getChannelByToken(input.publicToken);
+    ch = await getChannelByToken(input.publicToken, "twilio");
   } catch (err) {
     // The tenant cannot be resolved (database unavailable). If this was an opt-out we cannot attribute it, so hold ALL dispatch
     // (process-local, no I/O) until reconciled and refuse to acknowledge. A non-STOP message keeps the previous behaviour.

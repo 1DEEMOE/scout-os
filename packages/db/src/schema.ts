@@ -716,7 +716,11 @@ export const frontDeskChannels = pgTable("front_desk_channels", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
   // Only the SHA-256 of the public token is stored; the plaintext is shown once at creation.
+  // Scoped tokens (migration 0031): tokenHash = booking+lead; the rest are per-surface.
   tokenHash: text("token_hash").notNull(),
+  widgetTokenHash: text("widget_token_hash"),
+  agentTokenHash: text("agent_token_hash"),
+  twilioTokenHash: text("twilio_token_hash"),
   displayName: text("display_name").notNull(),
   timezone: text("timezone").notNull().default("America/New_York"),
   disclosure: text("disclosure").notNull(),
