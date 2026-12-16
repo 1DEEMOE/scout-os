@@ -36,6 +36,16 @@ function parseOne(raw: string | undefined): Keyring {
   return new Keyring(keys, o.active);
 }
 
+export const CONTACT_KEYRING_ENV = NAMES.contact;
+
+/**
+ * Only the contact keyring (communication ledger reads/writes in the web process and the worker, which need no replay/endpoint keys).
+ * Same strict parsing as loadSignalKeyrings: missing => missing_secret, malformed => malformed_secret; never a default.
+ */
+export function loadContactKeyringFromEnv(env: Record<string, string | undefined> = process.env): Keyring {
+  return parseOne(env[NAMES.contact]);
+}
+
 export function loadSignalKeyrings(env: Record<string, string | undefined> = process.env): SignalKeyrings {
   const rings = { contact: parseOne(env[NAMES.contact]), replay: parseOne(env[NAMES.replay]), endpoint: parseOne(env[NAMES.endpoint]) };
   // One master value must never serve two purposes: a leak of one keyring must not expose another's identifiers.

@@ -4,7 +4,7 @@
 // worker that crashed. The web server doesn't need it.
 process.env.WOS_QUEUE_SUPERVISE ??= "1";
 
-import { executeRoutineRun, handleTaskRunJob, initOtel, logger, recoverLostRoutineRuns, rollupBenchmarks, runAutopilotAllTenants, runDueSequencesAllTenants, shutdownOtel, startInboxSyncWorker, startRoutineWorker, startTaskWorker, stopBoss, stopInboxSyncWorker, stopRoutineWorker, stopTaskWorker, syncStormReportsAllTenants } from "@wos/core";
+import { executeRoutineRun, handleTaskRunJob, initOtel, logContactKeyringStatus, logger, recoverLostRoutineRuns, rollupBenchmarks, runAutopilotAllTenants, runDueSequencesAllTenants, shutdownOtel, startInboxSyncWorker, startRoutineWorker, startTaskWorker, stopBoss, stopInboxSyncWorker, stopRoutineWorker, stopTaskWorker, syncStormReportsAllTenants } from "@wos/core";
 import { ensureEngine } from "./src/server/engine";
 import { startSignalWorkers } from "./src/server/signal-workers";
 import { planWorker } from "./src/server/worker-boundary";
@@ -17,6 +17,8 @@ if (violations.length) {
   process.exit(78);
 }
 logger.info({ plan }, "worker capability plan");
+// Outbound email/SMS from the worker consults the communication ledger once it is adopted; say up front whether its keyring is configured.
+logContactKeyringStatus(logger);
 await initOtel("ascend-worker");
 ensureEngine();
 if (plan.task) await startTaskWorker(handleTaskRunJob);
