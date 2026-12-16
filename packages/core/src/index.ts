@@ -310,6 +310,7 @@ export type { MonthlyReport } from "./reports/monthly";
 
 export * from "./lead-engine";
 export { releaseDispatchHold, dispatchHeld } from "./compliance/dispatch-hold";
+export { contactKeyringStatus, logContactKeyringStatus, type ContactKeyringStatus } from "./compliance/ledger-adapter";
 export { recordCommunicationConsent, revokeCommunicationConsent } from "./speed/service";
 
 export { loadSignalKeyrings, type SignalKeyrings } from "./signals/gateway/keyring-config";
