@@ -25,6 +25,7 @@ Legend: S=secret, C=config, F=feature flag. "Missing" = behavior when unset. Ser
 | providers | ANTHROPIC_API_KEY, MODEL_DEFAULT/_CHEAP/_STRONG, MODEL_PRICE_*, MODEL_CALL_RESERVE_MICROS, WEB_SEARCH_USD_PER_REQUEST, AI_ANSWERS_PROVIDER | W,K | opt | S/C | AI calls; unset => mock/disabled |
 | providers | WOS_SOLAR_DATA_URL, WOS_PERMITS_FEED_URL, WOS_BROADBAND_DATA_URL, WOS_NWS_USER_AGENT, WOS_SPC_USER_AGENT | K | opt | C | public data feeds |
 | keyrings | WOS_SIGNAL_KEYRING_CONTACT, _REPLAY, _ENDPOINT | W,K,recon | req if any signal capability on | S | JSON {active, keys}; distinct masters; missing/malformed/reused => refused |
+| keyrings | WOS_SIGNAL_KEYRING_CONTACT (communication ledger) | W,K | req once proposed 0050 (communication_ledger) is adopted | S | same value as above; read by the outbound suppression gate in web and worker. Missing/malformed => config error logged at startup and every outbound email/SMS refused (fail closed) until set |
 | flags | WOS_SIGNAL_INGEST (on/off) | W | opt | F | durable SMS signal acceptance; default off |
 | flags | WOS_SIGNAL_FORMS (on/off) | W | opt | F | durable unverified form signals; default off |
 | flags | WOS_REQUIRE_VERIFIED_HOLD_RELEASE (on) | W,K | recommended on in production | F | refuses caller-attested hold release |
