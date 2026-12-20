@@ -1,6 +1,6 @@
 # Local development only. Not used in CI or production.
 #
-# Postgres 16 and Redis listen on the host loopback (127.0.0.1) only.
+# Postgres 17 and Redis listen on the host loopback (127.0.0.1) only.
 # The Postgres superuser password is read from POSTGRES_PASSWORD in an
 # untracked .env file next to this file. Copy .env.example to .env first.
 # See docs/LOCAL_DEV.md.
@@ -9,7 +9,7 @@ name: scout-os
 
 services:
   postgres:
-    image: postgres:16
+    image: postgres:17
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in an untracked .env file}

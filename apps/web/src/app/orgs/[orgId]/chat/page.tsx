@@ -1,9 +1,11 @@
+import { AI_OFF_MESSAGE } from "@/lib/ai-status";
 import { listThreads } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { modelStatus } from "@/server/engine";
 import { Empty, MockBadge, PageTitle, When } from "../../../ui";
 import { Composer } from "../composer";
 
+export const metadata = { title: "Conversations" };
 export const dynamic = "force-dynamic";
 
 export default async function ChatPage({ params }: { params: Promise<{ orgId: string }> }) {
@@ -15,7 +17,7 @@ export default async function ChatPage({ params }: { params: Promise<{ orgId: st
       <PageTitle sub="Every conversation with Nodwright. It hands work to your teammates; anything external still waits for your OK.">
         Chat {modelStatus() === "mock" && <MockBadge />}
       </PageTitle>
-      {org.role !== "viewer" && <Composer orgId={orgId} />}
+      {org.role !== "viewer" && <Composer orgId={orgId} disabledReason={modelStatus() === "none" ? AI_OFF_MESSAGE : undefined} />}
       {threads.length === 0 ? (
         <Empty>No conversations yet. Ask Nodwright something above to start one.</Empty>
       ) : (

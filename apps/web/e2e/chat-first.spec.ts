@@ -42,7 +42,7 @@ test.describe("chat-first Nodwright", () => {
     await signIn(page);
     await page.goto(base());
 
-    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
     const transcript = page.getByRole("list", { name: "Today with Nodwright" });
     await expect(transcript).toBeVisible();
     // The briefing is a Scout message (set up, or the offer to set it up).
@@ -53,10 +53,11 @@ test.describe("chat-first Nodwright", () => {
     await expect(card.getByText(/Needs your OK|Needs two people to OK/).first()).toBeVisible();
     await card.getByText("Exact action and expiry").click();
     await expect(card.getByText("Risk level")).toBeVisible();
-    // The sidebar is calm: five primary destinations; the rest waits behind "More".
+    // The sidebar is grouped by what the owner is doing; the long tail waits behind "More".
     const nav = page.getByRole("navigation", { name: "Organization" });
-    await expect(nav.getByRole("list", { name: "Main" }).getByRole("link")).toHaveCount(5);
-    for (const name of ["Today", "Work", "Customers", "Leads"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(nav.getByRole("list", { name: "Overview" }).getByRole("link")).toHaveCount(3);
+    for (const title of ["Overview", "Operations", "Business"]) await expect(nav.getByRole("list", { name: title })).toBeVisible();
+    for (const name of ["Command Center", "Tasks", "Customers", "Inbox"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
     // The count is part of the link's accessible name, not just a coloured dot.
     await expect(nav.getByRole("link", { name: /^Approvals\s*,\s*\d+ waiting$/ })).toBeVisible();
     await page.screenshot({ path: path.join(shots, "today-desktop-light.png") });
@@ -75,15 +76,15 @@ test.describe("chat-first Nodwright", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Today leads with a generated morning briefing; setup is a slim card you can hide", async ({ page }) => {
+  test("Today shows a generated daily briefing; setup is a slim card you can hide", async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1366, height: 900 });
     await signIn(page);
     await page.goto(`/orgs/${seed.scoutOrgId}`);
     const transcript = page.getByRole("list", { name: "Today with Nodwright" });
-    const first = transcript.locator(":scope > li").first();
-    await expect(first).toHaveAttribute("id", "briefing");
-    await expect(first).toContainText("Here's your briefing.");
+    const first = transcript.locator("#briefing");
+    await expect(first).toContainText("Daily briefing");
+    await expect(first).toContainText("What is uncertain");
     await expect(first.getByRole("heading", { name: /Storm signals and top prospects \(\d+\)/ })).toBeVisible();
     await expect(first.getByRole("link", { name: "Open the full briefing" })).toBeVisible();
     // Setup is a slim card above the composer, not the first message.
@@ -95,7 +96,7 @@ test.describe("chat-first Nodwright", () => {
     await setup.getByRole("button", { name: "Hide" }).click();
     await expect(setup).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Setup progress" })).toHaveCount(0); // stays hidden in this browser
   });
 
@@ -105,13 +106,20 @@ test.describe("chat-first Nodwright", () => {
     await signIn(page);
     await page.goto(base());
     const transcript = page.getByRole("list", { name: "Today with Nodwright" });
-    // Briefing first; at most two approval cards before "Show N more".
-    await expect(transcript.locator(":scope > li").first()).toHaveAttribute("id", "briefing");
-    const shown = transcript.getByRole("article", { name: /^Approval:/ });
-    const visible = await shown.evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && (e as HTMLElement).offsetParent !== null).length);
+    // Decisions come before the briefing; at most two approval cards before "Show N more".
+    await expect(transcript.locator("#briefing")).toBeVisible();
+    const order = await transcript.evaluate((el) => [...el.querySelectorAll(":scope > li")].map((li) => (li.id === "briefing" ? "briefing" : /(needs|need) your OK before/.test(li.textContent ?? "") ? "decisions" : "other")));
+    if (order.includes("decisions")) expect(order.indexOf("decisions")).toBeLessThan(order.indexOf("briefing"));
+    // Only the "needs your OK" message is capped at two up front. Approvals held for the morning brief
+    // (quiet hours / alert cap) are a separate message and are rightly all listed, so they are not counted here.
+    const needsOk = transcript.locator(":scope > li").filter({ hasText: /(needs|need) your OK before/ });
+    const shown = needsOk.getByRole("article", { name: /^Approval:/ });
+    // Playwright's own visibility: cards folded inside the closed "Show N more" <details> are not visible.
+    let visible = 0;
+    for (const card of await shown.all()) if (await card.isVisible()) visible++;
     expect(visible).toBeLessThanOrEqual(2);
     const total = await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Approvals/ }).textContent();
-    if (await shown.count() > 2) await expect(transcript.getByText(/^Show \d+ more$/)).toBeVisible();
+    if (await shown.count() > 2) await expect(needsOk.getByText(/^Show \d+ more$/)).toBeVisible();
     expect(total).toBeTruthy();
     // Secondary updates are collapsed one-liners.
     const also = page.getByRole("list", { name: "Also today" });
@@ -167,7 +175,7 @@ test.describe("chat-first Nodwright", () => {
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bg).toBe("rgb(11, 31, 23)");
+    expect(bg).toBe("rgb(8, 12, 10)");
     await page.reload();
     // Applied before first paint by the inline boot script, so no light flash.
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -187,7 +195,7 @@ test.describe("chat-first Nodwright", () => {
     const page = await ctx.newPage();
     await page.goto("/sign-in");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bg).toBe("rgb(11, 31, 23)");
+    expect(bg).toBe("rgb(8, 12, 10)");
     await expectAccessible(page, "sign-in (system dark)");
     await ctx.close();
   });
@@ -197,9 +205,9 @@ test.describe("chat-first Nodwright", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
     await page.goto(base());
-    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Command Center" })).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "Primary" });
-    for (const label of ["Today", "Approvals", "Work", "Customers", "Leads"]) await expect(tabs.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
+    for (const label of ["Home", "Approvals", "Tasks", "Customers", "Inbox"]) await expect(tabs.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({ path: path.join(shots, "today-phone-light.png") });

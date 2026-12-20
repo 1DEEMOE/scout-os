@@ -54,7 +54,7 @@ test("sales: create a deal, move it through the board, mark it won", async ({ pa
   page.on("pageerror", (e) => errors.push(e.message));
   await signIn(page, "owner@e2e.test");
   await page.goto(`/orgs/${seed.orgId}/sales`);
-  await expect(page.getByRole("heading", { level: 1, name: "Sales" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Customers" })).toBeVisible();
 
   await page.getByRole("link", { name: "+ New deal" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "New deal" })).toBeVisible();

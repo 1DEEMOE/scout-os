@@ -20,6 +20,8 @@ import { listJobRecordsTx } from "../jobs/service";
 import { ANY_ROLE, inOrg, requireRole, STAFF } from "../org/access";
 import { listDealsTx, OPEN_STAGES, readPipelineConfigTx, probabilityFor, type DealView } from "./pipeline";
 import { scoreContact, type ContactScore } from "./scoring";
+import { contactIdsWithMergedTx, filterMergedOut } from "./dedupe";
+import { isFlagOn } from "../features/flags";
 
 export const NOTE_PREFIX = "note:";
 export const LEAD_FORM_NOTE_PREFIX = "Web lead form:";
@@ -87,7 +89,7 @@ export type EnrichedContact = Awaited<ReturnType<typeof getContact>> & { openDea
 export async function listContactsEnriched(input: { actorUserId: string; orgId: string }): Promise<EnrichedContact[]> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "crm.list");
-    const rows = await tx.select().from(contacts).orderBy(desc(contacts.updatedAt)).limit(200);
+    const rows = await filterMergedOut(tx, input.orgId, await tx.select().from(contacts).orderBy(desc(contacts.updatedAt)).limit(200));
     const deals = await listDealsTx(tx, input.orgId);
     return rows.map((c) => {
       const openDealCount = deals.filter((d) => d.contactId === c.id && (OPEN_STAGES as readonly string[]).includes(d.stage)).length;
@@ -184,7 +186,15 @@ export async function contact360(input: { actorUserId: string; orgId: string; co
     const openDeals = mine.filter((d) => (OPEN_STAGES as readonly string[]).includes(d.stage)).map(toView);
     const closedDeals = mine.filter((d) => !(OPEN_STAGES as readonly string[]).includes(d.stage)).map(toView);
 
-    const notes = await listNotesTx(tx, input.orgId, contactId);
+    // Duplicate review: contacts merged into this one keep their own note
+    // rows (nothing is moved on merge), so the winner's 360 reads their notes
+    // through the link. Undo restores the split by construction.
+    const noteContactIds = (await isFlagOn(tx, "contact_dedupe")) ? await contactIdsWithMergedTx(tx, input.orgId, contactId) : [contactId];
+    const notesNested = await Promise.all(noteContactIds.map((id) => listNotesTx(tx, input.orgId, id)));
+    const notes = notesNested
+      .flat()
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+      .slice(0, 200);
     const names = await authorNames(tx, notes.map((n) => n.createdBy));
     const noteViews: ContactNoteView[] = notes.map((n) => ({ ...n, authorName: names.get(n.createdBy) ?? null }));
 

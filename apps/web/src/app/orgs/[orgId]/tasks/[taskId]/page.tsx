@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import { AppError, chipsForTask, finishedWithoutActions, getEngine, getTask, taskLabel, TERMINAL, verifyJobPhotoChain, watchTask, type Plan } from "@wos/core";
+import { AppError, chipsForTask, finishedWithoutActions, getEngine, getReceptionistDraft, getTask, listFeatureFlags, taskLabel, TERMINAL, verifyJobPhotoChain, watchTask, type Plan } from "@wos/core";
 import { ClaimPacketPanel } from "../../claim-packet-panel";
+import { ReceptionistCard } from "./receptionist-card";
 import { ActionButton, ActionForm } from "../../../../actions";
 import { orgContext } from "@/server/org-context";
 import { Badge, Card, Empty, inputCls, MockBadge, PageTitle, StateBadge, TaskStatus, TierBadge, When } from "../../../../ui";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function TaskPage({ params }: { params: Promise<{ orgId: string; taskId: string }> }) {
   const { orgId, taskId } = await params;
-  const { userId, isManager } = await orgContext(orgId);
+  const { userId, isManager, org } = await orgContext(orgId);
   let data;
   try {
     data = await getTask({ actorUserId: userId, orgId, taskId });
@@ -24,6 +25,8 @@ export default async function TaskPage({ params }: { params: Promise<{ orgId: st
   const photoVerify = await verifyJobPhotoChain({ actorUserId: userId, orgId, jobId: taskId });
   const watch = await watchTask({ actorUserId: userId, orgId, taskId }).catch(() => null);
   const chips = await chipsForTask({ actorUserId: userId, orgId, taskId }).catch(() => []);
+  const flags = await listFeatureFlags({ actorUserId: userId, orgId });
+  const rxnDraft = flags.ai_receptionist ? await getReceptionistDraft({ actorUserId: userId, orgId, taskId }).catch(() => null) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,6 +67,11 @@ export default async function TaskPage({ params }: { params: Promise<{ orgId: st
               </ul>
             )}
           </div>
+        </Card>
+      )}
+      {flags.ai_receptionist && (
+        <Card title="AI receptionist">
+          <ReceptionistCard orgId={orgId} taskId={taskId} canDraft={org.role !== "viewer"} canSend={isManager} initialDraft={rxnDraft} />
         </Card>
       )}
       {task.title && (

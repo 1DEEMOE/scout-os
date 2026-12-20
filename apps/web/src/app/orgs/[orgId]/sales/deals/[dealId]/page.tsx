@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppError, getDeal, listMembers } from "@wos/core";
 import { orgContext } from "@/server/org-context";
-import { Badge, Card, money, PageTitle, stageLabel, When } from "../../../../../ui";
+import { Badge, Card, PageTitle, stageLabel, When , Money} from "../../../../../ui";
 import { DealActions } from "./deal-actions";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,17 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <span className="text-base sm:text-right">{children}</span>
     </div>
   );
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ orgId: string; dealId: string }> }) {
+  const { orgId, dealId } = await params;
+  try {
+    const { userId } = await orgContext(orgId);
+    const deal = await getDeal({ actorUserId: userId, orgId, dealId });
+    return { title: deal.name };
+  } catch {
+    return { title: "Deal" };
+  }
 }
 
 export default async function DealPage({ params }: { params: Promise<{ orgId: string; dealId: string }> }) {
@@ -32,7 +43,7 @@ export default async function DealPage({ params }: { params: Promise<{ orgId: st
         sub={
           <>
             <Link href={`/orgs/${orgId}/sales`} className="text-accent underline">
-              Sales
+              Customers
             </Link>{" "}
             · opened <When date={deal.createdAt} />
           </>
@@ -44,9 +55,9 @@ export default async function DealPage({ params }: { params: Promise<{ orgId: st
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title={<span className="flex items-center gap-2">Deal <Badge tone={deal.stage === "won" ? "accent" : deal.stage === "lost" ? "muted" : "warn"}>{stageLabel(deal.stage)}</Badge></span>}>
           <div className="divide-y divide-line">
-            <Row label="Amount">{money(deal.amountCents)}</Row>
+            <Row label="Amount"><Money cents={deal.amountCents} /></Row>
             <Row label="Win probability">{Math.round(deal.probabilityBps / 100)}%</Row>
-            <Row label="Weighted value">{money(deal.weightedCents)}</Row>
+            <Row label="Weighted value"><Money cents={deal.weightedCents} /></Row>
             <Row label="Contact">
               {deal.contactId ? (
                 <Link className="text-accent underline" href={`/orgs/${orgId}/sales/contacts/${deal.contactId}`}>

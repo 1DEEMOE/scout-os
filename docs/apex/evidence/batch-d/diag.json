@@ -1,0 +1,40 @@
+{
+  "label": "diag",
+  "runs": 1,
+  "results": {
+    "phone-390-seed": {
+      "runs": 1,
+      "clsAll": [
+        0.132
+      ],
+      "clsMedian": 0.132,
+      "clsMax": 0.132,
+      "lcpMedianMs": 356,
+      "loadMedianMs": 424,
+      "jsKB": 172,
+      "shiftsRun1": [
+        {
+          "value": 0.1325,
+          "t": 461,
+          "nodes": [
+            "div.mb-14 y 440->674 h 403->170"
+          ]
+        }
+      ]
+    },
+    "navigationMs": [
+      {
+        "to": "/^Approvals/",
+        "ms": 546
+      },
+      {
+        "to": "/^Tasks/",
+        "ms": 375
+      },
+      {
+        "to": "/^Command Center/",
+        "ms": 521
+      }
+    ]
+  }
+}

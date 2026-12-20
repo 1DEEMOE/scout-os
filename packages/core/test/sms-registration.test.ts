@@ -128,10 +128,10 @@ describe("SMS carrier registration: every send path", () => {
   });
 
   it("the guarded send itself refuses when registration is missing, even if called directly", async () => {
-    await expect(tx((t) => sendSmsGuarded(t, orgId, LINE_A, { to: CUSTOMER, body: "x", idempotencyKey: "i1" }))).rejects.toBeInstanceOf(SmsRegistrationBlocked);
+    await expect(tx((t) => sendSmsGuarded(t, orgId, LINE_A, { to: CUSTOMER, body: "x", purpose: "customer_requested", idempotencyKey: "i1" }))).rejects.toBeInstanceOf(SmsRegistrationBlocked);
     expect(sent).toHaveLength(0);
     await register("approved");
-    await tx((t) => sendSmsGuarded(t, orgId, LINE_A, { to: CUSTOMER, body: "x", idempotencyKey: "i2" }));
+    await tx((t) => sendSmsGuarded(t, orgId, LINE_A, { to: CUSTOMER, body: "x", purpose: "customer_requested", idempotencyKey: "i2" }));
     expect(sent).toHaveLength(1);
   });
 

@@ -119,6 +119,14 @@ describe("routines: define, schedule, run", () => {
   });
 
   it("runs the briefing read-only, records the sources, advances and re-queues the schedule", async () => {
+    // Pin a legacy no-Scout starter: the default catalog now includes "scout" on starter,
+    // which changes the storm_signals section from plan-gated to "profile not reviewed".
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 1, "routine.runs": 62 } },
+    ]);
+    const { resetPlanCatalogCache } = await import("../src/index");
+    resetPlanCatalogCache();
+    try {
     const r = await newRoutine();
     const auditsBefore = (await auditActions(h.orgId)).length;
     const out = await executeRoutineRun(jobFor(r), { now: at(new Date("2026-11-05T12:00:05Z")) });
@@ -139,6 +147,10 @@ describe("routines: define, schedule, run", () => {
     expect(audits.map((a) => a.action)).toEqual(["routine.run"]);
     expect(await withTenant(h.orgId, (tx) => tx.execute(sql`SELECT count(*)::int AS n FROM tasks`)).then((x) => x.rows[0])).toEqual({ n: 0 });
     expect((await latestBriefing({ actorUserId: "viewer", orgId: h.orgId }))?.run.id).toBe(run!.id);
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
   });
 
   it("fills sections from real data: unanswered lead, stalled deal, overdue invoice, pending approval", async () => {

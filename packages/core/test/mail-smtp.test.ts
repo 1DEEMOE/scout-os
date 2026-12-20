@@ -1,6 +1,8 @@
 import nodemailer from "nodemailer";
 import { afterEach, describe, expect, it } from "vitest";
-import { ConsoleMailSender, getMailSender, platformEmailConfigured, setMailSenderForTests, SmtpMailSender } from "../src/index";
+import { ConsoleMailSender, platformEmailConfigured, setMailSenderForTests } from "../src/index";
+import { getMailSender } from "../src/mail/sender";
+import { SmtpMailSender } from "../src/mail/smtp";
 
 describe("SMTP platform email", () => {
   afterEach(() => setMailSenderForTests(new ConsoleMailSender()));

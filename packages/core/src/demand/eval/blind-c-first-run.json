@@ -1,0 +1,226 @@
+{
+ "active": {
+  "micro": {
+   "tp": 13,
+   "fp": 2,
+   "fn": 2,
+   "precision": 0.8666666666666667,
+   "recall": 0.8666666666666667,
+   "f1": 0.8666666666666667
+  },
+  "byNegative": {
+   "seller_not_buyer": {
+    "total": 5,
+    "leaked": 0
+   },
+   "educational": {
+    "total": 5,
+    "leaked": 1
+   },
+   "generic_overlap": {
+    "total": 4,
+    "leaked": 0
+   },
+   "wrong_term_usage": {
+    "total": 2,
+    "leaked": 1
+   },
+   "unsupported_geography": {
+    "total": 1,
+    "leaked": 0
+   },
+   "wrong_service": {
+    "total": 2,
+    "leaked": 0
+   },
+   "wrong_customer_type": {
+    "total": 1,
+    "leaked": 0
+   }
+  },
+  "per": [
+   {
+    "id": "auto_glass",
+    "p": 0.5,
+    "r": 0.67,
+    "fp": [
+     "C-auto_glass-05:educational",
+     "C-auto_glass-07:wrong_term_usage"
+    ],
+    "fn": [
+     "C-auto_glass-02"
+    ]
+   },
+   {
+    "id": "roofing",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "hvac",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "cleaning",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "tax_individual",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "bookkeeping",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "landscaping",
+    "p": 1,
+    "r": 0.67,
+    "fp": [],
+    "fn": [
+     "C-landscaping-03"
+    ]
+   },
+   {
+    "id": "auto_repair",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "pressure_washing",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   }
+  ]
+ },
+ "extended": {
+  "micro": {
+   "tp": 13,
+   "fp": 2,
+   "fn": 2,
+   "precision": 0.8666666666666667,
+   "recall": 0.8666666666666667,
+   "f1": 0.8666666666666667
+  },
+  "byNegative": {
+   "seller_not_buyer": {
+    "total": 5,
+    "leaked": 0
+   },
+   "educational": {
+    "total": 5,
+    "leaked": 1
+   },
+   "generic_overlap": {
+    "total": 4,
+    "leaked": 0
+   },
+   "wrong_term_usage": {
+    "total": 2,
+    "leaked": 1
+   },
+   "unsupported_geography": {
+    "total": 1,
+    "leaked": 0
+   },
+   "wrong_service": {
+    "total": 2,
+    "leaked": 0
+   },
+   "wrong_customer_type": {
+    "total": 1,
+    "leaked": 0
+   }
+  },
+  "per": [
+   {
+    "id": "auto_glass",
+    "p": 0.5,
+    "r": 0.67,
+    "fp": [
+     "C-auto_glass-05:educational",
+     "C-auto_glass-07:wrong_term_usage"
+    ],
+    "fn": [
+     "C-auto_glass-02"
+    ]
+   },
+   {
+    "id": "roofing",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "hvac",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "cleaning",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "tax_individual",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "bookkeeping",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "landscaping",
+    "p": 1,
+    "r": 0.67,
+    "fp": [],
+    "fn": [
+     "C-landscaping-03"
+    ]
+   },
+   {
+    "id": "auto_repair",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   },
+   {
+    "id": "pressure_washing",
+    "p": 1,
+    "r": 1,
+    "fp": [],
+    "fn": []
+   }
+  ]
+ }
+}

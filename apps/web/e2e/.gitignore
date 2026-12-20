@@ -1,3 +1,4 @@
 .seed.json
 test-results
 playwright-report
+.disposable-marker

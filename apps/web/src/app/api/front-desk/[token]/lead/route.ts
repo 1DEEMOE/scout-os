@@ -23,6 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
       message: str(body.message, 1000),
       website: str(body.website, 200),
       sourceIp: clientIp(req.headers),
+      clientClaims: body,
     });
     return NextResponse.json(result, { status: 202 });
   } catch (err) {

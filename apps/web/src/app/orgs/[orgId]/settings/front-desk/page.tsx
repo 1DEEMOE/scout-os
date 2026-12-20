@@ -6,6 +6,7 @@ import { AddSlots, EnableDesk, RotateLink } from "./desk-client";
 import { LeadFormCard } from "./lead-form-card";
 import { ManagedNumber } from "./managed-number";
 
+export const metadata = { title: "Front desk" };
 export const dynamic = "force-dynamic";
 
 function fmt(d: Date, tz: string) {

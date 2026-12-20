@@ -7,6 +7,7 @@ import {
   getPack,
   bookVisit,
   dueForRebook,
+  firstRunFor,
   ingestLead,
   listTemplates,
   quickstartBusiness,
@@ -173,5 +174,14 @@ describe("signal sources", () => {
     expect(second.cached).toBe(true);
     expect(calls).toEqual([NWS_USER_AGENT]);
     expect(parseNwsPayload(body)[0]?.event).toMatch(/Thunderstorm/);
+  });
+});
+
+describe("the practice lead is not a real lead", () => {
+  it("is left out of the speed numbers", async () => {
+    await firstRunFor({ actorUserId: "owner", orgId, businessName: "Northside Nails", packId: "general" });
+    const summary = await speedSummary({ actorUserId: "owner", orgId });
+    expect(summary.leads).toBe(0);
+    expect(summary.within60).toBe(0);
   });
 });

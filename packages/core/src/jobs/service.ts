@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { formatCents } from "../format-money";
 import { and, desc, eq, like, ne } from "drizzle-orm";
 import { agents, approvalRequests, memoryRecords, organizationMembers, tasks, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
@@ -541,6 +542,8 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
 
     const agentId = await ensureJobsAgent(tx, input.orgId);
     const taskId = randomUUID();
+    // The plan step must carry its approval id: the executor refuses a needs_approval step without one (found by the browser journey).
+    const approvalId = randomUUID();
     // Same formula the executor re-checks — a custom hash here caused DIGEST_MISMATCH on approve.
     const digest = actionDigest({ tenantId: input.orgId, taskId, agentId, step: 0, tool: "jobs.send_estimate", args: { jobId: job.id } });
     await tx.insert(tasks).values({
@@ -560,8 +563,9 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
             args: { jobId: job.id },
             tier,
             decision: "needs_approval",
-            summary: `Email the estimate for job ${job.id.slice(0, 8)} (${estimate.totalCents} cents) to the customer`,
+            summary: `Email the estimate for job ${job.id.slice(0, 8)} (${formatCents(estimate.totalCents)}) to the customer`,
             digest,
+            approvalId,
           },
         ],
       },
@@ -569,6 +573,7 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
     const [approval] = await tx
       .insert(approvalRequests)
       .values({
+        id: approvalId,
         tenantId: input.orgId,
         taskId,
         agentId,
@@ -577,6 +582,7 @@ export async function requestEstimateSend(input: { actorUserId: string; orgId: s
         actionDigest: digest,
         payload: { tool: "jobs.send_estimate", args: { jobId: job.id }, step: 0, source: "jobs" },
         summary: `Send estimate for job ${job.id.slice(0, 8)} to the customer`,
+        requestedAt: new Date(Date.now()),
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       })
       .returning({ id: approvalRequests.id });
@@ -618,10 +624,10 @@ export async function markEstimateSent(tx: Tx, tenantId: string, jobId: string):
 }
 
 /** Load a job + its live estimate for the send tool. Throws NOT_FOUND outside the tenant. */
-export async function jobForSend(tx: Tx, tenantId: string, jobId: string): Promise<{ job: JobRecord; pack: ElitePack; estimate: Estimate; business: string | null }> {
+export async function jobForSend(tx: Tx, tenantId: string, jobId: string): Promise<{ job: JobRecord; pack: ElitePack; estimate: Estimate; business: string | null; businessFields: Record<string, string> }> {
   const { pack } = await requireElitePack(tx);
   const cfg = await readConfigTx(tx, tenantId);
   const job = await readJobTx(tx, tenantId, jobId);
   const estimate = buildEstimate(pack, job.answers, estimateConfigFor(job, cfg));
-  return { job, pack, estimate, business: cfg.businessFields["business_address"] ?? null };
+  return { job, pack, estimate, business: cfg.businessFields["business_address"] ?? null, businessFields: cfg.businessFields };
 }

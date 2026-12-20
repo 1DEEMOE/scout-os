@@ -1,0 +1,208 @@
+{
+ "micro": {
+  "all": {
+   "tp": 2,
+   "fp": 0,
+   "fn": 57,
+   "precision": 1,
+   "recall": 0.03389830508474576,
+   "f1": 0.06557377049180328
+  },
+  "dev": {
+   "tp": 1,
+   "fp": 0,
+   "fn": 38,
+   "precision": 1,
+   "recall": 0.02564102564102564,
+   "f1": 0.05
+  },
+  "heldout": {
+   "tp": 1,
+   "fp": 0,
+   "fn": 19,
+   "precision": 1,
+   "recall": 0.05,
+   "f1": 0.09523809523809523
+  }
+ },
+ "byNegative": {
+  "seller_not_buyer": {
+   "total": 9,
+   "leaked": 0
+  },
+  "educational": {
+   "total": 9,
+   "leaked": 0
+  },
+  "wrong_term_usage": {
+   "total": 7,
+   "leaked": 0
+  },
+  "wrong_service": {
+   "total": 14,
+   "leaked": 0
+  },
+  "generic_overlap": {
+   "total": 14,
+   "leaked": 0
+  },
+  "expired": {
+   "total": 9,
+   "leaked": 0
+  },
+  "duplicate_syndicated": {
+   "total": 2,
+   "leaked": 0
+  },
+  "unsupported_geography": {
+   "total": 9,
+   "leaked": 0
+  },
+  "missing_qualification": {
+   "total": 5,
+   "leaked": 0
+  },
+  "stale": {
+   "total": 1,
+   "leaked": 0
+  },
+  "wrong_customer_type": {
+   "total": 2,
+   "leaked": 0
+  },
+  "unverified_consumer": {
+   "total": 1,
+   "leaked": 0
+  }
+ },
+ "perSupplier": [
+  {
+   "id": "auto_glass",
+   "precision": 1,
+   "recall": 0,
+   "fp": [],
+   "fn": [
+    "auto_glass-01",
+    "auto_glass-02",
+    "auto_glass-03",
+    "auto_glass-04",
+    "auto_glass-05",
+    "auto_glass-06",
+    "auto_glass-07",
+    "auto_glass-08"
+   ]
+  },
+  {
+   "id": "roofing",
+   "precision": 1,
+   "recall": 0,
+   "fp": [],
+   "fn": [
+    "roofing-01",
+    "roofing-02",
+    "roofing-03",
+    "roofing-04",
+    "roofing-05",
+    "roofing-06",
+    "roofing-07"
+   ]
+  },
+  {
+   "id": "hvac",
+   "precision": 1,
+   "recall": 0,
+   "fp": [],
+   "fn": [
+    "hvac-01",
+    "hvac-02",
+    "hvac-03",
+    "hvac-04",
+    "hvac-05",
+    "hvac-06",
+    "hvac-07"
+   ]
+  },
+  {
+   "id": "cleaning",
+   "precision": 1,
+   "recall": 0,
+   "fp": [],
+   "fn": [
+    "cleaning-01",
+    "cleaning-02",
+    "cleaning-03",
+    "cleaning-04",
+    "cleaning-05",
+    "cleaning-06",
+    "cleaning-07"
+   ]
+  },
+  {
+   "id": "tax_individual",
+   "precision": 1,
+   "recall": 1,
+   "fp": [],
+   "fn": []
+  },
+  {
+   "id": "bookkeeping",
+   "precision": 1,
+   "recall": 0,
+   "fp": [],
+   "fn": [
+    "bookkeeping-01",
+    "bookkeeping-02",
+    "bookkeeping-03",
+    "bookkeeping-04",
+    "bookkeeping-05",
+    "bookkeeping-06",
+    "bookkeeping-07"
+   ]
+  },
+  {
+   "id": "landscaping",
+   "precision": 1,
+   "recall": 0,
+   "fp": [],
+   "fn": [
+    "landscaping-01",
+    "landscaping-02",
+    "landscaping-03",
+    "landscaping-04",
+    "landscaping-05",
+    "landscaping-06",
+    "landscaping-07"
+   ]
+  },
+  {
+   "id": "auto_repair",
+   "precision": 1,
+   "recall": 0,
+   "fp": [],
+   "fn": [
+    "auto_repair-01",
+    "auto_repair-02",
+    "auto_repair-03",
+    "auto_repair-04",
+    "auto_repair-05",
+    "auto_repair-06",
+    "auto_repair-07"
+   ]
+  },
+  {
+   "id": "pressure_washing",
+   "precision": 1,
+   "recall": 0,
+   "fp": [],
+   "fn": [
+    "pressure_washing-01",
+    "pressure_washing-02",
+    "pressure_washing-03",
+    "pressure_washing-04",
+    "pressure_washing-05",
+    "pressure_washing-06",
+    "pressure_washing-07"
+   ]
+  }
+ ]
+}

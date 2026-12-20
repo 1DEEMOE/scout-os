@@ -1,3 +1,7 @@
+import { AuthorizationInvalid } from "../compliance/authorization";
+import { DispatchFailed, DispatchUncertain, DuplicateDispatch } from "../compliance/dispatch-state";
+import { START_SCOPE_PREFIX, SuppressedRecipient, checkSuppression, consentRef, foldEmail, legacyPhoneSuppressed, lockRecipient, phoneLockKey, type ConsentPurpose } from "../compliance/suppression-gate";
+import { normalizePhone as strictPhoneRaw } from "../signals/verification/normalize";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { agents, approvalRequests, memoryRecords, suppressionList, tasks, type Tx } from "@wos/db";
@@ -11,9 +15,12 @@ import { readPackId } from "../industries/store";
 import { approvalExpiryMs } from "../kimi/cards";
 import { smsWindowOpen } from "./hours";
 import { isHelpKeyword, isStartKeyword, isStopKeyword, normalizePhone, smsPortForSend, withSmsCompliance } from "./sms";
-import { SmsRegistrationBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./sms-registration";
+import { ComplianceBlocked } from "../compliance/receipt";
+import { SmsRegistrationBlocked, SmsWarmupBlocked, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck, type SmsComplianceContext } from "./sms-registration";
 import { claimSmsSend, releaseSmsSend } from "./sms-claim";
 import { intakeOnlyDisclaimer, intakeOnlyViolation } from "../industries/intake-only";
+import { stopSequencesForContact } from "../sequences/engine";
+import { recordOutcomeBestEffort } from "../lead-engine/outcomes";
 
 export type TemplateStatus = "ready_to_approve" | "approved";
 
@@ -138,9 +145,38 @@ export async function approveAllTemplates(input: Actor): Promise<{ approved: num
   });
 }
 
-async function stopped(tx: Tx, phone: string): Promise<boolean> {
-  const rows = await allScoped(tx, "speed:stop:");
-  return rows.some((r) => r.scopeRef === `speed:stop:${phone}`);
+function smsCompliance(lead: LeadRecord, templateId: string, now: Date, inbound?: boolean): SmsComplianceContext {
+  return {
+    templateId,
+    senderId: lead.smsFrom ?? "workspace-line",
+    timezone: lead.timezone || "America/New_York",
+    basis: inbound ? "inbound_customer" : "stored",
+    recordedAt: inbound ? lead.arrivedAt : undefined,
+    now,
+  };
+}
+
+/** An uncertain or duplicate attempt must KEEP its claim: releasing it would permit a blind retry that could double-send. */
+function keepsClaim(err: unknown): boolean { return err instanceof DispatchUncertain || err instanceof DuplicateDispatch; }
+
+function sendBlockReason(err: unknown): string | null {
+  if (err instanceof SmsRegistrationBlocked || err instanceof ComplianceBlocked || err instanceof SmsWarmupBlocked) return err.reason;
+  if (err instanceof SuppressedRecipient) return err.reason === "opted_out" ? "stop" : err.reason;
+  if (err instanceof DispatchUncertain) return "delivery_uncertain";
+  if (err instanceof DuplicateDispatch) return "duplicate_dispatch";
+  if (err instanceof DispatchFailed) return "provider_refused";
+  if (err instanceof AuthorizationInvalid) return `authorization_${err.reason}`;
+  if (err instanceof AppError && err.code === "QUOTA_EXCEEDED") return "quota";
+  return null;
+}
+
+async function stopped(tx: Tx, tenantId: string, phone: string): Promise<boolean> {
+  return legacyPhoneSuppressed(tx, tenantId, phone);
+}
+
+/** Append-only history of opt-out / opt-in events (never replaced, never deleted by the app). */
+async function appendHistory(tx: Tx, tenantId: string, userId: string, kind: "stop" | "start", phone: string, now: Date, detail: Record<string, unknown> = {}) {
+  await tx.insert(memoryRecords).values({ tenantId, layer: "org", scopeRef: `speed:hist:${kind}:${phone}:${now.toISOString()}:${randomUUID().slice(0, 8)}`, content: JSON.stringify({ at: now.toISOString(), ...detail }), trust: "user", createdByUser: userId });
 }
 
 async function consented(tx: Tx, phone: string): Promise<boolean> {
@@ -154,11 +190,40 @@ export async function recordSmsConsent(input: Actor & { phone: string; evidence:
   if (input.evidence.trim().length < 8) throw new AppError("VALIDATION", "Say how they agreed to texts (at least a short note).");
   await inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, STAFF, "speed.sms.consent");
-    if (await stopped(tx, phone)) throw new AppError("CONFLICT", "That number asked us to stop. We won't text it.");
+    if (await stopped(tx, input.orgId, phone)) throw new AppError("CONFLICT", "That number asked us to stop. We won't text it.");
     await put(tx, input.orgId, input.actorUserId, `speed:consent:${phone}`, { at: new Date().toISOString(), evidence: input.evidence.trim().slice(0, 400) });
     await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "speed.sms.consent", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4) } });
   });
 }
+
+/**
+ * Records a staff attestation that a person agreed to commercial messages on ONE channel for ONE purpose (or all_commercial). It is audited and
+ * purpose-specific; it can expire or be revoked; it never overrides an opt-out (a suppressed recipient is refused) and is not authenticated
+ * provider evidence. Email and SMS only.
+ */
+export async function recordCommunicationConsent(input: Actor & { channel: "email" | "sms"; contact: string; purpose: ConsentPurpose; evidence: string; expiresAt?: Date }): Promise<void> {
+  const contact = input.channel === "sms" ? strictPhone(input.contact) : foldEmail(input.contact);
+  if (!contact) throw new AppError("VALIDATION", "Enter a valid contact.");
+  if (input.evidence.trim().length < 8) throw new AppError("VALIDATION", "Say how they agreed (at least a short note).");
+  await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "comm.consent.record");
+    await checkSuppression(tx, input.orgId, input.channel, contact).catch((e) => { if (e instanceof SuppressedRecipient && (e.reason === "opted_out" || e.reason === "suppression_unreadable")) throw new AppError("CONFLICT", "That contact opted out. We cannot record consent for them."); throw e; });
+    await put(tx, input.orgId, input.actorUserId, consentRef(input.channel, contact, input.purpose), { at: new Date().toISOString(), evidence: input.evidence.trim().slice(0, 400), ...(input.expiresAt ? { expiresAt: input.expiresAt.toISOString() } : {}) });
+    await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "comm.consent.recorded", target: `${input.channel}:${input.purpose}`, tier: 1, outcome: "success", metadata: { channel: input.channel, purpose: input.purpose } });
+  });
+}
+
+export async function revokeCommunicationConsent(input: Actor & { channel: "email" | "sms"; contact: string; purpose: ConsentPurpose }): Promise<void> {
+  const contact = input.channel === "sms" ? strictPhone(input.contact) : foldEmail(input.contact);
+  if (!contact) throw new AppError("VALIDATION", "Enter a valid contact.");
+  await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, STAFF, "comm.consent.revoke");
+    await put(tx, input.orgId, input.actorUserId, consentRef(input.channel, contact, input.purpose), { at: new Date().toISOString(), revokedAt: new Date().toISOString(), evidence: "revoked" });
+    await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "comm.consent.revoked", target: `${input.channel}:${input.purpose}`, tier: 1, outcome: "success", metadata: { channel: input.channel, purpose: input.purpose } });
+  });
+}
+
+function strictPhone(raw: string): string { try { return strictPhoneRaw(raw, { defaultRegion: "US" }).value; } catch { return ""; } }
 
 async function ensureAgent(tx: Tx, tenantId: string): Promise<string> {
   const [existing] = await tx.select({ id: agents.id }).from(agents).limit(1);
@@ -196,6 +261,7 @@ async function queueCustom(tx: Tx, tenantId: string, userId: string, lead: LeadR
     actionDigest: createHash("sha256").update(`${tenantId}|${lead.id}|${lead.purpose}`).digest("hex"),
     payload: { leadId: lead.id, purpose: lead.purpose, channel: lead.phone ? "sms" : "email" },
     summary: lead.purpose === "first_response" ? "Send a first reply that isn't a pre-approved template" : "Send a follow-up that isn't a pre-approved template",
+    requestedAt: new Date(Date.now()),
     expiresAt: new Date(Date.now() + approvalExpiryMs("system:speed-to-lead", Number(process.env.WOS_BACKGROUND_APPROVAL_MINUTES ?? 45))),
   });
   const next: LeadRecord = { ...lead, outcome: "queued", approvalId };
@@ -214,7 +280,7 @@ async function queueCustom(tx: Tx, tenantId: string, userId: string, lead: LeadR
 async function gate(tx: Tx, tenantId: string, lead: LeadRecord, channel: "email" | "sms", now: Date, opts?: { inboundInitiated?: boolean; smsFrom?: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (channel === "sms") {
     if (!lead.phone) return { ok: false, reason: "no_phone" };
-    if (await stopped(tx, lead.phone)) return { ok: false, reason: "stop" };
+    if (await stopped(tx, tenantId, lead.phone)) return { ok: false, reason: "stop" };
     if (!opts?.inboundInitiated && !(await consented(tx, lead.phone))) return { ok: false, reason: "no_consent" };
     if (!smsWindowOpen(now, lead.timezone)) return { ok: false, reason: "quiet_hours" };
     const reg = await smsRegistrationCheck(tx, tenantId, opts?.smsFrom);
@@ -282,12 +348,15 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     const existing = parse<LeadRecord>(prior.content);
     // A quiet-hours or registration block is not a send. A later retry the
     // same day may still go out. A sent, stopped, or consented refusal stands.
-    const retryable = existing?.outcome === "blocked" && !!existing.blockReason && /^(quiet_hours|sms_registration_)/.test(existing.blockReason);
+    const retryable = existing?.outcome === "blocked" && !!existing.blockReason && /^(quiet_hours|sms_registration_|sms_warmup_)/.test(existing.blockReason);
     if (existing && !retryable) return existing;
   }
   const phone = input.phone ? normalizePhone(input.phone) ?? "" : "";
   if (phone && isStopKeyword(input.customBody ?? "")) {
+    await lockRecipient(tx, tenantId, "phone", phoneLockKey(phone) ?? phone);
     await put(tx, tenantId, createdBy, `speed:stop:${phone}`, { at: now.toISOString() });
+    await appendHistory(tx, tenantId, createdBy, "stop", phone, now, { via: "lead_ingest_keyword" });
+    await cancelQueuedForPhone(tx, tenantId, phone);
     await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.sms.stop", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4) } });
     const stoppedLead: LeadRecord = {
       id: randomUUID(), source: input.source, externalKey: key, arrivedAt: now.toISOString(), name: (input.name ?? "").slice(0, 80),
@@ -311,6 +380,20 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     smsFrom: effectiveFromNumber(input.smsFrom) ?? undefined,
     mock: portMock,
   };
+  // §10/§21 outcomes ledger: a brand-new inbound contact is an ORGANIC
+  // inquiry — the customer found the business, the engine did not. Dedupe
+  // hits and retryable blocks already counted their inquiry; a STOP keyword
+  // is not a sales inquiry at all. Neither is double-counted.
+  if (!prior) {
+    await recordOutcomeBestEffort(tx, {
+      orgId: tenantId,
+      actorUserId: null,
+      kind: "inquiry",
+      origin: "organic",
+      ref: `lead:${input.source}:${key}`,
+      note: `Inbound ${input.source}`
+    });
+  }
   const templates = (await allScoped(tx, "speed:template:")).map((r) => parse<StagedTemplate>(r.content)).filter((t): t is StagedTemplate => !!t);
   const channel: "email" | "sms" = phone && !lead.email ? "sms" : phone && purpose !== "first_response" ? "sms" : lead.email ? "email" : "sms";
   const match = templates.find((t) => t.status === "approved" && t.purpose === purpose && t.channel === channel);
@@ -360,13 +443,14 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
     }
     try {
       // Claim is already committed. This send is not inside that transaction.
-      sentMock = (await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey })).mock;
+      sentMock = (await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey, purpose: input.inboundInitiated ? "customer_requested" : "sales_followup" }, smsCompliance(lead, match.id, now, input.inboundInitiated))).mock;
     } catch (e) {
-      await releaseSmsSend(tenantId, idempotencyKey);
-      if (!(e instanceof SmsRegistrationBlocked)) throw e;
-      const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason: e.reason, templateId: match.id };
+      if (!keepsClaim(e)) await releaseSmsSend(tenantId, idempotencyKey);
+      const blockReason = sendBlockReason(e);
+      if (!blockReason) throw e;
+      const blocked: LeadRecord = { ...lead, outcome: "blocked", blockReason, templateId: match.id };
       await put(tx, tenantId, createdBy, scopeLead(key), blocked);
-      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: e.reason, purpose, atSendBoundary: true } });
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: blockReason, purpose, atSendBoundary: true } });
       return blocked;
     }
   }
@@ -376,10 +460,15 @@ export async function ingestLeadCore(tx: Tx, tenantId: string, createdBy: string
   return sent;
 }
 
+/** The made-up lead from the first-run practice. It must never count as a real missed reply. */
+function isPracticeLead(l: LeadRecord): boolean {
+  return l.externalKey === "kimi-practice-lead";
+}
+
 export async function speedSummary(input: Actor): Promise<{ leads: number; within60: number; label: "respond-in-60s" }> {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "speed.summary");
-    const leads = (await allScoped(tx, "speed:lead:")).map((r) => parse<LeadRecord>(r.content)).filter((l): l is LeadRecord => !!l && l.purpose === "first_response");
+    const leads = (await allScoped(tx, "speed:lead:")).map((r) => parse<LeadRecord>(r.content)).filter((l): l is LeadRecord => !!l && l.purpose === "first_response" && !isPracticeLead(l));
     const within60 = leads.filter((l) => l.firstResponseAt && Date.parse(l.firstResponseAt) - Date.parse(l.arrivedAt) <= 60_000).length;
     return { leads: leads.length, within60, label: "respond-in-60s" };
   });
@@ -424,13 +513,14 @@ export async function fulfillSpeedApproval(tx: Tx, tenantId: string, leadId: str
       return;
     }
     try {
-      await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey });
+      await sendSmsGuarded(tx, tenantId, lead.smsFrom, { to: lead.phone, body, idempotencyKey, purpose: lead.source === "sms" || lead.source === "missed_call" ? "customer_requested" : "sales_followup" }, smsCompliance(lead, lead.templateId ?? "custom", now, false));
     } catch (e) {
-      await releaseSmsSend(tenantId, idempotencyKey);
-      if (!(e instanceof SmsRegistrationBlocked)) throw e;
-      await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason: e.reason });
+      if (!keepsClaim(e)) await releaseSmsSend(tenantId, idempotencyKey);
+      const blockReason = sendBlockReason(e);
+      if (!blockReason) throw e;
+      await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason });
       await taskUpdate("FAILED");
-      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: e.reason, atSendBoundary: true } });
+      await recordAudit(tx, { tenantId, actorType: "system", actorId: "speed-to-lead", action: "speed.reply.blocked", target: `lead:${lead.id}`, tier: 2, outcome: "denied", metadata: { reason: blockReason, atSendBoundary: true } });
       return;
     }
   }
@@ -456,10 +546,34 @@ export async function closeSpeedApproval(tx: Tx, tenantId: string, leadId: strin
 export const TEXTBACK_WINDOW_MS = 24 * 3_600_000;
 
 /** STOP from the provider webhook: hard-block the number. System actor — the caller authenticated via the provider signature, not a login. */
+/**
+ * A STOP cancels every eligible QUEUED text to that number (awaiting-approval leads on the SMS channel).
+ * Same transaction as the STOP record: either both commit or neither does.
+ */
+export async function cancelQueuedForPhone(tx: Tx, tenantId: string, phone: string): Promise<number> {
+  const rows = await allScoped(tx, "speed:lead:");
+  let n = 0;
+  for (const row of rows) {
+    const lead = parse<LeadRecord>(row.content);
+    if (!lead || lead.outcome !== "queued" || (lead.email && lead.email.length) || normalizePhone(lead.phone) !== phone) continue;
+    await put(tx, tenantId, "system:speed-to-lead", row.scopeRef, { ...lead, outcome: "blocked", blockReason: "stop" });
+    if (lead.approvalId) {
+      const [ap] = await tx.select({ taskId: approvalRequests.taskId }).from(approvalRequests).where(eq(approvalRequests.id, lead.approvalId));
+      if (ap) await tx.update(tasks).set({ state: "FAILED", updatedAt: new Date() }).where(eq(tasks.id, ap.taskId));
+    }
+    await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.queued.cancelled_by_stop", target: `lead:${lead.id}`, tier: 1, outcome: "denied", metadata: { reason: "stop" } });
+    n++;
+  }
+  return n;
+}
+
 export async function systemRecordSmsStop(tx: Tx, tenantId: string, phoneRaw: string, now = new Date()): Promise<void> {
   const phone = normalizePhone(phoneRaw);
   if (!phone) return;
+  await lockRecipient(tx, tenantId, "phone", phoneLockKey(phone) ?? phone);
   await put(tx, tenantId, "system:twilio", `speed:stop:${phone}`, { at: now.toISOString() });
+  await appendHistory(tx, tenantId, "system:twilio", "stop", phone, now, { via: "twilio_webhook" });
+  await cancelQueuedForPhone(tx, tenantId, phone);
   await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.sms.stop", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4), via: "twilio_webhook" } });
 }
 
@@ -467,7 +581,10 @@ export async function systemRecordSmsStop(tx: Tx, tenantId: string, phoneRaw: st
 export async function systemRecordSmsStart(tx: Tx, tenantId: string, phoneRaw: string, now = new Date()): Promise<void> {
   const phone = normalizePhone(phoneRaw);
   if (!phone) return;
-  await tx.delete(memoryRecords).where(and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, `speed:stop:${phone}`)));
+  await lockRecipient(tx, tenantId, "phone", phoneLockKey(phone) ?? phone);
+  // The STOP record is KEPT (history). A START lifts it only because this record is newer; see legacyPhoneSuppressed.
+  await put(tx, tenantId, "system:twilio", `${START_SCOPE_PREFIX}${phone}`, { at: now.toISOString(), evidence: "Texted START to the business line" });
+  await appendHistory(tx, tenantId, "system:twilio", "start", phone, now, { via: "twilio_webhook" });
   await put(tx, tenantId, "system:twilio", `speed:consent:${phone}`, { at: now.toISOString(), evidence: "Texted START to the business line" });
   await recordAudit(tx, { tenantId, actorType: "system", actorId: "twilio", action: "speed.sms.start", target: `sms:${phone.slice(-4)}`, tier: 1, outcome: "success", metadata: { last4: phone.slice(-4), via: "twilio_webhook" } });
 }
@@ -605,6 +722,7 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
   }
   if (isStopKeyword(input.body)) {
     await systemRecordSmsStop(tx, tenantId, phone, now);
+    await stopSequencesForContact(tx, tenantId, phone, "optout", now);
     return { action: "stopped" };
   }
   if (isStartKeyword(input.body)) {
@@ -621,10 +739,17 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
     let outcome: "sent" | "blocked" = "sent";
     if (won) {
       try {
-        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey });
+        await sendSmsGuarded(tx, tenantId, normalizePhone(input.to) ?? undefined, { to: phone, body: helpBody, idempotencyKey, purpose: "customer_requested" }, {
+          templateId: "sms_help",
+          senderId: normalizePhone(input.to) ?? "workspace-line",
+          timezone: input.timezone || "America/New_York",
+          basis: "inbound_customer",
+          recordedAt: now.toISOString(),
+          now,
+        });
       } catch (e) {
-        await releaseSmsSend(tenantId, idempotencyKey);
-        if (!(e instanceof SmsRegistrationBlocked)) throw e;
+        if (!keepsClaim(e)) await releaseSmsSend(tenantId, idempotencyKey);
+        if (!sendBlockReason(e)) throw e;
         outcome = "blocked";
       }
     }
@@ -653,5 +778,7 @@ export async function inboundSmsReceived(tx: Tx, tenantId: string, input: Inboun
     intent: "Read the customer's text and reply in the thread",
     input: { leadId: lead.id, phone, body: input.body.slice(0, 500) },
   });
+  // They replied — a person is in the thread now, so any chase stops.
+  await stopSequencesForContact(tx, tenantId, phone, "reply", now);
   return { action: "received", lead, taskId };
 }

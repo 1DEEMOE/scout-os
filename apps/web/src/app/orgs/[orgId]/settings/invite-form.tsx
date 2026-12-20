@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { errorMessage, trpc } from "@/lib/trpc";
 import { buttonCls, ErrorText, inputCls, quietButtonCls } from "../../../ui";
 
-export function InviteForm({ orgId, canGrantOwner }: { orgId: string; canGrantOwner: boolean }) {
+export function InviteForm({ orgId, canGrantOwner, emailConfigured = false }: { orgId: string; canGrantOwner: boolean; emailConfigured?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -44,15 +44,24 @@ export function InviteForm({ orgId, canGrantOwner }: { orgId: string; canGrantOw
   return (
     <form action={onSubmit} className="flex flex-col gap-3 rounded-md border border-line p-4">
       <h2 className="font-semibold">Invite someone</h2>
-      <p className="text-sm text-muted">If they already have an account they're added right away; otherwise they're emailed a sign-up link that expires in 7 days.</p>
+      <p className="text-sm text-muted">
+        If they already have an account they&apos;re added right away. Otherwise you get a sign-up link that works for 7 days
+        {emailConfigured ? ", and we email it to them too." : " to send them yourself (by text or email)."}
+      </p>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <input name="email" type="email" required placeholder="name@company.com" className={inputCls} />
-        <select name="role" defaultValue="member" className={`${inputCls} sm:w-40`}>
+        <label className="flex flex-1 flex-col gap-1 text-sm">
+          Their email
+          <input name="email" type="email" required placeholder="e.g. name@company.com" autoComplete="off" className={inputCls} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm sm:w-40">
+          Role
+        <select name="role" defaultValue="member" className={inputCls}>
           {canGrantOwner && <option value="owner">Owner</option>}
           <option value="admin">Admin</option>
           <option value="member">Member</option>
           <option value="viewer">Viewer</option>
         </select>
+        </label>
       </div>
       <ErrorText message={error} />
       {done && <p className="text-sm text-accent">{done}</p>}

@@ -1,0 +1,83 @@
+{
+  "cpus": "2",
+  "node": "v22.23.5",
+  "results": [
+    {
+      "kind": "single_tenant",
+      "records": 1000,
+      "ingestMsPerRecordP50": 0.0148,
+      "ingestMsPerRecordP95": 0.0408,
+      "searchP50": 36.8,
+      "searchP95": 75.2,
+      "heapDeltaMB": 1.7
+    },
+    {
+      "kind": "single_tenant",
+      "records": 4999,
+      "ingestMsPerRecordP50": 0.0106,
+      "ingestMsPerRecordP95": 0.0302,
+      "searchP50": 194.4,
+      "searchP95": 251.4,
+      "heapDeltaMB": 11.6
+    },
+    {
+      "kind": "single_tenant",
+      "records": 19999,
+      "ingestMsPerRecordP50": 0.0089,
+      "ingestMsPerRecordP95": 0.0171,
+      "searchP50": 824,
+      "searchP95": 936.9,
+      "heapDeltaMB": 33.8
+    },
+    {
+      "kind": "multi_tenant",
+      "tenants": 1,
+      "recordsPerTenant": 2000,
+      "totalRecords": 2000,
+      "tenantSearchP50": 85.6,
+      "tenantSearchP95": 105.9,
+      "interleavedP95": 87.8,
+      "perTenantAloneBaselineNote": "tenants=1"
+    },
+    {
+      "kind": "multi_tenant",
+      "tenants": 5,
+      "recordsPerTenant": 2000,
+      "totalRecords": 10000,
+      "tenantSearchP50": 80.6,
+      "tenantSearchP95": 95.1,
+      "interleavedP95": 82.3,
+      "perTenantAloneBaselineNote": "tenants=1"
+    },
+    {
+      "kind": "multi_tenant",
+      "tenants": 10,
+      "recordsPerTenant": 2000,
+      "totalRecords": 20000,
+      "tenantSearchP50": 76.3,
+      "tenantSearchP95": 99.8,
+      "interleavedP95": 90.3,
+      "perTenantAloneBaselineNote": "tenants=1"
+    },
+    {
+      "kind": "multi_tenant",
+      "tenants": 25,
+      "recordsPerTenant": 2000,
+      "totalRecords": 50000,
+      "tenantSearchP50": 72.1,
+      "tenantSearchP95": 138.6,
+      "interleavedP95": 87.9,
+      "perTenantAloneBaselineNote": "tenants=1"
+    },
+    {
+      "kind": "suppression_overhead",
+      "noiseRecords": 5000,
+      "returnedResults": 5,
+      "ungatedP50": 37,
+      "gatedInMemoryP50": 36.7,
+      "overheadMsP50": -0.22,
+      "authorityCallsPerPage": 12,
+      "callsPerResult": 2.4
+    }
+  ]
+}

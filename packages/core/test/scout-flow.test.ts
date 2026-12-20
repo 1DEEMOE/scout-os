@@ -122,7 +122,11 @@ describe("Lead Finder scan as an agent task", () => {
     expect(state).toBe("COMPLETED");
     const t = await taskRow(orgId, taskId);
     expect((t.plan as { model: { provider: string } }).model.provider).toBe("direct"); // no model in the loop
-    expect(await listOpportunities({ actorUserId: "member", orgId })).toHaveLength(2);
+    const legacy = await listOpportunities({ actorUserId: "member", orgId });
+    expect(legacy).toHaveLength(2);
+    // The legacy storm scan never invents an engine classification: only a Lead Engine scan writes one,
+    // so the Lead Finder shows "Not yet evaluated" for these until a real engine scan runs.
+    for (const o of legacy) expect(o.explanation as Record<string, unknown>).not.toHaveProperty("intelligence");
     const audit = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT a.actor_type, g.kind FROM audit_events a JOIN agents g ON g.id::text = a.actor_id WHERE a.action = 'scout.scan'`)).rows);
     expect(audit).toEqual([{ actor_type: "agent", kind: "scout" }]);
   });
@@ -133,6 +137,15 @@ describe("Lead Finder scan as an agent task", () => {
   });
 
   it("a downgrade after the scan was queued stops it at execution time", async () => {
+    // Pin a legacy catalog where "growth" lacks Scout: the default catalog now includes it.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "growth", label: "Growth", features: ["core_agents"], limits: { seats: 10, tasks: 200, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 500 } },
+    ]);
+    const { resetPlanCatalogCache } = await import("../src/index");
+    resetPlanCatalogCache();
+    try {
     await scoutReady();
     const { taskId } = await requestScan({ actorUserId: "member", orgId });
     await operatorSetPlan(orgId, "growth", "downgraded");
@@ -142,6 +155,10 @@ describe("Lead Finder scan as an agent task", () => {
     expect(n.n).toBe(0);
     const denied = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT actor_type FROM audit_events WHERE action = 'scout.scan' AND outcome = 'denied'`)).rows);
     expect(denied).toEqual([{ actor_type: "agent" }]);
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
   });
 });
 
@@ -205,6 +222,16 @@ describe("handoff to Pipeline", () => {
     await scanNow();
   });
 
+  it("without an active Pipeline teammate the handoff is refused up front and no task is created (it used to fail later with NO_AGENT)", async () => {
+    const id = await qualified("Ana Diaz");
+    await withTenant(orgId, (tx) => tx.execute(sql`UPDATE agents SET status = 'paused' WHERE kind = 'sales'`));
+    const before = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT count(*)::int AS n FROM tasks`)).rows[0]!.n);
+    await expect(requestHandoff({ actorUserId: "member", orgId, opportunityId: id })).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringMatching(/Add recommended teammates/) });
+    const after = await withTenant(orgId, async (tx) => (await tx.execute(sql`SELECT count(*)::int AS n FROM tasks`)).rows[0]!.n);
+    expect(after).toBe(before);
+    expect((await getOpportunity({ actorUserId: "member", orgId, opportunityId: id })).opportunity).toMatchObject({ stage: "qualified", handoffTaskId: null });
+  });
+
   it("goes through approvals (the prospect's details are external data) and only then becomes an opportunity", async () => {
     const id = await qualified("Ana Diaz");
     const { taskId } = await requestHandoff({ actorUserId: "member", orgId, opportunityId: id });
@@ -217,6 +244,8 @@ describe("handoff to Pipeline", () => {
     for (const a of approvals) await decideApproval({ actorUserId: "owner", orgId, approvalId: a.id, decision: "approve" });
     expect(await runTask(orgId, taskId)).toBe("COMPLETED");
     expect(crm.contacts.size).toBe(1);
+    // The deal is labelled with the lead's own pack, not a hard-coded trade.
+    expect([...crm.deals.values()].map((d) => d.name)).toEqual(["Roofing: Ana Diaz"]); // unchanged prefix for roofing
     const d = await getOpportunity({ actorUserId: "member", orgId, opportunityId: id });
     expect(d.opportunity.stage).toBe("opportunity");
     expect(d.events.at(-1)).toMatchObject({ fromStage: "qualified", toStage: "opportunity", actorId: "pipeline-handoff", evidence: expect.stringContaining(taskId) });
@@ -359,7 +388,19 @@ describe("analytics", () => {
   });
 
   it("is refused without Scout", async () => {
+    // Pin a legacy catalog where "growth" lacks Scout: the default catalog now includes it.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "growth", label: "Growth", features: ["core_agents"], limits: { seats: 10, tasks: 200, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+    ]);
+    const { resetPlanCatalogCache } = await import("../src/index");
+    resetPlanCatalogCache();
+    try {
     await operatorSetPlan(orgId, "growth", "test");
     await expectCode(scoutAnalytics({ actorUserId: "member", orgId }), "UPGRADE_REQUIRED");
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
   });
 });

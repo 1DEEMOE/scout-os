@@ -4,6 +4,7 @@ import { AppError } from "@wos/core";
 import { Empty, PageTitle } from "../../../../ui";
 import { NewJobForm } from "./new-job-form";
 
+export const metadata = { title: "New job" };
 export const dynamic = "force-dynamic";
 
 export default async function NewJobPage({ params }: { params: Promise<{ orgId: string }> }) {

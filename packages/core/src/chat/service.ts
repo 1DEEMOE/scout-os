@@ -184,7 +184,7 @@ export async function sendMessage(input: { actorUserId: string; orgId: string; t
     const message = String(scrubPii(err instanceof Error ? err.message : String(err)) ?? "error");
     logger.warn({ tenantId: input.orgId, threadId: input.threadId, err: message }, "lead bot model call failed");
     const replyId = await inOrg(input.orgId, async (tx) => {
-      const [r] = await tx.insert(chatMessages).values({ tenantId: input.orgId, threadId: input.threadId, authorType: "lead", content: `I couldn't reach the AI model, so nothing was handed off. (${message.slice(0, 300)})` }).returning({ id: chatMessages.id });
+      const [r] = await tx.insert(chatMessages).values({ tenantId: input.orgId, threadId: input.threadId, authorType: "lead", content: (err as { code?: string } | null)?.code === "MODEL_NOT_CONFIGURED" ? "Nodwright's AI assistant isn't switched on for this workspace yet, so I can't take requests. Nothing was handed off." : `I couldn't reach the AI model just now, so nothing was handed off. Please try again in a minute.` }).returning({ id: chatMessages.id });
       await recordAudit(tx, { tenantId: input.orgId, actorType: "agent", actorId: "lead", action: "chat.lead.reply", target: `chat_message:${r!.id}`, tier: 0, outcome: "error", metadata: { reason: "MODEL_UNAVAILABLE" } });
       return r!.id;
     });

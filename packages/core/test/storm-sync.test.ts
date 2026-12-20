@@ -179,6 +179,16 @@ describe("storm sync", () => {
   });
 
   it("fans out to eligible orgs only and isolates each org's copy", async () => {
+    // Pin a legacy catalog where "growth" lacks Scout: the default catalog now includes it,
+    // which would make the downgraded org below eligible too.
+    process.env.SCOUT_PLAN_CATALOG = JSON.stringify([
+      { id: "starter", label: "Starter", features: ["core_agents"], limits: { seats: 5, tasks: 50, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "growth", label: "Growth", features: ["core_agents"], limits: { seats: 10, tasks: 200, "scout.opportunities": 0, "scout.prospect_rows": 0 } },
+      { id: "scout_pro", label: "Pro", features: ["core_agents", "scout"], limits: { seats: 5, tasks: 50, "scout.opportunities": 10, "scout.prospect_rows": 500 } },
+    ]);
+    const { resetPlanCatalogCache } = await import("../src/index");
+    resetPlanCatalogCache();
+    try {
     // Eligible: reviewed profile + scout feature.
     await saveBusinessProfile({ actorUserId: "owner", orgId, profile: PROFILE });
     await reviewBusinessProfile({ actorUserId: "owner", orgId });
@@ -198,5 +208,9 @@ describe("storm sync", () => {
     // listSignals enforces the plan feature, so count the other org's rows directly.
     const otherRows = await withTenant(other, async (tx) => (await tx.execute(sql`SELECT count(*)::int AS n FROM signal_observations`)).rows);
     expect((otherRows[0] as { n: number }).n).toBe(0);
+    } finally {
+      delete process.env.SCOUT_PLAN_CATALOG;
+      resetPlanCatalogCache();
+    }
   });
 });

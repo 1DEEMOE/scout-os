@@ -1,0 +1,80 @@
+{
+ "when": "2026-12-07T20:51:54.084Z",
+ "rows": [
+  {
+   "page": "command-center",
+   "viewport": 1280,
+   "longOrLooping": []
+  },
+  {
+   "page": "radar",
+   "viewport": 1280,
+   "longOrLooping": []
+  },
+  {
+   "page": "autopilot",
+   "viewport": 1280,
+   "longOrLooping": []
+  },
+  {
+   "page": "approvals",
+   "viewport": 1280,
+   "longOrLooping": []
+  },
+  {
+   "page": "results",
+   "viewport": 1280,
+   "longOrLooping": []
+  },
+  {
+   "page": "settings",
+   "viewport": 1280,
+   "longOrLooping": []
+  },
+  {
+   "page": "billing",
+   "viewport": 1280,
+   "longOrLooping": []
+  },
+  {
+   "page": "command-center",
+   "viewport": 390,
+   "longOrLooping": []
+  },
+  {
+   "page": "radar",
+   "viewport": 390,
+   "longOrLooping": []
+  },
+  {
+   "page": "autopilot",
+   "viewport": 390,
+   "longOrLooping": []
+  },
+  {
+   "page": "approvals",
+   "viewport": 390,
+   "longOrLooping": []
+  },
+  {
+   "page": "results",
+   "viewport": 390,
+   "longOrLooping": []
+  },
+  {
+   "page": "settings",
+   "viewport": 390,
+   "longOrLooping": []
+  },
+  {
+   "page": "billing",
+   "viewport": 390,
+   "longOrLooping": []
+  },
+  {
+   "page": "more-sheet",
+   "viewport": 390,
+   "longOrLooping": 0
+  }
+ ]
+}

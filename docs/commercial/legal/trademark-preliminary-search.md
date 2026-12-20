@@ -1,17 +1,20 @@
 # Trademark: preliminary look at public records (not a clearance opinion)
 
-**Update 2026-11-30.** The public product name is now **Nodwright** (lowercase wordmark `nodwright`). "Ascend Software" was dropped because of the collision below. "Scout OS" was dropped because of trademark flags, and the lead-finding employee is labeled Lead Finder rather than Scout. Clearance for Nodwright is still pending. This note is not that clearance.
-
-By Claude on 2026-11-27, from web searches of public trademark listings (mostly Justia mirrors of USPTO data, which can lag). **This is not a search of the USPTO database and not legal advice.** A real clearance needs an attorney using USPTO TESS/TSDR plus common-law and state searches.
+By Claude on 2026-12-04, from web searches of public trademark mirrors (Justia, TrademarkElite, uspto.report), which can lag the USPTO. **This is not a search of the USPTO database and not legal advice.** A real clearance needs an attorney using USPTO TSDR plus common-law, domain and state searches.
 
 ## Name in use
-- Brand and product: **Ascend Software** (owner-confirmed 2026-11-27). "Scout OS" is only an internal repo/code name and is not treated as a public brand here. (An earlier version of this note searched SCOUT marks; that is not relevant unless "Scout" is used publicly.)
+**Nodwright** (public product name since PR #13, 2026-12-01; nodwright.com). "Ascend Software" and "Scout OS" were dropped from customer-facing copy. Earlier versions of this note covered those names; the notes on them are kept at the end.
 
-## "Ascend Software" collides with existing companies
-- Ascend Software, LLC (owner page 5073471) holds ELEVATE ACCOUNTS PAYABLE (SaaS for accounts payable, Serial 97093039). Another ASCEND SOFTWARE, LLC (owner page 3992778) has SMARTTOUCH marks for business-automation software. Plus many ASCEND word marks in software.
-- Risk: operating as "Ascend Software" in business-software SaaS may draw a conflict claim, and the business name in your entity filings may not protect you. **COUNSEL.**
+## Findings for NODWRIGHT
+- **No exact match** for "NODWRIGHT" turned up in any listing or web search I ran (word mark, software company, trademark queries).
+- **Near marks in software (classes 9/42), all for different words:** NOD (several filings, including AI/ML software and a registered NOD mark by Nod, Inc.), NODSHIFT (Class 42, application filed 2026-02-27), NODEBUILDER (registered), NODI (registered, class 42 among others), NODZ.
+- **"-WRIGHT" compounds exist** (for example CODEWRIGHT, FLOWWRIGHT as a workflow-software company name). They share a suffix, not the whole word.
+- **Not covered:** exact USPTO status, state registrations, unregistered (common-law) use, domains/social handles other than nodwright.com, and foreign marks.
 
-## Recommendation (mine, not legal advice)
-1. Do not spend on branding, launch domains, or marketing under "Ascend Software" until counsel clears it or you choose a different name or a distinguishing form (e.g. a coined product name under the Ascend umbrella). Naming is your decision (CLAUDE.md).
-2. Shortlist 3–5 distinctive, coined candidates; I can screen each against public listings the same way before you pay counsel.
-3. Keep the internal repo/package names; renaming the product is a text and config change, not an architecture change.
+## What it means (mine, not legal advice)
+- A coined, one-word name with no exact hit is a much better starting position than "Ascend Software", but the NOD- family in software and the pending NODSHIFT filing are worth a lawyer's look for likelihood of confusion (sound and look: NOD- prefix, same classes).
+- Next steps: (1) an attorney runs a full clearance on NODWRIGHT for classes 9, 35, 42 before paid marketing; (2) consider filing your own application once cleared (a standard-character application protects the word); (3) check the handles and domains you want (nodwright.com is in use already).
+
+## Earlier names (for the record)
+- **Ascend Software:** other companies by that name hold filings for accounts-payable SaaS (ELEVATE ACCOUNTS PAYABLE, Serial 97093039) and business-automation software (SMARTTOUCH marks, Serial 85684081, 85769440). Moot if Nodwright is the public brand.
+- **Scout OS:** crowded SCOUT field in software (including ROOFSCOUT in roofing SaaS). Internal code name only.

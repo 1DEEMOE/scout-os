@@ -1,3 +1,4 @@
+import { SuppressedRecipient, checkSuppression, foldEmail } from "../compliance/suppression-gate";
 import { createHash } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -11,6 +12,8 @@ import { objectResult, ToolError, type ToolContext, type ToolDefinition, type To
 import { messageIdFor, type MailAttachment, type MailDraft } from "../integrations/mail";
 import type { MailboxResolver } from "../inbox/mailbox";
 import { produceIntegration } from "../events/produce";
+import { authorizeOutbound } from "../compliance/receipt";
+import { FLAGS, flagOn } from "../flags";
 import { checkEmailAllowed, normalizeAddress, recordOutreach, type SendCheck } from "../scout/consent";
 import type { Tx } from "@wos/db";
 
@@ -310,8 +313,40 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
       try {
         commercial = applyCommercialMail(resolved.body, { postalAddress: postal, tenantId: ctx.tenantId, email: resolved.to[0] ?? a.to[0]! });
       } catch (err) {
+        if (flagOn(FLAGS.complianceReceipt)) {
+          await withTenant(ctx.tenantId, (tx) => authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+            channel: "email",
+            recipient: resolved.to[0] ?? a.to[0]!,
+            body: resolved.body,
+            templateId: "inbox.send_draft",
+            senderId: ctx.agentId,
+            timezone: "",
+            basis: lastInbound ? "inbound_email" : "stored",
+            recordedAt: lastInbound ? new Date().toISOString() : undefined,
+          }));
+        }
         if (err instanceof AppError) throw new ToolError(err.message, false, err.code);
         throw err;
+      }
+      if (flagOn(FLAGS.complianceReceipt)) {
+        const recipients = outboundRecipients(resolved);
+        const decision = await withTenant(ctx.tenantId, async (tx) => {
+          for (const recipient of recipients) {
+            const one = await authorizeOutbound(tx, ctx.tenantId, ctx.agentId, {
+              channel: "email",
+              recipient,
+              body: commercial.text,
+              templateId: "inbox.send_draft",
+              senderId: ctx.agentId,
+              timezone: "",
+              basis: lastInbound ? "inbound_email" : "stored",
+              recordedAt: lastInbound ? new Date().toISOString() : undefined,
+            });
+            if (!one.allowed) return one;
+          }
+          return { allowed: true as const };
+        });
+        if (!decision.allowed) throw new ToolError("That email was blocked by the compliance check. It was not sent.", false, "COMPLIANCE");
       }
       await box.provider.updateDraft(pinnedId, {
         messageId: pinnedMessageId,
@@ -324,18 +359,34 @@ export function inboxTools(mailbox: MailboxResolver): ToolDefinition[] {
         attachments: resolved.attachments.length ? resolved.attachments : undefined,
         listUnsubscribe: commercial.listUnsubscribe,
       });
-      const { externalId } = await produceIntegration({
-        tenantId: ctx.tenantId,
-        integration: "mail",
-        idempotencyKey: `mail-send:${ctx.idempotencyKey}`,
-        mock: box.provider.mock,
-        retry: box.provider.mock
-          ? async () => {
-              const again = await box.provider.sendDraft(pinnedId);
-              return { externalId: again.externalId, mock: true };
-            }
-          : undefined,
-        effect: (fx) => fx.once(() => box.provider.sendDraft(pinnedId)),
+      // Mandatory, flag-independent recheck AT the dispatch boundary: every recipient (to, cc, bcc) is checked against
+      // authoritative suppression under the per-recipient lock, and the lock is held (transaction open) across the
+      // provider call, so an opt-out cannot commit between this check and the send. Uncertain delivery for this tool
+      // is handled by the integration bus (idempotent re-read) and reconcile() via findSent, not by a blind resend.
+      const { externalId } = await withTenant(ctx.tenantId, async (tx) => {
+        // Deterministic lock order (sorted by the folded address) so two concurrent sends with the same recipients in different order cannot deadlock.
+        for (const recipient of [...outboundRecipients(resolved)].sort((x, y) => (foldEmail(x) ?? x).localeCompare(foldEmail(y) ?? y))) {
+          try {
+            await checkSuppression(tx, ctx.tenantId, "email", recipient);
+          } catch (e) {
+            if (e instanceof SuppressedRecipient) throw new ToolError("A recipient is on your do-not-contact list or could not be verified, so this email was not sent.", false, "SUPPRESSED");
+            throw e;
+          }
+        }
+        return produceIntegration({
+          tenantId: ctx.tenantId,
+          integration: "mail",
+          idempotencyKey: `mail-send:${ctx.idempotencyKey}`,
+          mock: box.provider.mock,
+          timeoutMs: 20_000,
+          retry: box.provider.mock
+            ? async () => {
+                const again = await box.provider.sendDraft(pinnedId);
+                return { externalId: again.externalId, mock: true };
+              }
+            : undefined,
+          effect: (fx) => fx.once(() => box.provider.sendDraft(pinnedId)),
+        });
       });
       const sent = await recordSent(ctx, conv.id, externalId, { to: [...resolved.to, ...resolved.cc, ...resolved.bcc], subject: resolved.subject, body: resolved.body }, box.identity.address, pinnedMessageId);
       if (gate.opportunityIds.size) {

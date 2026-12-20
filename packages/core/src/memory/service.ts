@@ -23,11 +23,23 @@ export async function rememberFact(input: { actorUserId: string; orgId: string; 
   });
 }
 
+/**
+ * The only rows that are "memories": org-layer rows with scope_ref = 'org',
+ * written by a person (rememberFact) or proposed by an agent and approved
+ * (the memory.remember tool). Every other scope in memory_records is the app's
+ * own record keeping (deals, notes, jobs, lead forms, reviews, billing state,
+ * pilot metrics, rules, ...). It is an allowlist on purpose: a new internal
+ * scope must never show up as a "fact", be handed to the model as background,
+ * or be deletable with Forget.
+ */
+export function isPersonFact() {
+  return and(eq(memoryRecords.layer, "org"), eq(memoryRecords.scopeRef, "org"));
+}
+
 export async function listOrgMemory(input: { actorUserId: string; orgId: string }) {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, ANY_ROLE, "memory.list");
-    // speed:* rows are operational records (templates, lead timing), not memories a person wrote.
-    return tx.select().from(memoryRecords).where(and(eq(memoryRecords.layer, "org"), sql`${memoryRecords.scopeRef} NOT LIKE 'speed:%'`)).orderBy(desc(memoryRecords.createdAt)).limit(500);
+    return tx.select().from(memoryRecords).where(isPersonFact()).orderBy(desc(memoryRecords.createdAt)).limit(500);
   });
 }
 
@@ -35,7 +47,8 @@ export async function listOrgMemory(input: { actorUserId: string; orgId: string 
 export async function forgetMemory(input: { actorUserId: string; orgId: string; memoryId: string }) {
   return inOrg(input.orgId, async (tx) => {
     await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "memory.delete");
-    const [row] = isUuid(input.memoryId) ? await tx.delete(memoryRecords).where(eq(memoryRecords.id, input.memoryId)).returning() : [];
+    // Only a remembered fact can be forgotten: never a deal, note, job or any other business record.
+    const [row] = isUuid(input.memoryId) ? await tx.delete(memoryRecords).where(and(eq(memoryRecords.id, input.memoryId), isPersonFact())).returning() : [];
     if (!row) throw new AppError("NOT_FOUND", "Memory not found");
     await recordAudit(tx, { tenantId: input.orgId, actorType: "user", actorId: input.actorUserId, action: "memory.delete", target: `memory:${row.id}`, tier: 4, outcome: "success", metadata: { content: row.content.slice(0, 500), trust: row.trust } });
     return { deleted: row.id };
@@ -56,7 +69,7 @@ export async function recallMemory(tx: Tx, q: { query: string; taskId: string; l
     ? await tx
         .select()
         .from(memoryRecords)
-        .where(and(eq(memoryRecords.layer, "org"), inArray(memoryRecords.trust, ["user", "verified"]), sql`search @@ ${tsq}`))
+        .where(and(isPersonFact(), inArray(memoryRecords.trust, ["user", "verified"]), sql`search @@ ${tsq}`))
         .orderBy(sql`ts_rank(search, ${tsq}) DESC`, desc(memoryRecords.createdAt))
         .limit(limit)
     : [];

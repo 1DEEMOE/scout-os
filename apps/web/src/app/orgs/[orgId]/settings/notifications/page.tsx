@@ -3,6 +3,7 @@ import { ActionForm } from "../../../../actions";
 import { orgContext } from "@/server/org-context";
 import { Card, inputCls, PageTitle } from "../../../../ui";
 
+export const metadata = { title: "Notifications" };
 export const dynamic = "force-dynamic";
 
 export default async function NotificationSettingsPage({ params }: { params: Promise<{ orgId: string }> }) {

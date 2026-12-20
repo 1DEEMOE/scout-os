@@ -1,0 +1,243 @@
+{
+ "env": {
+  "v": "PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+  "sb": "128MB",
+  "wm": "4MB",
+  "pw": "2",
+  "db": "scratch_demand_perf",
+  "cpus": 2,
+  "ramGB": 8
+ },
+ "sizes": {
+  "5000": {
+   "loaded": 5000,
+   "loadMs": 931,
+   "loadRowsPerSec": 5373,
+   "tenantRows": 250,
+   "searches": 100,
+   "medianMs": 1.85,
+   "p95Ms": 3.81,
+   "maxMs": 7.99,
+   "avgReturned": 1.1,
+   "planExecMs": 0.25,
+   "planningMs": 0.398,
+   "planNodes": [
+    "Limit",
+    "Result",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "planIndexes": [
+    "demand_records_geo_idx"
+   ],
+   "sharedHit": 128,
+   "sharedRead": 0,
+   "totalMB": 8.1,
+   "heapMB": 3.9,
+   "indexMB": {
+    "demand_records_pkey": 0.32,
+    "demand_records_tenant_id_id_key": 0.48,
+    "demand_records_tenant_id_source_id_source_record_id_key": 0.44,
+    "demand_records_tenant_id_dedupe_key_key": 0.68,
+    "demand_records_search_idx": 1.51,
+    "demand_records_open_idx": 0.3,
+    "demand_records_geo_idx": 0.3,
+    "demand_records_expiry_idx": 0.05,
+    "demand_records_retention_idx": 0.08
+   }
+  },
+  "25000": {
+   "loaded": 25000,
+   "loadMs": 4666,
+   "loadRowsPerSec": 5357,
+   "tenantRows": 1250,
+   "searches": 100,
+   "medianMs": 2.04,
+   "p95Ms": 3.9,
+   "maxMs": 17.05,
+   "avgReturned": 5.4,
+   "planExecMs": 1.102,
+   "planningMs": 0.324,
+   "planNodes": [
+    "Limit",
+    "Result",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "planIndexes": [
+    "demand_records_geo_idx"
+   ],
+   "sharedHit": 617,
+   "sharedRead": 0,
+   "totalMB": 37.5,
+   "heapMB": 19.5,
+   "indexMB": {
+    "demand_records_pkey": 1.52,
+    "demand_records_tenant_id_id_key": 2.24,
+    "demand_records_tenant_id_source_id_source_record_id_key": 2.42,
+    "demand_records_tenant_id_dedupe_key_key": 3.66,
+    "demand_records_search_idx": 5.15,
+    "demand_records_open_idx": 1.15,
+    "demand_records_geo_idx": 1.33,
+    "demand_records_expiry_idx": 0.16,
+    "demand_records_retention_idx": 0.28
+   }
+  },
+  "100000": {
+   "loaded": 100000,
+   "loadMs": 18828,
+   "loadRowsPerSec": 5311,
+   "tenantRows": 5000,
+   "searches": 100,
+   "medianMs": 5.31,
+   "p95Ms": 9.09,
+   "maxMs": 10.51,
+   "avgReturned": 20.4,
+   "planExecMs": 4.414,
+   "planningMs": 0.457,
+   "planNodes": [
+    "Limit",
+    "Result",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "planIndexes": [
+    "demand_records_geo_idx"
+   ],
+   "sharedHit": 2480,
+   "sharedRead": 0,
+   "totalMB": 138.2,
+   "heapMB": 78.1,
+   "indexMB": {
+    "demand_records_pkey": 6.06,
+    "demand_records_tenant_id_id_key": 8.73,
+    "demand_records_tenant_id_source_id_source_record_id_key": 10.3,
+    "demand_records_tenant_id_dedupe_key_key": 14.38,
+    "demand_records_search_idx": 11.3,
+    "demand_records_open_idx": 2.38,
+    "demand_records_geo_idx": 5.32,
+    "demand_records_expiry_idx": 0.52,
+    "demand_records_retention_idx": 0.97
+   }
+  },
+  "100000-one-tenant": {
+   "loaded": 100000,
+   "loadMs": 17559,
+   "loadRowsPerSec": 5695,
+   "tenantRows": 100000,
+   "searches": 100,
+   "medianMs": 46.13,
+   "p95Ms": 64.29,
+   "maxMs": 77.5,
+   "avgReturned": 50,
+   "planExecMs": 43.451,
+   "planningMs": 0.43,
+   "planNodes": [
+    "Limit",
+    "Result",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "planIndexes": [
+    "demand_records_open_idx"
+   ],
+   "sharedHit": 10079,
+   "sharedRead": 0,
+   "totalMB": 136.9,
+   "heapMB": 78.1,
+   "indexMB": {
+    "demand_records_pkey": 6.09,
+    "demand_records_tenant_id_id_key": 8.59,
+    "demand_records_tenant_id_source_id_source_record_id_key": 10.58,
+    "demand_records_tenant_id_dedupe_key_key": 14.46,
+    "demand_records_search_idx": 11.3,
+    "demand_records_open_idx": 1,
+    "demand_records_geo_idx": 5.17,
+    "demand_records_expiry_idx": 0.52,
+    "demand_records_retention_idx": 0.97
+   }
+  }
+ },
+ "parity": {
+  "records": 5000,
+  "memIngested": 5000,
+  "perQuery": [
+   {
+    "q": 0,
+    "sql": 29,
+    "mem": 29,
+    "both": 29,
+    "sqlOnly": 0,
+    "memOnly": 0
+   },
+   {
+    "q": 1,
+    "sql": 27,
+    "mem": 27,
+    "both": 27,
+    "sqlOnly": 0,
+    "memOnly": 0
+   },
+   {
+    "q": 2,
+    "sql": 27,
+    "mem": 27,
+    "both": 27,
+    "sqlOnly": 0,
+    "memOnly": 0
+   },
+   {
+    "q": 3,
+    "sql": 24,
+    "mem": 24,
+    "both": 24,
+    "sqlOnly": 0,
+    "memOnly": 0
+   },
+   {
+    "q": 4,
+    "sql": 9,
+    "mem": 9,
+    "both": 9,
+    "sqlOnly": 0,
+    "memOnly": 0
+   },
+   {
+    "q": 5,
+    "sql": 20,
+    "mem": 20,
+    "both": 20,
+    "sqlOnly": 0,
+    "memOnly": 0
+   },
+   {
+    "q": 6,
+    "sql": 33,
+    "mem": 33,
+    "both": 33,
+    "sqlOnly": 0,
+    "memOnly": 0
+   }
+  ],
+  "totals": {
+   "sql": 169,
+   "mem": 169,
+   "both": 169
+  }
+ },
+ "concurrency": {
+  "searchers": 8,
+  "searchesRun": 320,
+  "searchMedianMs": 13.72,
+  "searchP95Ms": 245.76,
+  "wallMs": 3112,
+  "errors": [],
+  "crossTenantLeaks": 0,
+  "sameRecordInsertedByConcurrentWriters": 1,
+  "withdrawnButContactable": 0
+ }
+}

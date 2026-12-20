@@ -75,34 +75,12 @@ describe("design token contrast (WCAG 2.2 AA)", () => {
     }
   });
 
-  it("industry accents stay at least AA on every surface", () => {
-    const lightPaper = themes.light.paper!;
-    const lightSurface = themes.light.surface!;
-    const lightSoft = themes.light.soft!;
-    const darkPaper = themes.dark.paper!;
-    const darkSurface = themes.dark.surface!;
-    const darkSoft = themes.dark.soft!;
-    for (const match of css.matchAll(/html\[data-accent="([a-z]+)"\] \{([^}]+)\}/g)) {
-      const colors = Object.fromEntries([...match[2]!.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1]!, m[2]!]));
-      for (const bg of [lightPaper, lightSurface, lightSoft]) expect(ratio(colors.accent!, bg)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(colors["on-accent"]!, colors.accent!)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(colors.accent!, colors["accent-soft"]!)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(colors["on-accent"]!, colors["accent-from"]!)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(colors["on-accent"]!, colors["accent-to"]!)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(themes.light.ink!, colors["accent-soft"]!)).toBeGreaterThanOrEqual(4.5);
-    }
-    for (const match of css.matchAll(/:root\[data-theme="dark"\]\[data-accent="([a-z]+)"\] \{([^}]+)\}/g)) {
-      const colors = Object.fromEntries([...match[2]!.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1]!, m[2]!]));
-      for (const bg of [darkPaper, darkSurface, darkSoft]) expect(ratio(colors.accent!, bg)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(colors["on-accent"]!, colors.accent!)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(colors.accent!, colors["accent-soft"]!)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(colors["on-accent"]!, colors["accent-from"]!)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(colors["on-accent"]!, colors["accent-to"]!)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(themes.dark.ink!, colors["accent-soft"]!)).toBeGreaterThanOrEqual(4.5);
-    }
+  it("there is one emerald identity: no per-industry accent override exists", () => {
+    expect(css).not.toMatch(/\[data-accent=/);
+    expect(css).toMatch(/--color-accent-from:\s*#087c45;\s*\n\s*--color-accent-to:\s*#087c45;/);
   });
 
-  it("focus rings clear 3:1 on the ink bar and on the paper for every industry accent", () => {
+  it("focus rings clear 3:1 on the ink bar and on the paper in both themes", () => {
     const start = css.indexOf(":focus-visible {");
     const body = css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
     const outline = body.match(/outline:[^;]*var\(--color-([a-z-]+)\)/);
@@ -115,13 +93,7 @@ describe("design token contrast (WCAG 2.2 AA)", () => {
       ["light", themes.light],
       ["dark", themes.dark],
     ];
-    const overlay = (base: Record<string, string>, extra: string) => ({
-      ...base,
-      ...Object.fromEntries([...extra.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1]!, m[2]!])),
-    });
-    for (const match of css.matchAll(/html\[data-accent="([a-z]+)"\] \{([^}]+)\}/g)) cases.push([`light ${match[1]}`, overlay(themes.light, match[2]!)]);
-    for (const match of css.matchAll(/:root\[data-theme="dark"\]\[data-accent="([a-z]+)"\] \{([^}]+)\}/g)) cases.push([`dark ${match[1]}`, overlay(themes.dark, match[2]!)]);
-    expect(cases.length).toBeGreaterThan(2);
+    expect(cases.length).toBe(2);
     for (const [name, t] of cases) {
       expect(ratio(t[outlineKey!]!, t.chrome!), `${name}: focus outline on the ink bar`).toBeGreaterThanOrEqual(3);
       expect(ratio(t[shadowKey!]!, t.paper!), `${name}: focus ring on the paper`).toBeGreaterThanOrEqual(3);

@@ -33,6 +33,9 @@ export * from "./crm/pipeline";
 export * from "./crm/timeline";
 export * from "./crm/scoring";
 export * from "./crm/leadform";
+export * from "./crm/assignment";
+export * from "./crm/dedupe";
+export * from "./crm/health";
 export * from "./tools/crm";
 export * from "./integrations/invoicing";
 export * from "./integrations/stripe-invoicing";
@@ -50,6 +53,7 @@ export * from "./billing/stripe-billing";
 export * from "./chat/lead";
 export * from "./chat/service";
 export * from "./org/pause";
+export * from "./org/access";
 export { initOtel, shutdownOtel } from "./otel";
 export * from "./billing/plans";
 export * from "./billing/pricing";
@@ -78,7 +82,8 @@ export {
   syncSpcDay,
   syncStormReportsAllTenants,
 } from "./scout/storm-sync";
-export { getMailSender, resetMailSenderForTests, setMailSenderForTests, platformEmailConfigured, ConsoleMailSender, type MailSender, type OutboundMail } from "./mail/sender";
+export { sendPlatformMail, sendCustomerMail, MailBlocked, type CustomerMailPurpose, type PlatformMailPurpose } from "./mail/dispatch";
+export { resetMailSenderForTests, setMailSenderForTests, platformEmailConfigured, ConsoleMailSender, type MailSender, type OutboundMail } from "./mail/sender";
 export {
   applyCommercialMail,
   commercialFooter,
@@ -90,7 +95,6 @@ export {
   suppressCommercialRecipient,
   unsubscribeToken,
 } from "./mail/commercial";
-export { SmtpMailSender } from "./mail/smtp";
 
 export * from "./routines/schedule";
 export * from "./routines/briefing";
@@ -104,6 +108,7 @@ export * from "./onboarding/csv-map";
 export * from "./onboarding/zip-to-county";
 export * from "./onboarding/service";
 export * from "./onboarding/quickstart";
+export { MAX_SELF_SERVE_OWNED, selfServeOpen, startSelfServeWorkspace } from "./onboarding/self-serve";
 export * from "./platform/admin";
 export { INDUSTRY_PACKS, PACK_GROUPS, PACK_VERSION, closestPack, getPack, listPacks, packsUsing, searchPacks } from "./industries/packs";
 export { INTAKE_ONLY_DISCLAIMER, INTAKE_ONLY_PACK_IDS, intakeOnlyDisclaimer, intakeOnlyViolation } from "./industries/intake-only";
@@ -144,14 +149,11 @@ export {
   isStartKeyword,
   isStopKeyword,
   withSmsCompliance,
-  mockSmsPort,
   normalizePhone,
   resetMockSms,
   resetSmsPorts,
   setSmsPortForTests,
-  smsPortForSend,
   twilioConfigFromEnv,
-  twilioSmsPort,
   validTwilioSignature,
   type SmsPort,
   type SmsSendResult,
@@ -190,7 +192,6 @@ export { InMemorySuppressionStore, SOFT_BOUNCE_LIMIT, handleMailEvent, parsePost
 export type { MailEvent, SuppressionStore } from "./mail/bounces";
 export { platformSuppressionStore, platformSuppressionDurable, lazyPlatformSuppressionStore, setPlatformSuppressionStoreForTests } from "./mail/platform-suppression";
 export { PRODUCT_NAME, PRODUCT_WORDMARK, PRODUCT_TAGLINE, LEAD_FINDER_LABEL, PRO_PLAN_LABEL, brandEmailHtml } from "./brand";
-export { PostmarkMailSender, SuppressingMailSender } from "./mail/postmark";
 export { evaluateDomainAuth } from "./mail/dns-auth";
 export type { DomainAuthInput, DomainAuthReport } from "./mail/dns-auth";
 export { InMemoryManagedNumberStore, ManagedNumberError, MockNumberProvisioner, TwilioNumberProvisioner, buildWebhookUrls, channelReadiness, numberProvisionerFromEnv, proposeNumbers, provisionManagedNumber, recordA2pStatus, releaseManagedNumber, repointManagedNumber } from "./speed/managed-number";
@@ -207,8 +208,8 @@ export {
   managedNumberProvisionerForTests,
 } from "./speed/managed-service";
 export type { ManagedNumberStatus } from "./speed/managed-service";
-export { SmsRegistrationBlocked, attestSmsRegistration, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck } from "./speed/sms-registration";
-export type { RegistrationStatus, SendCheck } from "./speed/sms-registration";
+export { SmsRegistrationBlocked, SmsWarmupBlocked, SMS_WARMUP_DAYS, SMS_WARMUP_SCHEDULE, attestSmsRegistration, effectiveFromNumber, sendSmsGuarded, smsRegistrationCheck, warmupCapForDay, warmupGate, warmupStatus } from "./speed/sms-registration";
+export type { RegistrationStatus, SendCheck, SmsComplianceContext } from "./speed/sms-registration";
 export { FEATURE_FLAGS, FEATURE_FLAG_LABEL, isFeatureFlag, isFlagOn, listFeatureFlags, requireFlag, setFeatureFlag, type FeatureFlag } from "./features/flags";
 export { CLAIM_TRADES, exportClaimArchive, getClaimSubject, normalizeClaimSubject, recheckStoredClaim, saveClaimSubject, verifyUploadedClaimPacket, vinOk, type ClaimSubject, type ClaimTrade } from "./job-photos/claim";
 export { sha256Bytes, simplePdf, unzipStore, verifyClaimArchive, verifyClaimFiles, zipStore, type PacketCheck } from "./job-photos/packet";
@@ -216,3 +217,131 @@ export { agentBookingAvailability, agentBookingDocuments, agentBookingProfile, g
 export { agentBookingLlmsTxt, agentBookingMcpManifest, agentBookingOpenApi } from "./agent-booking/discovery";
 export { configureReviewLink, decideReviewReply, listReviewDesk, recordCompletedPaidWork, recordInboundReview, recordJobPaid, recordReviewClick, reviewClickToken, sendDueReviewRequests } from "./reviews/service";
 export { stubReviewReply } from "./reviews/provider";
+export { FLAGS, batch2Flags, flagOn } from "./flags";
+export type { FlagName } from "./flags";
+export {
+  COMMERCIAL_PLANS,
+  FOUNDING_OFFER,
+  OPERATOR_SWITCHED_FEATURES,
+  PRICE_COMPARISONS,
+  USAGE_WARN_RATIO,
+  capsForPlan,
+  commercialPlan,
+  formatMonthlyPrice,
+} from "./billing/commercial-plans";
+export type { CommercialPlan, CommercialPlanId, PriceComparison, UsageCaps } from "./billing/commercial-plans";
+export { consumeCapped, effectiveCaps, recordVoiceMinutes, requestPlanUpgrade, smsSegmentCount, usageCapSummary } from "./billing/usage-caps";
+export type { CapMetric, CapResult } from "./billing/usage-caps";
+export { claimFoundingOffer, foundingStatus } from "./billing/founding";
+export {
+  PAYMENT_EVIDENCE_KINDS,
+  PAYMENT_FRAUD_FLAGS,
+  PAYMENT_FRAUD_LABELS,
+  assessPayment,
+  clearPaymentAssessment,
+  markJobPaid,
+  namesMatch,
+  normName,
+  paymentFraudByInvoice,
+  paymentFraudForJob,
+  scorePaymentEvidence,
+  domainRelation,
+  vendorAmountOutlier,
+} from "./documents/payment-fraud";
+export type { PaymentEvidence, PaymentEvidenceKind, PaymentFraudFlag, PaymentFraudView, PaymentScore } from "./documents/payment-fraud";
+export { ComplianceBlocked, authorizeOutbound, exportReceipts, guardSms, listReceipts, packLicenseOk, prepareCall, receiptsToCsv, withStopAndHelp } from "./compliance/receipt";
+export type { OutboundChannel, OutboundIntent, Receipt } from "./compliance/receipt";
+export {
+  cancelEnrollment,
+  closeSequenceApproval,
+  createSequenceTemplate,
+  enrollInSequence,
+  fulfillSequenceApproval,
+  listEnrollments,
+  listSequenceTemplates,
+  runDueSequences,
+  runDueSequencesAllTenants,
+  SEQUENCE_MAX_STEPS,
+  SEQUENCE_STEP_BODY_MAX,
+  setSequenceTemplateActive,
+  stopSequencesForContact,
+} from "./sequences/engine";
+export type { Enrollment, EnrollmentState, RunDueAllResult, RunSequencesResult, SequenceStep, SequenceStepKind, SequenceStepRecord, SequenceTemplate } from "./sequences/engine";
+export {
+  cancelEstimate,
+  closeEstimateApproval,
+  createEstimate,
+  decidePublicEstimate,
+  decidePublicEstimateByLink,
+  ESTIMATE_ITEM_LABEL_MAX,
+  ESTIMATE_MAX_ITEMS,
+  ESTIMATE_NOTE_MAX,
+  fulfillEstimateApproval,
+  getPublicEstimate,
+  getPublicEstimateByLink,
+  listEstimates,
+  markEstimatePaid,
+  priceEstimate,
+  refreshEstimateLink,
+  sendEstimate,
+  wonRevenueCents,
+} from "./commerce/estimates";
+export type { Estimate, EstimateItem, EstimateStatus } from "./commerce/estimates";
+export { DEFAULT_CHAT_WIDGET, getChatWidgetConfig, getPublicChatWidget, postChatWidgetMessage, saveChatWidgetConfig } from "./chat-widget/service";
+export type { ChatWidgetConfig, ChatWidgetMessage } from "./chat-widget/service";
+export {
+  draftReceptionistReply,
+  getReceptionistDraft,
+  mockReceptionistProvider,
+  OpenAiCompatibleReceptionist,
+  resetReceptionistProviders,
+  sendReceptionistDraft,
+  setReceptionistFetchForTests,
+  setReceptionistProviderForTests,
+} from "./receptionist/service";
+export type { ReceptionistDraft, ReceptionistDraftInput, ReceptionistProvider } from "./receptionist/service";
+export { BENCHMARK_MIN_OUTCOMES, BENCHMARK_MIN_TENANTS, industryBenchmarks, readBenchmarkCells, rollupBenchmarks } from "./lead-engine/benchmarks";
+export type { BenchmarkCell, BenchmarkCellView, RollupBenchmarksResult } from "./lead-engine/benchmarks";
+export { approveWeatherDraft, draftWeatherOutreach, listWeatherDrafts, noteWeatherConsent, outreachKind, saveServiceArea } from "./outreach/weather-drafts";
+export type { OutreachKind, WeatherDraft } from "./outreach/weather-drafts";
+export { buildMonthlyReport, currentReportPeriod, monthlyReport, queueMonthlyReportEmail, releaseMonthlyReport, reportToHtml, reportToPdf, REPORT_EMAIL_TOOL } from "./reports/monthly";
+export { registerReportTools, reportTools } from "./tools/report";
+export type { MonthlyReport } from "./reports/monthly";
+
+export * from "./lead-engine";
+export { releaseDispatchHold, dispatchHeld } from "./compliance/dispatch-hold";
+export { contactKeyringStatus, logContactKeyringStatus, type ContactKeyringStatus } from "./compliance/ledger-adapter";
+export { recordCommunicationConsent, revokeCommunicationConsent } from "./speed/service";
+
+export { loadSignalKeyrings, type SignalKeyrings } from "./signals/gateway/keyring-config";
+export { ingestTwilioSms, ingestTwilioSmsRequest, type SmsRequestInput, endpointHmacs, endpointHmacsForActivation, type GatewayResult, type SmsGatewayDeps, type SmsGatewayInput } from "./signals/gateway/twilio-sms";
+export { buildFormSignalRow, recordFormSignalTx, loadContactKeyring, type FormSignalInput } from "./signals/gateway/web-form";
+export { processSignalsOnce, type Handler as SignalHandler, type Outcome as SignalOutcome, type PassResult as SignalPassResult } from "./signals/gateway/processing";
+export { reconcileInboundSms, resolveUncertainDeliveries, releaseDispatchHoldVerified, type ProviderListingPort, type SuppressionPort, type ReconcileDeps, type ReconcileResult, type InboundItem } from "./signals/gateway/reconciliation";
+export { signalOpsSnapshot, type SignalOpsSnapshot, type Querier as SignalQuerier } from "./signals/gateway/ops";
+export { resolveIdentity, mayAssociate, RULE_VERSION as IDENTITY_RULE_VERSION, VERIFIED_BASES, type CandidateRel, type EventFacts, type Resolution as IdentityResolution, type IdentityOutcome, type ConflictReason as IdentityConflictReason, type Suppression as IdentitySuppression } from "./identity/resolver";
+export { associateOpportunity, type OpportunityFacts, type OpportunityAssociation, type OpportunityDisposition } from "./identity/opportunity";
+export { createIdentityHandler, COMMITTED as IDENTITY_COMMITTED, type IdentityWorkerDeps } from "./identity/worker";
+export { listIdentityReviewCases, decideIdentityCase, type ReviewCase, type ReviewCandidate, type ReviewList } from "./identity/review-service";
+export * from "./intelligence/config";
+
+export * from "./intelligence/icp";
+export * from "./intelligence/worker";
+export { evaluateOpportunity, canonicalResult, CHANNELS, type Channel, type EvaluationRequest, type Evaluation, type EvidenceRow, type FirstPartyEvent, type PublicRecord, type PublicKind, type IdentityState, type AuthState, type ActionRec, type Classification as IntelClassification, type Confidence as IntelConfidence } from "./intelligence/evaluate";
+export * from "./identity/confirmation";
+export * from "./intelligence/finder-service";
+export * from "./intelligence/shadow";
+
+export { getIcp, saveIcp, IcpFormInput } from "./intelligence/icp-service";
+export { getRadar, radarAct, getDiscoveryStorage, importDiscoveryScan, getRevenueReport, getPeriodReport, recordOutcomeEvent, correctOutcomeEvent, setAttributionPolicy, listOutcomeEntries, getBudget, getAutopilot, updateAutopilot, excludeBusiness, unexcludeBusiness, prepareDraftFor, decideDraftFor, sendDraftFor, runFollowUpsNow, runResearchNow, type AutopilotView, getContinuous, updateContinuous, setContinuousPaused, getDailySummary, type ContinuousView, type DailySummary, type OutcomeEntry, type BudgetView, type RevenueReport, type RadarState, type RadarItem, type RadarActionName } from "./discovery";
+export { FINANCIAL_METRICS, financialMetric, type FinancialMetric } from "./discovery/metric-registry";
+export { PERIODS, isPeriodKey, changePercent, type PeriodKey, type PeriodReport, type PeriodTotals } from "./discovery/period-report";
+export { getAcquisitionSetup, previewAcquisitionPlan, saveAcquisitionDraft, activateAcquisitionPlan, buildPlanReview, normalizeAnswers, resolveServiceArea, matchIndustry, industryCapabilities, ONBOARDING_INDUSTRIES, ONBOARDING_OBJECTIVES, CONTACT_NOTE, EMPTY_ANSWERS, type OnboardingAnswers, type PlanReview, type AreaInput, type CapabilityRow, type AcquisitionSetupView, type ActivateResult, type Milestone } from "./discovery";
+
+export { getFindView, confirmServices, runClientSearch, sourceStates, type FindView, type SearchOutcome, type SearchState } from "./demand/service";
+export { draftAcquisitionPlan, approveAcquisitionPlan, pauseAcquisitionPlan, resumeAcquisitionPlan, cancelAcquisitionPlan, runAcquisitionPlan, getAcquisitionPlans, PLAN_AUTONOMY, type AcquisitionPlan, type PlanRun } from "./demand/acquisition-plans";
+export { getAcquisitionPath, type AcquisitionPath, type PathStage } from "./demand/acquisition-path";
+export { recordPracticeQuoteRequest, verifyQuoteRequest, startQuoteFromRequest, listQuoteRequestsTx, listQuoteRequestsForOrg, QUOTE_CAPTURE, type QuoteRequest } from "./demand/quote-capture";
+export { saveProspect, recordNextAction, declineOpportunity, listSavedProspects, type SaveResult, type SavedProspect } from "./demand/conversion";
+export { toOpportunityView, type OpportunityView } from "./demand/opportunity-view";
+export { buildSearchProfile, proposeProfile, normalizeConfirmation, CUSTOMER_TYPES, type ServiceConfirmation, type ProposedProfile } from "./demand/profile-bridge";

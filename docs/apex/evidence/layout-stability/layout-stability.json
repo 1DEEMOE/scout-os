@@ -1,0 +1,329 @@
+{
+ "when": "2026-12-07T22:07:45.652Z",
+ "note": "Laboratory measurements: local production build, synthetic fixtures, single machine, 5 fresh contexts per case. Not field data.",
+ "runsPerCase": 5,
+ "rows": [
+  {
+   "kind": "load",
+   "name": "command-center",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "command-center-empty-workspace",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "live-opportunity-engine",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "opportunity-list-leads",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "radar",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "autopilot",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "revenue-intelligence",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "interaction",
+   "name": "record-selection",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "interaction",
+   "name": "reporting-period-change",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "interaction",
+   "name": "workspace-switch",
+   "viewport": "desktop",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "command-center",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0.01
+   ],
+   "median": 0,
+   "max": 0.01,
+   "sampleShifts": [
+    "0.0100 NAV"
+   ]
+  },
+  {
+   "kind": "load",
+   "name": "command-center-empty-workspace",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "live-opportunity-engine",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "opportunity-list-leads",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "radar",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "autopilot",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "load",
+   "name": "revenue-intelligence",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "interaction",
+   "name": "record-selection",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "interaction",
+   "name": "reporting-period-change",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  },
+  {
+   "kind": "interaction",
+   "name": "workspace-switch",
+   "viewport": "phone",
+   "runs": 5,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "median": 0,
+   "max": 0,
+   "sampleShifts": []
+  }
+ ]
+}

@@ -11,15 +11,27 @@ import { resetDb, seedUser } from "../../../packages/db/test/helpers";
 
 // org.acceptInvitation exists for people who are NOT members yet (the whole point);
 // the token + invited-email match is the gate, covered in org-membership tests.
-const NOT_ORG_SCOPED = new Set(["org.create", "org.listMine", "org.acceptInvitation"]);
+const NOT_ORG_SCOPED = new Set(["org.create", "org.listMine", "org.acceptInvitation", "onboarding.startSelfServe"]);
 const NIL = "00000000-0000-4000-8000-000000000000";
 
 let orgA: string;
 
 /** One input that satisfies every procedure's schema (extra keys are stripped). */
 const input = () => ({
-  orgId: orgA,
+  orgId: orgA, demonstration: false, services: ["probe service"], text: "every Friday, list open jobs",
   taskId: NIL,
+  prospectId: NIL,
+  entityId: NIL,
+  eventId: NIL,
+  windowDays: 90,
+  patch: {},
+  draftId: NIL,
+  providerEntityId: "probe",
+  action: "research",
+  strategy: {},
+  businessName: "probe",
+  scanResultJson: "{}",
+  provenanceJson: "{}",
   invitationId: NIL,
   connectionId: NIL,
   userId: "mallory",
@@ -45,6 +57,9 @@ const input = () => ({
   paused: true,
   spec: { kind: "sales", displayName: "x", instructions: "x", tools: [] },
   opportunityId: NIL,
+  requestId: NIL,
+  acqPlanId: NIL,
+  caseId: NIL,
   csv: "name\nprobe",
   reportDay: "2026-11-01",
   usageRights: "probe probe probe",
@@ -54,6 +69,7 @@ const input = () => ({
   basis: "existing_customer",
   answers: {},
   profile: {},
+  icp: {},
   routineId: NIL,
   kind: "morning_briefing",
   name: "probe",
@@ -119,6 +135,51 @@ const input = () => ({
   reviewUrl: "https://reviews.example/place",
   rating: 5,
   reviewId: NIL,
+  // feature batch 3 — lead engine
+  winnerId: NIL,
+  mergedId: NIL,
+  rules: [],
+  roundRobin: [],
+  fallback: "first_manager",
+  staleAfterDays: 7,
+  // lead engine (any industry)
+  packId: "roofing",
+  enabledSources: ["storms"],
+  seasonality: false,
+  sourceId: "storms",
+  cells: ["TX|DALLAS"],
+  // batch 6 — outcomes ledger + versioned ICP
+  outcomeKind: "inquiry",
+  definition: { industries: ["roofing"], states: ["TX"], counties: [], minDealCents: 0, note: "probe" },
+  rationale: "probe rationale",
+  campaignId: NIL,
+  signalKinds: ["hail"],
+  seasonMultipliers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  questions: ["Do you own the property?", "Is the timing right?", "Is it in our service area?"],
+  stages: ["new", "contacted", "qualified"],
+  smsTemplate: "Hi {name}, this is {business} checking in.",
+  whyRelevant: "probe pack relevance explanation",
+  limitations: "probe pack data limitations note",
+  summary: "probe summary",
+  // batch 7 — workspace data feeds
+  feedId: NIL,
+  feedUrl: "https://feeds.example.test/rows.json",
+  feedKind: "wind",
+  fieldMap: { ref: "id", location: "address", state: "state", eventAt: "issued_at" },
+  licenseName: "probe public data",
+  // feature batch 4 — sequences / commerce / chat widget / receptionist / benchmarks
+  templateId: NIL,
+  enrollmentId: NIL,
+  estimateId: NIL,
+  steps: [{ kind: "sms", delayMinutes: 0, body: "probe step body" }],
+  items: [{ label: "probe item", qty: 1, unitCents: 100 }],
+  contact: { name: "probe", phone: "+13145550100" },
+  greeting: "probe greeting",
+  sharePath: "/e",
+  active: true,
+  taxRateBps: 825,
+  note: "probe note",
+  source: "manual",
 });
 
 beforeAll(async () => {

@@ -8,6 +8,7 @@ import {
   agentBookingProfile,
   AppError,
   configureReviewLink,
+  recordCommunicationConsent,
   createOrg,
   createTask,
   decideReviewReply,
@@ -70,6 +71,29 @@ describe("feature flags", () => {
       proof_of_work: false,
       agent_booking: false,
       review_requests: false,
+      lead_assignment: false,
+      contact_dedupe: false,
+      deal_health: false,
+      // Lead Engine (any industry) — every source ships behind its own flag, all off.
+      lead_engine: false,
+      lead_src_permits: false,
+      lead_src_pest: false,
+      lead_src_solar: false,
+      lead_src_broadband: false,
+      lead_src_reactivation: false,
+      lead_src_custom: false,
+      lead_src_sam: false,
+      territory_map: false,
+      // Outcome feedback: scoring weights learn from won/lost results.
+      lead_feedback: false,
+      // Batch 4: follow-up sequences and the estimate/payment money loop.
+      sequences: false,
+      commerce: false,
+      // Batch 4 (M9): website chat widget and AI receptionist drafts.
+      chat_widget: false,
+      ai_receptionist: false,
+      // Batch 4 (M10): k-anonymous industry benchmarks.
+      benchmarks: false,
     });
     await setFeatureFlag({ actorUserId: "owner", orgId, flag: "proof_of_work", enabled: true });
     expect((await listFeatureFlags({ actorUserId: "owner", orgId })).proof_of_work).toBe(true);
@@ -256,6 +280,7 @@ describe("review requests", () => {
     await configureReviewLink({ actorUserId: "owner", orgId, reviewUrl: "https://reviews.example/glass-co" });
     await recordSmsConsent({ actorUserId: "owner", orgId, phone: "+14045550100", evidence: "Signed the work order" });
     await recordSmsConsent({ actorUserId: "owner", orgId, phone: "+14045550101", evidence: "Signed the work order" });
+    for (const contact of ["ada@example.test", "bo@example.test", "night@example.test"]) await recordCommunicationConsent({ actorUserId: "owner", orgId, channel: "email", contact, purpose: "review_request", evidence: "Agreed on the work order" });
 
     const happy = await recordCompletedPaidWork({
       actorUserId: "owner",
@@ -302,6 +327,7 @@ describe("review requests", () => {
     await setPostalAddress({ actorUserId: "owner", orgId, address: "1 Glass St, Atlanta, GA 30301" });
     await configureReviewLink({ actorUserId: "owner", orgId, reviewUrl: "https://reviews.example/glass-co" });
     await withTenant(orgId, (tx) => systemRecordSmsStop(tx, orgId, "+14045550199"));
+    await recordCommunicationConsent({ actorUserId: "owner", orgId, channel: "email", contact: "stop@example.test", purpose: "review_request", evidence: "Agreed on the work order" });
     const stopped = await recordCompletedPaidWork({
       actorUserId: "owner",
       orgId,

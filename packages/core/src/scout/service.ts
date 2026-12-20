@@ -24,12 +24,21 @@ import { SCOUT_PRESET } from "../engine/presets";
 import { insertTask } from "../engine/tasks";
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import { syncHandoffs } from "./lifecycle";
+import { withLiveSuppression } from "../lead-engine/intelligence-wiring";
 import { parseCsv, stripControl } from "./csv";
 import { milesBetween, normCounty } from "./geo";
 import { scoreMatch } from "./score";
 import { parseSpcCsv, reportDayFromFilename } from "./spc";
 import { ingestSpcSignals } from "./signal-ingest";
 import { vertical } from "./verticals";
+import { resolvePack } from "../lead-engine/custom-packs";
+import { LEAD_PACK_IDS } from "../lead-engine/packs";
+
+/** Any shipped lead pack id, or an owner-built custom pack (custom:<uuid>). */
+export const PROFILE_VERTICAL = z.union([
+  z.enum(LEAD_PACK_IDS as [string, ...string[]]),
+  z.string().regex(/^custom:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+]);
 
 export const SCOUT_DEFAULTS = { radiusMiles: 10, lookbackDays: 30, minScore: 30, retentionDays: 365 } as const;
 export const MAX_UPLOAD_BYTES = 2_000_000;
@@ -51,7 +60,8 @@ export function settingsOf(s: ScoutSettings | null | undefined) {
 
 const stateCode = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/);
 export const profileInput = z.object({
-  vertical: z.literal("roofing"),
+  // Widened by proposed 0053 to every shipped lead pack plus custom:* packs.
+  vertical: PROFILE_VERTICAL,
   website: z.string().trim().max(300).url().optional().or(z.literal("")),
   services: z.array(z.string().trim().min(1).max(80)).max(20),
   idealCustomer: z.string().trim().max(2000).default(""),
@@ -79,6 +89,46 @@ export async function getBusinessProfile(input: User) {
   });
 }
 
+/** Pure: does a CHECK definition (pg_get_constraintdef text) accept `value`? Exported for tests. */
+export function checkAllows(def: string | null | undefined, value: string): boolean {
+  if (!def) return true; // no CHECK at all: nothing refuses
+  if (def.includes(`'${value}'`)) return true;
+  return value.startsWith("custom:") && def.includes("custom:");
+}
+
+// The deployed constraints only change when someone applies a migration, so a short per-process cache keeps
+// every onboarding render from querying the catalog (finding F17). Never cached across processes.
+const checkCache = new Map<string, { def: string | null; at: number }>();
+const CHECK_TTL_MS = 60_000;
+
+/** The CHECK definition on public.<table>, read from the catalog (world-readable) and schema-qualified (F7). */
+async function checkDef(tx: Parameters<Parameters<typeof inOrg>[1]>[0], table: "business_profiles" | "opportunities", conname: string): Promise<string | null> {
+  const key = `${table}.${conname}`;
+  const hit = checkCache.get(key);
+  if (hit && Date.now() - hit.at < CHECK_TTL_MS) return hit.def;
+  const res = await tx.execute(sql`SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c WHERE c.conrelid = to_regclass(${`public.${table}`}) AND c.conname = ${conname}`);
+  const def = (res.rows[0]?.def as string | undefined) ?? null;
+  checkCache.set(key, { def, at: Date.now() });
+  return def;
+}
+export function clearCheckCache() { checkCache.clear(); }
+
+/** Whether this database accepts a Lead Finder profile for `vertical` (proposed 0068 widens it beyond roofing). */
+export async function profileVerticalSupported(tx: Parameters<Parameters<typeof inOrg>[1]>[0], v: string): Promise<boolean> {
+  return checkAllows(await checkDef(tx, "business_profiles", "business_profiles_vertical_check"), v);
+}
+/** Whether this database lets the scan write leads for `vertical` (proposed 0046 + 0069 widen it beyond roofing). */
+export async function opportunityVerticalSupported(tx: Parameters<Parameters<typeof inOrg>[1]>[0], v: string): Promise<boolean> {
+  return checkAllows(await checkDef(tx, "opportunities", "opportunities_vertical_check"), v);
+}
+
+/** Customer copy when a trade isn't switched on in this database yet. No migration ids (they go in logs/details). */
+export const tradePendingMessage = (tradeLabel: string, saved: "onboarding" | "nothing") =>
+  `Lead Finder isn't switched on for ${tradeLabel} on this Nodwright server yet. ` +
+  (saved === "onboarding"
+    ? "Your business name, time zone and service area are saved, and Lead Finder setup can finish once it is switched on."
+    : "Nothing on this form was saved.");
+
 /** Saving always puts the profile back to draft: a person must review it again before Lead Finder scans. */
 export async function saveBusinessProfile(input: User & { profile: unknown }) {
   return inOrg(input.orgId, async (tx) => {
@@ -87,13 +137,20 @@ export async function saveBusinessProfile(input: User & { profile: unknown }) {
     if (!parsed.success) throw new AppError("VALIDATION", `Profile: ${parsed.error.issues[0]?.path.join(".")} ${parsed.error.issues[0]?.message}`);
     const p = parsed.data;
     if (!p.serviceArea.states.length && !p.serviceArea.counties.length) throw new AppError("VALIDATION", "Add at least one state or county you serve.");
+    // Saving the business profile must not erase an ICP (settings.icp) saved on its own page.
+    if (!(await profileVerticalSupported(tx, p.vertical))) {
+      throw new AppError("CONFLICT", tradePendingMessage((await resolvePack(tx, p.vertical))?.label ?? p.vertical.replace(/_/g, " "), "nothing"), { reason: "schema_pending", migration: "0068", vertical: p.vertical });
+    }
+    const [existing] = await tx.select({ settings: businessProfiles.settings }).from(businessProfiles);
+    const keptIcp = (existing?.settings as Record<string, unknown> | null | undefined)?.icp;
     const values = {
-      vertical: p.vertical,
+      // Widened by proposed 0053 to every lead pack id plus custom:* packs.
+      vertical: p.vertical as "roofing",
       website: p.website || null,
       services: p.services,
       idealCustomer: p.idealCustomer,
       serviceArea: p.serviceArea as ServiceArea,
-      settings: p.settings,
+      settings: (keptIcp === undefined ? p.settings : { ...p.settings, icp: keptIcp }) as ScoutSettings,
       status: "draft" as const,
       reviewedBy: null,
       reviewedAt: null,
@@ -272,6 +329,12 @@ export interface ScanResult {
 export async function runScoutScan(tx: Tx, tenantId: string, actor: { type: "agent" | "user" | "system"; id: string }, now = new Date()): Promise<ScanResult> {
   const [profile] = await tx.select().from(businessProfiles);
   if (!profile || profile.status !== "reviewed") throw new AppError("CONFLICT", "A person needs to review the business profile before Lead Finder can scan.");
+  if (profile.vertical !== "roofing") {
+    // The legacy storm scan only scores the roofing vertical. Every other
+    // industry scans through the Lead Engine (runEngineScan), which resolves
+    // the org's pack from its engine config.
+    throw new AppError("CONFLICT", "This industry's scans run in the Lead Engine. Use the Lead Engine tab to scan.");
+  }
   const v = vertical(profile.vertical);
   const cfg = settingsOf(profile.settings);
   const area = profile.serviceArea;
@@ -386,7 +449,9 @@ export async function listOpportunities(input: User & { stage?: string; limit?: 
       .innerJoin(prospects, and(eq(prospects.tenantId, opportunities.tenantId), eq(prospects.id, opportunities.prospectId)))
       .where(input.stage ? eq(opportunities.stage, input.stage as "prospect") : undefined)
       .orderBy(desc(opportunities.score), desc(opportunities.updatedAt)).limit(Math.min(input.limit ?? 100, 500));
-    return rows.map(({ o, p }) => ({ ...o, prospect: { id: p.id, name: p.name, email: p.email, phone: p.phone, address: p.address, city: p.city, county: p.county, state: p.state, demo: p.demo, contactId: p.contactId } }));
+    const emails = [...new Set(rows.map(({ p }) => p.email).filter((e): e is string => !!e))];
+    const live = new Set(emails.length ? (await tx.select({ v: suppressionList.value }).from(suppressionList).where(inArray(suppressionList.value, emails))).map((r) => r.v) : []);
+    return rows.map(({ o, p }) => ({ ...o, explanation: withLiveSuppression(o.explanation, !!p.email && live.has(p.email)), prospect: { id: p.id, name: p.name, email: p.email, phone: p.phone, address: p.address, city: p.city, county: p.county, state: p.state, demo: p.demo, contactId: p.contactId } }));
   });
 }
 

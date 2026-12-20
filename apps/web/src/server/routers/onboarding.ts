@@ -3,7 +3,7 @@ import {
   chooseIndustry,
   closestPack,
   clearDemoData,
-  finishOnboarding,
+  finishSetupChecklist,
   finishQuickstart,
   getOnboardingState,
   importLeadCsv,
@@ -15,8 +15,10 @@ import {
   quickstartBusiness,
   quickstartSkipConnect,
   saveBasics,
+  finishLeadFinderSetup,
   skipDataStep,
   skipInvite,
+  startSelfServeWorkspace,
 } from "@wos/core";
 import { protectedProcedure, router } from "../trpc";
 
@@ -39,6 +41,11 @@ export const onboardingRouter = router({
       timezone: tz,
     }))
     .mutation(({ ctx, input }) => provisionClientWorkspace({ actorUserId: ctx.userId, ...input })),
+
+  /** Self-serve signup (env-gated in core, closed by default): the signed-in user's own workspace, set up like a provisioned one. */
+  startSelfServe: protectedProcedure
+    .input(z.object({ name: z.string().max(200), industry: z.string().max(40), timezone: tz, zip: z.string().max(16).optional() }))
+    .mutation(({ ctx, input }) => startSelfServeWorkspace({ actorUserId: ctx.userId, ...input })),
 
   quickstartBusiness: protectedProcedure
     .input(z.object({ orgId, name: z.string().max(200), industry: z.string().max(40), timezone: tz, zip: z.string().max(16).optional() }))
@@ -67,6 +74,11 @@ export const onboardingRouter = router({
       const hit = closestPack(input.words);
       return { packId: hit.pack.id, label: hit.pack.label, matched: hit.matched, summary: hit.pack.summary };
     }),
+
+  /** Finishes Lead Finder setup from the service area already recorded (explicit manager action). */
+  finishLeadFinderSetup: protectedProcedure
+    .input(z.object({ orgId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => finishLeadFinderSetup({ actorUserId: ctx.userId, orgId: input.orgId })),
 
   saveBasics: protectedProcedure
     .input(z.object({
@@ -125,5 +137,5 @@ export const onboardingRouter = router({
 
   finish: protectedProcedure
     .input(z.object({ orgId }))
-    .mutation(({ ctx, input }) => finishOnboarding({ actorUserId: ctx.userId, orgId: input.orgId })),
+    .mutation(({ ctx, input }) => finishSetupChecklist({ actorUserId: ctx.userId, orgId: input.orgId })),
 });

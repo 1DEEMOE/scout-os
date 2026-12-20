@@ -7,6 +7,9 @@ import { enqueueTaskRun } from "./queue";
 import { assertPaymentCallbackVerified, markPaymentChangeRejected } from "../finance/payment-guard";
 import { FRONT_DESK_TOOL, rejectFrontDeskBooking } from "../front-desk/service";
 import { closeSpeedApproval, fulfillSpeedApproval } from "../speed/service";
+import { closeSequenceApproval, fulfillSequenceApproval } from "../sequences/engine";
+import { closeEstimateApproval, fulfillEstimateApproval } from "../commerce/estimates";
+import { closeFirstTouchApproval, FIRST_TOUCH_TOOL, fulfillFirstTouchApproval } from "../lead-engine/outreach";
 
 export type ApprovalRow = typeof approvalRequests.$inferSelect;
 
@@ -103,6 +106,23 @@ export async function decideApproval(input: { actorUserId: string; orgId: string
       const leadId = (row.payload as { leadId?: string }).leadId;
       if (leadId && input.decision === "approve" && status === "approved") await fulfillSpeedApproval(tx, input.orgId, leadId);
       if (leadId && input.decision === "reject") await closeSpeedApproval(tx, input.orgId, leadId);
+    }
+    if (row.toolName === "sequences.send_step") {
+      const p = row.payload as { enrollmentId?: string; stepIndex?: number };
+      if (p.enrollmentId !== undefined && p.stepIndex !== undefined && input.decision === "approve" && status === "approved") {
+        await fulfillSequenceApproval(tx, input.orgId, p.enrollmentId, p.stepIndex);
+      }
+      if (p.enrollmentId !== undefined && input.decision === "reject") await closeSequenceApproval(tx, input.orgId, p.enrollmentId);
+    }
+    if (row.toolName === "commerce.send_estimate") {
+      const p = row.payload as { estimateId?: string };
+      if (p.estimateId && input.decision === "approve" && status === "approved") await fulfillEstimateApproval(tx, input.orgId, p.estimateId);
+      if (p.estimateId && input.decision === "reject") await closeEstimateApproval(tx, input.orgId, p.estimateId);
+    }
+    if (row.toolName === FIRST_TOUCH_TOOL) {
+      const p = row.payload as { opportunityId?: string };
+      if (p.opportunityId && input.decision === "approve" && status === "approved") await fulfillFirstTouchApproval(tx, input.orgId, p.opportunityId, row.id);
+      if (p.opportunityId && input.decision === "reject") await closeFirstTouchApproval(tx, input.orgId, p.opportunityId);
     }
     if (status !== "awaiting_confirmation") await wakeTask(tx, input.orgId, row.taskId);
     return { status };

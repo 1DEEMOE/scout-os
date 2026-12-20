@@ -15,7 +15,7 @@ async function signIn(page: Page, email: string, password = seed.password) {
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     try { await expect(page).toHaveURL(/\/orgs$/, { timeout: 5000 }); return; }
-    catch (err) { if (attempt >= 4) throw err; await page.waitForTimeout(11_000); }
+    catch (err) { if (attempt >= 3) throw err; await page.waitForTimeout(61_000); }
   }
 }
 
@@ -58,7 +58,7 @@ for (const [email, role, orgs] of [
         // Hidden-by-role pages answer 404 by design; anything else must be 200.
         expect([200, 404], `${role} ${p}`).toContain(status);
         if (role === "viewer" && (p === "/audit" || p.startsWith("/scout") || p === "/analytics")) expect(status, `${role} ${p}`).toBe(404);
-        if (role === "viewer") await expect(page.getByRole("navigation", { name: "Organization" }).getByRole("link", { name: /^(Lead Finder|Analytics|Audit log|Recovery)$/ })).toHaveCount(0);
+        if (role === "viewer") await expect(page.getByRole("navigation", { name: "Organization" }).getByRole("link", { name: /^(Lead Finder|Live Opportunity Engine|Acquisition Autopilot|Reports|Analytics|Audit log|Recovery)$/ })).toHaveCount(0);
         if (status === 200) {
           await expect(page.getByText(/Application error|Something went wrong|Internal Server Error/i)).toHaveCount(0);
           await expect(page.getByRole("heading").first()).toBeVisible();
@@ -82,11 +82,11 @@ test("sign up, owner invites the new person, sign out ends the session", async (
   await a.getByLabel("Password").fill("nina-password-12345");
   await a.getByRole("button", { name: /Sign up|Create account/ }).click();
   await expect(a).toHaveURL(/\/orgs$/);
-  await expect(a.getByText("not in any organization")).toBeVisible();
+  await expect(a.getByText("not in any workspace")).toBeVisible();
   const o = await (await browser.newContext()).newPage();
   await signIn(o, "owner@e2e.test");
   await o.goto(`/orgs/${seed.orgId}/settings`);
-  await o.getByPlaceholder("name@company.com").fill("nina@e2e.test");
+  await o.getByPlaceholder("e.g. name@company.com").fill("nina@e2e.test");
   await o.getByRole("button", { name: /^Invite/ }).click();
   // Nina already has an account, so the invite adds her directly.
   await expect(o.getByText("nina@e2e.test added.")).toBeVisible();
@@ -142,7 +142,7 @@ test("scout: 5,000-row prospect import, then do-not-contact", async ({ page }) =
     await page.locator("input[name=file]").last().setInputFiles({ name: "bulk.csv", mimeType: "text/csv", buffer });
     await page.locator("input[name=label]").fill("Verify bulk list");
     await page.locator("textarea[name=usageRights]").fill("Synthetic verification data, our own test list.");
-    await page.locator("input[name=attest]").check();
+    await page.getByRole("checkbox", { name: /I confirm we have the right/ }).check();
     await page.getByRole("button", { name: "Import prospects" }).click();
   };
   // DEMO seed rows do not burn scout.prospect_rows, so the full 5,000/month allowance remains.

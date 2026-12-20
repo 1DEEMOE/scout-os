@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { Card, Empty, inputCls, PageTitle } from "../../../../ui";
 import { DemoBadge, ScoutTabs, UpgradeNotice, Utc } from "../parts";
 
+export const metadata = { title: "Lead Finder signals" };
 export const dynamic = "force-dynamic";
 
 const KIND_LABEL: Record<string, string> = { hail: "Hail", wind: "Wind", tornado: "Tornado" };

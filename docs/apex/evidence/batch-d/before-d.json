@@ -1,0 +1,122 @@
+{
+  "label": "before-d",
+  "runs": 5,
+  "results": {
+    "phone-390-seed": {
+      "runs": 5,
+      "clsAll": [
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132
+      ],
+      "clsMedian": 0.132,
+      "clsMax": 0.132,
+      "lcpMedianMs": 264,
+      "loadMedianMs": 348,
+      "jsKB": 172,
+      "shiftsRun1": [
+        {
+          "value": 0.1325,
+          "t": 557,
+          "nodes": [
+            "div.mb-14"
+          ]
+        }
+      ]
+    },
+    "phone-390-populated": {
+      "runs": 5,
+      "clsAll": [
+        0.132,
+        0.132,
+        0.132,
+        0.132,
+        0.132
+      ],
+      "clsMedian": 0.132,
+      "clsMax": 0.132,
+      "lcpMedianMs": 200,
+      "loadMedianMs": 279,
+      "jsKB": 172,
+      "shiftsRun1": [
+        {
+          "value": 0.1325,
+          "t": 298,
+          "nodes": [
+            "div.mb-14"
+          ]
+        }
+      ]
+    },
+    "desktop-1366-seed": {
+      "runs": 5,
+      "clsAll": [
+        0.038,
+        0.038,
+        0.038,
+        0.038,
+        0.038
+      ],
+      "clsMedian": 0.038,
+      "clsMax": 0.038,
+      "lcpMedianMs": 248,
+      "loadMedianMs": 317,
+      "jsKB": 172,
+      "shiftsRun1": [
+        {
+          "value": 0.0377,
+          "t": 475,
+          "nodes": [
+            "div.mb-14",
+            "li#briefing.motion-rise.flex.gap-3.5",
+            "ol.flex.flex-col.gap-9",
+            "li#pilot.motion-rise.flex.gap-3.5"
+          ]
+        }
+      ]
+    },
+    "desktop-1366-populated": {
+      "runs": 5,
+      "clsAll": [
+        0.039,
+        0.039,
+        0.039,
+        0.039,
+        0.039
+      ],
+      "clsMedian": 0.039,
+      "clsMax": 0.039,
+      "lcpMedianMs": 236,
+      "loadMedianMs": 300,
+      "jsKB": 172,
+      "shiftsRun1": [
+        {
+          "value": 0.039,
+          "t": 380,
+          "nodes": [
+            "div.mb-14",
+            "li#briefing.motion-rise.flex.gap-3.5",
+            "ol.flex.flex-col.gap-9",
+            "li#pilot.motion-rise.flex.gap-3.5"
+          ]
+        }
+      ]
+    },
+    "navigationMs": [
+      {
+        "to": "/^Approvals/",
+        "ms": 532
+      },
+      {
+        "to": "/^Tasks/",
+        "ms": 333
+      },
+      {
+        "to": "/^Command Center/",
+        "ms": 448
+      }
+    ]
+  }
+}

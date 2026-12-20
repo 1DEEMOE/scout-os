@@ -1,0 +1,196 @@
+{
+  "label": "after-batch-c",
+  "when": "2026-12-07T06:52:51.767Z",
+  "note": "one run, one machine, local production build: laboratory numbers; axe is automated only and does not establish WCAG conformance",
+  "rows": [
+    {
+      "width": 320,
+      "page": "overview",
+      "selected": false,
+      "pageHeight": 3551,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 320,
+      "page": "leads",
+      "selected": true,
+      "pageHeight": 4765,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 320,
+      "page": "empty-leads",
+      "selected": false,
+      "pageHeight": 1577,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 390,
+      "page": "overview",
+      "selected": false,
+      "pageHeight": 3065,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 390,
+      "page": "leads",
+      "selected": true,
+      "pageHeight": 4539,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 390,
+      "page": "empty-leads",
+      "selected": false,
+      "pageHeight": 1339,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 768,
+      "page": "overview",
+      "selected": false,
+      "pageHeight": 2407,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 768,
+      "page": "leads",
+      "selected": true,
+      "pageHeight": 4194,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 768,
+      "page": "empty-leads",
+      "selected": false,
+      "pageHeight": 978,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1024,
+      "page": "overview",
+      "selected": false,
+      "pageHeight": 2211,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1024,
+      "page": "leads",
+      "selected": true,
+      "pageHeight": 1473,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1024,
+      "page": "empty-leads",
+      "selected": false,
+      "pageHeight": 900,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1280,
+      "page": "overview",
+      "selected": false,
+      "pageHeight": 1995,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1280,
+      "page": "leads",
+      "selected": true,
+      "pageHeight": 1458,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1280,
+      "page": "empty-leads",
+      "selected": false,
+      "pageHeight": 900,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1440,
+      "page": "overview",
+      "selected": false,
+      "pageHeight": 1971,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1440,
+      "page": "leads",
+      "selected": true,
+      "pageHeight": 1458,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1440,
+      "page": "empty-leads",
+      "selected": false,
+      "pageHeight": 900,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1920,
+      "page": "overview",
+      "selected": false,
+      "pageHeight": 1971,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1920,
+      "page": "leads",
+      "selected": true,
+      "pageHeight": 1458,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    },
+    {
+      "width": 1920,
+      "page": "empty-leads",
+      "selected": false,
+      "pageHeight": 900,
+      "horizontalOverflowPx": 0,
+      "narrowBlocks": [],
+      "axe": []
+    }
+  ]
+}

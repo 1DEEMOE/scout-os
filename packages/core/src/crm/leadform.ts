@@ -23,10 +23,15 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { contacts, frontDeskChannels, memoryRecords, withTenant, type Tx } from "@wos/db";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
+import { buildFormSignalRow, loadContactKeyring, recordFormSignalTx } from "../signals/gateway/web-form";
+import { assertNoClientTrustClaims } from "../signals/verification/contracts";
+import { takeEngineAllowance } from "../lead-engine/caps";
 import { bumpRate, getChannelByToken, hashIp } from "../front-desk/service";
 import { ANY_ROLE, inOrg, MANAGERS, requireRole } from "../org/access";
 import { insertDealTx, listDealsTx, OPEN_STAGES } from "./pipeline";
 import { LEAD_FORM_NOTE_PREFIX } from "./timeline";
+import { applyAssignmentTx } from "./assignment";
+import { isFlagOn } from "../features/flags";
 
 const REF_PREFIX = "leadform:";
 const CONFIG_REF = `${REF_PREFIX}config`;
@@ -177,7 +182,12 @@ export interface LeadSubmission {
   /** Honeypot: a human never fills this. */
   website?: string;
   sourceIp: string;
+  /** The raw client body, used ONLY to refuse trust claims when durable signal capture is on. */
+  clientClaims?: Record<string, unknown>;
 }
+
+/** Phase 3: durable, UNVERIFIED signal capture for website forms. Off unless WOS_SIGNAL_FORMS=on (the proposed 0049/0051 schema is not applied anywhere yet). */
+const signalFormsOn = () => process.env.WOS_SIGNAL_FORMS === "on";
 
 export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true }> {
   // Honeypot: bots that fill the hidden field get a plausible success and nothing is stored.
@@ -189,6 +199,10 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError("VALIDATION", "Invalid email");
   const local = email.split("@")[0] ?? "";
   if (local.length > 40) throw new AppError("VALIDATION", "Email looks invalid");
+
+  if (signalFormsOn()) {
+    try { assertNoClientTrustClaims(input.clientClaims); } catch { throw new AppError("VALIDATION", "Unsupported field in submission"); }
+  }
 
   const ch = await getChannelByToken(input.publicToken);
   if (!ch || ch.status !== "active") throw new AppError("NOT_FOUND", "Form not found");
@@ -223,6 +237,13 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
     const cfg = await readConfigTx(tx, ch.tenantId);
     if (!cfg.enabled) throw new AppError("NOT_FOUND", "Form not found");
 
+    // Plan margin: each accepted submission counts once against the month's
+    // intake cap (the declared leadIntake plan limit). A cap hit refuses
+    // politely, stores nothing, and is audited by takeEngineAllowance.
+    // Honeypot submissions returned above never burn the cap.
+    const intakeGranted = await takeEngineAllowance(tx, ch.tenantId, "intake", 1, { type: "system", id: "lead_form" });
+    if (intakeGranted === 0) throw new AppError("RATE_LIMITED", "This form isn't accepting new submissions right now. Please call the business directly.");
+
     // Upsert the contact on lowercase email. Interim source is 'inbox' until
     // proposed 0027 adds 'web_form' to the contacts_source CHECK.
     const phone = input.phone?.trim().slice(0, 40) || null;
@@ -248,6 +269,22 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
       contactId = row!.id;
     }
 
+    // Durable, unverified signal evidence in the SAME transaction (fail closed: no key material or no schema means the submission fails, it is not silently dropped).
+    if (signalFormsOn()) {
+      const { row } = buildFormSignalRow({ tenantId: ch.tenantId, formId: ch.id, email, clientClaims: input.clientClaims ?? {}, keyring: loadContactKeyring() });
+      await recordFormSignalTx(tx, row);
+    }
+
+    // Lead assignment: give the contact an owner from the routing rules
+    // (idempotent — a recorded owner is kept, so re-submits never steal a
+    // manual change). The created web-form deal inherits the same owner.
+    let ownerUserId: string | null = null;
+    if (await isFlagOn(tx, "lead_assignment")) {
+      const contactEmail = existing ? existing.email : email;
+      const applied = await applyAssignmentTx(tx, ch.tenantId, { id: contactId, email: contactEmail, source: "inbox" });
+      ownerUserId = applied?.ownerUserId ?? null;
+    }
+
     // One open web-form deal per contact per day: a double-submit (or a bot
     // under the rate cap) updates the note but doesn't stack deals.
     const cutoff = new Date(Date.now() - DEDUPE_WINDOW_MS).toISOString();
@@ -264,6 +301,7 @@ export async function submitLeadForm(input: LeadSubmission): Promise<{ ok: true 
         amountCents: null,
         stage: "lead",
         source: "web_form",
+        ownerUserId,
         createdBy: "lead-form",
       });
       dealCreated = true;

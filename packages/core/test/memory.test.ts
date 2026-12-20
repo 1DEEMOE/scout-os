@@ -1,15 +1,17 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { auditEvents, closePool, withTenant } from "@wos/db";
+import { auditEvents, closePool, memoryRecords, withTenant } from "@wos/db";
 import {
   AppError,
   configureEngine,
   createAgent,
+  createDeal,
   createOrg,
   createTask,
   decideApproval,
   forgetMemory,
   inviteMember,
+  getDeal,
   listOrgMemory,
   memoryTools,
   MockLedger,
@@ -90,6 +92,38 @@ describe("org memory", () => {
     await expectCode(rememberFact({ actorUserId: "viewer", orgId, content: "x" }), "FORBIDDEN");
     await expectCode(listOrgMemory({ actorUserId: "outsider", orgId }), "NOT_FOUND");
     await expectCode(forgetMemory({ actorUserId: "outsider", orgId, memoryId: fact.id }), "NOT_FOUND");
+  });
+});
+
+describe("only person-written facts are memories", () => {
+  it("a deal's record is not listed, not recalled, and Forget can never delete it", async () => {
+    const { dealId } = await createDeal({ actorUserId: "owner", orgId, name: "Chen roof replacement" });
+    // Other internal records the app keeps in the same table.
+    await withTenant(orgId, (tx) =>
+      tx.insert(memoryRecords).values(
+        ["note:c1:n1", "job:j1", "leadform:config", "billing:open-checkout:price_1", "kimi:rule:r1", "review-request:x", "org:postal-address"].map((scopeRef) => ({
+          tenantId: orgId, layer: "org" as const, scopeRef, content: `{"v":1,"detail":"roof replacement for ${scopeRef}"}`, trust: "verified" as const, createdByUser: "owner",
+        })),
+      ),
+    );
+    const person = await rememberFact({ actorUserId: "owner", orgId, content: "We replace roofs in Fulton County only." });
+
+    expect((await listOrgMemory({ actorUserId: "owner", orgId })).map((r) => r.id)).toEqual([person.id]);
+    const recalled = await withTenant(orgId, (tx) => recallMemory(tx, { query: "roof replacement Chen", taskId: "00000000-0000-4000-8000-000000000000" }));
+    expect(recalled.map((r) => r.id)).toEqual([person.id]);
+
+    // Forget refuses every internal record, even when handed its exact id.
+    const internal = await withTenant(orgId, (tx) => tx.select({ id: memoryRecords.id, scopeRef: memoryRecords.scopeRef }).from(memoryRecords));
+    const nonFacts = internal.filter((r) => r.scopeRef !== "org");
+    expect(nonFacts.length).toBe(8); // the seven above plus the deal's own record
+    for (const r of nonFacts) await expectCode(forgetMemory({ actorUserId: "owner", orgId, memoryId: r.id }), "NOT_FOUND");
+    const after = await withTenant(orgId, (tx) => tx.select({ id: memoryRecords.id }).from(memoryRecords));
+    expect(after).toHaveLength(internal.length);
+    expect((await getDeal({ actorUserId: "owner", orgId, dealId })).name).toBe("Chen roof replacement");
+
+    // The person's own fact can still be forgotten.
+    await forgetMemory({ actorUserId: "owner", orgId, memoryId: person.id });
+    expect(await listOrgMemory({ actorUserId: "owner", orgId })).toHaveLength(0);
   });
 });
 

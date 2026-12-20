@@ -3,6 +3,8 @@ import { z } from "zod";
 import { billingLedger, organizations, usageEvents, withTenant } from "@wos/db";
 import { recordAudit } from "../audit";
 import { AppError } from "../errors";
+import { FLAGS, flagOn } from "../flags";
+import { consumeCapped } from "./usage-caps";
 import type { ModelRequest, ModelResponse } from "../engine/router";
 import { ANY_ROLE, inOrg, requireRole } from "../org/access";
 
@@ -55,6 +57,7 @@ export async function assertWithinBudget(req: ModelRequest): Promise<void> {
   const estimate = modelCallReserveMicros();
   const period = periodOf();
   const result = await withTenant(req.tenantId, async (tx) => {
+    if (flagOn(FLAGS.usageCaps)) await consumeCapped(tx, req.tenantId, "ai", 1, req.agentId ?? "model");
     const [org] = await tx.select({ budget: organizations.monthlyAiBudgetMicros }).from(organizations).where(eq(organizations.id, req.tenantId));
     const budget = org?.budget ?? 0;
     // Reserve up to the remaining budget so a single call whose real cost is

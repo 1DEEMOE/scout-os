@@ -18,17 +18,18 @@ import { logger } from "../logger";
 import { MANAGERS, inOrg, requireRole } from "../org/access";
 import { acceptUrlFor, hashToken, INVITE_TTL_MS } from "../org/service";
 import { assertPlatformAdmin } from "../platform/admin";
-import { getBusinessProfile, listOpportunities, reviewBusinessProfile, saveBusinessProfile } from "../scout/service";
+import { getBusinessProfile, listOpportunities } from "../scout/service";
 import { legacyColumn, requirePack, writePackId } from "../industries/store";
+import { setFeatureFlag } from "../features/flags";
 import { noteSetupFinished, noteSetupStarted } from "../pilot/metrics";
 import { getPreset, type IndustryId } from "./presets";
 import { approveAllTemplates, stagePackTemplates } from "../speed/service";
-import { finishOnboarding, getOnboardingState, loadDemoData, type OnboardingState } from "./service";
+import { ensureReviewedProfile, finishOnboarding, getOnboardingState, loadDemoData, type OnboardingState } from "./service";
 import { lookupZip, normalizeZip } from "./zip-to-county";
 
 type Actor = { actorUserId: string; orgId: string };
 
-const tzSchema = z.string().trim().min(1).max(64).refine((tz) => {
+export const tzSchema = z.string().trim().min(1).max(64).refine((tz) => {
   try {
     Intl.DateTimeFormat("en-US", { timeZone: tz });
     return true;
@@ -124,8 +125,9 @@ export async function provisionClientWorkspace(input: {
 }
 
 /**
- * Step 1: business name and trade (pre-filled). ZIP sets Scout's service area
- * for roofing; without it Scout simply waits until one is added.
+ * Step 1: business name and trade (pre-filled). ZIP sets the Lead Finder
+ * service area for any trade; without it Lead Finder waits until one is
+ * added.
  */
 export async function quickstartBusiness(input: Actor & { name: string; industry: IndustryId; timezone: string; zip?: string }): Promise<OnboardingState> {
   const name = input.name.trim().slice(0, 120);
@@ -155,25 +157,15 @@ export async function quickstartBusiness(input: Actor & { name: string; industry
       target: `organization:${input.orgId}`,
       tier: 1,
       outcome: "success",
-      metadata: { industry: input.industry, timezone: tz.data, zip: hit ? normalizeZip(input.zip!) : null },
+      // County and state are recorded so Lead Finder setup can finish later from what the customer entered (finding F3).
+      metadata: { industry: input.industry, timezone: tz.data, zip: hit ? normalizeZip(input.zip!) : null, county: hit?.county ?? null, state: hit?.state ?? null },
     });
   });
 
-  if (input.industry === "roofing" && hit) {
-    const preset = getPreset("roofing");
-    await saveBusinessProfile({
-      actorUserId: input.actorUserId,
-      orgId: input.orgId,
-      profile: {
-        vertical: "roofing",
-        website: "",
-        services: preset.defaultServicesOffered.map((s) => s.replace(/_/g, " ")),
-        idealCustomer: preset.idealCustomerNotes,
-        serviceArea: { states: [], counties: [{ state: hit.state, county: hit.county }], center: null },
-        settings: { radiusMiles: 15, lookbackDays: 30, minScore: 30, monthlyDataCostCents: 0, averageJobValueCents: 950000 },
-      },
-    });
-    await reviewBusinessProfile({ actorUserId: input.actorUserId, orgId: input.orgId });
+  if (hit) {
+    // Every trade gets its Lead Finder profile saved and reviewed here, not
+    // just roofing. Degrades honestly while proposed 0068 is pending.
+    await ensureReviewedProfile({ actorUserId: input.actorUserId, orgId: input.orgId, industry: input.industry, county: hit.county, state: hit.state });
   }
   return getOnboardingState(input);
 }
@@ -193,26 +185,41 @@ export interface QuickstartFinish {
 }
 
 /**
- * Step 3: what Scout should watch. Every option does something real: the
- * briefing time sets the routine; "samples" loads three-plus DEMO prospects
- * (roofing) so there's something to look at right away. Then the first
+ * Step 3: what the Lead Finder should watch. Every option does something
+ * real: the briefing time sets the routine; "samples" turns on the Lead
+ * Engine (the checkbox says so — that tick is the explicit enable) and loads
+ * DEMO prospects so there's something to look at right away. Then the first
  * briefing runs inline — the first win.
  */
 export async function finishQuickstart(input: Actor & { briefingHour: number; samples: boolean; timezone: string; approveTemplates?: boolean }): Promise<QuickstartFinish> {
   if (!Number.isInteger(input.briefingHour) || input.briefingHour < 5 || input.briefingHour > 10) throw new AppError("VALIDATION", "Pick a briefing time between 5 and 10 am");
   let state = await getOnboardingState(input);
+  let usedFallback = false;
   if (!state.industry || !state.timezone) {
     // Step 1 was skipped entirely: fall back to what the operator set up.
+    usedFallback = true;
     state = await quickstartBusiness({ ...input, name: state.orgName, industry: state.industry ?? "general", timezone: state.timezone ?? input.timezone });
   }
   let samples: QuickstartFinish["samples"] = [];
-  if (input.samples && state.industry === "roofing" && !state.hasDemoData) {
-    if (!(await getBusinessProfile(input))) throw new AppError("CONFLICT", "Add your service-area ZIP in step 1 so the samples land in your area, or untick samples.");
-    await loadDemoData(input);
+  if (input.samples && !state.hasDemoData) {
+    const profile = await getBusinessProfile(input);
+    // "basics" means the client never finished step 1 (provision defaults) —
+    // skipping everything must still finish, so samples are skipped too.
+    // Past "basics" they saw the ZIP field and skipped it: ask for the area
+    // instead of guessing.
+    const skippedStep1 = usedFallback || !state.step || state.step === "basics";
+    if (!profile && !skippedStep1) {
+      throw new AppError("CONFLICT", "Add your service-area ZIP in step 1 so the samples land in your area, or untick samples.");
+    }
+    if (profile) {
+      // The samples tick is the user's explicit enable; setFeatureFlag audits it.
+      await setFeatureFlag({ actorUserId: input.actorUserId, orgId: input.orgId, flag: "lead_engine", enabled: true });
+      await loadDemoData(input);
+    }
   }
   if (input.approveTemplates) await approveAllTemplates(input);
   const { briefingRunId } = await finishOnboarding({ ...input, briefingHour: input.briefingHour });
-  if (state.industry === "roofing") {
+  if (input.samples) {
     const opps = await listOpportunities({ ...input, limit: 3 });
     samples = opps.map((o) => ({ id: o.id, name: o.prospect.name, score: o.score, city: o.prospect.city }));
   }
@@ -231,4 +238,17 @@ export async function finishQuickstart(input: Actor & { briefingHour: number; sa
     });
   });
   return { briefingRunId, samples };
+}
+
+/**
+ * The longer checklist (/setup) finishing: same end state as the quick setup,
+ * including "setup finished" for the pilot timing (it was left unset before).
+ */
+export async function finishSetupChecklist(input: Actor): Promise<{ briefingRunId: string | null; routineId: string }> {
+  const r = await finishOnboarding(input);
+  await inOrg(input.orgId, async (tx) => {
+    await requireRole(tx, input.orgId, input.actorUserId, MANAGERS, "onboarding.finish");
+    await noteSetupFinished(tx, input.orgId, input.actorUserId, false);
+  });
+  return r;
 }

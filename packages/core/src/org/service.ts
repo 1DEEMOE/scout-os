@@ -1,3 +1,4 @@
+import { sendPlatformMail } from "../mail/dispatch";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -76,9 +77,17 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function acceptUrlFor(orgId: string, token: string): string {
+/**
+ * The invite link. `hints` (invited email, workspace name) are display-only so
+ * the accept page can pre-fill the right email and say which workspace; the
+ * token stays the only secret and acceptance still checks the signed-in email.
+ */
+export function acceptUrlFor(orgId: string, token: string, hints?: { email?: string; ws?: string }): string {
   const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
-  return `${base}/accept-invite?org=${orgId}&token=${encodeURIComponent(token)}`;
+  let url = `${base}/accept-invite?org=${orgId}&token=${encodeURIComponent(token)}`;
+  if (hints?.email) url += `&email=${encodeURIComponent(hints.email)}`;
+  if (hints?.ws) url += `&ws=${encodeURIComponent(hints.ws)}`;
+  return url;
 }
 
 export type InviteResult =
@@ -166,17 +175,16 @@ export async function inviteMember(input: { actorUserId: string; orgId: string; 
         metadata: { email, role },
       });
 
-      const acceptUrl = acceptUrlFor(input.orgId, token);
-      const sender = getMailSender();
+      const [org] = await tx.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, input.orgId));
+      const acceptUrl = acceptUrlFor(input.orgId, token, { email, ws: org?.name });
       // The MOCK console sender "succeeds" without delivering anything, so it
       // must never be reported as emailed (Law 2).
-      const mailed = sender.mock ? false : await sender
-        .send({
+      const mailed = getMailSender().mock ? false : await sendPlatformMail("account_invitation", {
           to: email,
           subject: `You've been invited to ${PRODUCT_NAME}`,
           text: `You've been invited to join an organization on ${PRODUCT_NAME} as ${role}.\n\nAccept the invitation: ${acceptUrl}\n\nThis link expires in 7 days. If you weren't expecting this, ignore it.`,
           html: brandEmailHtml(`You've been invited to join an organization on ${PRODUCT_NAME} as ${role}.\n\nAccept the invitation: ${acceptUrl}\n\nThis link expires in 7 days. If you weren't expecting this, ignore it.`),
-        })
+        }, { tx, tenantId: input.orgId })
         .then(
           () => true,
           (err) => {
@@ -184,7 +192,7 @@ export async function inviteMember(input: { actorUserId: string; orgId: string; 
             return false;
           },
         );
-      const emailDelivery = sender.mock ? ("not_configured" as const) : mailed ? ("sent" as const) : ("failed" as const);
+      const emailDelivery = getMailSender().mock ? ("not_configured" as const) : mailed ? ("sent" as const) : ("failed" as const);
       logger.info({ orgId: input.orgId, actor: input.actorUserId, invitationId, role, emailDelivery }, "invitation created");
       return { kind: "invitation", invitationId, acceptUrl, emailed: mailed, emailDelivery };
     }),

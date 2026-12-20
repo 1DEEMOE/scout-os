@@ -1,0 +1,17 @@
+{
+ "industry": "custom-murals",
+ "viewport": "390x844",
+ "interactions": 28,
+ "millisecondsFromStart": {
+  "registered": 757,
+  "workspace": 1706,
+  "plan_confirmed": 5916,
+  "services_confirmed": 6522,
+  "first_search": 7585,
+  "first_results": 7736,
+  "saved": 9235,
+  "next_action": 10408
+ },
+ "note": "Measures account + business configuration + search over SYNTHETIC records. It says nothing about how long finding real customers takes.",
+ "pageErrors": []
+}

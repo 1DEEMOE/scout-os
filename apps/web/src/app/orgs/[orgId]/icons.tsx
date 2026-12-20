@@ -20,7 +20,13 @@ export type IconName =
   | "chevron"
   | "close"
   | "jobs"
-  | "dispatch";
+  | "dispatch"
+  | "radar"
+  | "autopilot"
+  | "results"
+  | "invoices"
+  | "reviews"
+  | "settings";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   today: <path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6.5L6 19.5V16a1.5 1.5 0 0 1-1.5-1.5Z" />,
@@ -83,6 +89,34 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <rect x="3.75" y="7.5" width="16.5" height="11.5" rx="2.25" />
       <path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M8 12.5h8M8 15.5h5" />
+    </>
+  ),
+  radar: (
+    <>
+      <circle cx="12" cy="12" r="8.25" />
+      <circle cx="12" cy="12" r="4.25" />
+      <path d="M12 12l5-5" />
+    </>
+  ),
+  autopilot: (
+    <>
+      <path d="M4.5 12a7.5 7.5 0 0 1 13-5.1M19.5 12a7.5 7.5 0 0 1-13 5.1" />
+      <path d="M17.5 3.5v3.6h-3.6M6.5 20.5v-3.6h3.6" />
+    </>
+  ),
+  results: <path d="M4.5 19.5h15M7 16v-4.5M12 16V7.5M17 16v-7" />,
+  invoices: (
+    <>
+      <path d="M6.5 4h11v16l-2.75-1.75L12 20l-2.75-1.75L6.5 20Z" />
+      <path d="M9.5 9h5M9.5 12.5h5" />
+    </>
+  ),
+  reviews: <path d="m12 4.5 2.3 4.7 5.2.75-3.75 3.65.9 5.15L12 16.3l-4.65 2.45.9-5.15L4.5 9.95l5.2-.75Z" />,
+  settings: (
+    <>
+      <path d="M5 8h8M17 8h2M5 16h2M11 16h8" />
+      <circle cx="15" cy="8" r="2" />
+      <circle cx="9" cy="16" r="2" />
     </>
   ),
   dispatch: (

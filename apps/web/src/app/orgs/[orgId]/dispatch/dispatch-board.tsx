@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorMessage, trpc } from "@/lib/trpc";
-import { ErrorText, money, quietButtonCls } from "../../../ui";
+import { Badge, ErrorText, quietButtonCls, Money } from "../../../ui";
+import { Avatar, Stat, StatStrip } from "../../../ops-ui";
 
 type BoardJob = {
   id: string;
@@ -61,13 +62,14 @@ export function DispatchBoard({ orgId, role, members, jobs }: { orgId: string; r
 
   function JobCard({ job }: { job: BoardJob }) {
     return (
-      <li className="flex flex-col gap-2 rounded-2xl border border-line bg-canvas px-4 py-3">
-        <a href={`/orgs/${orgId}/jobs/${job.id}`} className="flex items-center justify-between gap-2">
-          <span className="min-w-0 flex-1 truncate font-medium">{job.customerName}</span>
-          <span className="shrink-0 text-base">{money(job.totalCents)}</span>
+      <li className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 shadow-[var(--shadow-raised)]">
+        <a href={`/orgs/${orgId}/jobs/${job.id}`} className="flex items-center gap-3">
+          <Avatar name={job.customerName} />
+          <span className="min-w-0 flex-1 break-words font-medium">{job.customerName}</span>
+          <span className="shrink-0 text-base font-semibold tabular-nums"><Money cents={job.totalCents} /></span>
         </a>
         <span className="flex items-center justify-between gap-2">
-          <span className="text-sm text-muted">{STATUS_LABEL[job.status] ?? job.status}</span>
+          <Badge tone={job.status === "done" ? "accent" : "muted"}>{STATUS_LABEL[job.status] ?? job.status}</Badge>
           {isStaff && job.status === "dispatched" && (
             <button type="button" disabled={busy} className="min-h-10 rounded-full border border-line px-4 text-sm font-medium" onClick={() => run(() => trpc.jobs.advance.mutate({ orgId, jobId: job.id, to: "in_progress" }))}>
               Start
@@ -90,19 +92,26 @@ export function DispatchBoard({ orgId, role, members, jobs }: { orgId: string; r
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 rounded-[var(--radius-card)] border border-line bg-surface px-3 py-2 shadow-[var(--shadow-raised)]">
         <button type="button" className={quietButtonCls} onClick={() => shift(-1)} aria-label="Previous day">←</button>
-        <div className="flex items-center gap-3">
-          <strong className="text-lg">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</strong>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <strong className="text-lg tracking-tight">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</strong>
           {day !== dayKey(new Date()) && (
-            <button type="button" className="text-base underline" onClick={() => setDay(dayKey(new Date()))}>Today</button>
+            <button type="button" className="min-h-11 px-2 text-base font-medium text-accent underline" onClick={() => setDay(dayKey(new Date()))}>Back to today</button>
           )}
         </div>
         <button type="button" className={quietButtonCls} onClick={() => shift(1)} aria-label="Next day">→</button>
       </div>
 
+      <StatStrip label="Day summary">
+        <Stat label="Scheduled" value={todays.length} hint="Jobs with this date" />
+        <Stat label="Need a crew" value={unassigned.length} hint="No one assigned yet" tone={unassigned.length > 0 ? "accent" : "ink"} />
+        <Stat label="Underway" value={todays.filter((j) => j.status === "dispatched" || j.status === "in_progress").length} hint="Dispatched or started" />
+        <Stat label="Done" value={todays.filter((j) => j.status === "done").length} hint="Marked done by a person" />
+      </StatStrip>
+
       {todays.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-line bg-canvas px-5 py-6 text-center text-base text-muted">
+        <p className="rounded-[var(--radius-card)] border border-dashed border-line bg-paper/60 px-5 py-8 text-center text-base text-muted">
           Nothing scheduled. Booked jobs appear here once they have a date.
         </p>
       ) : (
@@ -117,7 +126,7 @@ export function DispatchBoard({ orgId, role, members, jobs }: { orgId: string; r
             <section key={l.member.id} aria-label={l.member.name} className="flex flex-col gap-3">
               <h2 className="text-base font-semibold">{l.member.name} <span className="text-muted">({l.jobs.length})</span></h2>
               {l.jobs.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-muted">Open today</p>
+                <p className="rounded-[var(--radius-card)] border border-dashed border-line px-4 py-3 text-sm text-muted">Open today</p>
               ) : (
                 <ul className="flex flex-col gap-3">{l.jobs.map((j) => <JobCard key={j.id} job={j} />)}</ul>
               )}

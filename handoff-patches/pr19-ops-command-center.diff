@@ -1,0 +1,2560 @@
+diff --git a/apps/web/src/app/book/[token]/page.tsx b/apps/web/src/app/book/[token]/page.tsx
+index fff1436..c0f7a0b 100644
+--- a/apps/web/src/app/book/[token]/page.tsx
++++ b/apps/web/src/app/book/[token]/page.tsx
+@@ -1,6 +1,8 @@
+ import type { Metadata } from "next";
+ import { notFound } from "next/navigation";
+ import { AppError, listAvailability } from "@wos/core";
++import { opsCenterEnabled } from "@/ops/flag";
++import { CustomerRequest } from "@/ops/customer";
+ import { BookingForm } from "./booking-form";
+ 
+ export const dynamic = "force-dynamic";
+@@ -25,17 +27,26 @@ export default async function BookPage({ params }: { params: Promise<{ token: st
+     const time = `${start.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" })} – ${new Date(s.endsAt).toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" })}`;
+     days.set(day, [...(days.get(day) ?? []), { id: s.id, label: time, remaining: s.remaining }]);
+   }
+-  return (
+-    <div className="mx-auto flex max-w-xl flex-col gap-6">
+-      <div>
+-        <h1 className="text-display font-semibold break-words">Book a time with {data.channel.displayName}</h1>
+-        <p className="mt-1 text-sm text-muted">Times shown in {tz.replace(/_/g, " ")}. Someone at {data.channel.displayName} will confirm your request.</p>
++  const form =
++    days.size === 0 ? (
++      <p className="rounded-xl border border-line p-4 text-base">No open times in the next 30 days. Contact {data.channel.displayName} and a person can find a slot. This page can't book a time that isn't open.</p>
++    ) : (
++      <BookingForm token={token} days={[...days.entries()]} disclosure={data.channel.disclosure} businessName={data.channel.displayName} />
++    );
++  if (!opsCenterEnabled()) {
++    return (
++      <div className="mx-auto flex max-w-xl flex-col gap-6">
++        <div>
++          <h1 className="text-display font-semibold break-words">Book a time with {data.channel.displayName}</h1>
++          <p className="mt-1 text-sm text-muted">Times shown in {tz.replace(/_/g, " ")}. Someone at {data.channel.displayName} will confirm your request.</p>
++        </div>
++        {form}
+       </div>
+-      {days.size === 0 ? (
+-        <p className="rounded-md border border-line p-4 text-sm">No open times in the next 30 days. Please contact {data.channel.displayName} directly.</p>
+-      ) : (
+-        <BookingForm token={token} days={[...days.entries()]} disclosure={data.channel.disclosure} businessName={data.channel.displayName} />
+-      )}
+-    </div>
++    );
++  }
++  return (
++    <CustomerRequest kind="booking" business={data.channel.displayName} embedded note={`Times shown in ${tz.replace(/_/g, " ")}.`}>
++      {form}
++    </CustomerRequest>
+   );
+ }
+diff --git a/apps/web/src/app/f/[token]/page.tsx b/apps/web/src/app/f/[token]/page.tsx
+index eb635d5..4fff949 100644
+--- a/apps/web/src/app/f/[token]/page.tsx
++++ b/apps/web/src/app/f/[token]/page.tsx
+@@ -1,6 +1,8 @@
+ import type { Metadata } from "next";
+ import { notFound } from "next/navigation";
+ import { AppError, getPublicLeadForm } from "@wos/core";
++import { opsCenterEnabled } from "@/ops/flag";
++import { CustomerRequest } from "@/ops/customer";
+ import { LeadForm } from "./lead-form";
+ 
+ export const dynamic = "force-dynamic";
+@@ -17,20 +19,30 @@ export default async function LeadFormPage({ params }: { params: Promise<{ token
+     if (e instanceof AppError && e.code === "NOT_FOUND") notFound();
+     throw e;
+   });
+-  return (
+-    <div className="mx-auto flex max-w-xl flex-col gap-6">
+-      <div>
+-        <h1 className="text-display font-semibold break-words">Contact {form.businessName}</h1>
+-        <p className="mt-1 text-sm text-muted">{form.intro || `Send ${form.businessName} a message and they'll get back to you.`}</p>
++  const fields = (
++    <LeadForm
++      token={token}
++      successMessage={form.successMessage}
++      askPhone={form.askPhone}
++      askCompany={form.askCompany}
++      askMessage={form.askMessage}
++      disclosure={form.disclosure}
++    />
++  );
++  if (!opsCenterEnabled()) {
++    return (
++      <div className="mx-auto flex max-w-xl flex-col gap-6">
++        <div>
++          <h1 className="text-display font-semibold break-words">Contact {form.businessName}</h1>
++          <p className="mt-1 text-sm text-muted">{form.intro || `Send ${form.businessName} a message and they'll get back to you.`}</p>
++        </div>
++        {fields}
+       </div>
+-      <LeadForm
+-        token={token}
+-        successMessage={form.successMessage}
+-        askPhone={form.askPhone}
+-        askCompany={form.askCompany}
+-        askMessage={form.askMessage}
+-        disclosure={form.disclosure}
+-      />
+-    </div>
++    );
++  }
++  return (
++    <CustomerRequest kind="message" business={form.businessName} embedded note={form.intro || undefined}>
++      {fields}
++    </CustomerRequest>
+   );
+ }
+diff --git a/apps/web/src/app/frame.tsx b/apps/web/src/app/frame.tsx
+index e971d3f..d27a8e6 100644
+--- a/apps/web/src/app/frame.tsx
++++ b/apps/web/src/app/frame.tsx
+@@ -10,7 +10,7 @@ import { ThemeToggle } from "./theme";
+  */
+ export function Frame({ children }: { children: React.ReactNode }) {
+   const path = usePathname();
+-  if (/^\/orgs\/[^/]+/.test(path)) return <>{children}</>;
++  if (/^\/orgs\/[^/]+/.test(path) || path.startsWith("/ops-preview")) return <>{children}</>;
+   return (
+     <>
+       <header className="border-b border-chrome-line bg-chrome text-chrome-ink">
+diff --git a/apps/web/src/app/ops-preview/page.tsx b/apps/web/src/app/ops-preview/page.tsx
+new file mode 100644
+index 0000000..60d118e
+--- /dev/null
++++ b/apps/web/src/app/ops-preview/page.tsx
+@@ -0,0 +1,46 @@
++import type { Metadata } from "next";
++import { notFound } from "next/navigation";
++import { opsCenterEnabled } from "@/ops/flag";
++import { OpsBoard } from "@/ops/board";
++import { CustomerRequest, type CustomerKind } from "@/ops/customer";
++import { emptySampleSnapshot, errorSampleSnapshot, sampleSnapshot } from "@/ops/sample";
++import { OpsShell } from "@/ops/shell";
++import type { OpsShellData } from "@/ops/nav";
++
++export const dynamic = "force-dynamic";
++export const metadata: Metadata = { title: "Sample overview", robots: { index: false, follow: false } };
++
++const SAMPLE_SHELL: OpsShellData = {
++  orgId: "sample",
++  orgName: "Sample Glass Co",
++  role: "owner",
++  isManager: true,
++  isViewer: false,
++  waiting: 2,
++  orgs: [{ orgId: "sample", name: "Sample Glass Co", role: "owner" }],
++  user: { name: "Sample Owner", email: "owner@sample.invalid" },
++  isPlatformAdmin: false,
++  live: false,
++};
++
++const KINDS = new Set<CustomerKind>(["booking", "estimate", "claim", "review", "message"]);
++
++/** Labeled sample of the command center. 404 while the flag is off. No workspace is read. */
++export default async function OpsPreviewPage({ searchParams }: { searchParams: Promise<{ state?: string; view?: string; kind?: string }> }) {
++  if (!opsCenterEnabled()) notFound();
++  const query = await searchParams;
++  if (query.view === "customer") {
++    const kind = KINDS.has(query.kind as CustomerKind) ? (query.kind as CustomerKind) : "estimate";
++    return (
++      <CustomerRequest kind={kind} business="Sample Glass Co" sample>
++        <p className="rounded-xl border border-dashed border-line p-4 text-base text-muted">Sample form. There is nothing to submit.</p>
++      </CustomerRequest>
++    );
++  }
++  const snapshot = query.state === "empty" ? emptySampleSnapshot() : query.state === "error" ? errorSampleSnapshot() : sampleSnapshot();
++  return (
++    <OpsShell data={{ ...SAMPLE_SHELL, waiting: query.state === "empty" || query.state === "error" ? 0 : 2 }}>
++      <OpsBoard snapshot={snapshot} />
++    </OpsShell>
++  );
++}
+diff --git a/apps/web/src/app/orgs/[orgId]/claims/page.tsx b/apps/web/src/app/orgs/[orgId]/claims/page.tsx
+new file mode 100644
+index 0000000..1cf966d
+--- /dev/null
++++ b/apps/web/src/app/orgs/[orgId]/claims/page.tsx
+@@ -0,0 +1,15 @@
++import { PageTitle } from "../../../ui";
++
++export const dynamic = "force-dynamic";
++
++/** Slot for a claims inbox. Packets already live on each job. This page does not invent claims. */
++export default async function ClaimsPage({ params }: { params: Promise<{ orgId: string }> }) {
++  const { orgId } = await params;
++  return (
++    <div className="flex max-w-2xl flex-col gap-4">
++      <PageTitle sub="A claim packet is the photo record on a job. There is no separate claims list yet, and nothing here is filed with an insurer.">Claims</PageTitle>
++      <p className="text-base">Open a job, then download its claim packet. The packet records each photo's hash, time, and whether the chain is intact.</p>
++      <a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href={`/orgs/${orgId}/jobs`}>Go to jobs</a>
++    </div>
++  );
++}
+diff --git a/apps/web/src/app/orgs/[orgId]/layout.tsx b/apps/web/src/app/orgs/[orgId]/layout.tsx
+index 0864ce5..937f291 100644
+--- a/apps/web/src/app/orgs/[orgId]/layout.tsx
++++ b/apps/web/src/app/orgs/[orgId]/layout.tsx
+@@ -7,6 +7,9 @@ import { orgContext } from "@/server/org-context";
+ import { modelStatus } from "@/server/engine";
+ import { accentForGroup } from "../../accents";
+ import { PackAccent } from "../../pack-accent";
++import { opsCenterEnabled } from "@/ops/flag";
++import { OpsShell } from "@/ops/shell";
++import type { OpsShellData } from "@/ops/nav";
+ import { Shell } from "./nav";
+ 
+ export const dynamic = "force-dynamic";
+@@ -47,25 +50,46 @@ export default async function OrgLayout({ children, params }: { children: React.
+       )}
+     </div>
+   );
++  const shellData = {
++    orgId,
++    orgName: org.name,
++    role: org.role,
++    isManager,
++    isViewer: org.role === "viewer",
++    hasScout: plan.plan.features.includes("scout"),
++    hasEliteJobs: hasElitePack(packId ?? ""),
++    waiting: approvals.open.length,
++    teammates: agents.map((a) => ({ id: a.id, name: a.displayName, active: a.status === "active" })),
++    routines: routines.slice(0, 6).map((r) => ({ id: r.id, name: r.name, kind: r.kind })),
++    threads: threads.slice(0, 5).map((t) => ({ id: t.id, title: t.title })),
++    orgs: orgs.map((o) => ({ orgId: o.orgId, name: o.name, role: o.role })),
++    user: { name: user?.name ?? "", email: user?.email ?? "" },
++    isPlatformAdmin: isPlatformAdmin(user),
++  };
++  if (opsCenterEnabled()) {
++    const opsData: OpsShellData = {
++      orgId,
++      orgName: org.name,
++      role: org.role,
++      isManager,
++      isViewer: org.role === "viewer",
++      waiting: approvals.open.length,
++      orgs: shellData.orgs,
++      user: shellData.user,
++      isPlatformAdmin: shellData.isPlatformAdmin,
++      live: true,
++    };
++    return (
++      <OpsShell banners={banners} data={opsData}>
++        <PackAccent accent={accent} />
++        {children}
++      </OpsShell>
++    );
++  }
+   return (
+     <Shell
+       banners={banners}
+-      data={{
+-        orgId,
+-        orgName: org.name,
+-        role: org.role,
+-        isManager,
+-        isViewer: org.role === "viewer",
+-        hasScout: plan.plan.features.includes("scout"),
+-        hasEliteJobs: hasElitePack(packId ?? ""),
+-        waiting: approvals.open.length,
+-        teammates: agents.map((a) => ({ id: a.id, name: a.displayName, active: a.status === "active" })),
+-        routines: routines.slice(0, 6).map((r) => ({ id: r.id, name: r.name, kind: r.kind })),
+-        threads: threads.slice(0, 5).map((t) => ({ id: t.id, title: t.title })),
+-        orgs: orgs.map((o) => ({ orgId: o.orgId, name: o.name, role: o.role })),
+-        user: { name: user?.name ?? "", email: user?.email ?? "" },
+-        isPlatformAdmin: isPlatformAdmin(user),
+-      }}
++      data={shellData}
+     >
+       <PackAccent accent={accent} />
+       {children}
+diff --git a/apps/web/src/app/orgs/[orgId]/loading.tsx b/apps/web/src/app/orgs/[orgId]/loading.tsx
+new file mode 100644
+index 0000000..d44e458
+--- /dev/null
++++ b/apps/web/src/app/orgs/[orgId]/loading.tsx
+@@ -0,0 +1,8 @@
++import { opsCenterEnabled } from "@/ops/flag";
++import { OpsSkeleton } from "@/ops/board";
++
++/** The chat-first shell has no loading placeholder. The command center does. */
++export default function OrgLoading() {
++  if (!opsCenterEnabled()) return null;
++  return <OpsSkeleton />;
++}
+diff --git a/apps/web/src/app/orgs/[orgId]/page.tsx b/apps/web/src/app/orgs/[orgId]/page.tsx
+index 6856664..0aa5a63 100644
+--- a/apps/web/src/app/orgs/[orgId]/page.tsx
++++ b/apps/web/src/app/orgs/[orgId]/page.tsx
+@@ -1,3 +1,4 @@
++import { Suspense } from "react";
+ import {
+   approvalsForReview,
+   deliverNotifications,
+@@ -17,6 +18,9 @@ import {
+   type Briefing,
+ } from "@wos/core";
+ import { orgContext } from "@/server/org-context";
++import { opsCenterEnabled } from "@/ops/flag";
++import { OpsSkeleton } from "@/ops/board";
++import { OpsHome } from "@/ops/home";
+ import { ActionButton } from "../../actions";
+ import { Badge, money, StateBadge, When } from "../../ui";
+ import { ApprovalCard, Panel, ScoutMessage, Transcript } from "./chat-ui";
+@@ -66,6 +70,13 @@ async function sampleOpportunities(who: { actorUserId: string; orgId: string },
+ 
+ export default async function TodayPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ welcome?: string }> }) {
+   const { orgId } = await params;
++  if (opsCenterEnabled()) {
++    return (
++      <Suspense fallback={<OpsSkeleton />}>
++        <OpsHome orgId={orgId} />
++      </Suspense>
++    );
++  }
+   const justSetUp = (await searchParams).welcome === "1";
+   const { userId, org } = await orgContext(orgId);
+   const staff = org.role !== "viewer";
+diff --git a/apps/web/src/app/orgs/[orgId]/reception/page.tsx b/apps/web/src/app/orgs/[orgId]/reception/page.tsx
+new file mode 100644
+index 0000000..21bdd97
+--- /dev/null
++++ b/apps/web/src/app/orgs/[orgId]/reception/page.tsx
+@@ -0,0 +1,18 @@
++import { PageTitle } from "../../../ui";
++
++export const dynamic = "force-dynamic";
++
++/**
++ * Slot for the receptionist workspace. The front desk that answers the booking
++ * link and missed calls already lives in settings. This page does not add a second one.
++ */
++export default async function ReceptionPage({ params }: { params: Promise<{ orgId: string }> }) {
++  const { orgId } = await params;
++  return (
++    <div className="flex max-w-2xl flex-col gap-4">
++      <PageTitle sub="The front desk takes booking requests and files missed calls as leads. A fuller receptionist page can replace this slot without moving those settings.">AI Receptionist</PageTitle>
++      <p className="text-base">Calls, texts, and the public booking link are set up on the front desk. Nothing is confirmed or sent from this page.</p>
++      <a className="accent-fill inline-flex min-h-11 items-center rounded-full bg-accent px-5 font-medium text-on-accent" href={`/orgs/${orgId}/settings/front-desk`}>Open the front desk</a>
++    </div>
++  );
++}
+diff --git a/apps/web/src/ops/assistant.tsx b/apps/web/src/ops/assistant.tsx
+new file mode 100644
+index 0000000..2072a89
+--- /dev/null
++++ b/apps/web/src/ops/assistant.tsx
+@@ -0,0 +1,64 @@
++"use client";
++import { useEffect, useRef, useState } from "react";
++import { Composer } from "../app/orgs/[orgId]/composer";
++import { OpsIcon } from "./icons";
++import { OPEN_OPS_ASK } from "./chrome";
++import { opsPageMeta, type OpsShellData } from "./nav";
++
++function suggestionsFor(path: string): string[] {
++  if (path.includes("/inbox")) return ["Which conversations still need a draft?", "What came in that nobody answered?"];
++  if (path.includes("/dispatch") || path.includes("/jobs")) return ["Which jobs have no crew today?", "What is at risk on the board?"];
++  if (path.includes("/finance")) return ["Which invoices are overdue?", "What is still outstanding?"];
++  if (path.includes("/sales")) return ["Which deals have gone quiet?"];
++  return ["What needs me right now?", "What is on the schedule today?", "What did you finish since yesterday?"];
++}
++
++/** Ask Nodwright in context. The existing composer starts the thread. The preview cannot. */
++export function OpsAssistant({ data, path }: { data: OpsShellData; path: string }) {
++  const [open, setOpen] = useState(false);
++  const closeRef = useRef<HTMLButtonElement>(null);
++  const base = data.live ? `/orgs/${data.orgId}` : "/ops-preview";
++  const meta = opsPageMeta(path, base);
++
++  useEffect(() => {
++    const onOpen = () => setOpen(true);
++    window.addEventListener(OPEN_OPS_ASK, onOpen);
++    return () => window.removeEventListener(OPEN_OPS_ASK, onOpen);
++  }, []);
++
++  useEffect(() => {
++    if (!open) return;
++    closeRef.current?.focus();
++    const onKey = (event: KeyboardEvent) => {
++      if (event.key === "Escape") setOpen(false);
++    };
++    document.addEventListener("keydown", onKey);
++    return () => document.removeEventListener("keydown", onKey);
++  }, [open]);
++
++  if (!open) return null;
++  return (
++    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Ask Nodwright">
++      <button type="button" aria-label="Close Ask Nodwright" className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
++      <div className="motion-drawer relative flex h-full w-full max-w-md flex-col gap-4 border-l border-line bg-paper p-5 text-ink shadow-[var(--shadow-raised)]">
++        <div className="flex items-start justify-between gap-3">
++          <div>
++            <p className="text-sm font-medium text-accent">Nodwright</p>
++            <h2 className="text-xl font-semibold">How can I help with {meta.title}?</h2>
++            <p className="mt-1 text-sm text-muted">Sending, paying, and deleting still wait for your OK. This is the same composer as chat.</p>
++          </div>
++          <button ref={closeRef} type="button" onClick={() => setOpen(false)} className="grid h-11 w-11 place-items-center rounded-full border border-line" aria-label="Close">
++            <OpsIcon name="close" />
++          </button>
++        </div>
++        {data.live && !data.isViewer ? (
++          <Composer orgId={data.orgId} suggestions={suggestionsFor(path)} />
++        ) : (
++          <p className="rounded-xl border border-line bg-surface p-4 text-base">
++            {data.live ? "You have view-only access, so you can read but not ask Nodwright to act." : "This is the sample preview. It can't start a conversation."}
++          </p>
++        )}
++      </div>
++    </div>
++  );
++}
+diff --git a/apps/web/src/ops/board.tsx b/apps/web/src/ops/board.tsx
+new file mode 100644
+index 0000000..5f27bcb
+--- /dev/null
++++ b/apps/web/src/ops/board.tsx
+@@ -0,0 +1,172 @@
++import type { OpsSnapshot } from "./snapshot";
++
++const linkCls = "inline-flex min-h-11 items-center font-medium text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent";
++
++function Section({ title, action, children, id, tone = "secondary" }: { title: string; action?: React.ReactNode; children: React.ReactNode; id?: string; tone?: "primary" | "secondary" | "alert" | "ai" }) {
++  const skin = {
++    primary: "border-accent/40 bg-surface shadow-[var(--shadow-raised)]",
++    secondary: "border-line bg-surface",
++    alert: "border-warn/40 bg-surface",
++    ai: "border-accent/30 bg-accent-soft/40",
++  }[tone];
++  return (
++    <section id={id} className={`rounded-[var(--radius-card)] border p-5 sm:p-6 ${skin}`}>
++      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
++        <h2 className="text-lg font-semibold">{title}</h2>
++        {action}
++      </div>
++      {children}
++    </section>
++  );
++}
++
++/** Skeleton for the overview. Shapes only, no invented numbers. */
++export function OpsSkeleton() {
++  return (
++    <div aria-busy="true" aria-label="Loading the overview" className="flex flex-col gap-4">
++      <div className="h-40 rounded-[var(--radius-card)] border border-line bg-soft" />
++      <div className="grid gap-3 sm:grid-cols-4">
++        {["Approvals", "No draft yet", "Jobs at risk", "Missed calls"].map((label) => (
++          <div key={label} className="h-24 rounded-[var(--radius-card)] border border-line bg-soft">
++            <span className="sr-only">Loading {label}</span>
++          </div>
++        ))}
++      </div>
++      <div className="grid gap-4 lg:grid-cols-2">
++        <div className="h-48 rounded-[var(--radius-card)] border border-line bg-soft" />
++        <div className="h-48 rounded-[var(--radius-card)] border border-line bg-soft" />
++      </div>
++    </div>
++  );
++}
++
++export function OpsBoard({ snapshot }: { snapshot: OpsSnapshot }) {
++  const updated = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", month: "short", day: "numeric" }).format(new Date(snapshot.generatedAt));
++  return (
++    <div className="flex flex-col gap-4">
++      {snapshot.sample && (
++        <p role="status" className="rounded-[var(--radius-card)] border border-warn/40 bg-warn/5 px-5 py-4 text-base">
++          <strong>Sample.</strong> These names and figures are invented so you can see the layout. They are not a shop.
++        </p>
++      )}
++
++      <section aria-labelledby="ops-now" className="rounded-[var(--radius-card)] border border-accent/35 bg-surface p-5 shadow-[var(--shadow-raised)] sm:p-7">
++        <p className="text-sm font-medium text-muted">Right now</p>
++        <h1 id="ops-now" className="mt-1 text-display font-semibold tracking-tight">{snapshot.headline}</h1>
++        <p className="mt-2 max-w-2xl text-base text-muted">{snapshot.lede}</p>
++        {snapshot.attention.length > 0 && (
++          <ol className="mt-5 flex flex-col gap-2">
++            {snapshot.attention.map((item) => (
++              <li key={item.label}>
++                <a href={item.href} className="flex min-h-11 flex-col justify-center rounded-xl border border-line px-4 py-2 hover:border-accent/40 hover:bg-soft">
++                  <span className="font-medium">{item.label}</span>
++                  <span className="text-sm text-muted">{item.detail}</span>
++                </a>
++              </li>
++            ))}
++          </ol>
++        )}
++        {snapshot.next && (
++          <a href={snapshot.next.href} className="accent-fill mt-5 inline-flex min-h-11 items-center rounded-full bg-accent px-5 font-medium text-on-accent">
++            {snapshot.next.label}
++          </a>
++        )}
++        <p className="mt-4 text-sm text-muted">
++          Updated <time dateTime={snapshot.generatedAt}>{updated}</time>
++        </p>
++      </section>
++
++      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
++        {snapshot.tiles.map((tile) => (
++          <a key={tile.id} href={tile.href} className={`rounded-[var(--radius-card)] border bg-surface p-4 hover:border-accent/40 ${tile.tone === "alert" ? "border-warn/50" : "border-line"}`}>
++            <p className="text-sm text-muted">{tile.label}</p>
++            <p className="mt-1 text-2xl font-semibold tabular-nums">{tile.value}</p>
++            <p className="mt-1 text-sm text-muted">{tile.detail}</p>
++          </a>
++        ))}
++        <a href={snapshot.missedCalls.href} className="rounded-[var(--radius-card)] border border-line bg-surface p-4 hover:border-accent/40">
++          <p className="text-sm text-muted">Missed calls</p>
++          <p className="mt-1 text-2xl font-semibold">{snapshot.missedCalls.value}</p>
++          <p className="mt-1 text-sm text-muted">{snapshot.missedCalls.detail}</p>
++        </a>
++      </div>
++
++      <div className="grid gap-4 lg:grid-cols-5">
++        <div className="lg:col-span-3">
++          <Section id="dispatch" title="Today's board" tone={snapshot.schedule.tone === "error" ? "alert" : "secondary"} action={<a className={linkCls} href={snapshot.schedule.href}>Open schedule</a>}>
++            <p className="text-base">{snapshot.schedule.summary}</p>
++            {snapshot.schedule.rows.length > 0 && (
++              <ul className="mt-4 flex flex-col gap-2">
++                {snapshot.schedule.rows.map((row) => (
++                  <li key={row.id} className="flex flex-col rounded-xl border border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
++                    <span className="font-medium">{row.title}</span>
++                    <span className="text-sm text-muted">{row.meta}</span>
++                  </li>
++                ))}
++              </ul>
++            )}
++          </Section>
++        </div>
++        <div className="lg:col-span-2">
++          <Section id="finance" title="Money" tone={snapshot.money.tone === "error" ? "alert" : "secondary"} action={<a className={linkCls} href={snapshot.money.href}>Open invoices</a>}>
++            <dl className="grid grid-cols-2 gap-4">
++              <div>
++                <dt className="text-sm text-muted">Booked</dt>
++                <dd className="text-xl font-semibold tabular-nums">{snapshot.money.booked}</dd>
++              </div>
++              <div>
++                <dt className="text-sm text-muted">Outstanding</dt>
++                <dd className="text-xl font-semibold tabular-nums">{snapshot.money.outstanding}</dd>
++              </div>
++            </dl>
++            {snapshot.money.bookedShare !== null && (
++              <div className="mt-4" role="img" aria-label={`Booked ${snapshot.money.booked}. Outstanding ${snapshot.money.outstanding}.`}>
++                <div className="flex h-2 overflow-hidden rounded-full bg-warn/40">
++                  <span className="bg-accent" style={{ width: `${Math.round(snapshot.money.bookedShare * 100)}%` }} />
++                </div>
++                <p className="mt-2 text-sm text-muted">The bar is booked against outstanding. Words above are the amounts.</p>
++              </div>
++            )}
++            <p className="mt-3 text-sm text-muted">{snapshot.money.collectedNote}</p>
++            <div className="mt-3 flex flex-wrap gap-2">
++              {snapshot.money.examplePrices && <span className="rounded-full border border-warn/40 bg-warn/5 px-2.5 py-0.5 text-sm text-warn">Example prices</span>}
++              {snapshot.money.mockInvoices && <span className="rounded-full border border-warn/40 bg-warn/5 px-2.5 py-0.5 text-sm text-warn">MOCK invoices</span>}
++            </div>
++          </Section>
++        </div>
++      </div>
++
++      <div className="grid gap-4 lg:grid-cols-2">
++        <Section id="sales" title="Pipeline and leads" tone={snapshot.pipeline.tone === "error" ? "alert" : "secondary"}>
++          <p className="text-lg font-medium">{snapshot.pipeline.summary}</p>
++          <p className="mt-2 text-base text-muted">{snapshot.pipeline.detail}</p>
++          {snapshot.pipeline.sampleLeads > 0 && (
++            <p className="mt-3 text-sm text-warn">{snapshot.pipeline.sampleLeads === 1 ? "1 lead is a DEMO sample." : `${snapshot.pipeline.sampleLeads} leads are DEMO samples.`} They are not counted as real leads above.</p>
++          )}
++          <div className="mt-4 flex flex-wrap gap-4">
++            <a className={linkCls} href={snapshot.pipeline.hrefCustomers}>Customers</a>
++            <a className={linkCls} href={snapshot.pipeline.hrefLeads}>Lead Finder</a>
++          </div>
++        </Section>
++        <Section id="reviews" title="Reviews" tone="secondary" action={<a className={linkCls} href={snapshot.reviews.href}>Reviews</a>}>
++          <p className="text-lg font-medium">{snapshot.reviews.summary}</p>
++          <p className="mt-2 text-base text-muted">{snapshot.reviews.detail}</p>
++        </Section>
++      </div>
++
++      <Section id="tasks" title="What Nodwright did" tone="ai" action={<a className={linkCls} href={snapshot.ai.href}>Open tasks</a>}>
++        <p className="text-base">{snapshot.ai.summary}</p>
++        {snapshot.ai.lines.length > 0 && (
++          <ul className="mt-3 flex flex-col gap-2">
++            {snapshot.ai.lines.map((line) => (
++              <li key={line.href + line.label}>
++                <a className={linkCls} href={line.href}>{line.label}</a>
++              </li>
++            ))}
++          </ul>
++        )}
++        <p className="mt-4 text-sm text-muted">{snapshot.pace}</p>
++      </Section>
++    </div>
++  );
++}
+diff --git a/apps/web/src/ops/chrome.tsx b/apps/web/src/ops/chrome.tsx
+new file mode 100644
+index 0000000..0cbf8cb
+--- /dev/null
++++ b/apps/web/src/ops/chrome.tsx
+@@ -0,0 +1,274 @@
++"use client";
++import { useCallback, useEffect, useRef, useState } from "react";
++import { BrandMark } from "../app/brand-mark";
++import { RAIL_KEY } from "../app/boot";
++import { SignOutButton } from "../app/sign-out-button";
++import { ThemeToggle } from "../app/theme";
++import { OpsIcon } from "./icons";
++import { OPS_TABS, opsActive, opsPageMeta, opsPrimary, opsUtility, type OpsNavItem, type OpsShellData } from "./nav";
++
++export const OPEN_OPS_PALETTE = "ops:open-palette";
++export const OPEN_OPS_ASK = "ops:ask";
++export const TOGGLE_OPS_RAIL = "ops:toggle-rail";
++
++function writeFlag(key: string, on: boolean) {
++  try {
++    localStorage.setItem(key, on ? "1" : "0");
++  } catch {
++    // The choice lasts for this page only.
++  }
++}
++
++const row = "group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-150";
++const quiet = "text-chrome-muted hover:bg-chrome-soft hover:text-chrome-ink";
++const current = "bg-chrome-soft font-medium text-chrome-ink shadow-[inset_2px_0_0_var(--color-chrome-accent)]";
++const tip =
++  "rail:pointer-events-none rail:absolute rail:left-full rail:top-1/2 rail:z-50 rail:ml-3 rail:-translate-y-1/2 rail:rounded-lg rail:bg-ink rail:px-2.5 rail:py-1 rail:text-sm rail:font-normal rail:text-paper rail:opacity-0 rail:shadow-[var(--shadow-raised)] rail:group-hover:opacity-100 rail:group-focus:opacity-100";
++
++function itemHref(data: OpsShellData, item: OpsNavItem): string {
++  if (data.live) return `/orgs/${data.orgId}${item.href}`;
++  return item.href === "" ? "/ops-preview" : `/ops-preview#${item.href.slice(1)}`;
++}
++
++function NavLink({ data, path, item, onNavigate }: { data: OpsShellData; path: string; item: OpsNavItem; onNavigate?: () => void }) {
++  const base = data.live ? `/orgs/${data.orgId}` : "/ops-preview";
++  const active = opsActive(path, base, item);
++  return (
++    <a href={itemHref(data, item)} onClick={onNavigate} aria-current={active ? "page" : undefined} className={`${row} ${active ? current : quiet} rail:justify-center rail:px-0 rail:shadow-none`}>
++      <OpsIcon name={item.icon} className={`h-5 w-5 ${active ? "text-chrome-accent" : ""}`} />
++      <span className={`min-w-0 truncate ${tip}`}>{item.label}</span>
++    </a>
++  );
++}
++
++function useRail(): [boolean, (value: boolean) => void] {
++  const [rail, setRailState] = useState(false);
++  useEffect(() => setRailState(document.documentElement.dataset.rail === "1"), []);
++  const setRail = useCallback((value: boolean) => {
++    if (value) document.documentElement.dataset.rail = "1";
++    else delete document.documentElement.dataset.rail;
++    setRailState(value);
++    writeFlag(RAIL_KEY, value);
++  }, []);
++  useEffect(() => {
++    const toggle = () => setRail(document.documentElement.dataset.rail !== "1");
++    const onKey = (event: KeyboardEvent) => {
++      if ((event.metaKey || event.ctrlKey) && event.key === "\\") {
++        event.preventDefault();
++        toggle();
++      }
++    };
++    window.addEventListener(TOGGLE_OPS_RAIL, toggle);
++    document.addEventListener("keydown", onKey);
++    return () => {
++      window.removeEventListener(TOGGLE_OPS_RAIL, toggle);
++      document.removeEventListener("keydown", onKey);
++    };
++  }, [setRail]);
++  return [rail, setRail];
++}
++
++const initial = (value: string) => (value.trim()[0] ?? "?").toUpperCase();
++
++function Sidebar({ data, path }: { data: OpsShellData; path: string }) {
++  const [rail, setRail] = useRail();
++  const [profile, setProfile] = useState(false);
++  const profileRef = useRef<HTMLDivElement>(null);
++  useEffect(() => {
++    if (!profile) return;
++    const onKey = (event: KeyboardEvent) => {
++      if (event.key === "Escape") setProfile(false);
++    };
++    const onDown = (event: MouseEvent) => {
++      if (!profileRef.current?.contains(event.target as Node)) setProfile(false);
++    };
++    document.addEventListener("keydown", onKey);
++    document.addEventListener("mousedown", onDown);
++    return () => {
++      document.removeEventListener("keydown", onKey);
++      document.removeEventListener("mousedown", onDown);
++    };
++  }, [profile]);
++
++  return (
++    <div className="flex min-h-full flex-col gap-6 px-3 py-5 rail:px-2">
++      <div className="flex items-center justify-between gap-2 px-1 rail:flex-col">
++        <a href={data.live ? "/orgs" : "/ops-preview"} className="inline-flex min-h-11 items-center rounded-lg" aria-label="Nodwright home">
++          <BrandMark railable />
++        </a>
++        <button type="button" onClick={() => setRail(!rail)} aria-pressed={rail} aria-label={rail ? "Expand sidebar" : "Collapse sidebar"} className="grid h-11 w-11 place-items-center rounded-xl text-chrome-muted hover:bg-chrome-soft hover:text-chrome-ink">
++          <OpsIcon name="rail" />
++        </button>
++      </div>
++      <nav aria-label="Workspace" className="flex flex-col gap-6">
++        <ul className="flex flex-col gap-1">
++          {opsPrimary().map((item) => (
++            <li key={item.label}>
++              <NavLink data={data} path={path} item={item} />
++            </li>
++          ))}
++        </ul>
++        <ul className="flex flex-col gap-1 border-t border-chrome-line pt-4">
++          {opsUtility().map((item) => (
++            <li key={item.label}>
++              <NavLink data={data} path={path} item={item} />
++            </li>
++          ))}
++        </ul>
++      </nav>
++      <div ref={profileRef} className="relative mt-auto">
++        <button type="button" aria-expanded={profile} aria-haspopup="dialog" onClick={() => setProfile((open) => !open)} className={`${row} ${quiet} w-full rail:justify-center rail:px-0`}>
++          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-chrome-accent text-sm font-semibold text-chrome">{initial(data.user.name || data.orgName)}</span>
++          <span className={`min-w-0 flex-1 truncate text-left ${tip}`}>
++            <span className="block truncate text-chrome-ink">{data.user.name || "Profile"}</span>
++            <span className="block truncate text-chrome-muted">{data.orgName}</span>
++          </span>
++        </button>
++        {profile && (
++          <div role="dialog" aria-label="Profile" className="motion-pop absolute bottom-full left-0 z-40 mb-2 w-64 rounded-2xl border border-line bg-surface p-3 text-ink shadow-[var(--shadow-raised)] rail:left-full rail:bottom-0 rail:mb-0 rail:ml-3">
++            <p className="truncate px-2 font-medium">{data.user.name || "Signed in"}</p>
++            <p className="truncate px-2 pb-2 text-sm text-muted">{data.user.email}</p>
++            {data.live && <a className="flex min-h-11 items-center rounded-xl px-2 hover:bg-soft" href={`/orgs/${data.orgId}/settings`}>Settings & integrations</a>}
++            <a className="flex min-h-11 items-center rounded-xl px-2 hover:bg-soft" href="/help">Help</a>
++            <div className="px-1 py-2"><ThemeToggle /></div>
++            {data.live ? <SignOutButton /> : <p className="px-2 text-sm text-muted">Sample preview. There is no session to end.</p>}
++          </div>
++        )}
++      </div>
++    </div>
++  );
++}
++
++function MoreSheet({ data, path, onClose }: { data: OpsShellData; path: string; onClose: () => void }) {
++  const base = data.live ? `/orgs/${data.orgId}` : "/ops-preview";
++  const closeRef = useRef<HTMLButtonElement>(null);
++  const sheet = useRef<HTMLDivElement>(null);
++  useEffect(() => {
++    closeRef.current?.focus();
++    const onKey = (event: KeyboardEvent) => {
++      if (event.key === "Escape") onClose();
++      if (event.key === "Tab" && sheet.current) {
++        const focusable = [...sheet.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")];
++        const first = focusable[0];
++        const last = focusable[focusable.length - 1];
++        if (event.shiftKey && document.activeElement === first) {
++          event.preventDefault();
++          last?.focus();
++        } else if (!event.shiftKey && document.activeElement === last) {
++          event.preventDefault();
++          first?.focus();
++        }
++      }
++    };
++    document.addEventListener("keydown", onKey);
++    document.body.style.overflow = "hidden";
++    return () => {
++      document.removeEventListener("keydown", onKey);
++      document.body.style.overflow = "";
++    };
++  }, [onClose]);
++  const items = [...opsPrimary(), ...opsUtility()];
++  return (
++    <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="More">
++      <button type="button" aria-label="Close menu" tabIndex={-1} className="absolute inset-0 bg-ink/40" onClick={onClose} />
++      <div ref={sheet} className="motion-sheet absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-3xl bg-paper px-5 pt-4 pb-8 text-ink">
++        <div className="mb-4 flex items-center justify-between">
++          <h2 className="text-xl font-semibold">More</h2>
++          <button ref={closeRef} type="button" onClick={onClose} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4">
++            <OpsIcon name="close" className="h-4 w-4" /> Close
++          </button>
++        </div>
++        <ul className="flex flex-col gap-1">
++          {items.map((item) => {
++            const active = opsActive(path, base, item);
++            return (
++              <li key={item.label}>
++                <a href={itemHref(data, item)} onClick={onClose} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 ${active ? "bg-accent-soft font-medium" : "hover:bg-soft"}`}>
++                  <OpsIcon name={item.icon} />
++                  {item.label}
++                </a>
++              </li>
++            );
++          })}
++        </ul>
++      </div>
++    </div>
++  );
++}
++
++/** Sidebar, top bar, and phone tabs. Search and Ask dispatch events the shell listens for. */
++export function OpsChrome({ data, path, banners, children }: { data: OpsShellData; path: string; banners: React.ReactNode; children: React.ReactNode }) {
++  const base = data.live ? `/orgs/${data.orgId}` : "/ops-preview";
++  const meta = opsPageMeta(path, base);
++  const [sheet, setSheet] = useState(false);
++  const close = useCallback(() => setSheet(false), []);
++  useEffect(() => setSheet(false), [path]);
++  const approvals = data.live ? `/orgs/${data.orgId}/approvals` : "#approvals";
++
++  return (
++    <>
++    <a href="#main" className="sr-only z-50 rounded-full bg-accent px-5 py-3 font-medium text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
++    <div className="min-h-screen lg:grid lg:grid-cols-[var(--sidebar-w)_minmax(0,1fr)] lg:transition-[grid-template-columns] lg:duration-200">
++      {/* The column stretches with the page so the dark ground never stops. The nav inside is the viewport pane. */}
++      <div className="hidden border-r border-chrome-line bg-chrome text-chrome-ink lg:block">
++        <aside className="sticky top-0 h-screen overflow-y-auto rail:overflow-visible">
++          <Sidebar data={data} path={path} />
++        </aside>
++      </div>
++      <div className="min-w-0">
++        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-paper/95 px-4 py-3 backdrop-blur-sm sm:px-6">
++          <div className="min-w-0 flex-1">
++            <p className="truncate text-lg font-semibold">{meta.title}</p>
++            <p className="hidden truncate text-sm text-muted sm:block">{meta.description}</p>
++          </div>
++          <div className="flex items-center gap-1 sm:gap-2">
++            <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_OPS_PALETTE))} aria-label="Search" aria-keyshortcuts="Control+K Meta+K" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm text-muted hover:text-ink">
++              <OpsIcon name="search" />
++              <span className="hidden md:inline" aria-hidden>Search</span>
++            </button>
++            <a href={approvals} className="relative grid h-11 w-11 place-items-center rounded-full border border-line bg-surface" aria-label={data.waiting > 0 ? `Approvals, ${data.waiting} waiting` : "Approvals"}>
++              <OpsIcon name="approvals" />
++              {data.waiting > 0 && <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-accent px-1 text-center text-xs font-semibold text-on-accent">{data.waiting}</span>}
++            </a>
++            <a href="/help" className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface" aria-label="Help">
++              <OpsIcon name="help" />
++            </a>
++            {!data.isViewer && (
++              <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_OPS_ASK))} aria-label="Ask Nodwright" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-accent/40 bg-accent-soft px-3 text-sm font-medium text-accent">
++                <OpsIcon name="ask" />
++                <span className="hidden sm:inline" aria-hidden>Ask</span>
++              </button>
++            )}
++          </div>
++        </header>
++        {sheet && <MoreSheet data={data} path={path} onClose={close} />}
++        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pt-6 pb-28 outline-none sm:px-6 lg:pb-16">
++          {banners}
++          {children}
++        </main>
++      </div>
++      <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 border-t border-chrome-line bg-chrome lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
++        <ul className="mx-auto flex max-w-lg items-stretch justify-between px-2 py-1">
++          {OPS_TABS.map((item) => {
++            const active = opsActive(path, base, item);
++            return (
++              <li key={item.label} className="flex-1">
++                <a href={itemHref(data, item)} aria-current={active ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs ${active ? "font-semibold text-chrome-accent" : "text-chrome-muted"}`}>
++                  <OpsIcon name={item.icon} />
++                  {item.label}
++                </a>
++              </li>
++            );
++          })}
++          <li className="flex-1">
++            <button type="button" onClick={() => setSheet(true)} aria-expanded={sheet} className="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-2xl text-xs text-chrome-muted">
++              <OpsIcon name="more" />
++              More
++            </button>
++          </li>
++        </ul>
++      </nav>
++    </div>
++    </>
++  );
++}
+diff --git a/apps/web/src/ops/customer.tsx b/apps/web/src/ops/customer.tsx
+new file mode 100644
+index 0000000..e0dae2a
+--- /dev/null
++++ b/apps/web/src/ops/customer.tsx
+@@ -0,0 +1,109 @@
++import { BrandMark } from "../app/brand-mark";
++
++export type CustomerKind = "booking" | "estimate" | "claim" | "review" | "message";
++
++export interface CustomerCopy {
++  kicker: string;
++  title: string;
++  lede: string;
++  steps: [string, string, string];
++  trust: string;
++}
++
++/** Trust-first copy for pages a customer sees. No payment, no filed claim, no posted review. */
++export function customerCopy(kind: CustomerKind, business: string): CustomerCopy {
++  switch (kind) {
++    case "booking":
++      return {
++        kicker: "Appointment request",
++        title: `Book a time with ${business}`,
++        lede: "Pick an open time. A person at the shop confirms it. This page does not charge you.",
++        steps: ["Choose a time.", "Send your name.", "Wait for the shop to confirm."],
++        trust: "Nothing is confirmed until the shop says so.",
++      };
++    case "estimate":
++      return {
++        kicker: "Estimate",
++        title: `Review your estimate from ${business}`,
++        lede: "Read the price, then approve it or ask a question. Approving here does not take payment.",
++        steps: ["Read the lines.", "Approve or ask for a change.", "The shop confirms before work is scheduled."],
++        trust: "Payment is not collected on this page.",
++      };
++    case "claim":
++      return {
++        kicker: "Claim packet",
++        title: `Job record from ${business}`,
++        lede: "Photos and notes the shop can share with an insurer. This page does not file a claim.",
++        steps: ["Review the packet.", "Download it if you need it.", "You send it to your insurer."],
++        trust: "Nodwright does not submit claims.",
++      };
++    case "review":
++      return {
++        kicker: "Review",
++        title: `How was the visit with ${business}?`,
++        lede: "A short note helps the next customer. You can skip it. Nothing is posted until you send it.",
++        steps: ["Say how it went.", "Send it only if you want to.", "The shop does not post it for you."],
++        trust: "This is a request, not a posted review.",
++      };
++    case "message":
++      return {
++        kicker: "Message",
++        title: `Contact ${business}`,
++        lede: "Send a note. A person reads it. This is not a confirmed job.",
++        steps: ["Tell them what you need.", "Leave a way to reach you.", "Wait for a person to reply."],
++        trust: "Sending this does not book work or take payment.",
++      };
++  }
++}
++
++/**
++ * Lighter frame for customer pages. `embedded` sits under the site header.
++ * Standalone is the labeled preview, which brings its own lockup.
++ */
++export function CustomerRequest({
++  kind,
++  business,
++  embedded = false,
++  sample = false,
++  note,
++  children,
++}: {
++  kind: CustomerKind;
++  business: string;
++  embedded?: boolean;
++  sample?: boolean;
++  note?: string;
++  children: React.ReactNode;
++}) {
++  const copy = customerCopy(kind, business);
++  return (
++    <div className={embedded ? "" : "mx-auto flex min-h-screen max-w-xl flex-col px-6 py-10"}>
++      {!embedded && (
++        <div className="mb-8">
++          <BrandMark surface="light" />
++        </div>
++      )}
++      <article className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-raised)] sm:p-8">
++        {sample && (
++          <p role="status" className="mb-4 rounded-xl border border-warn/40 bg-warn/5 px-4 py-3 text-sm">
++            <strong>Sample.</strong> This is not a real request, and nothing will be sent.
++          </p>
++        )}
++        <p className="text-sm font-medium text-accent">{copy.kicker}</p>
++        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{copy.title}</h1>
++        <p className="mt-3 text-base text-muted">{copy.lede}</p>
++        {note && <p className="mt-2 text-sm text-muted">{note}</p>}
++        <ol className="mt-5 flex flex-col gap-2 text-base">
++          {copy.steps.map((step, index) => (
++            <li key={step} className="flex gap-3">
++              <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent">{index + 1}</span>
++              <span className="pt-0.5">{step}</span>
++            </li>
++          ))}
++        </ol>
++        <p className="mt-5 text-sm text-muted">{copy.trust}</p>
++        <div className="mt-6">{children}</div>
++      </article>
++    </div>
++  );
++}
+diff --git a/apps/web/src/ops/flag.ts b/apps/web/src/ops/flag.ts
+new file mode 100644
+index 0000000..134cecb
+--- /dev/null
++++ b/apps/web/src/ops/flag.ts
+@@ -0,0 +1,8 @@
++/**
++ * Operations Command Center. Default off, so the chat-first shell stays
++ * the product until this is turned on. Accepted on-values: 1, true, on.
++ */
++export function opsCenterEnabled(env: Record<string, string | undefined> = process.env): boolean {
++  const value = (env.WOS_OPS_CENTER ?? "").trim().toLowerCase();
++  return value === "1" || value === "true" || value === "on";
++}
+diff --git a/apps/web/src/ops/home.tsx b/apps/web/src/ops/home.tsx
+new file mode 100644
+index 0000000..dd9ffbe
+--- /dev/null
++++ b/apps/web/src/ops/home.tsx
+@@ -0,0 +1,131 @@
++import {
++  AppError,
++  approvalsForReview,
++  latestBriefing,
++  listAgents,
++  listConversations,
++  listInvoices,
++  listJobs,
++  listMailboxes,
++  listOpportunities,
++  listPendingFrontDeskBookings,
++  listPipeline,
++  listTasks,
++  logger,
++  planSummary,
++  speedSummary,
++  type Briefing,
++} from "@wos/core";
++import { orgContext } from "@/server/org-context";
++import { OnboardingChecklist } from "../app/orgs/[orgId]/onboarding-checklist";
++import { OpsBoard } from "./board";
++import { buildOpsSnapshot, type LoadState, type OpsSnapshotInput } from "./snapshot";
++
++function human(error: unknown): string {
++  if (error instanceof AppError) return error.message;
++  return "We couldn't load this. Try refreshing.";
++}
++
++async function load<T>(section: string, orgId: string, run: () => Promise<T>): Promise<LoadState<T>> {
++  try {
++    return { state: "ready", value: await run() };
++  } catch (error) {
++    if (error instanceof AppError && error.code === "VALIDATION" && section === "jobs") {
++      return { state: "unsupported", reason: "Jobs and dispatch aren't available for this industry yet." };
++    }
++    logger.error({ section, orgId, code: error instanceof AppError ? error.code : "unknown" }, "ops overview section failed");
++    return { state: "error", message: human(error) };
++  }
++}
++
++/** Owner overview. Reads existing records only. Failed sections stay failed. */
++export async function OpsHome({ orgId }: { orgId: string }) {
++  const { userId, org } = await orgContext(orgId);
++  const who = { actorUserId: userId, orgId };
++  const staff = org.role !== "viewer";
++  const [approvals, mailbox, conversations, bookings, jobs, invoices, deals, tasks, agents, pace, plan, briefing] = await Promise.all([
++    load("approvals", orgId, async () => (await approvalsForReview(who)).open.length),
++    load("mailbox", orgId, () => listMailboxes(who)),
++    load("inbox", orgId, () => listConversations(who)),
++    load("bookings", orgId, () => listPendingFrontDeskBookings(who)),
++    load("jobs", orgId, () => listJobs(who)),
++    load("invoices", orgId, () => listInvoices(who)),
++    load("deals", orgId, () => listPipeline(who)),
++    load("tasks", orgId, () => listTasks({ ...who, limit: 8 })),
++    load("agents", orgId, () => listAgents(who)),
++    load("pace", orgId, () => speedSummary(who)),
++    load("plan", orgId, () => planSummary(who)),
++    load("briefing", orgId, () => latestBriefing(who)),
++  ]);
++
++  let leads: LoadState<{ demo: boolean }[]> = { state: "unsupported", reason: "Lead Finder isn't on this plan." };
++  if (!staff) leads = { state: "unsupported", reason: "Leads are hidden for view-only access." };
++  else if (plan.state === "ready" && plan.value.plan.features.includes("scout")) {
++    const found = await load("leads", orgId, () => listOpportunities({ ...who, limit: 100 }));
++    leads = found.state === "ready" ? { state: "ready", value: found.value.map((row) => ({ demo: !!(row.demo || row.prospect.demo) })) } : found.state === "error" ? found : { state: "unsupported", reason: found.reason };
++  } else if (plan.state === "error") {
++    leads = { state: "error", message: plan.message };
++  }
++
++  const unanswered: OpsSnapshotInput["unanswered"] =
++    mailbox.state === "error" || conversations.state === "error"
++      ? { state: "error", message: mailbox.state === "error" ? mailbox.message : conversations.state === "error" ? conversations.message : "We couldn't load the inbox." }
++      : mailbox.state === "ready" && mailbox.value.length === 0
++        ? { state: "ready", value: "no-mailbox" }
++        : conversations.state === "ready"
++          ? { state: "ready", value: conversations.value.filter((row) => !row.draftBody).length }
++          : { state: "error", message: "We couldn't load the inbox." };
++
++  const timeZone = briefing.state === "ready" ? ((briefing.value?.run.output as Briefing | undefined)?.timezone ?? "UTC") : "UTC";
++  const today = new Date().toISOString().slice(0, 10);
++
++  const snapshot = buildOpsSnapshot({
++    now: new Date(),
++    timeZone,
++    sample: false,
++    link: (path) => `/orgs/${orgId}${path}`,
++    approvals,
++    unanswered,
++    pendingBookings: bookings.state === "ready" ? { state: "ready", value: bookings.value.length } : bookings.state === "error" ? bookings : { state: "unsupported", reason: bookings.reason },
++    jobs:
++      jobs.state === "ready"
++        ? {
++            state: "ready",
++            value: jobs.value.map((job) => ({
++              id: job.id,
++              customerName: job.customerName,
++              status: job.status,
++              scheduledFor: job.scheduledFor,
++              crewCount: job.crew.length,
++              totalCents: job.estimate.totalCents,
++              examplePrices: job.estimate.priceBasis === "example",
++              blocked: job.estimate.blockedReasons.some((reason) => !/example/i.test(reason)),
++            })),
++          }
++        : jobs,
++    invoices:
++      invoices.state === "ready"
++        ? {
++            state: "ready",
++            value: invoices.value.map((invoice) => ({
++              status: invoice.status,
++              amountDueCents: invoice.amountDueCents,
++              dueDate: invoice.dueDate && invoice.dueDate < today ? invoice.dueDate : invoice.dueDate,
++              mock: invoice.provider === "fake",
++            })),
++          }
++        : invoices,
++    deals: deals.state === "ready" ? { state: "ready", value: deals.value.map((deal) => ({ stage: deal.stage, weightedCents: deal.weightedCents })) } : deals,
++    leads,
++    tasks: tasks.state === "ready" ? { state: "ready", value: tasks.value.map((task) => ({ id: task.id, title: task.title?.trim() || task.intent, state: task.state })) } : tasks,
++    agents: agents.state === "ready" ? { state: "ready", value: agents.value.filter((agent) => agent.status === "active").length } : agents,
++    pace,
++  });
++
++  return (
++    <div className="flex flex-col gap-6">
++      {staff && <OnboardingChecklist orgId={orgId} userId={userId} />}
++      <OpsBoard snapshot={snapshot} />
++    </div>
++  );
++}
+diff --git a/apps/web/src/ops/icons.tsx b/apps/web/src/ops/icons.tsx
+new file mode 100644
+index 0000000..5852ae9
+--- /dev/null
++++ b/apps/web/src/ops/icons.tsx
+@@ -0,0 +1,150 @@
++/**
++ * Line icons for the operations shell. Original 24px drawings. Decorative:
++ * the accessible name is always the adjacent text or an aria-label.
++ */
++export type OpsIconName =
++  | "overview"
++  | "inbox"
++  | "schedule"
++  | "jobs"
++  | "customers"
++  | "money"
++  | "claims"
++  | "reviews"
++  | "reception"
++  | "reports"
++  | "tasks"
++  | "bell"
++  | "settings"
++  | "approvals"
++  | "search"
++  | "rail"
++  | "more"
++  | "close"
++  | "ask"
++  | "help";
++
++const PATHS: Record<OpsIconName, React.ReactNode> = {
++  overview: (
++    <>
++      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
++      <rect x="13.5" y="3.5" width="7" height="4" rx="1.5" />
++      <rect x="13.5" y="10.5" width="7" height="10" rx="1.5" />
++      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
++    </>
++  ),
++  inbox: (
++    <>
++      <path d="M4 13.5 6.2 5.5h11.6L20 13.5" />
++      <path d="M4 13.5h4l1.2 2h5.6l1.2-2h4V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19Z" />
++    </>
++  ),
++  schedule: (
++    <>
++      <rect x="3.5" y="5" width="17" height="15" rx="2" />
++      <path d="M8 3.5v3M16 3.5v3M3.5 10h17" />
++    </>
++  ),
++  jobs: (
++    <>
++      <rect x="3.5" y="7" width="17" height="13" rx="2" />
++      <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M8 12h8" />
++    </>
++  ),
++  customers: (
++    <>
++      <circle cx="9" cy="9" r="3" />
++      <path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" />
++      <circle cx="17" cy="9.5" r="2.2" />
++      <path d="M16 15c2.2.3 3.8 1.6 4.5 4" />
++    </>
++  ),
++  money: (
++    <>
++      <rect x="3" y="6" width="18" height="12" rx="2" />
++      <circle cx="12" cy="12" r="2.2" />
++      <path d="M6.5 9.5h.01M17.5 14.5h.01" />
++    </>
++  ),
++  claims: (
++    <>
++      <path d="M7 3.5h7l4.5 4.5V20a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z" />
++      <path d="M14 3.5V8h5M8.5 13h7M8.5 16.5h5" />
++    </>
++  ),
++  reviews: (
++    <>
++      <path d="m12 3.8 2.1 4.3 4.7.7-3.4 3.3.8 4.7L12 14.6 7.8 16.8l.8-4.7L5.2 8.8l4.7-.7Z" />
++    </>
++  ),
++  reception: (
++    <>
++      <path d="M8 4.5 5.5 7a9 9 0 0 0 11.5 11.5L19.5 16l-3.2-1.2-1.6 1.6a7 7 0 0 1-6.6-6.6L9.7 8.2Z" />
++    </>
++  ),
++  reports: (
++    <>
++      <path d="M4.5 19.5h15" />
++      <path d="M7 19.5v-6M12 19.5V8M17 19.5v-9" />
++    </>
++  ),
++  tasks: (
++    <>
++      <path d="M8 6.5h11M8 12h11M8 17.5h11" />
++      <path d="m4.5 6.5.8.8 1.6-1.8M4.5 12l.8.8 1.6-1.8M4.5 17.5l.8.8 1.6-1.8" />
++    </>
++  ),
++  bell: (
++    <>
++      <path d="M6 16.5h12l-1.2-2.2V10a4.8 4.8 0 0 0-9.6 0v4.3Z" />
++      <path d="M10 16.5a2 2 0 0 0 4 0" />
++    </>
++  ),
++  settings: (
++    <>
++      <circle cx="12" cy="12" r="3" />
++      <path d="M12 3.5v2.2M12 18.3v2.2M4.8 6.2l1.6 1.6M17.6 16.2l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.8 17.8l1.6-1.6M17.6 7.8l1.6-1.6" />
++    </>
++  ),
++  approvals: (
++    <>
++      <circle cx="12" cy="12" r="8" />
++      <path d="m8.5 12.2 2.3 2.3 4.4-4.8" />
++    </>
++  ),
++  search: (
++    <>
++      <circle cx="11" cy="11" r="6" />
++      <path d="m15.5 15.5 4 4" />
++    </>
++  ),
++  rail: <path d="M4.5 5.5h15M4.5 12h15M4.5 18.5h15M8 5.5v13" />,
++  more: (
++    <>
++      <circle cx="6" cy="12" r="1.2" />
++      <circle cx="12" cy="12" r="1.2" />
++      <circle cx="18" cy="12" r="1.2" />
++    </>
++  ),
++  close: <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5" />,
++  ask: (
++    <>
++      <path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7A2.5 2.5 0 0 1 16.5 16H10l-4 3v-3.2A2.5 2.5 0 0 1 5 13.5Z" />
++    </>
++  ),
++  help: (
++    <>
++      <circle cx="12" cy="12" r="8" />
++      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.2 2.4c-.7.3-1.2.9-1.2 1.6V14" />
++      <path d="M12 17h.01" />
++    </>
++  ),
++};
++
++export function OpsIcon({ name, className = "h-5 w-5" }: { name: OpsIconName; className?: string }) {
++  return (
++    <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
++      {PATHS[name]}
++    </svg>
++  );
++}
+diff --git a/apps/web/src/ops/nav.ts b/apps/web/src/ops/nav.ts
+new file mode 100644
+index 0000000..d4acf17
+--- /dev/null
++++ b/apps/web/src/ops/nav.ts
+@@ -0,0 +1,159 @@
++import type { OpsIconName } from "./icons";
++
++/** Data the shell needs. Pages a person cannot open are omitted from the palette. */
++export interface OpsShellData {
++  orgId: string;
++  orgName: string;
++  role: string;
++  isManager: boolean;
++  isViewer: boolean;
++  /** Approvals waiting. Not a notification-center count. */
++  waiting: number;
++  orgs: { orgId: string; name: string; role: string }[];
++  user: { name: string; email: string };
++  isPlatformAdmin: boolean;
++  /** False on the labeled sample preview, which must not start a real thread. */
++  live: boolean;
++}
++
++export interface OpsNavItem {
++  href: string;
++  label: string;
++  icon: OpsIconName;
++  keywords: string;
++  description: string;
++  /** Current only on this path, not on a longer sibling. */
++  exact?: boolean;
++}
++
++export interface OpsCommand {
++  id: string;
++  label: string;
++  group: "Go to" | "Also" | "Actions" | "Workspaces";
++  href?: string;
++  action?: "ask" | "toggle-rail" | "theme-light" | "theme-dark" | "theme-system" | "sign-out";
++  keywords?: string;
++}
++
++const PRIMARY: OpsNavItem[] = [
++  { href: "", label: "Overview", icon: "overview", keywords: "home today dashboard", description: "What needs you, the day, and the money.", exact: true },
++  { href: "/inbox", label: "Inbox", icon: "inbox", keywords: "email mail messages", description: "Mail that still needs a draft or a reply." },
++  { href: "/dispatch", label: "Schedule", icon: "schedule", keywords: "dispatch crew calendar day board", description: "Who is out today, and which jobs have no crew." },
++  { href: "/jobs", label: "Jobs", icon: "jobs", keywords: "work orders estimates", description: "From the first call through a finished job." },
++  { href: "/sales", label: "Customers", icon: "customers", keywords: "contacts deals crm", description: "People, deals, and the work they turned into." },
++  { href: "/finance", label: "Estimates & invoices", icon: "money", keywords: "billing invoices quotes money overdue", description: "What is booked, what is owed, and what is overdue." },
++  { href: "/claims", label: "Claims", icon: "claims", keywords: "packet photos insurance", description: "Photo packets for a job. Nothing is filed from here." },
++  { href: "/reviews", label: "Reviews", icon: "reviews", keywords: "reputation rating", description: "Review requests stay off until a person approves them." },
++  { href: "/reception", label: "AI Receptionist", icon: "reception", keywords: "front desk calls booking phone", description: "The front desk that catches calls, texts, and booking requests." },
++  { href: "/analytics", label: "Reports", icon: "reports", keywords: "analytics numbers", description: "Where the numbers come from, and what they leave out." },
++];
++
++const UTILITY: OpsNavItem[] = [
++  { href: "/tasks", label: "Tasks", icon: "tasks", keywords: "work queue jobs running", description: "Work Nodwright is doing, and what is waiting on you." },
++  { href: "/settings/notifications", label: "Notifications", icon: "bell", keywords: "quiet hours alerts", description: "When Nodwright may interrupt you.", exact: true },
++  { href: "/settings", label: "Settings & integrations", icon: "settings", keywords: "team connections gmail stripe preferences", description: "The workspace, the team, and connected tools.", exact: true },
++];
++
++/** Phone bar. The rest lives in More. */
++export const OPS_TABS: OpsNavItem[] = PRIMARY.filter((item) => ["Overview", "Inbox", "Schedule", "Jobs"].includes(item.label));
++
++export function opsPrimary(): OpsNavItem[] {
++  return PRIMARY;
++}
++
++export function opsUtility(): OpsNavItem[] {
++  return UTILITY;
++}
++
++/** Pages the shorter sidebar does not show, still reachable from search. */
++export function opsExtra(data: OpsShellData): OpsNavItem[] {
++  const items: OpsNavItem[] = [
++    { href: "/approvals", label: "Approvals", icon: "approvals", keywords: "ok decide waiting", description: "Nothing external happens until you allow it." },
++    { href: "/agents", label: "AI teammates", icon: "reception", keywords: "agents workforce", description: "The teammates in this workspace." },
++    { href: "/billing", label: "Plan & billing", icon: "money", keywords: "subscription usage", description: "The plan for this workspace." },
++  ];
++  if (!data.isViewer) {
++    items.push({ href: "/scout", label: "Lead Finder", icon: "reports", keywords: "leads opportunities prospects", description: "Possible jobs. Nobody is contacted from here." });
++  }
++  if (data.isManager) {
++    items.push(
++      { href: "/activity", label: "Activity", icon: "tasks", keywords: "what nodwright did feed", description: "What happened, in order." },
++      { href: "/audit", label: "Audit log", icon: "claims", keywords: "history security", description: "The record of who did what." },
++    );
++  }
++  if (data.isPlatformAdmin) {
++    items.push({ href: "/admin/clients", label: "Client workspaces", icon: "settings", keywords: "admin provision", description: "Workspaces you operate." });
++  }
++  return items;
++}
++
++export function opsPageMeta(path: string, base: string): { title: string; description: string } {
++  const rest = (path.startsWith(base) ? path.slice(base.length) : path).split("?")[0] ?? "";
++  const items = [...opsPrimary(), ...opsUtility(), { href: "/approvals", label: "Approvals", description: "Nothing external happens until you allow it." } as OpsNavItem, { href: "/chat", label: "Nodwright", description: "Ask for something. Risky steps still wait for your OK." } as OpsNavItem, { href: "/scout", label: "Lead Finder", description: "Possible jobs. Nobody is contacted from here." } as OpsNavItem];
++  const ranked = [...items].sort((a, b) => b.href.length - a.href.length);
++  for (const item of ranked) {
++    if (item.href === "") {
++      if (rest === "" || rest === "/") return { title: item.label, description: item.description };
++      continue;
++    }
++    if (rest === item.href || (!item.exact && (rest.startsWith(item.href + "/") || rest.startsWith(item.href + "#")))) {
++      return { title: item.label, description: item.description };
++    }
++  }
++  return { title: "Nodwright", description: "The shop, in one place." };
++}
++
++export function opsActive(path: string, base: string, item: OpsNavItem): boolean {
++  const current = (path.split("?")[0] ?? "").replace(/\/$/, "");
++  const home = base.replace(/\/$/, "");
++  if (item.href === "") return current === home;
++  const full = `${home}${item.href}`;
++  if (item.exact) return current === full;
++  return current === full || current.startsWith(full + "/");
++}
++
++export function opsCommands(data: OpsShellData): OpsCommand[] {
++  const base = `/orgs/${data.orgId}`;
++  const pages: OpsCommand[] = [];
++  const seen = new Set<string>();
++  for (const item of [...opsPrimary(), ...opsUtility()]) {
++    seen.add(item.href);
++    pages.push({ id: `go:${item.href || "/"}`, label: item.label, group: "Go to", href: base + item.href, keywords: item.keywords });
++  }
++  const also: OpsCommand[] = [];
++  for (const item of opsExtra(data)) {
++    if (seen.has(item.href)) continue;
++    const href = item.href.startsWith("/admin") ? item.href : base + item.href;
++    also.push({ id: `also:${item.href}`, label: item.label, group: "Also", href, keywords: item.keywords });
++  }
++  also.push({ id: "also:help", label: "Help", group: "Also", href: "/help", keywords: "support install" });
++  const actions: OpsCommand[] = [
++    ...(data.isViewer || !data.live ? [] : [{ id: "act:ask", label: "Ask Nodwright", group: "Actions" as const, action: "ask" as const, keywords: "chat assistant" }]),
++    { id: "act:rail", label: "Collapse or expand the sidebar", group: "Actions", action: "toggle-rail", keywords: "rail icons" },
++    { id: "act:light", label: "Use light theme", group: "Actions", action: "theme-light", keywords: "appearance" },
++    { id: "act:dark", label: "Use dark theme", group: "Actions", action: "theme-dark", keywords: "appearance night" },
++    { id: "act:system", label: "Match system theme", group: "Actions", action: "theme-system", keywords: "appearance auto" },
++    { id: "act:sign-out", label: "Sign out", group: "Actions", action: "sign-out", keywords: "log out" },
++  ];
++  const orgs: OpsCommand[] = data.orgs
++    .filter((org) => org.orgId !== data.orgId)
++    .map((org) => ({ id: `org:${org.orgId}`, label: `Switch to ${org.name}`, group: "Workspaces" as const, href: `/orgs/${org.orgId}`, keywords: "workspace" }));
++  orgs.push({ id: "org:all", label: "All workspaces", group: "Workspaces", href: "/orgs", keywords: "switch" });
++  return [...pages, ...also, ...actions, ...orgs];
++}
++
++/** Every query word must match. Label prefixes rank first. */
++export function filterOpsCommands(all: OpsCommand[], query: string): OpsCommand[] {
++  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
++  if (!words.length) return all;
++  const scored = all
++    .map((command) => {
++      const label = command.label.toLowerCase();
++      const hay = `${label} ${command.keywords ?? ""} ${command.group}`.toLowerCase();
++      if (!words.every((word) => hay.includes(word))) return null;
++      const score = label.startsWith(words[0]!) ? 0 : label.includes(words[0]!) ? 1 : 2;
++      return { command, score };
++    })
++    .filter((row): row is { command: OpsCommand; score: number } => row !== null);
++  return scored.sort((a, b) => a.score - b.score).map((row) => row.command);
++}
+diff --git a/apps/web/src/ops/palette.tsx b/apps/web/src/ops/palette.tsx
+new file mode 100644
+index 0000000..0b559a7
+--- /dev/null
++++ b/apps/web/src/ops/palette.tsx
+@@ -0,0 +1,170 @@
++"use client";
++import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
++import { useRouter } from "next/navigation";
++import { authClient } from "@/lib/auth-client";
++import { apply as applyTheme } from "../app/theme";
++import { OpsIcon } from "./icons";
++import { OPEN_OPS_ASK, OPEN_OPS_PALETTE, TOGGLE_OPS_RAIL } from "./chrome";
++import { filterOpsCommands, opsCommands, type OpsCommand, type OpsShellData } from "./nav";
++
++/** Cmd/Ctrl-K. Same combobox pattern as the current shell, pointed at the operations nav. */
++export function OpsPalette({ data }: { data: OpsShellData }) {
++  const router = useRouter();
++  const [open, setOpen] = useState(false);
++  const [query, setQuery] = useState("");
++  const [active, setActive] = useState(0);
++  const inputRef = useRef<HTMLInputElement>(null);
++  const listRef = useRef<HTMLDivElement>(null);
++  const returnTo = useRef<HTMLElement | null>(null);
++  const id = useId();
++  const all = useMemo(() => opsCommands(data), [data]);
++  const results = useMemo(() => filterOpsCommands(all, query), [all, query]);
++
++  useEffect(() => {
++    const onKey = (event: KeyboardEvent) => {
++      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
++        event.preventDefault();
++        setOpen((value) => !value);
++      }
++    };
++    const onOpen = () => setOpen(true);
++    document.addEventListener("keydown", onKey);
++    window.addEventListener(OPEN_OPS_PALETTE, onOpen);
++    return () => {
++      document.removeEventListener("keydown", onKey);
++      window.removeEventListener(OPEN_OPS_PALETTE, onOpen);
++    };
++  }, []);
++
++  useLayoutEffect(() => {
++    if (!open) return;
++    const previous = document.activeElement;
++    if (previous instanceof HTMLElement && previous !== inputRef.current) returnTo.current = previous;
++    setQuery("");
++    setActive(0);
++    inputRef.current?.focus();
++    document.body.style.overflow = "hidden";
++    const onKey = (event: KeyboardEvent) => {
++      if (event.key !== "Escape") return;
++      event.preventDefault();
++      event.stopPropagation();
++      setOpen(false);
++    };
++    document.addEventListener("keydown", onKey, true);
++    return () => {
++      document.removeEventListener("keydown", onKey, true);
++      document.body.style.overflow = "";
++      returnTo.current?.focus?.();
++    };
++  }, [open]);
++
++  useEffect(() => setActive(0), [query]);
++  useEffect(() => {
++    listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
++  }, [active]);
++
++  async function run(command: OpsCommand) {
++    setOpen(false);
++    if (command.href) {
++      if (!data.live && command.href.startsWith(`/orgs/${data.orgId}`)) {
++        const rest = command.href.slice(`/orgs/${data.orgId}`.length);
++        router.push(rest ? `/ops-preview#${rest.replace(/^\//, "")}` : "/ops-preview");
++        return;
++      }
++      router.push(command.href);
++      return;
++    }
++    switch (command.action) {
++      case "ask":
++        window.dispatchEvent(new Event(OPEN_OPS_ASK));
++        return;
++      case "toggle-rail":
++        window.dispatchEvent(new Event(TOGGLE_OPS_RAIL));
++        return;
++      case "theme-light":
++      case "theme-dark":
++      case "theme-system":
++        applyTheme(command.action.slice(6) as "light" | "dark" | "system");
++        return;
++      case "sign-out":
++        try {
++          await authClient.signOut();
++        } finally {
++          window.location.href = "/sign-in";
++        }
++    }
++  }
++
++  if (!open) return null;
++  const groups: { name: string; items: { command: OpsCommand; index: number }[] }[] = [];
++  results.forEach((command, index) => {
++    let group = groups.find((item) => item.name === command.group);
++    if (!group) groups.push((group = { name: command.group, items: [] }));
++    group.items.push({ command, index });
++  });
++  const optionId = (index: number) => `${id}-opt-${index}`;
++
++  return (
++    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Command palette">
++      <button type="button" tabIndex={-1} aria-label="Close command palette" className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
++      <div className="motion-pop relative flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-raised)]">
++        <div className="flex items-center gap-3 border-b-2 border-line px-5 focus-within:border-accent">
++          <OpsIcon name="search" className="h-5 w-5 text-muted" />
++          <input
++            ref={inputRef}
++            role="combobox"
++            aria-expanded="true"
++            aria-controls={`${id}-list`}
++            aria-activedescendant={results.length ? optionId(active) : undefined}
++            aria-autocomplete="list"
++            aria-label="Search pages and actions"
++            placeholder="Search pages and actions"
++            value={query}
++            onChange={(event) => setQuery(event.target.value)}
++            onKeyDown={(event) => {
++              if (event.key === "ArrowDown") {
++                event.preventDefault();
++                setActive((index) => (results.length ? (index + 1) % results.length : 0));
++              } else if (event.key === "ArrowUp") {
++                event.preventDefault();
++                setActive((index) => (results.length ? (index - 1 + results.length) % results.length : 0));
++              } else if (event.key === "Enter") {
++                event.preventDefault();
++                const command = results[active];
++                if (command) void run(command);
++              } else if (event.key === "Tab") {
++                event.preventDefault();
++              }
++            }}
++            className="min-h-14 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus-visible:outline-none"
++          />
++        </div>
++        <div ref={listRef} id={`${id}-list`} role="listbox" aria-label="Pages and actions" className="overflow-y-auto p-3">
++          {results.length === 0 ? (
++            <p className="px-3 py-6 text-center text-muted">Nothing matches.</p>
++          ) : (
++            groups.map((group) => (
++              <div key={group.name} role="group" aria-label={group.name} className="mb-2 last:mb-0">
++                <div aria-hidden className="px-3 pt-2 pb-1 text-sm text-muted">{group.name}</div>
++                {group.items.map(({ command, index }) => (
++                  <div
++                    key={command.id}
++                    id={optionId(index)}
++                    data-index={index}
++                    role="option"
++                    aria-selected={index === active}
++                    onMouseMove={() => setActive(index)}
++                    onClick={() => void run(command)}
++                    className={`flex min-h-11 cursor-pointer items-center rounded-xl px-3 ${index === active ? "bg-accent-soft" : ""}`}
++                  >
++                    {command.label}
++                  </div>
++                ))}
++              </div>
++            ))
++          )}
++        </div>
++      </div>
++    </div>
++  );
++}
+diff --git a/apps/web/src/ops/sample.ts b/apps/web/src/ops/sample.ts
+new file mode 100644
+index 0000000..59b985e
+--- /dev/null
++++ b/apps/web/src/ops/sample.ts
+@@ -0,0 +1,82 @@
++import { buildOpsSnapshot, type LoadState, type OpsSnapshot, type OpsSnapshotInput } from "./snapshot";
++
++const link = (path: string) => `#${path.replace(/^\//, "") || "overview"}`;
++
++function ready<T>(value: T): LoadState<T> {
++  return { state: "ready", value };
++}
++
++/** Invented figures for the layout preview. Callers must keep the sample banner. */
++export function sampleSnapshot(now = new Date("2026-06-02T15:00:00.000Z")): OpsSnapshot {
++  const input: OpsSnapshotInput = {
++    now,
++    timeZone: "America/New_York",
++    sample: true,
++    link,
++    approvals: ready(2),
++    unanswered: ready(3),
++    pendingBookings: ready(1),
++    jobs: ready([
++      { id: "j1", customerName: "Sample — Rivera", status: "dispatched", scheduledFor: "2026-06-02T14:00:00.000Z", crewCount: 2, totalCents: 48000, examplePrices: true, blocked: false },
++      { id: "j2", customerName: "Sample — Hale", status: "booked", scheduledFor: "2026-06-02T18:30:00.000Z", crewCount: 0, totalCents: 22000, examplePrices: true, blocked: false },
++      { id: "j3", customerName: "Sample — Okonkwo", status: "in_progress", scheduledFor: "2026-06-02T13:00:00.000Z", crewCount: 1, totalCents: 15000, examplePrices: false, blocked: false },
++    ]),
++    invoices: ready([
++      { status: "open", amountDueCents: 18000, dueDate: "2026-05-20", mock: true },
++      { status: "open", amountDueCents: 6400, dueDate: "2026-06-20", mock: true },
++      { status: "paid", amountDueCents: 0, dueDate: "2026-05-01", mock: true },
++    ]),
++    deals: ready([
++      { stage: "quote_sent", weightedCents: 9000 },
++      { stage: "lead", weightedCents: null },
++      { stage: "won", weightedCents: 40000 },
++    ]),
++    leads: ready([{ demo: true }, { demo: false }]),
++    tasks: ready([
++      { id: "t1", title: "Sample — draft a reply", state: "COMPLETED" },
++      { id: "t2", title: "Sample — morning briefing", state: "COMPLETED" },
++    ]),
++    agents: ready(2),
++    pace: ready({ leads: 4, within60: 3 }),
++  };
++  return buildOpsSnapshot(input);
++}
++
++export function emptySampleSnapshot(now = new Date("2026-06-02T15:00:00.000Z")): OpsSnapshot {
++  return buildOpsSnapshot({
++    now,
++    timeZone: "America/New_York",
++    sample: true,
++    link,
++    approvals: ready(0),
++    unanswered: ready("no-mailbox"),
++    pendingBookings: ready(0),
++    jobs: ready([]),
++    invoices: ready([]),
++    deals: ready([]),
++    leads: ready([]),
++    tasks: ready([]),
++    agents: ready(0),
++    pace: ready({ leads: 0, within60: 0 }),
++  });
++}
++
++export function errorSampleSnapshot(now = new Date("2026-06-02T15:00:00.000Z")): OpsSnapshot {
++  const failed = { state: "error" as const, message: "We couldn't load this. Try refreshing." };
++  return buildOpsSnapshot({
++    now,
++    timeZone: "America/New_York",
++    sample: true,
++    link,
++    approvals: failed,
++    unanswered: failed,
++    pendingBookings: failed,
++    jobs: failed,
++    invoices: failed,
++    deals: failed,
++    leads: failed,
++    tasks: failed,
++    agents: failed,
++    pace: failed,
++  });
++}
+diff --git a/apps/web/src/ops/shell.tsx b/apps/web/src/ops/shell.tsx
+new file mode 100644
+index 0000000..5789d8a
+--- /dev/null
++++ b/apps/web/src/ops/shell.tsx
+@@ -0,0 +1,20 @@
++"use client";
++import { usePathname } from "next/navigation";
++import { OpsAssistant } from "./assistant";
++import { OpsChrome } from "./chrome";
++import { OpsPalette } from "./palette";
++import type { OpsShellData } from "./nav";
++
++/** Operations shell. Drop in place of the chat-first shell when the flag is on. */
++export function OpsShell({ data, banners, children }: { data: OpsShellData; banners?: React.ReactNode; children: React.ReactNode }) {
++  const path = usePathname() || (data.live ? `/orgs/${data.orgId}` : "/ops-preview");
++  return (
++    <>
++      <OpsChrome data={data} path={path} banners={banners ?? null}>
++        {children}
++      </OpsChrome>
++      <OpsPalette data={data} />
++      <OpsAssistant data={data} path={path} />
++    </>
++  );
++}
+diff --git a/apps/web/src/ops/snapshot.ts b/apps/web/src/ops/snapshot.ts
+new file mode 100644
+index 0000000..306325f
+--- /dev/null
++++ b/apps/web/src/ops/snapshot.ts
+@@ -0,0 +1,432 @@
++/**
++ * Turns records the app already has into the operations overview.
++ * A missing or failed read is a state, never a zero. Collected cash is not
++ * invented: invoices store amount due, not amount paid.
++ */
++
++export type LoadState<T> = { state: "ready"; value: T } | { state: "unsupported"; reason: string } | { state: "error"; message: string };
++
++export interface OpsJobInput {
++  id: string;
++  customerName: string;
++  status: string;
++  scheduledFor: string | null;
++  crewCount: number;
++  totalCents: number;
++  examplePrices: boolean;
++  blocked: boolean;
++}
++
++export interface OpsInvoiceInput {
++  status: string;
++  amountDueCents: number;
++  dueDate: string | null;
++  mock: boolean;
++}
++
++export interface OpsDealInput {
++  stage: string;
++  weightedCents: number | null;
++}
++
++export interface OpsLeadInput {
++  demo: boolean;
++}
++
++export interface OpsTaskInput {
++  id: string;
++  title: string | null;
++  state: string;
++}
++
++export interface OpsSnapshotInput {
++  now: Date;
++  timeZone: string;
++  /** True only for the labeled sample preview. */
++  sample: boolean;
++  link: (path: string) => string;
++  approvals: LoadState<number>;
++  /** Conversations with no draft. "no-mailbox" when none is connected. */
++  unanswered: LoadState<number | "no-mailbox">;
++  pendingBookings: LoadState<number>;
++  jobs: LoadState<OpsJobInput[]>;
++  invoices: LoadState<OpsInvoiceInput[]>;
++  deals: LoadState<OpsDealInput[]>;
++  leads: LoadState<OpsLeadInput[]>;
++  tasks: LoadState<OpsTaskInput[]>;
++  agents: LoadState<number>;
++  pace: LoadState<{ leads: number; within60: number }>;
++}
++
++export interface OpsTile {
++  id: string;
++  label: string;
++  value: string;
++  detail: string;
++  href: string;
++  tone: "alert" | "quiet" | "unknown";
++}
++
++export interface OpsAction {
++  label: string;
++  detail: string;
++  href: string;
++}
++
++export interface OpsScheduleRow {
++  id: string;
++  title: string;
++  meta: string;
++}
++
++export interface OpsSnapshot {
++  sample: boolean;
++  generatedAt: string;
++  headline: string;
++  lede: string;
++  clear: boolean;
++  attention: OpsAction[];
++  next: OpsAction | null;
++  tiles: OpsTile[];
++  schedule: {
++    summary: string;
++    rows: OpsScheduleRow[];
++    href: string;
++    tone: "ready" | "empty" | "unsupported" | "error";
++  };
++  money: {
++    booked: string;
++    outstanding: string;
++    collectedNote: string;
++    /** Share of booked vs booked+outstanding. Null when there is nothing to draw, or the read failed. */
++    bookedShare: number | null;
++    examplePrices: boolean;
++    mockInvoices: boolean;
++    href: string;
++    tone: "ready" | "empty" | "error";
++  };
++  pipeline: {
++    summary: string;
++    detail: string;
++    sampleLeads: number;
++    hrefCustomers: string;
++    hrefLeads: string;
++    tone: "ready" | "empty" | "unsupported" | "error";
++  };
++  reviews: { summary: string; detail: string; href: string };
++  ai: { summary: string; lines: { label: string; href: string }[]; href: string; tone: "ready" | "empty" | "error" };
++  pace: string;
++  missedCalls: { value: string; detail: string; href: string };
++}
++
++const CLOSED = new Set(["won", "lost", "closedwon", "closedlost"]);
++const BOOKED = new Set(["booked", "dispatched", "in_progress", "done"]);
++const STATUS_LABEL: Record<string, string> = {
++  inquiry: "Inquiry",
++  estimate_ready: "Estimate ready",
++  approval_pending: "Waiting on approval",
++  estimate_sent: "Estimate sent",
++  booked: "Booked",
++  dispatched: "Dispatched",
++  in_progress: "In progress",
++  done: "Done",
++  cancelled: "Cancelled",
++  lost: "Lost",
++  COMPLETED: "Finished",
++  FAILED: "Needs help",
++  ESCALATED: "Needs help",
++  WAITING_FOR_APPROVAL: "Waiting on you",
++  RUNNING: "Working",
++  EXECUTING: "Working",
++  QUEUED: "Queued",
++  PLANNED: "Planned",
++};
++
++const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
++
++function dayKey(iso: string, timeZone: string): string {
++  const date = new Date(iso);
++  if (Number.isNaN(date.getTime())) return "";
++  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
++}
++
++function clock(iso: string, timeZone: string): string {
++  const date = new Date(iso);
++  if (Number.isNaN(date.getTime())) return "Time not set";
++  return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(date);
++}
++
++function plural(n: number, word: string): string {
++  return `${n} ${word}${n === 1 ? "" : "s"}`;
++}
++
++function atRisk(job: OpsJobInput, now: Date): boolean {
++  if (job.blocked || job.status === "approval_pending") return true;
++  if ((job.status === "booked" || job.status === "dispatched") && job.crewCount === 0) return true;
++  if (job.scheduledFor && ["booked", "dispatched", "in_progress"].includes(job.status)) {
++    const when = new Date(job.scheduledFor).getTime();
++    if (!Number.isNaN(when) && when < now.getTime() && job.status !== "in_progress") return true;
++  }
++  return false;
++}
++
++function onBoardToday(job: OpsJobInput, today: string, timeZone: string): boolean {
++  if (job.status === "in_progress") return true;
++  if (!job.scheduledFor) return false;
++  return dayKey(job.scheduledFor, timeZone) === today;
++}
++
++export function buildOpsSnapshot(input: OpsSnapshotInput): OpsSnapshot {
++  const today = dayKey(input.now.toISOString(), input.timeZone);
++  const link = input.link;
++  const attention: OpsAction[] = [];
++
++  if (input.approvals.state === "ready" && input.approvals.value > 0) {
++    attention.push({
++      label: plural(input.approvals.value, "approval"),
++      detail: "Nothing sends, pays, or changes access until you allow it.",
++      href: link("/approvals"),
++    });
++  }
++  if (input.unanswered.state === "ready" && typeof input.unanswered.value === "number" && input.unanswered.value > 0) {
++    attention.push({
++      label: `${plural(input.unanswered.value, "conversation")} with no draft`,
++      detail: "A draft is not a reply. Sending still waits for your OK.",
++      href: link("/inbox"),
++    });
++  }
++  const jobs = input.jobs.state === "ready" ? input.jobs.value : [];
++  const risky = input.jobs.state === "ready" ? jobs.filter((job) => atRisk(job, input.now)) : [];
++  if (risky.length > 0) {
++    attention.push({
++      label: `${plural(risky.length, "job")} at risk`,
++      detail: "Blocked, waiting on approval, out without a crew, or past the scheduled time.",
++      href: link("/jobs"),
++    });
++  }
++  const invoices = input.invoices.state === "ready" ? input.invoices.value : [];
++  const overdue = invoices.filter((invoice) => invoice.status === "open" && !!invoice.dueDate && invoice.dueDate < today);
++  if (overdue.length > 0) {
++    const due = overdue.reduce((sum, invoice) => sum + invoice.amountDueCents, 0);
++    attention.push({
++      label: `${plural(overdue.length, "overdue invoice")} · ${money(due)}`,
++      detail: "A reminder is a draft until you approve it.",
++      href: link("/finance"),
++    });
++  }
++  if (input.pendingBookings.state === "ready" && input.pendingBookings.value > 0) {
++    attention.push({
++      label: plural(input.pendingBookings.value, "booking request"),
++      detail: "A person at the shop still has to confirm.",
++      href: link("/reception"),
++    });
++  }
++  const stuck = input.tasks.state === "ready" ? input.tasks.value.filter((task) => task.state === "FAILED" || task.state === "ESCALATED") : [];
++  if (stuck.length > 0) {
++    attention.push({
++      label: stuck.length === 1 ? "1 task needs help" : `${stuck.length} tasks need help`,
++      detail: "Nodwright stopped. Open the task to see why.",
++      href: link("/tasks"),
++    });
++  }
++  if (input.pace.state === "ready" && input.pace.value.leads > input.pace.value.within60) {
++    const slow = input.pace.value.leads - input.pace.value.within60;
++    attention.push({
++      label: `${plural(slow, "first reply")} took longer than a minute`,
++      detail: `${input.pace.value.within60} of ${input.pace.value.leads} were inside a minute.`,
++      href: link("/reception"),
++    });
++  }
++
++  const coreFailed = [input.approvals, input.unanswered, input.jobs, input.invoices].some((section) => section.state === "error");
++  const clear = !coreFailed && attention.length === 0;
++  const headline = coreFailed ? "Some numbers didn't load." : clear ? "You're clear right now." : attention.length === 1 ? `${attention[0]!.label}.` : `${attention.length} things need you.`;
++  const lede = coreFailed
++    ? "What failed is marked. A blank is not the same as zero."
++    : clear
++      ? "Nothing in approvals, the inbox, jobs, or invoices is waiting on you."
++      : "Start with the first one. The rest of the day is underneath.";
++
++  const approvalTile: OpsTile =
++    input.approvals.state === "error"
++      ? { id: "approvals", label: "Approvals", value: "Didn't load", detail: input.approvals.message, href: link("/approvals"), tone: "unknown" }
++      : input.approvals.state === "unsupported"
++        ? { id: "approvals", label: "Approvals", value: "—", detail: input.approvals.reason, href: link("/approvals"), tone: "unknown" }
++        : {
++            id: "approvals",
++            label: "Approvals",
++            value: String(input.approvals.value),
++            detail: input.approvals.value === 0 ? "Nothing is waiting for an OK." : "Waiting for a person.",
++            href: link("/approvals"),
++            tone: input.approvals.value > 0 ? "alert" : "quiet",
++          };
++
++  const unansweredTile: OpsTile =
++    input.unanswered.state === "error"
++      ? { id: "unanswered", label: "No draft yet", value: "Didn't load", detail: input.unanswered.message, href: link("/inbox"), tone: "unknown" }
++      : input.unanswered.state === "unsupported"
++        ? { id: "unanswered", label: "No draft yet", value: "—", detail: input.unanswered.reason, href: link("/inbox"), tone: "unknown" }
++        : input.unanswered.value === "no-mailbox"
++          ? { id: "unanswered", label: "No draft yet", value: "—", detail: "No mailbox is connected.", href: link("/settings"), tone: "unknown" }
++          : {
++              id: "unanswered",
++              label: "No draft yet",
++              value: String(input.unanswered.value),
++              detail: input.unanswered.value === 0 ? "Every conversation has a draft or the inbox is empty." : "Still needs a draft. Not the same as unread.",
++              href: link("/inbox"),
++              tone: input.unanswered.value > 0 ? "alert" : "quiet",
++            };
++
++  const riskTile: OpsTile =
++    input.jobs.state === "error"
++      ? { id: "risk", label: "Jobs at risk", value: "Didn't load", detail: input.jobs.message, href: link("/jobs"), tone: "unknown" }
++      : input.jobs.state === "unsupported"
++        ? { id: "risk", label: "Jobs at risk", value: "—", detail: input.jobs.reason, href: link("/jobs"), tone: "unknown" }
++        : {
++            id: "risk",
++            label: "Jobs at risk",
++            value: String(risky.length),
++            detail: risky.length === 0 ? "None of the open jobs are blocked, uncrewed, or late." : "Needs a person before the crew goes.",
++            href: link("/jobs"),
++            tone: risky.length > 0 ? "alert" : "quiet",
++          };
++
++  const bookedJobs = jobs.filter((job) => BOOKED.has(job.status));
++  const bookedCents = bookedJobs.reduce((sum, job) => sum + job.totalCents, 0);
++  const openInvoices = invoices.filter((invoice) => invoice.status === "open");
++  const outstandingCents = openInvoices.reduce((sum, invoice) => sum + invoice.amountDueCents, 0);
++  const paidCount = invoices.filter((invoice) => invoice.status === "paid").length;
++  const examplePrices = bookedJobs.some((job) => job.examplePrices);
++  const mockInvoices = openInvoices.some((invoice) => invoice.mock);
++  const shareBase = bookedCents + outstandingCents;
++
++  const moneyBlock: OpsSnapshot["money"] =
++    input.invoices.state === "error" || (input.jobs.state === "error" && input.invoices.state !== "ready")
++      ? {
++          booked: "Didn't load",
++          outstanding: "Didn't load",
++          collectedNote: input.invoices.state === "error" ? input.invoices.message : input.jobs.state === "error" ? input.jobs.message : "We couldn't load the money.",
++          bookedShare: null,
++          examplePrices: false,
++          mockInvoices: false,
++          href: link("/finance"),
++          tone: "error",
++        }
++      : {
++          booked: input.jobs.state === "ready" ? money(bookedCents) : input.jobs.state === "unsupported" ? "—" : "Didn't load",
++          outstanding: input.invoices.state === "ready" ? money(outstandingCents) : "Didn't load",
++          collectedNote:
++            paidCount > 0
++              ? `${plural(paidCount, "paid invoice")} on file. Invoices store what is still due, not what was collected, so there is no collected total here.`
++              : "Invoices store what is still due, not what was collected, so there is no collected total here.",
++          bookedShare: input.jobs.state === "ready" && input.invoices.state === "ready" && shareBase > 0 ? bookedCents / shareBase : null,
++          examplePrices,
++          mockInvoices,
++          href: link("/finance"),
++          tone: bookedCents === 0 && outstandingCents === 0 && input.jobs.state !== "error" && input.invoices.state === "ready" ? "empty" : "ready",
++        };
++
++  const todayJobs = input.jobs.state === "ready" ? jobs.filter((job) => onBoardToday(job, today, input.timeZone) && job.status !== "cancelled" && job.status !== "lost") : [];
++  todayJobs.sort((a, b) => (a.scheduledFor ?? "9999").localeCompare(b.scheduledFor ?? "9999"));
++  const uncrewedToday = todayJobs.filter((job) => job.crewCount === 0 && job.status !== "done").length;
++  const schedule: OpsSnapshot["schedule"] =
++    input.jobs.state === "error"
++      ? { summary: input.jobs.message, rows: [], href: link("/dispatch"), tone: "error" }
++      : input.jobs.state === "unsupported"
++        ? { summary: input.jobs.reason, rows: [], href: link("/dispatch"), tone: "unsupported" }
++        : {
++            summary:
++              todayJobs.length === 0
++                ? "Nothing is scheduled today, and no job is in progress."
++                : `${plural(todayJobs.length, "job")} on today's board. ${uncrewedToday === 0 ? "Every one has a crew." : `${plural(uncrewedToday, "job")} with no crew.`}`,
++            rows: todayJobs.slice(0, 6).map((job) => ({
++              id: job.id,
++              title: job.customerName || "Unnamed customer",
++              meta: `${job.scheduledFor ? clock(job.scheduledFor, input.timeZone) : "Underway"} · ${STATUS_LABEL[job.status] ?? job.status} · ${job.crewCount === 0 ? "No crew" : job.crewCount === 1 ? "1 person" : `${job.crewCount} people`}${job.examplePrices ? " · Example prices" : ""}`,
++            })),
++            href: link("/dispatch"),
++            tone: todayJobs.length === 0 ? "empty" : "ready",
++          };
++
++  const openDeals = input.deals.state === "ready" ? input.deals.value.filter((deal) => !CLOSED.has(deal.stage.toLowerCase())) : [];
++  const weighted = openDeals.reduce((sum, deal) => sum + (deal.weightedCents ?? 0), 0);
++  const unpriced = openDeals.filter((deal) => deal.weightedCents === null).length;
++  const realLeads = input.leads.state === "ready" ? input.leads.value.filter((lead) => !lead.demo) : [];
++  const sampleLeads = input.leads.state === "ready" ? input.leads.value.filter((lead) => lead.demo).length : 0;
++  const pipeline: OpsSnapshot["pipeline"] =
++    input.deals.state === "error"
++      ? { summary: "Pipeline didn't load.", detail: input.deals.message, sampleLeads: 0, hrefCustomers: link("/sales"), hrefLeads: link("/scout"), tone: "error" }
++      : input.deals.state === "unsupported"
++        ? { summary: "No pipeline.", detail: input.deals.reason, sampleLeads: 0, hrefCustomers: link("/sales"), hrefLeads: link("/scout"), tone: "unsupported" }
++        : openDeals.length === 0 && realLeads.length === 0 && sampleLeads === 0
++          ? {
++              summary: "No open deals.",
++              detail: input.leads.state === "unsupported" ? input.leads.reason : input.leads.state === "error" ? input.leads.message : "Leads show up here once Lead Finder has any.",
++              sampleLeads: 0,
++              hrefCustomers: link("/sales"),
++              hrefLeads: link("/scout"),
++              tone: "empty",
++            }
++          : {
++              summary: `${plural(openDeals.length, "open deal")} · ${money(weighted)} weighted`,
++              detail: `${unpriced > 0 ? `${plural(unpriced, "deal")} have no amount, so the forecast leaves them out. ` : ""}${input.leads.state === "ready" ? `${plural(realLeads.length, "lead")} from Lead Finder.` : input.leads.state === "error" ? input.leads.message : input.leads.state === "unsupported" ? input.leads.reason : ""}`,
++              sampleLeads,
++              hrefCustomers: link("/sales"),
++              hrefLeads: link("/scout"),
++              tone: "ready",
++            };
++
++  const aiLines =
++    input.tasks.state === "ready"
++      ? input.tasks.value.slice(0, 4).map((task) => ({
++          label: `${STATUS_LABEL[task.state] ?? task.state.replaceAll("_", " ").toLowerCase()}: ${task.title?.trim() || "Untitled task"}`,
++          href: link(`/tasks/${task.id}`),
++        }))
++      : [];
++  const ai: OpsSnapshot["ai"] =
++    input.tasks.state === "error"
++      ? { summary: "What Nodwright did didn't load.", lines: [], href: link("/tasks"), tone: "error" }
++      : aiLines.length === 0
++        ? { summary: "Nothing logged yet. Drafts, schedules, and payment reminders show up here after they start.", lines: [], href: link("/tasks"), tone: "empty" }
++        : {
++            summary: input.agents.state === "ready" ? `${plural(input.agents.value, "teammate")} active. Recent work:` : "Recent work:",
++            lines: aiLines,
++            href: link("/tasks"),
++            tone: "ready",
++          };
++
++  const pace =
++    input.pace.state === "error"
++      ? input.pace.message
++      : input.pace.state === "unsupported"
++        ? input.pace.reason
++        : input.pace.value.leads === 0
++          ? "No first replies have been timed yet."
++          : `${input.pace.value.within60} of ${input.pace.value.leads} first replies went out within a minute.`;
++
++  return {
++    sample: input.sample,
++    generatedAt: input.now.toISOString(),
++    headline,
++    lede,
++    clear,
++    attention,
++    next: attention[0] ?? (clear ? { label: "Check the schedule", detail: "See who is out today.", href: link("/dispatch") } : null),
++    tiles: [approvalTile, unansweredTile, riskTile],
++    schedule,
++    money: moneyBlock,
++    pipeline,
++    reviews: {
++      summary: "No review source is connected.",
++      detail: "There is no rating to show. A review request only goes out from a template a person has approved.",
++      href: link("/reviews"),
++    },
++    ai,
++    pace,
++    missedCalls: {
++      value: "Not listed yet",
++      detail: "Missed calls are not stored as their own count. The front desk files them as leads when a number is connected.",
++      href: link("/reception"),
++    },
++  };
++}
+diff --git a/apps/web/test/ops-nav.test.ts b/apps/web/test/ops-nav.test.ts
+new file mode 100644
+index 0000000..d5153fd
+--- /dev/null
++++ b/apps/web/test/ops-nav.test.ts
+@@ -0,0 +1,93 @@
++import { describe, expect, it } from "vitest";
++import { opsCenterEnabled } from "../src/ops/flag";
++import { filterOpsCommands, opsActive, opsCommands, opsExtra, opsPageMeta, opsPrimary, opsUtility, type OpsShellData } from "../src/ops/nav";
++
++const data = (over: Partial<OpsShellData> = {}): OpsShellData => ({
++  orgId: "o1",
++  orgName: "Sample Glass Co",
++  role: "owner",
++  isManager: true,
++  isViewer: false,
++  waiting: 2,
++  orgs: [
++    { orgId: "o1", name: "Sample Glass Co", role: "owner" },
++    { orgId: "o2", name: "Second Co", role: "member" },
++  ],
++  user: { name: "Ada", email: "ada@x.test" },
++  isPlatformAdmin: false,
++  live: true,
++  ...over,
++});
++
++describe("ops flag", () => {
++  it("stays off unless explicitly enabled", () => {
++    expect(opsCenterEnabled({})).toBe(false);
++    expect(opsCenterEnabled({ WOS_OPS_CENTER: "" })).toBe(false);
++    expect(opsCenterEnabled({ WOS_OPS_CENTER: "0" })).toBe(false);
++    expect(opsCenterEnabled({ WOS_OPS_CENTER: "off" })).toBe(false);
++    expect(opsCenterEnabled({ WOS_OPS_CENTER: "1" })).toBe(true);
++    expect(opsCenterEnabled({ WOS_OPS_CENTER: " TRUE " })).toBe(true);
++    expect(opsCenterEnabled({ WOS_OPS_CENTER: "on" })).toBe(true);
++  });
++});
++
++describe("ops navigation", () => {
++  it("uses the shop nav, in order, then the utility row", () => {
++    expect(opsPrimary().map((item) => item.label)).toEqual([
++      "Overview",
++      "Inbox",
++      "Schedule",
++      "Jobs",
++      "Customers",
++      "Estimates & invoices",
++      "Claims",
++      "Reviews",
++      "AI Receptionist",
++      "Reports",
++    ]);
++    expect(opsUtility().map((item) => item.label)).toEqual(["Tasks", "Notifications", "Settings & integrations"]);
++  });
++
++  it("keeps manager-only pages out of a viewer's palette", () => {
++    const labels = opsCommands(data({ isViewer: true, isManager: false, role: "viewer" })).map((command) => command.label);
++    for (const hidden of ["Audit log", "Activity", "Lead Finder", "Ask Nodwright"]) expect(labels).not.toContain(hidden);
++    expect(labels).toContain("Overview");
++    expect(labels).toContain("Inbox");
++  });
++
++  it("reaches every sidebar destination once, plus the pages the sidebar does not show", () => {
++    const hrefs = opsCommands(data()).filter((command) => command.group === "Go to").map((command) => command.href);
++    for (const item of [...opsPrimary(), ...opsUtility()]) expect(hrefs).toContain(`/orgs/o1${item.href}`);
++    expect(new Set(hrefs).size).toBe(hrefs.length);
++    expect(opsExtra(data()).map((item) => item.label)).toEqual(expect.arrayContaining(["Approvals", "Lead Finder", "Audit log"]));
++    expect(opsCommands(data()).map((command) => command.label)).toContain("Switch to Second Co");
++  });
++
++  it("matches every word and ranks a label prefix first", () => {
++    const all = opsCommands(data());
++    expect(filterOpsCommands(all, "invo")[0]!.label).toBe("Estimates & invoices");
++    expect(filterOpsCommands(all, "dark theme").map((command) => command.label)).toEqual(["Use dark theme"]);
++    expect(filterOpsCommands(all, "gmail")[0]!.label).toBe("Settings & integrations");
++    expect(filterOpsCommands(all, "qqqq")).toEqual([]);
++  });
++
++  it("highlights overview only on the home path, and settings only on its own page", () => {
++    const base = "/orgs/o1";
++    const overview = opsPrimary()[0]!;
++    const settings = opsUtility()[2]!;
++    const notifications = opsUtility()[1]!;
++    expect(opsActive("/orgs/o1", base, overview)).toBe(true);
++    expect(opsActive("/orgs/o1/inbox", base, overview)).toBe(false);
++    expect(opsActive("/orgs/o1/settings", base, settings)).toBe(true);
++    expect(opsActive("/orgs/o1/settings/notifications", base, settings)).toBe(false);
++    expect(opsActive("/orgs/o1/settings/notifications", base, notifications)).toBe(true);
++    expect(opsActive("/orgs/o1/jobs/job-1", base, opsPrimary()[3]!)).toBe(true);
++  });
++
++  it("names the page from the path", () => {
++    expect(opsPageMeta("/orgs/o1", "/orgs/o1").title).toBe("Overview");
++    expect(opsPageMeta("/orgs/o1/finance", "/orgs/o1").title).toBe("Estimates & invoices");
++    expect(opsPageMeta("/orgs/o1/settings/notifications", "/orgs/o1").title).toBe("Notifications");
++    expect(opsPageMeta("/ops-preview", "/ops-preview").title).toBe("Overview");
++  });
++});
+diff --git a/apps/web/test/ops-render.test.ts b/apps/web/test/ops-render.test.ts
+new file mode 100644
+index 0000000..a949d11
+--- /dev/null
++++ b/apps/web/test/ops-render.test.ts
+@@ -0,0 +1,80 @@
++import { describe, expect, it } from "vitest";
++import { renderToStaticMarkup } from "react-dom/server";
++import { createElement } from "react";
++import { OpsBoard, OpsSkeleton } from "../src/ops/board";
++import { OpsChrome } from "../src/ops/chrome";
++import { CustomerRequest, customerCopy } from "../src/ops/customer";
++import { emptySampleSnapshot, sampleSnapshot } from "../src/ops/sample";
++import type { OpsShellData } from "../src/ops/nav";
++
++const shell: OpsShellData = {
++  orgId: "sample",
++  orgName: "Sample Glass Co",
++  role: "owner",
++  isManager: true,
++  isViewer: false,
++  waiting: 2,
++  orgs: [{ orgId: "sample", name: "Sample Glass Co", role: "owner" }],
++  user: { name: "Sample Owner", email: "owner@sample.invalid" },
++  isPlatformAdmin: false,
++  live: false,
++};
++
++describe("ops render", () => {
++  it("renders the overview with a sample banner, one heading, and no invented collected total", () => {
++    const html = renderToStaticMarkup(createElement(OpsBoard, { snapshot: sampleSnapshot() }));
++    expect(html).toContain("Sample.");
++    expect(html).toContain("invented");
++    expect(html.match(/<h1/g)?.length).toBe(1);
++    expect(html).toContain("Missed calls");
++    expect(html).toContain("Not listed yet");
++    expect(html).toContain("no collected total");
++    expect(html).toContain("Example prices");
++    expect(html).toContain("MOCK invoices");
++    expect(html).toContain("DEMO sample");
++    expect(html).not.toContain("purple");
++  });
++
++  it("renders an empty shop without a fake rating or a zero missed-call count", () => {
++    const html = renderToStaticMarkup(createElement(OpsBoard, { snapshot: emptySampleSnapshot() }));
++    expect(html).toContain("clear right now.");
++    expect(html).toContain("No review source is connected.");
++    expect(html).toContain("Not listed yet");
++  });
++
++  it("exposes the shell landmarks, search, and the shop nav", () => {
++    const html = renderToStaticMarkup(createElement(OpsChrome, { data: shell, path: "/ops-preview", banners: null, children: createElement("p", null, "Body") }));
++    expect(html).toContain("sticky top-0 h-screen");
++    expect(html).toContain("Skip to content");
++    expect(html).toContain('aria-label="Workspace"');
++    expect(html).toContain('aria-label="Search"');
++    expect(html).toContain('aria-keyshortcuts="Control+K Meta+K"');
++    expect(html).toContain("Ask Nodwright");
++    expect(html).toContain("Approvals, 2 waiting");
++    for (const label of ["Overview", "Inbox", "Schedule", "Jobs", "Customers", "Estimates &amp; invoices", "Claims", "Reviews", "AI Receptionist", "Reports", "Tasks", "Notifications"]) {
++      expect(html).toContain(label);
++    }
++    expect(html).toContain("Body");
++  });
++
++  it("names the loading state without numbers", () => {
++    const html = renderToStaticMarkup(createElement(OpsSkeleton));
++    expect(html).toContain("Loading the overview");
++    expect(html).not.toMatch(/\$\d/);
++  });
++
++  it("states the next step for each customer page, and that nothing is charged or filed", () => {
++    for (const kind of ["booking", "estimate", "claim", "review", "message"] as const) {
++      const copy = customerCopy(kind, "Sample Glass Co");
++      const html = renderToStaticMarkup(createElement(CustomerRequest, { kind, business: "Sample Glass Co", sample: true, children: "Form" }));
++      expect(html).toContain(copy.title);
++      expect(html).toContain("Sample.");
++      expect(copy.steps).toHaveLength(3);
++      expect(html.toLowerCase()).not.toContain("error 400");
++    }
++    expect(customerCopy("estimate", "Sample Glass Co").trust).toMatch(/not collected/i);
++    expect(customerCopy("claim", "Sample Glass Co").trust).toMatch(/does not submit claims/i);
++    expect(customerCopy("review", "Sample Glass Co").trust).toMatch(/not a posted review/i);
++    expect(customerCopy("booking", "Sample Glass Co").lede).toMatch(/does not charge/i);
++  });
++});
+diff --git a/apps/web/test/ops-snapshot.test.ts b/apps/web/test/ops-snapshot.test.ts
+new file mode 100644
+index 0000000..481db38
+--- /dev/null
++++ b/apps/web/test/ops-snapshot.test.ts
+@@ -0,0 +1,120 @@
++import { describe, expect, it } from "vitest";
++import { buildOpsSnapshot, type LoadState, type OpsSnapshotInput } from "../src/ops/snapshot";
++import { emptySampleSnapshot, errorSampleSnapshot, sampleSnapshot } from "../src/ops/sample";
++
++const link = (path: string) => `/orgs/o1${path}`;
++const now = new Date("2026-06-02T15:00:00.000Z");
++
++function ready<T>(value: T): LoadState<T> {
++  return { state: "ready", value };
++}
++
++function base(over: Partial<OpsSnapshotInput> = {}): OpsSnapshotInput {
++  return {
++    now,
++    timeZone: "America/New_York",
++    sample: false,
++    link,
++    approvals: ready(0),
++    unanswered: ready(0),
++    pendingBookings: ready(0),
++    jobs: ready([]),
++    invoices: ready([]),
++    deals: ready([]),
++    leads: ready([]),
++    tasks: ready([]),
++    agents: ready(0),
++    pace: ready({ leads: 0, within60: 0 }),
++    ...over,
++  };
++}
++
++describe("ops snapshot", () => {
++  it("says the shop is clear only when the reads succeeded and nothing is waiting", () => {
++    const snap = buildOpsSnapshot(base());
++    expect(snap.clear).toBe(true);
++    expect(snap.headline).toBe("You're clear right now.");
++    expect(snap.sample).toBe(false);
++    expect(snap.missedCalls.value).toBe("Not listed yet");
++    expect(snap.missedCalls.value).not.toBe("0");
++    expect(snap.reviews.summary).toMatch(/no review source/i);
++    expect(snap.money.collectedNote).not.toMatch(/\$\d/);
++    expect(snap.money.booked).toBe("$0.00");
++  });
++
++  it("does not turn a failed read into zero", () => {
++    const snap = buildOpsSnapshot(base({ approvals: { state: "error", message: "We couldn't load approvals." } }));
++    expect(snap.clear).toBe(false);
++    expect(snap.headline).toBe("Some numbers didn't load.");
++    expect(snap.tiles.find((tile) => tile.id === "approvals")?.value).toBe("Didn't load");
++    expect(snap.tiles.find((tile) => tile.id === "approvals")?.value).not.toBe("0");
++  });
++
++  it("counts real attention and keeps example prices and mock invoices labeled", () => {
++    const snap = buildOpsSnapshot(
++      base({
++        approvals: ready(2),
++        unanswered: ready(1),
++        jobs: ready([
++          { id: "j", customerName: "Rivera", status: "booked", scheduledFor: "2026-06-02T18:00:00.000Z", crewCount: 0, totalCents: 10000, examplePrices: true, blocked: false },
++        ]),
++        invoices: ready([{ status: "open", amountDueCents: 5000, dueDate: "2026-05-01", mock: true }]),
++      }),
++    );
++    expect(snap.headline).toBe("4 things need you.");
++    expect(snap.attention.map((item) => item.label).join(" ")).toMatch(/approval/);
++    expect(snap.attention.map((item) => item.label).join(" ")).toMatch(/no draft/);
++    expect(snap.attention.map((item) => item.label).join(" ")).toMatch(/at risk/);
++    expect(snap.attention.map((item) => item.label).join(" ")).toMatch(/overdue/);
++    expect(snap.money.examplePrices).toBe(true);
++    expect(snap.money.mockInvoices).toBe(true);
++    expect(snap.money.booked).toBe("$100.00");
++    expect(snap.money.outstanding).toBe("$50.00");
++    expect(snap.money.collectedNote).toMatch(/no collected total/i);
++    expect(snap.next?.href).toBe("/orgs/o1/approvals");
++  });
++
++  it("keeps demo leads out of the real lead count", () => {
++    const snap = buildOpsSnapshot(base({ leads: ready([{ demo: true }, { demo: true }, { demo: false }]), deals: ready([{ stage: "lead", weightedCents: 1000 }, { stage: "won", weightedCents: 9000 }]) }));
++    expect(snap.pipeline.summary).toMatch(/1 open deal/);
++    expect(snap.pipeline.detail).toMatch(/1 lead/);
++    expect(snap.pipeline.sampleLeads).toBe(2);
++    expect(snap.pipeline.summary).not.toMatch(/\$90/);
++  });
++
++  it("says when jobs are not part of this industry", () => {
++    const snap = buildOpsSnapshot(base({ jobs: { state: "unsupported", reason: "Jobs and dispatch aren't available for this industry yet." } }));
++    expect(snap.schedule.tone).toBe("unsupported");
++    expect(snap.tiles.find((tile) => tile.id === "risk")?.value).toBe("—");
++    expect(snap.clear).toBe(true);
++  });
++
++  it("puts today's jobs on the board in the shop's time zone", () => {
++    const snap = buildOpsSnapshot(
++      base({
++        jobs: ready([
++          { id: "today", customerName: "Today", status: "booked", scheduledFor: "2026-06-02T18:00:00.000Z", crewCount: 2, totalCents: 0, examplePrices: false, blocked: false },
++          { id: "tomorrow", customerName: "Tomorrow", status: "booked", scheduledFor: "2026-06-03T18:00:00.000Z", crewCount: 1, totalCents: 0, examplePrices: false, blocked: false },
++          { id: "live", customerName: "Live", status: "in_progress", scheduledFor: "2026-06-01T18:00:00.000Z", crewCount: 1, totalCents: 0, examplePrices: false, blocked: false },
++        ]),
++      }),
++    );
++    expect(snap.schedule.rows.map((row) => row.title)).toEqual(["Live", "Today"]);
++    expect(snap.schedule.rows[1]?.meta).toMatch(/No crew|2 people/);
++    expect(snap.schedule.rows[1]?.meta).toMatch(/2 people/);
++  });
++
++  it("labels the sample preview and the empty and error previews", () => {
++    const sample = sampleSnapshot();
++    expect(sample.sample).toBe(true);
++    expect(sample.money.examplePrices).toBe(true);
++    expect(sample.money.mockInvoices).toBe(true);
++    expect(sample.missedCalls.value).not.toBe("0");
++    expect(emptySampleSnapshot().headline).toBe("You're clear right now.");
++    expect(emptySampleSnapshot().sample).toBe(true);
++    const error = errorSampleSnapshot();
++    expect(error.headline).toMatch(/didn't load/i);
++    expect(error.money.booked).toBe("Didn't load");
++    expect(error.money.outstanding).not.toBe("$0.00");
++  });
++});
+diff --git a/apps/web/test/react-dom-server.d.ts b/apps/web/test/react-dom-server.d.ts
+new file mode 100644
+index 0000000..b1d5499
+--- /dev/null
++++ b/apps/web/test/react-dom-server.d.ts
+@@ -0,0 +1,3 @@
++declare module "react-dom/server" {
++  export function renderToStaticMarkup(node: unknown): string;
++}
+diff --git a/docs/design/ops-command-center.md b/docs/design/ops-command-center.md
+new file mode 100644
+index 0000000..75e580a
+--- /dev/null
++++ b/docs/design/ops-command-center.md
+@@ -0,0 +1,48 @@
++# Operations Command Center
++
++Status: built behind `WOS_OPS_CENTER`, default off. No schema change. No new provider.
++
++## Why
++
++The workspace is a chat-first “Today” page (ADR-005). A shop owner and a dispatcher need a different first screen: in a few seconds, what needs a person, who is out, what money is real, and what Nodwright already did. The chat stays. It is no longer the only way to see the day.
++
++This follows the same product idea as a financial command center — one quiet shell, attention before decoration, a next action, empty and error states that teach — translated for a home-service and auto-glass shop. It is not a copy of that brief’s navigation, palette, or tax content.
++
++## Brand
++
++The Signal palette, Outfit, and the existing lockup stay. Signal lime remains a mark and a dark-surface accent, not body text on paper. No second palette.
++
++## Flag
++
++`WOS_OPS_CENTER=1` (also `true` or `on`) switches the org layout to the new shell and the org home to the operations overview. Unset, `0`, or anything else keeps the current shell and Today page. `/ops-preview` is a labeled sample of the new screens and returns 404 while the flag is off. It does not read a workspace.
++
++## What the overview is allowed to say
++
++Every figure comes from records the app already loads (approvals, conversations, jobs, invoices, deals, Lead Finder opportunities, tasks, reply pace). A failed read says it failed. It is never shown as zero.
++
++- Missed calls are not stored as their own count. The tile says they are not listed separately and points at the front desk. It does not show 0.
++- Collected cash is not stored on invoices (only amount due). The money card says so and does not invent a collected total.
++- Booked money is the sum of job estimates in booked, dispatched, in progress, or done. Example prices stay labeled.
++- MOCK invoice providers stay labeled.
++- DEMO Lead Finder rows stay labeled and are not mixed silently into “real leads.”
++- Reviews have no connected source. The card says that. It does not show a rating.
++
++## Shell
++
++Sidebar, in order: Overview, Inbox, Schedule, Jobs, Customers, Estimates & invoices, Claims, Reviews, AI Receptionist, Reports. Then Tasks, Notifications, Settings & integrations. Profile sits at the foot.
++
++Claims, Reviews, and AI Receptionist are slots. They do not pretend a claims inbox, a review feed, or a new receptionist exists. They point at the job packet, the approved-template rule, and the front desk that is already shipping.
++
++Approvals, Lead Finder, teammates, activity, audit, and billing stay in the command palette so the shorter sidebar does not hide them. Audit and activity stay manager-only. View-only people do not get “Ask Nodwright.”
++
++The top bar has the page name, search (Cmd/Ctrl-K), approvals, help, Ask Nodwright, and profile. The sidebar collapses to the existing icon rail. Phones use a bottom bar (Overview, Inbox, Schedule, Jobs, More).
++
++Ask Nodwright opens the existing composer. It does not answer by itself. On the sample preview it refuses to start a thread.
++
++## Customer pages
++
++Booking and the public contact form use a lighter request frame when the flag is on: what happens next, and a plain statement that a person confirms and no payment is taken. Estimate, claim-packet, and review public pages are not in this repo. The same frame covers those four intents so a later page can use it. The sample preview shows them labeled as sample. The claim-packet generator is unchanged.
++
++## Tests
++
++`apps/web/test/ops-nav.test.ts`, `ops-snapshot.test.ts`, and `ops-render.test.ts`. The snapshot tests lock the “no fake zero” and “no invented collected total” rules.

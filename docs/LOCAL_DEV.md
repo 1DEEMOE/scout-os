@@ -1,6 +1,6 @@
 # Local development services
 
-Postgres 16 and Redis for a laptop. Nothing here is a production deploy. The app's jobs stay on Postgres (`pg-boss`). Redis is started so a local process can reach it, and the application does not read `REDIS_URL` today (auth rate limits use the `rate_limits` table).
+Postgres 17 and Redis for a laptop. Nothing here is a production deploy. The app's jobs stay on Postgres (`pg-boss`). Redis is started so a local process can reach it, and the application does not read `REDIS_URL` today (auth rate limits use the `rate_limits` table).
 
 ## What you need
 
@@ -8,7 +8,7 @@ Node 22+, pnpm 10, and Docker with Compose v2. The Compose file publishes:
 
 | Service | Image | Host address |
 |---|---|---|
-| Postgres 16 | `postgres:16` | `127.0.0.1:5432` |
+| Postgres 17 | `postgres:17` | `127.0.0.1:5432` |
 | Redis 7.2.4 | `redis:7.2.4-alpine` | `127.0.0.1:6379` |
 
 Both ports are bound to loopback. They are not reachable from other machines. Redis 7.2.4 is pinned because that release is BSD-3-Clause; later Redis 7.4 builds use a different license (see `docs/research/license-register.md`).

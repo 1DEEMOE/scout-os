@@ -139,7 +139,7 @@ try {
   });
   ok(`roles and databases ready on ${dbHost}:${dbPort}`);
 } catch (err) {
-  die(`could not prepare the database: ${err.message}`, `Pass a superuser URL: --db-url postgres://user:pw@host:5432/postgres (Docker quickstart: docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16)`);
+  die(`could not prepare the database: ${err.message}`, `Pass a superuser URL: --db-url postgres://user:pw@host:5432/postgres (Docker quickstart: docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17)`);
 }
 
 /* 5 — migrate ----------------------------------------------------------- */

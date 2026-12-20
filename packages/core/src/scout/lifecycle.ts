@@ -1,6 +1,8 @@
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { withLiveSuppression } from "../lead-engine/intelligence-wiring";
 import {
+  agents,
   communicationPermissions,
   opportunities,
   opportunityEvents,
@@ -20,9 +22,26 @@ import { AppError } from "../errors";
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import { normalizeAddress } from "./consent";
 import { vertical } from "./verticals";
+import { resolvePack } from "../lead-engine/custom-packs";
 
 type User = { actorUserId: string; orgId: string };
 type Actor = { type: "user" | "agent" | "system"; id: string };
+
+export type QualificationQuestion = { id: string; question: string };
+
+/**
+ * Qualification questions for any vertical. Roofing keeps the legacy registry
+ * entry (exact question ids — answered qualifications reference them). Every
+ * other vertical resolves its lead pack (shipped or owner-built custom:) and
+ * derives stable q0…qN ids from the pack's questions. Unknown verticals get
+ * an empty list rather than a 500 — a pack can always be renamed in memory.
+ */
+export async function qualificationQuestionsFor(tx: Tx, verticalId: string): Promise<QualificationQuestion[]> {
+  if (verticalId === "roofing") return vertical("roofing").qualification;
+  const pack = await resolvePack(tx, verticalId);
+  if (!pack) return [];
+  return pack.questions.map((question, i) => ({ id: `q${i}`, question }));
+}
 
 /**
  * Lifecycle (ADR-004 §5): prospect → engaged → qualified → opportunity.
@@ -83,9 +102,9 @@ export async function qualifyOpportunity(input: User & { opportunityId: string; 
   return inOrg(input.orgId, async (tx) => {
     await access(tx, input, STAFF, "scout.qualify");
     const { o } = await loadOpp(tx, input.opportunityId);
-    const v = vertical(o.vertical);
+    const questions = await qualificationQuestionsFor(tx, o.vertical);
     const answers: Record<string, string> = {};
-    for (const q of v.qualification) {
+    for (const q of questions) {
       const a = input.answers[q.id];
       const val = typeof a === "string" ? a.trim().slice(0, 500) : typeof a === "boolean" ? (a ? "yes" : "no") : "";
       if (!val) throw new AppError("VALIDATION", `Answer: ${q.question}`);
@@ -94,7 +113,7 @@ export async function qualifyOpportunity(input: User & { opportunityId: string; 
     const note = (input.note ?? "").trim().slice(0, 1000);
     const qualification = { answers, note, answeredBy: input.actorUserId, answeredAt: new Date().toISOString() };
     await moveStage(tx, input.orgId, o.id, o.stage, "qualified", { type: "user", id: input.actorUserId },
-      `Qualification answered: ${v.qualification.map((q) => `${q.question} ${answers[q.id]}`).join(" ")}${note ? ` Note: ${note}` : ""}`, { qualification });
+      `Qualification answered: ${questions.map((q) => `${q.question} ${answers[q.id]}`).join(" ")}${note ? ` Note: ${note}` : ""}`, { qualification });
   });
 }
 
@@ -114,6 +133,16 @@ export async function disqualifyOpportunity(input: User & { opportunityId: strin
  * travels as external data, so the CRM writes need approval (G7). The stage
  * becomes "opportunity" only when that task actually completes.
  */
+/**
+ * The trade prefix on a handed-off CRM deal. Roofing keeps the "Roofing" prefix deals always had, so CRM filters
+ * and automations keyed on it keep working (finding F15); other packs use their label; an unknown or deleted
+ * custom pack falls back to "Lead Finder".
+ */
+export function dealTradeLabel(vertical: string, packLabel: string | null): string {
+  if (vertical === "roofing") return "Roofing";
+  return packLabel ?? "Lead Finder";
+}
+
 export async function requestHandoff(input: User & { opportunityId: string }) {
   return inOrg(input.orgId, async (tx) => {
     await access(tx, input, STAFF, "scout.handoff");
@@ -124,11 +153,17 @@ export async function requestHandoff(input: User & { opportunityId: string }) {
       if (t && !["FAILED", "COMPLETED"].includes(t.state)) throw new AppError("CONFLICT", "A handoff for this opportunity is already in progress.");
     }
     if (!p.email) throw new AppError("VALIDATION", "Pipeline needs an email address for this person. Add one to your records and re-import.");
+    // The handoff runs on the Pipeline (sales) teammate. Without an active one the task would be created and
+    // fail at once with NO_AGENT, which looks like a handoff happened. Refuse up front and say how to fix it.
+    const [sales] = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.kind, "sales"), eq(agents.status, "active"))).limit(1);
+    if (!sales) throw new AppError("CONFLICT", "Handing off needs your Pipeline teammate. Open AI teammates (under Teammates & routines) and choose \"Add recommended teammates\", then try again.");
     const e = o.explanation as { whyRelevant?: string };
     const q = o.qualification as { note?: string } | null;
+    // Label the deal with the lead's own trade (it was hard-coded "Roofing" for every pack).
+    const tradeLabel = dealTradeLabel(o.vertical, (await resolvePack(tx, o.vertical))?.label ?? null);
     const steps = [
       { tool: "crm.upsert_contact", args: { email: p.email, name: p.name, ...(p.phone ? { phone: p.phone } : {}) } },
-      { tool: "crm.create_deal", args: { name: `Roofing: ${p.name}`.slice(0, 200), contactEmail: p.email } },
+      { tool: "crm.create_deal", args: { name: `${tradeLabel}: ${p.name}`.slice(0, 200), contactEmail: p.email } },
       { tool: "crm.add_note", args: { contactEmail: p.email, body: [`Handed off from Lead Finder (heuristic score ${o.score}).`, e.whyRelevant ?? "", q?.note ? `Qualification note: ${q.note}` : ""].filter(Boolean).join("\n").slice(0, 5000) } },
     ];
     const { taskId } = await insertTask(tx, {
@@ -241,7 +276,7 @@ export async function getOpportunity(input: User & { opportunityId: string }) {
     const [perm] = email ? await tx.select().from(communicationPermissions).where(and(eq(communicationPermissions.value, email), isNull(communicationPermissions.revokedAt))) : [];
     const [supp] = email ? await tx.select().from(suppressionList).where(eq(suppressionList.value, email)) : [];
     const [handoff] = o.handoffTaskId ? await tx.select({ id: tasks.id, state: tasks.state }).from(tasks).where(eq(tasks.id, o.handoffTaskId)) : [];
-    return { opportunity: o, prospect: p, events, outreach, permission: perm ?? null, suppressed: supp ?? null, handoff: handoff ?? null, qualificationQuestions: vertical(o.vertical).qualification };
+    return { opportunity: { ...o, explanation: withLiveSuppression(o.explanation, !!supp) }, prospect: p, events, outreach, permission: perm ?? null, suppressed: supp ?? null, handoff: handoff ?? null, qualificationQuestions: await qualificationQuestionsFor(tx, o.vertical) };
   });
 }
 

@@ -4,6 +4,7 @@ import {
   registerFrontDeskTools,
   registerInboxTools,
   registerJobsTools,
+  registerReportTools,
   registerMemoryTools,
   registerScoutTools,
   registerTaskContinueTools,
@@ -23,4 +24,5 @@ export function registerProductTools(registry: ToolRegistry, deps: { mailbox: Ma
   registerScoutTools(registry);
   registerFrontDeskTools(registry);
   registerJobsTools(registry);
+  registerReportTools(registry);
 }

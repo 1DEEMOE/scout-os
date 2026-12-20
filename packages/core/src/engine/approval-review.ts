@@ -196,7 +196,7 @@ export async function approvalsForReview(input: { actorUserId: string; orgId: st
       .select({ userId: organizationMembers.userId, role: organizationMembers.role, name: users.name, email: users.email })
       .from(organizationMembers)
       .innerJoin(users, eq(users.id, organizationMembers.userId));
-    const nameOf = (id: string | null) => (id ? (people.find((p) => p.userId === id)?.name || people.find((p) => p.userId === id)?.email || "Former member") : null);
+    const nameOf = (id: string | null) => (id ? (id.startsWith("system:") ? (id === "system:speed-to-lead" ? "Nodwright (instant reply)" : "Nodwright") : people.find((p) => p.userId === id)?.name || people.find((p) => p.userId === id)?.email || "Former member") : null);
     const managers = people.filter((p) => p.role === "owner" || p.role === "admin");
     const bookingIds = ids(all, "bookingId");
     const deskBookings = bookingIds.length

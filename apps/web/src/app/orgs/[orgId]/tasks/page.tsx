@@ -3,6 +3,7 @@ import { orgContext } from "@/server/org-context";
 import { ActionForm } from "../../../actions";
 import { Card, Empty, inputCls, PageTitle, TaskStatus, When } from "../../../ui";
 
+export const metadata = { title: "Work" };
 export const dynamic = "force-dynamic";
 
 export default async function TasksPage({ params }: { params: Promise<{ orgId: string }> }) {

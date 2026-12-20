@@ -26,6 +26,10 @@ export class InvalidTenantError extends Error {
 
 async function inTransaction<T>(settings: Record<string, string>, fn: (tx: Tx) => Promise<T>, pool: pg.Pool = getPool()): Promise<T> {
   const client = await pool.connect();
+  let broken = false;
+  // While checked out, pg has detached the pool's listener: a server shutdown arriving between two queries would be an uncaught 'error'.
+  const onClientError = () => { broken = true; };
+  client.on("error", onClientError);
   try {
     await client.query("BEGIN");
     for (const [key, value] of Object.entries(settings)) {
@@ -37,10 +41,13 @@ async function inTransaction<T>(settings: Record<string, string>, fn: (tx: Tx) =
     await client.query("COMMIT");
     return result;
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => undefined);
+    // A failed ROLLBACK means the connection state is unknown (e.g. the server went away mid-transaction): destroy it
+    // instead of returning it to the pool.
+    await client.query("ROLLBACK").catch(() => { broken = true; });
     throw err;
   } finally {
-    client.release();
+    client.off("error", onClientError);
+    client.release(broken);
   }
 }
 

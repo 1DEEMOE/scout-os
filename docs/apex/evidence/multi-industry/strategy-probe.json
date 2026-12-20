@@ -1,0 +1,367 @@
+{
+ "when": "2026-12-07T22:40:17.867Z",
+ "note": "Real strategy engine, synthetic descriptions, fixed territory. Shows what the engine understands; it does not show that discovery, research or outreach would work for the industry.",
+ "rows": [
+  {
+   "case": "auto_glass",
+   "industryRecognised": "auto_glass",
+   "model": "commercial_account",
+   "understanding": "A mobile glass service that can replace and repair vehicle glass on site.",
+   "needsClarification": [],
+   "objectives": [
+    "Commercial fleet relationships",
+    "Automotive dealership relationships",
+    "Rental vehicle businesses",
+    "Relevant transportation companies",
+    "Automotive repair partnerships",
+    "Commercial vehicle maintenance opportunities",
+    "Relevant procurement opportunities"
+   ],
+   "categories": [
+    {
+     "label": "Commercial fleets",
+     "group": "account",
+     "relationship": "account",
+     "matchedLabels": null
+    },
+    {
+     "label": "Automotive dealerships",
+     "group": "account",
+     "relationship": "account",
+     "matchedLabels": null
+    },
+    {
+     "label": "Rental vehicle businesses",
+     "group": "account",
+     "relationship": "account",
+     "matchedLabels": null
+    },
+    {
+     "label": "Transportation companies",
+     "group": "account",
+     "relationship": "account",
+     "matchedLabels": null
+    },
+    {
+     "label": "Automotive repair and collision partners",
+     "group": "partner",
+     "relationship": "partner",
+     "matchedLabels": null
+    },
+    {
+     "label": "Commercial vehicle maintenance",
+     "group": "partner",
+     "relationship": "partner",
+     "matchedLabels": null
+    },
+    {
+     "label": "Public procurement notices",
+     "group": "procurement",
+     "relationship": "procurement",
+     "matchedLabels": null
+    }
+   ],
+   "sources": [
+    {
+     "source": "overture_places",
+     "role": "discover businesses in the territory by category",
+     "status": "ready",
+     "why": "implemented and tested on synthetic data; real extract needed"
+    },
+    {
+     "source": "official_business_research",
+     "role": "read each business's own public website for fleet or service signals",
+     "status": "not_built",
+     "why": "Wave 2"
+    },
+    {
+     "source": "first_party_signals",
+     "role": "verified inbound inquiries and quote requests",
+     "status": "ready",
+     "why": "existing gateway; the only source that can carry verified intent"
+    },
+    {
+     "source": "sam_gov_opportunities",
+     "role": "open federal solicitations matching NAICS, place and deadline",
+     "status": "needs_owner_key",
+     "why": "needs the owner's own SAM.gov key, stored outside chat"
+    }
+   ],
+   "exclusions": [
+    "other auto glass shops (competitors)",
+    "individual consumers (not directory prospects)"
+   ],
+   "researchRequirements": [
+    "read each business's own public website for evidence of relevant operations (not built)",
+    "cite a source for every factual claim",
+    "record unknowns instead of guessing fleet size, needs or contacts"
+   ]
+  },
+  {
+   "case": "commercial_cleaning",
+   "industryRecognised": "commercial_cleaning",
+   "model": "contract",
+   "understanding": "A cleaning service that wins recurring contracts for commercial facilities.",
+   "needsClarification": [],
+   "objectives": [
+    "Recurring contracts with managed commercial buildings",
+    "Recurring contracts with clinics",
+    "Janitorial contract notices"
+   ],
+   "categories": [
+    {
+     "label": "Property managers and offices",
+     "group": "account",
+     "relationship": "account",
+     "matchedLabels": null
+    },
+    {
+     "label": "Medical and dental offices",
+     "group": "account",
+     "relationship": "account",
+     "matchedLabels": null
+    },
+    {
+     "label": "Public janitorial solicitations",
+     "group": "procurement",
+     "relationship": "procurement",
+     "matchedLabels": null
+    }
+   ],
+   "sources": [
+    {
+     "source": "sam_gov_opportunities",
+     "role": "open federal solicitations matching NAICS, place and deadline",
+     "status": "needs_owner_key",
+     "why": "connector designed, not built; needs the owner's own API key stored outside chat"
+    },
+    {
+     "source": "overture_places",
+     "role": "discover commercial facilities (offices, property managers) as potential accounts",
+     "status": "ready",
+     "why": "same engine, different categories and opportunity type"
+    },
+    {
+     "source": "recurring_customers",
+     "role": "renewal and rebid reminders from existing customers",
+     "status": "needs_owner_data",
+     "why": "authorized first-party records"
+    }
+   ],
+   "exclusions": [
+    "other cleaning companies (competitors)",
+    "residential households unless the owner adds a residential strategy"
+   ],
+   "researchRequirements": [
+    "read each business's own public website for evidence of relevant operations (not built)",
+    "cite a source for every factual claim",
+    "record unknowns instead of guessing fleet size, needs or contacts"
+   ]
+  },
+  {
+   "case": "salon",
+   "industryRecognised": "salon",
+   "model": "appointment_retention",
+   "understanding": "A business whose customers are individual people booking appointments.",
+   "needsClarification": [],
+   "objectives": [
+    "Rebook existing clients",
+    "Convert inquiries into appointments",
+    "Referral development",
+    "Partnerships with businesses that bring groups of clients"
+   ],
+   "categories": [
+    {
+     "label": "Lapsed and due-for-rebooking clients",
+     "group": "retention",
+     "relationship": "first_party_consumer",
+     "matchedLabels": null
+    },
+    {
+     "label": "Inbound inquiries and booking requests",
+     "group": "consumer",
+     "relationship": "first_party_consumer",
+     "matchedLabels": null
+    },
+    {
+     "label": "Referrals from existing clients",
+     "group": "consumer",
+     "relationship": "referral",
+     "matchedLabels": null
+    },
+    {
+     "label": "Event and wellness partners",
+     "group": "partner",
+     "relationship": "partner",
+     "matchedLabels": null
+    }
+   ],
+   "sources": [
+    {
+     "source": "first_party_customer_records",
+     "role": "rebooking, lapsed-client and referral opportunities from authorized records",
+     "status": "needs_owner_data",
+     "why": "uses the existing reactivation and CRM sources; consent and suppression apply"
+    },
+    {
+     "source": "first_party_signals",
+     "role": "verified inbound inquiries and booking requests",
+     "status": "ready",
+     "why": "existing gateway"
+    },
+    {
+     "source": "overture_places",
+     "role": "discover business partners (e.g. corporate wellness accounts)",
+     "status": "ready",
+     "why": "partner strategy explicitly reviewed"
+    }
+   ],
+   "exclusions": [
+    "other salons, barbers and beauty businesses (they are not customers)",
+    "cold outreach to individuals found in public data"
+   ],
+   "researchRequirements": [
+    "read each business's own public website for evidence of relevant operations (not built)",
+    "cite a source for every factual claim",
+    "record unknowns instead of guessing fleet size, needs or contacts"
+   ]
+  },
+  {
+   "case": "automotive_repair",
+   "industryRecognised": null,
+   "model": null,
+   "understanding": "I could not tell what kind of business this is from the description.",
+   "needsClarification": [
+    "What does your business do and who pays you (businesses, households, or government)?"
+   ],
+   "objectives": [],
+   "categories": [],
+   "sources": [],
+   "exclusions": [],
+   "researchRequirements": []
+  },
+  {
+   "case": "landscaping",
+   "industryRecognised": "landscaping",
+   "model": "contract",
+   "understanding": "A landscaping service that wins recurring maintenance contracts.",
+   "needsClarification": [],
+   "objectives": [
+    "Grounds contracts with managed properties",
+    "Grounds maintenance notices"
+   ],
+   "categories": [
+    {
+     "label": "Property managers and associations",
+     "group": "account",
+     "relationship": "account",
+     "matchedLabels": null
+    },
+    {
+     "label": "Public grounds-maintenance solicitations",
+     "group": "procurement",
+     "relationship": "procurement",
+     "matchedLabels": null
+    }
+   ],
+   "sources": [
+    {
+     "source": "sam_gov_opportunities",
+     "role": "open federal solicitations matching NAICS, place and deadline",
+     "status": "needs_owner_key",
+     "why": "connector designed, not built; needs the owner's own API key stored outside chat"
+    },
+    {
+     "source": "overture_places",
+     "role": "discover commercial facilities (offices, property managers) as potential accounts",
+     "status": "ready",
+     "why": "same engine, different categories and opportunity type"
+    },
+    {
+     "source": "recurring_customers",
+     "role": "renewal and rebid reminders from existing customers",
+     "status": "needs_owner_data",
+     "why": "authorized first-party records"
+    }
+   ],
+   "exclusions": [
+    "other landscaping companies (competitors)"
+   ],
+   "researchRequirements": [
+    "read each business's own public website for evidence of relevant operations (not built)",
+    "cite a source for every factual claim",
+    "record unknowns instead of guessing fleet size, needs or contacts"
+   ]
+  },
+  {
+   "case": "roofing",
+   "industryRecognised": null,
+   "model": null,
+   "understanding": "I could not tell what kind of business this is from the description.",
+   "needsClarification": [
+    "What does your business do and who pays you (businesses, households, or government)?"
+   ],
+   "objectives": [],
+   "categories": [],
+   "sources": [],
+   "exclusions": [],
+   "researchRequirements": []
+  },
+  {
+   "case": "hvac",
+   "industryRecognised": null,
+   "model": null,
+   "understanding": "I could not tell what kind of business this is from the description.",
+   "needsClarification": [
+    "What does your business do and who pays you (businesses, households, or government)?"
+   ],
+   "objectives": [],
+   "categories": [],
+   "sources": [],
+   "exclusions": [],
+   "researchRequirements": []
+  },
+  {
+   "case": "plumbing",
+   "industryRecognised": null,
+   "model": null,
+   "understanding": "I could not tell what kind of business this is from the description.",
+   "needsClarification": [
+    "What does your business do and who pays you (businesses, households, or government)?"
+   ],
+   "objectives": [],
+   "categories": [],
+   "sources": [],
+   "exclusions": [],
+   "researchRequirements": []
+  },
+  {
+   "case": "professional_services",
+   "industryRecognised": null,
+   "model": null,
+   "understanding": "I could not tell what kind of business this is from the description.",
+   "needsClarification": [
+    "What does your business do and who pays you (businesses, households, or government)?"
+   ],
+   "objectives": [],
+   "categories": [],
+   "sources": [],
+   "exclusions": [],
+   "researchRequirements": []
+  },
+  {
+   "case": "custom",
+   "industryRecognised": null,
+   "model": null,
+   "understanding": "I could not tell what kind of business this is from the description.",
+   "needsClarification": [
+    "What does your business do and who pays you (businesses, households, or government)?"
+   ],
+   "objectives": [],
+   "categories": [],
+   "sources": [],
+   "exclusions": [],
+   "researchRequirements": []
+  }
+ ]
+}

@@ -43,8 +43,11 @@ export type PlanSpec = z.infer<typeof planSchema>;
 const CORE: Feature[] = ["core_agents", "chat", "crm", "finance"];
 
 export const DEFAULT_CATALOG: PlanSpec[] = [
-  { id: "starter", label: "Starter", features: CORE, limits: { seats: 5, tasks: 500, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 1, "routine.runs": 62 }, trialDays: 0 },
-  { id: "growth", label: "Growth", features: CORE, limits: { seats: 15, tasks: 5000, "scout.opportunities": 0, "scout.prospect_rows": 0, routines: 5, "routine.runs": 310 }, trialDays: 14 },
+  // Lead generation (the Lead Engine) is on every paid plan at $49+, with
+  // monthly volume caps in commercial-plans.ts protecting the Starter margin.
+  // Legacy tests that pin a no-scout catalog override this via SCOUT_PLAN_CATALOG.
+  { id: "starter", label: "Starter", features: [...CORE, "scout"], limits: { seats: 5, tasks: 500, "scout.opportunities": 50, "scout.prospect_rows": 500, routines: 1, "routine.runs": 62 }, trialDays: 0 },
+  { id: "growth", label: "Growth", features: [...CORE, "scout"], limits: { seats: 15, tasks: 5000, "scout.opportunities": 250, "scout.prospect_rows": 2500, routines: 5, "routine.runs": 310 }, trialDays: 14 },
   // id stays scout_pro so existing organization.plan rows and STRIPE_PRICE_PLAN_MAP keep resolving. The label is Pro.
   { id: "scout_pro", label: "Pro", features: [...CORE, "scout"], limits: { seats: 15, tasks: 5000, "scout.opportunities": 500, "scout.prospect_rows": 5000, routines: 10, "routine.runs": 1000 }, trialDays: 14 },
   { id: "enterprise", label: "Enterprise", features: [...CORE, "scout"], limits: { seats: null, tasks: null, "scout.opportunities": null, "scout.prospect_rows": null, routines: null, "routine.runs": null }, trialDays: 0 },

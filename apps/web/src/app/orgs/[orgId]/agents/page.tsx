@@ -4,6 +4,7 @@ import { AGENT_ROLE_NAME } from "@/brand";
 import { ActionButton, ActionForm } from "../../../actions";
 import { Badge, Card, Empty, inputCls, NeedOkBadge, PageTitle, TierBadge, When } from "../../../ui";
 
+export const metadata = { title: "AI teammates" };
 export const dynamic = "force-dynamic";
 
 export default async function AgentsPage({ params }: { params: Promise<{ orgId: string }> }) {
