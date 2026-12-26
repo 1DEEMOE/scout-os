@@ -82,3 +82,13 @@ No new dependencies were added. The CSV reader (`packages/core/src/scout/csv.ts`
 | Outfit (brand kit `apps/web/src/fonts/Outfit.ttf`) | variable, files from the Nodwright brand kit | OFL-1.1 (`apps/web/src/fonts/OFL.txt`) | Interface typeface. Not an npm package. |
 | @fontsource-variable/schibsted-grotesk | 5.3.0 | OFL-1.1 (font), MIT (package) | Removed from the web app and from package.json when Outfit replaced it. |
 | @axe-core/playwright | 4.14.0 | MPL-2.0 | Accessibility checks in e2e tests only (dev dependency, not shipped) |
+
+## Website research fallback (2026-12-26)
+
+No new dependencies. Firecrawl is called over its REST API with Node's built-in `fetch`.
+
+| Item | License / terms | Decision |
+|---|---|---|
+| Firecrawl API (api.firecrawl.dev) | Commercial service, Firecrawl terms of service | Optional, off by default (`WOS_RESEARCH_FETCHER`). Terms and data retention to be reviewed by the owner before it is turned on. See docs/design/research-firecrawl-adr.md. |
+| firecrawl-mcp-server | MIT | Not used by the product. It is a tool for AI assistants, not a backend dependency. |
+| Firecrawl (self-hosted engine) | AGPL-3.0 | Not used. Self-hosting needs a license review first. |
