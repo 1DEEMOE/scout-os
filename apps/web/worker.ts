@@ -4,7 +4,7 @@
 // worker that crashed. The web server doesn't need it.
 process.env.WOS_QUEUE_SUPERVISE ??= "1";
 
-import { executeRoutineRun, handleTaskRunJob, initOtel, logContactKeyringStatus, logger, recoverLostRoutineRuns, rollupBenchmarks, runAutopilotAllTenants, runDueSequencesAllTenants, shutdownOtel, startInboxSyncWorker, startRoutineWorker, startTaskWorker, stopBoss, stopInboxSyncWorker, stopRoutineWorker, stopTaskWorker, syncStormReportsAllTenants } from "@wos/core";
+import { executeRoutineRun, handleTaskRunJob, initOtel, logContactKeyringStatus, logger, recoverLostRoutineRuns, rollupBenchmarks, runAutopilotAllTenants, runMapsAutopilotAllTenants, runDueSequencesAllTenants, shutdownOtel, startInboxSyncWorker, startRoutineWorker, startTaskWorker, stopBoss, stopInboxSyncWorker, stopRoutineWorker, stopTaskWorker, syncStormReportsAllTenants } from "@wos/core";
 import { ensureEngine } from "./src/server/engine";
 import { startSignalWorkers } from "./src/server/signal-workers";
 import { planWorker } from "./src/server/worker-boundary";
@@ -140,6 +140,30 @@ if (process.env.DATABASE_URL_ADMIN && !plan.stagingBoundary) {
 }
 
 
+// Lead autopilot for map search: one bounded pass per workspace with business map search on, every
+// WOS_MAPS_AUTOPILOT_SECONDS (default 1h, min 15 min). Each saved search runs about once a week; each pass
+// re-checks the plan, the flag, the pause switch and the monthly Firecrawl budget. It saves leads and reads
+// their websites; it never contacts anyone.
+let mapsAutopilotTimer: ReturnType<typeof setInterval> | undefined;
+if (process.env.DATABASE_URL_ADMIN && !plan.stagingBoundary) {
+  const secs = Math.max(900, Number(process.env.WOS_MAPS_AUTOPILOT_SECONDS ?? "3600"));
+  if (!Number.isFinite(secs)) throw new Error("WOS_MAPS_AUTOPILOT_SECONDS must be a number");
+  const tick = async () => {
+    try {
+      const r = await runMapsAutopilotAllTenants();
+      if (r.tenantsRun || r.errors) logger.info({ ...r }, "maps autopilot runner pass");
+    } catch (err) {
+      logger.error({ err }, "maps autopilot runner pass failed");
+    }
+  };
+  void tick();
+  mapsAutopilotTimer = setInterval(() => void tick(), secs * 1000);
+  logger.info({ intervalSeconds: secs }, "maps autopilot runner scheduled");
+} else {
+  logger.warn("maps autopilot runner idle: DATABASE_URL_ADMIN not set");
+}
+
+
 async function shutdown(signal: string) {
   logger.info({ signal }, "task worker stopping");
   if (plan.task) await stopTaskWorker();
@@ -149,6 +173,7 @@ async function shutdown(signal: string) {
   if (sequencesTimer) clearInterval(sequencesTimer);
   if (benchmarksTimer) clearInterval(benchmarksTimer);
   if (autopilotTimer) clearInterval(autopilotTimer);
+  if (mapsAutopilotTimer) clearInterval(mapsAutopilotTimer);
   if (plan.routines) await stopRoutineWorker();
   if (plan.inboxSync) await stopInboxSyncWorker();
   if (plan.task || plan.inboxSync || plan.routines) await stopBoss();

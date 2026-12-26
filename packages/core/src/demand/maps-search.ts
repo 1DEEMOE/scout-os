@@ -32,10 +32,14 @@ export const FIRECRAWL_API = "https://api.firecrawl.dev";
 export const MAPS_PROVIDER = "firecrawl-maps";
 export const MAPS_CAPABILITY = "businesses/search";
 export const DEFAULT_DAILY_MAPS_SEARCHES = 3;
+/** Per workspace per UTC month. The free Firecrawl plan is 1,000 credits a month, shared by one or two shops. */
+export const DEFAULT_MONTHLY_CREDITS = 450;
+/** Listed price of one map search (observed 2026-12-26). */
+export const MAPS_SEARCH_CREDITS = 10;
 export const MAPS_RESULT_LIMIT = 20;
 const SEARCH_TTL_MS = 24 * 3600_000;
 const SEARCH_REF = "demand-maps-search:", LINK = "demand-maps-prospect:";
-const AUDIT_SEARCH = "demand.maps.search", AUDIT_SAVE = "demand.maps.save";
+export const AUDIT_SEARCH = "demand.maps.search", AUDIT_SAVE = "demand.maps.save", AUDIT_RESEARCH = "demand.maps.research";
 
 export interface MapsBusiness {
   key: string; name: string; categories: string[]; address: string | null; lat: number | null; lon: number | null;
@@ -123,29 +127,39 @@ export async function callMapsSearch(q: MapsQuery, d: MapsClientDeps): Promise<{
 }
 
 /** Operator configuration. Workspaces never see the key. */
-export function mapsConfig(env: Record<string, string | undefined> = process.env): { apiKey: string | null; dailyLimit: number } {
+export function mapsConfig(env: Record<string, string | undefined> = process.env): { apiKey: string | null; dailyLimit: number; monthlyCredits: number } {
   const apiKey = env.WOS_FIRECRAWL_API_KEY?.trim() || null;
   const n = Number(env.WOS_FIRECRAWL_MAPS_DAILY_SEARCHES); const dailyLimit = Number.isInteger(n) && n >= 0 && n <= 1000 ? n : DEFAULT_DAILY_MAPS_SEARCHES;
-  return { apiKey, dailyLimit };
+  const m = Number(env.WOS_FIRECRAWL_MONTHLY_CREDITS); const monthlyCredits = Number.isInteger(m) && m >= 0 && m <= 10_000_000 ? m : DEFAULT_MONTHLY_CREDITS;
+  return { apiKey, dailyLimit, monthlyCredits };
+}
+/** Credits this workspace spent this UTC month on map searches and lead research, from its own audit log. Unknown costs count as the listed price. */
+export async function creditsThisMonth(tx: Tx, now: Date): Promise<number> {
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [r] = await tx.select({ n: sql<number>`coalesce(sum(coalesce((${auditEvents.metadata}->>'creditsUsed')::numeric, CASE WHEN ${auditEvents.action} = ${AUDIT_SEARCH} THEN ${MAPS_SEARCH_CREDITS} ELSE 0 END)), 0)::int` })
+    .from(auditEvents).where(and(sql`${auditEvents.action} IN (${AUDIT_SEARCH}, ${AUDIT_RESEARCH})`, eq(auditEvents.outcome, "success"), gte(auditEvents.at, from)));
+  return Number(r?.n ?? 0);
 }
 
 type User = { actorUserId: string; orgId: string };
 export interface MapsSearchDeps { fetch?: FetchLike; env?: Record<string, string | undefined>; now?: () => Date; authority?: SuppressionAuthority }
 const startOfUtcDay = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 async function searchesToday(tx: Tx, now: Date): Promise<number> {
-  const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(auditEvents).where(and(eq(auditEvents.action, AUDIT_SEARCH), eq(auditEvents.outcome, "success"), gte(auditEvents.at, startOfUtcDay(now))));
+  const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(auditEvents).where(and(eq(auditEvents.action, AUDIT_SEARCH), eq(auditEvents.outcome, "success"), eq(auditEvents.actorType, "user"), gte(auditEvents.at, startOfUtcDay(now))));
   return Number(r?.n ?? 0);
 }
 
-export interface MapsStatus { enabled: boolean; configured: boolean; searchesToday: number; dailyLimit: number; reason: string | null }
+export interface MapsStatus { enabled: boolean; configured: boolean; searchesToday: number; dailyLimit: number; creditsThisMonth: number; monthlyCredits: number; reason: string | null }
 /** For the page: whether search can run, and why not. */
 export async function mapsSearchStatus(i: User & { deps?: MapsSearchDeps }): Promise<MapsStatus> {
   return inOrg(i.orgId, async (tx) => {
     await requireRole(tx, i.orgId, i.actorUserId, STAFF, "demand.maps.status");
     await requireFeature(tx, i.orgId, "scout", { type: "user", id: i.actorUserId }, "demand.maps.status");
-    const cfg = mapsConfig(i.deps?.env); const enabled = await isFlagOn(tx, "lead_src_maps"); const used = await searchesToday(tx, (i.deps?.now ?? (() => new Date()))());
-    const reason = !enabled ? "Turn on \"Lead source: business map search (Firecrawl)\" in Settings." : !cfg.apiKey ? "The operator has not set WOS_FIRECRAWL_API_KEY yet." : used >= cfg.dailyLimit ? `Today's ${cfg.dailyLimit} searches are used. More tomorrow.` : null;
-    return { enabled, configured: !!cfg.apiKey, searchesToday: used, dailyLimit: cfg.dailyLimit, reason };
+    const now = (i.deps?.now ?? (() => new Date()))();
+    const cfg = mapsConfig(i.deps?.env); const enabled = await isFlagOn(tx, "lead_src_maps"); const used = await searchesToday(tx, now); const credits = await creditsThisMonth(tx, now);
+    const reason = !enabled ? "Turn on \"Lead source: business map search (Firecrawl)\" in Settings." : !cfg.apiKey ? "The operator has not set WOS_FIRECRAWL_API_KEY yet."
+      : credits + MAPS_SEARCH_CREDITS > cfg.monthlyCredits ? `This month's ${cfg.monthlyCredits} Firecrawl credits are used. More next month.` : used >= cfg.dailyLimit ? `Today's ${cfg.dailyLimit} searches are used. More tomorrow.` : null;
+    return { enabled, configured: !!cfg.apiKey, searchesToday: used, dailyLimit: cfg.dailyLimit, creditsThisMonth: credits, monthlyCredits: cfg.monthlyCredits, reason };
   });
 }
 
@@ -165,6 +179,7 @@ export async function mapsSearch(i: User & { query: string; near?: { lat: number
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"maps-search:" + i.orgId}))`);
     const n = await searchesToday(tx, now);
     if (n >= cfg.dailyLimit) throw new AppError("RATE_LIMITED", `This workspace has used today's ${cfg.dailyLimit} business searches. More are available tomorrow (UTC).`);
+    if ((await creditsThisMonth(tx, now)) + MAPS_SEARCH_CREDITS > cfg.monthlyCredits) throw new AppError("QUOTA_EXCEEDED", `This workspace has used this month's ${cfg.monthlyCredits} Firecrawl credits. More are available next month (UTC).`);
     return n;
   });
   // 2. Call Firecrawl outside any transaction.
@@ -192,8 +207,6 @@ export async function mapsSearch(i: User & { query: string; near?: { lat: number
 }
 
 export interface MapsSaveResult { saved: true; created: boolean; existingCustomer: boolean; contactId: string; dealId: string | null; links: { contact: string; deal: string | null } }
-interface MapsLink { v: 1; key: string; contactId: string; dealId: string | null; savedAt: string; savedBy: string; name: string; existingCustomer: boolean }
-
 /** Save one listing from a search as a customer and a lead deal. The listing is read from the server-side copy of the search. */
 export async function saveMapsBusiness(i: User & { searchId: string; key: string; deps?: MapsSearchDeps }): Promise<MapsSaveResult> {
   const now = (i.deps?.now ?? (() => new Date()))();
@@ -202,35 +215,58 @@ export async function saveMapsBusiness(i: User & { searchId: string; key: string
     await requireFeature(tx, i.orgId, "scout", { type: "user", id: i.actorUserId }, AUDIT_SAVE);
     if (!/^[0-9a-f-]{36}$/.test(i.searchId) || !/^m_[0-9a-f]{24}$/.test(i.key)) throw new AppError("VALIDATION", "That listing is not valid.");
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"maps-save:" + i.orgId}))`);
-    const base = `/orgs/${i.orgId}`;
-    const mk = (l: MapsLink, created: boolean): MapsSaveResult => ({ saved: true, created, existingCustomer: l.existingCustomer, contactId: l.contactId, dealId: l.dealId, links: { contact: `${base}/sales/contacts/${l.contactId}`, deal: l.dealId ? `${base}/sales/deals/${l.dealId}` : null } });
-    const [prior] = await tx.select({ content: memoryRecords.content }).from(memoryRecords).where(sql`${memoryRecords.layer} = 'org' AND ${memoryRecords.scopeRef} = ${LINK + i.key}`).limit(1);
-    if (prior) { const l = JSON.parse(prior.content) as MapsLink; if (l.v === 1) return mk(l, false); }
+    const prior = await linkFor(tx, i.key);
+    if (prior) return linkResult(i.orgId, prior, false);
     const [rec] = await tx.select({ content: memoryRecords.content, createdAt: memoryRecords.createdAt }).from(memoryRecords).where(sql`${memoryRecords.layer} = 'org' AND ${memoryRecords.scopeRef} = ${SEARCH_REF + i.searchId}`).limit(1);
     if (!rec || now.getTime() - new Date(rec.createdAt).getTime() > SEARCH_TTL_MS) throw new AppError("NOT_FOUND", "That search has expired. Run it again to save businesses from it.");
     const search = JSON.parse(rec.content) as { v: 1; query: string; retrievedAt: string; businesses: MapsBusiness[] };
     const b = search.businesses.find((x) => x.key === i.key); if (!b) throw new AppError("NOT_FOUND", "That business is not in this search.");
-    try { await requireSuppressionClear(i.deps?.authority ?? authorityFor(tx, i.orgId), "crm_convert", { tenantId: i.orgId, orgKey: orgKeyOf(b.name) }); }
-    catch (e) {
-      if (e instanceof SuppressionBlocked) {
-        await recordAudit(tx, { tenantId: i.orgId, actorType: "user", actorId: i.actorUserId, action: "demand.maps.blocked", tier: 1, outcome: "denied", metadata: { reason: e.verdict.reason, failedClosed: e.verdict.failedClosed } });
-        throw new AppError("FORBIDDEN", e.verdict.failedClosed ? "Nodwright could not confirm that this business is free of a do-not-contact or suppression record, so it was not saved." : "This business is on a suppression record, so it cannot be saved or worked.");
-      }
-      throw e;
-    }
-    const label = b.name.slice(0, 120);
-    const [dupe] = await tx.select({ id: contacts.id }).from(contacts).where(sql`lower(${contacts.company}) = ${label.toLowerCase()} OR lower(${contacts.name}) = ${label.toLowerCase()}`).limit(1);
-    let contactId: string; const existingCustomer = !!dupe;
-    if (dupe) contactId = dupe.id; else { const [c] = await tx.insert(contacts).values({ tenantId: i.orgId, name: label, company: label, source: "agent" }).returning({ id: contacts.id }); contactId = c!.id; }
-    const deal = await insertDealTx(tx, { tenantId: i.orgId, contactId, name: `Lead — ${label}`.slice(0, 120), amountCents: null, stage: "lead", source: "import", createdBy: i.actorUserId });
-    const link: MapsLink = { v: 1, key: i.key, contactId, dealId: deal.id, savedAt: now.toISOString(), savedBy: i.actorUserId, name: label, existingCustomer };
-    await tx.insert(memoryRecords).values({ tenantId: i.orgId, layer: "org", scopeRef: LINK + i.key, content: JSON.stringify(link), trust: "user", createdByUser: i.actorUserId });
-    const facts = [b.address && `Address: ${b.address}`, b.phone && `Listed phone: ${b.phone} (public listing, not permission to contact)`, b.website && `Website: ${b.website}`,
-      b.rating !== null && `Rating: ${b.rating} from ${b.reviewCount ?? "?"} reviews`, b.categories.length && `Categories: ${b.categories.join(", ")}`, b.mapsUrl && `Listing: ${b.mapsUrl}`].filter(Boolean).join(". ");
-    const note = { v: 1, id: randomUUID(), tenantId: i.orgId, contactId, createdBy: i.actorUserId, createdAt: now.toISOString(),
-      body: `Saved from business map search ("${search.query}"), retrieved ${search.retrievedAt} through Firecrawl. Data license unknown; owner accepted the risk. ${facts}`.slice(0, 1000) };
-    await tx.insert(memoryRecords).values({ tenantId: i.orgId, layer: "org", scopeRef: `${NOTE_PREFIX}${contactId}:${note.id}`, content: JSON.stringify(note).slice(0, 2000), trust: "verified", createdByUser: i.actorUserId });
-    await recordAudit(tx, { tenantId: i.orgId, actorType: "user", actorId: i.actorUserId, action: AUDIT_SAVE, target: `deal:${deal.id}`, tier: 1, outcome: "success", metadata: { provider: MAPS_PROVIDER, existingCustomer } });
-    return mk(link, true);
+    const out = await saveListingTx(tx, i.orgId, { type: "user", id: i.actorUserId }, b, { query: search.query, retrievedAt: search.retrievedAt, via: "business map search" }, i.deps?.authority ?? authorityFor(tx, i.orgId), { existing: "add_deal" });
+    if (out.kind === "blocked") throw new AppError("FORBIDDEN", out.message);
+    if (out.kind !== "saved") throw new AppError("CONFLICT", "This business could not be saved.");
+    return linkResult(i.orgId, out.link, true);
   });
+}
+
+export interface MapsLink { v: 1; key: string; contactId: string; dealId: string | null; savedAt: string; savedBy: string; name: string; existingCustomer: boolean; website?: string | null }
+export const linkResult = (orgId: string, l: MapsLink, created: boolean): MapsSaveResult => ({ saved: true, created, existingCustomer: l.existingCustomer, contactId: l.contactId, dealId: l.dealId,
+  links: { contact: `/orgs/${orgId}/sales/contacts/${l.contactId}`, deal: l.dealId ? `/orgs/${orgId}/sales/deals/${l.dealId}` : null } });
+export async function linkFor(tx: Tx, key: string): Promise<MapsLink | null> {
+  const [prior] = await tx.select({ content: memoryRecords.content }).from(memoryRecords).where(sql`${memoryRecords.layer} = 'org' AND ${memoryRecords.scopeRef} = ${LINK + key}`).limit(1);
+  if (!prior) return null; try { const l = JSON.parse(prior.content) as MapsLink; return l.v === 1 ? l : null; } catch { return null; }
+}
+export async function noteOnContact(tx: Tx, tenantId: string, contactId: string, body: string, by: string, now: Date): Promise<void> {
+  const note = { v: 1, id: randomUUID(), tenantId, contactId, createdBy: by, createdAt: now.toISOString(), body: body.slice(0, 1000) };
+  await tx.insert(memoryRecords).values({ tenantId, layer: "org", scopeRef: `${NOTE_PREFIX}${contactId}:${note.id}`, content: JSON.stringify(note).slice(0, 2000), trust: "verified", createdByUser: by });
+}
+
+export type SaveListingOutcome = { kind: "saved"; link: MapsLink } | { kind: "existing_customer_skipped" } | { kind: "blocked"; message: string };
+/**
+ * Shared by the person's "Save as lead" and the autopilot. Caller holds the tenant transaction and has checked the listing is not linked yet.
+ * Suppression first (fails closed). `existing: "skip"` (autopilot) leaves an existing customer alone instead of opening another deal.
+ */
+export async function saveListingTx(tx: Tx, orgId: string, actor: { type: "user" | "system"; id: string }, b: MapsBusiness, src: { query: string; retrievedAt: string; via: string },
+  authority: SuppressionAuthority, opts: { existing: "add_deal" | "skip" }): Promise<SaveListingOutcome> {
+  const now = new Date(); const by = actor.type === "system" ? `system:${actor.id}` : actor.id;
+  try { await requireSuppressionClear(authority, "crm_convert", { tenantId: orgId, orgKey: orgKeyOf(b.name) }); }
+  catch (e) {
+    if (e instanceof SuppressionBlocked) {
+      await recordAudit(tx, { tenantId: orgId, actorType: actor.type, actorId: actor.id, action: "demand.maps.blocked", tier: 1, outcome: "denied", metadata: { reason: e.verdict.reason, failedClosed: e.verdict.failedClosed } });
+      return { kind: "blocked", message: e.verdict.failedClosed ? "Nodwright could not confirm that this business is free of a do-not-contact or suppression record, so it was not saved." : "This business is on a suppression record, so it cannot be saved or worked." };
+    }
+    throw e;
+  }
+  const label = b.name.slice(0, 120);
+  const [dupe] = await tx.select({ id: contacts.id }).from(contacts).where(sql`lower(${contacts.company}) = ${label.toLowerCase()} OR lower(${contacts.name}) = ${label.toLowerCase()}`).limit(1);
+  if (dupe && opts.existing === "skip") return { kind: "existing_customer_skipped" };
+  let contactId: string; const existingCustomer = !!dupe;
+  if (dupe) contactId = dupe.id; else { const [c] = await tx.insert(contacts).values({ tenantId: orgId, name: label, company: label, source: "agent" }).returning({ id: contacts.id }); contactId = c!.id; }
+  const deal = await insertDealTx(tx, { tenantId: orgId, contactId, name: `Lead — ${label}`.slice(0, 120), amountCents: null, stage: "lead", source: "import", createdBy: by });
+  const link: MapsLink = { v: 1, key: b.key, contactId, dealId: deal.id, savedAt: now.toISOString(), savedBy: by, name: label, existingCustomer, website: b.website };
+  await tx.insert(memoryRecords).values({ tenantId: orgId, layer: "org", scopeRef: LINK + b.key, content: JSON.stringify(link), trust: "user", createdByUser: by });
+  const facts = [b.address && `Address: ${b.address}`, b.phone && `Listed phone: ${b.phone} (public listing, not permission to contact)`, b.website && `Website: ${b.website}`,
+    b.rating !== null && `Rating: ${b.rating} from ${b.reviewCount ?? "?"} reviews`, b.categories.length && `Categories: ${b.categories.join(", ")}`, b.mapsUrl && `Listing: ${b.mapsUrl}`].filter(Boolean).join(". ");
+  await noteOnContact(tx, orgId, contactId, `Saved from ${src.via} ("${src.query}"), retrieved ${src.retrievedAt} through Firecrawl. Data license unknown; owner accepted the risk. ${facts}`, by, now);
+  await recordAudit(tx, { tenantId: orgId, actorType: actor.type, actorId: actor.id, action: AUDIT_SAVE, target: `deal:${deal.id}`, tier: 1, outcome: "success", metadata: { provider: MAPS_PROVIDER, existingCustomer, via: src.via } });
+  return { kind: "saved", link };
 }

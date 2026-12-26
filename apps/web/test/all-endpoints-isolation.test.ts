@@ -30,6 +30,8 @@ const input = () => ({
   query: "probe search",
   searchId: NIL,
   key: "probe",
+  research: true,
+  queries: [],
   action: "research",
   strategy: {},
   businessName: "probe",

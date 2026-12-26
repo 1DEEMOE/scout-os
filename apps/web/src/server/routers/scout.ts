@@ -9,7 +9,7 @@ import {
   getBusinessProfile,
   getAcquisitionSetup, previewAcquisitionPlan, saveAcquisitionDraft, activateAcquisitionPlan, getFindView, confirmServices, runClientSearch, saveProspect, recordNextAction, declineOpportunity, listSavedProspects, recordPracticeQuoteRequest, verifyQuoteRequest, startQuoteFromRequest, listQuoteRequestsForOrg, getAcquisitionPath, getAcquisitionPlans, draftAcquisitionPlan, approveAcquisitionPlan, pauseAcquisitionPlan, resumeAcquisitionPlan, cancelAcquisitionPlan, runAcquisitionPlan,
   getOpportunity,
-  mapsSearch, mapsSearchStatus, saveMapsBusiness,
+  mapsSearch, mapsSearchStatus, saveMapsBusiness, getMapsAutopilot, saveMapsAutopilot, runMapsAutopilotNow,
   importProspects,
   listContactRules,
   listIdentityReviewCases,
@@ -84,6 +84,11 @@ export const scoutRouter = router({
     .input(z.object({ orgId, query: text(120), locality: text(80).optional(), near: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), radiusKm: z.number().min(0.1).max(200) }).optional() }))
     .mutation(({ ctx, input }) => mapsSearch({ actorUserId: ctx.userId, orgId: input.orgId, query: input.query, locality: input.locality, near: input.near })),
   mapsSave: protectedProcedure.input(z.object({ orgId, searchId: text(36), key: text(30) })).mutation(({ ctx, input }) => saveMapsBusiness({ actorUserId: ctx.userId, orgId: input.orgId, searchId: input.searchId, key: input.key })),
+  mapsAutopilot: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getMapsAutopilot({ actorUserId: ctx.userId, orgId: input.orgId })),
+  mapsAutopilotSave: protectedProcedure
+    .input(z.object({ orgId, enabled: z.boolean(), research: z.boolean(), queries: z.array(text(120)).max(5) }))
+    .mutation(({ ctx, input }) => saveMapsAutopilot({ actorUserId: ctx.userId, orgId: input.orgId, enabled: input.enabled, research: input.research, queries: input.queries })),
+  mapsAutopilotRunNow: protectedProcedure.input(z.object({ orgId })).mutation(({ ctx, input }) => runMapsAutopilotNow({ actorUserId: ctx.userId, orgId: input.orgId })),
   findCustomers: protectedProcedure.input(z.object({ orgId, demonstration: z.boolean(), request: z.string().max(300).optional() })).mutation(({ ctx, input }) => runClientSearch({ actorUserId: ctx.userId, orgId: input.orgId, demonstration: input.demonstration, request: input.request })),
   acquisitionPlans: protectedProcedure.input(z.object({ orgId })).query(({ ctx, input }) => getAcquisitionPlans({ actorUserId: ctx.userId, orgId: input.orgId })),
   acquisitionPlanDraft: protectedProcedure.input(z.object({ orgId })).mutation(({ ctx, input }) => draftAcquisitionPlan({ actorUserId: ctx.userId, orgId: input.orgId })),

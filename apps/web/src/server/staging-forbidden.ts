@@ -14,6 +14,7 @@ export const STAGING_FORBIDDEN_COMMON = [
   "WOS_BROADBAND_DATA_URL", "WOS_PERMITS_FEED_URL", "WOS_SOLAR_DATA_URL",
   "SIGNAL_INGEST_DATABASE_URL", "SIGNAL_RECONCILER_DATABASE_URL",
   "SAM_GOV_API_KEY",
+  "WOS_FIRECRAWL_API_KEY",
 ] as const;
 
 /** "staging" in any letter case / surrounding whitespace. Anything else (including unset) is not staging. */
