@@ -17,7 +17,7 @@ $$;
 CREATE TABLE demand_records (
   id                        text NOT NULL CHECK (id ~ '^dm_[0-9a-f]{24}$'),            -- sha256(tenant|source|source_record) prefix: tenant-scoped and stable
   tenant_id                 uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-  source_id                 text NOT NULL CHECK (source_id ~ '^[a-z][a-z0-9_]{2,40}$' AND source_id NOT IN ('public_forums', 'marketplace_apis')),   -- sources that may not be stored can never be rows
+  source_id                 text NOT NULL CHECK (source_id ~ '^[a-z][a-z0-9_]{2,40}$' AND source_id NOT IN ('public_forums', 'marketplace_apis', 'firecrawl_maps', 'apify_google_places')),   -- sources that may not be stored can never be rows
   source_record_id          text NOT NULL CHECK (length(source_record_id) BETWEEN 1 AND 200),
   source_policy_version     text NOT NULL CHECK (source_policy_version ~ '^\d{4}-\d{2}-\d{2}\.\d+$'),
   synthetic                 boolean NOT NULL DEFAULT false,

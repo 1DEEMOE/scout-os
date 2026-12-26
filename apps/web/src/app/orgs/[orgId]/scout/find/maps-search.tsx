@@ -34,7 +34,7 @@ export function MapsSearch({ orgId }: { orgId: string }) {
   return (
     <div className="mt-6" data-testid="maps-search">
       <Card title="Search businesses on the map">
-        <p className="text-base text-muted">Find local businesses by type and place, then save the ones you want as leads. Listings come through Firecrawl; check details before you rely on them. Nothing is sent to the businesses.</p>
+        <p className="text-base text-muted">Find local businesses by type and place, then save the ones you want as leads. Listings come from {status.providerLabel}; check details before you rely on them. Nothing is sent to the businesses.</p>
         {status.reason ? <p className="mt-3 text-base" data-testid="maps-unavailable">{status.reason}</p> : (
           <form className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); void search(); }}>
             <label className="flex flex-1 flex-col gap-1 text-base">Business type and place
@@ -43,7 +43,7 @@ export function MapsSearch({ orgId }: { orgId: string }) {
             <button type="submit" className={buttonCls} disabled={busy !== null || query.trim().length < 3 || left === 0} data-testid="maps-search-go">{busy === "search" ? "Searching…" : "Search"}</button>
           </form>
         )}
-        <p className="mt-2 text-sm text-muted">{left} of {status.dailyLimit} searches left today. {status.creditsThisMonth} of {status.monthlyCredits} Firecrawl credits used this month.</p>
+        <p className="mt-2 text-sm text-muted">{left} of {status.dailyLimit} searches left today. {status.provider === "apify_google_places" ? `$${status.usdThisMonth.toFixed(2)} of $${status.monthlyUsd.toFixed(2)} Apify budget used this month.` : `${status.creditsThisMonth} of ${status.monthlyCredits} Firecrawl credits used this month.`}</p>
         <ErrorText message={error} />
       </Card>
       {result ? (

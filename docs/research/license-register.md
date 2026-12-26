@@ -98,4 +98,5 @@ No new dependencies.
 
 | Item | License / terms | Decision |
 |---|---|---|
-| Firecrawl Alexandria `firecrawl-maps` listings | Not stated by Firecrawl; listings carry Google Maps place ids | **Owner override.** Used and stored as CRM leads although the license is unknown. Darian accepted the risk on 2026-12-26. Off by default (`lead_src_maps`). See docs/design/firecrawl-maps-adr.md and ip-flags #14. |
+| Firecrawl Alexandria `firecrawl-maps` listings | Not stated by Firecrawl; listings carry Google Maps place ids | **Gated.** Registry status `needs_policy_review` (`firecrawl_maps`): refused in live mode until a terms review. Replaces the earlier owner override (2026-12-26). See ip-flags #14. |
+| Apify Actor `compass/crawler-google-places` (via Apify REST API) | Apify platform terms; Actor pricing from $1.50 per 1,000 places; Google Maps terms apply to the data | **Gated.** Registry status `needs_policy_review` (`apify_google_places`). No SDK dependency (built-in `fetch`). Paid personal-data add-ons never requested. See docs/plans/acquisition-audit-2026-12-26.md §6. |

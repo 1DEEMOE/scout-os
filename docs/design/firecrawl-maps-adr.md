@@ -1,6 +1,6 @@
 # ADR: Business map search through Firecrawl
 
-Status: proposed (draft PR). Date: 2026-12-26. Owner decision: build it and turn on map listings now, accepting the data-rights risk (ip-flags #14).
+Status: merged (#35). Date: 2026-12-26. **Superseded in part:** map listings are now gated by the source registry (`firecrawl_maps`, `needs_policy_review`) and the search runs through the shared listing-provider layer; see docs/plans/acquisition-audit-2026-12-26.md. The "Risks the owner accepted" section below no longer applies.
 
 ## Context
 

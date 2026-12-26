@@ -8,6 +8,8 @@ import { adminQuery, resetDb, seedUser } from "../../db/test/helpers";
 
 // [S] Synthetic listings, a fake Firecrawl endpoint and fake business websites. No network, no real key.
 const KEY = "fc-test-key-not-real";
+// The source registry gates map listings (needs_policy_review). Tests of the flow inject an approval; the registry gate itself is tested separately.
+const approved = { sourceCheck: () => ({ ok: true, reason: null }) };
 const row = (n: number, extra: Record<string, unknown> = {}) => ({
   name: `Test Body Shop ${n}`, feature_id: `0x${n}:0x${n}`, place_id: `place-${n}`, categories: ["Auto body shop"], address: `${n} Main St, Smyrna, GA 30080`,
   latitude: 33.88, longitude: -84.51, phone_e164: "+17705550100", website: `https://shop${n}.example/`, rating: 4.7, review_count: 120, business_status: "operational", ...extra,
@@ -58,7 +60,7 @@ describe("saving the autopilot", () => {
 
 describe("an autopilot pass", () => {
   it("does nothing while off, paused or without the operator key, and never calls Firecrawl then", async () => {
-    const calls: unknown[] = []; const deps = { env: { WOS_FIRECRAWL_API_KEY: KEY }, fetch: fake(() => ok([row(1)]), calls), authority: clear(orgA) };
+    const calls: unknown[] = []; const deps = { ...approved, env: { WOS_FIRECRAWL_API_KEY: KEY }, fetch: fake(() => ok([row(1)]), calls), authority: clear(orgA) };
     expect((await runMapsAutopilotPass({ orgId: orgA, actorUserId: null, deps })).status).toBe("off");
     await turnOn();
     expect((await runMapsAutopilotPass({ orgId: orgA, actorUserId: null, deps: { ...deps, env: {} } })).status).toBe("not_configured");
@@ -73,7 +75,7 @@ describe("an autopilot pass", () => {
     await turnOn();
     const calls: unknown[] = []; const fetched: string[] = []; let now = T0;
     const rows = [row(1), row(2), row(3), row(4, { business_status: "temporarily_closed" })];
-    const deps = { env: { WOS_FIRECRAWL_API_KEY: KEY }, fetch: fake(() => ok(rows), calls), authority: clear(orgA, [orgKeyOf("Test Body Shop 3")]), research: sites(fetched), now: () => new Date(now) };
+    const deps = { ...approved, env: { WOS_FIRECRAWL_API_KEY: KEY }, fetch: fake(() => ok(rows), calls), authority: clear(orgA, [orgKeyOf("Test Body Shop 3")]), research: sites(fetched), now: () => new Date(now) };
     // A known customer with listing 2's name.
     await adminQuery("INSERT INTO contacts (tenant_id, name, company, source) VALUES ($1, 'Test Body Shop 2', 'Test Body Shop 2', 'manual')", [orgA]);
 
@@ -104,7 +106,7 @@ describe("an autopilot pass", () => {
   it("stops before a paid call when the month's credits are used, and the person's daily limit ignores autopilot searches", async () => {
     await turnOn(["auto body shop Smyrna GA", "car dealership Smyrna GA"]);
     const calls: unknown[] = [];
-    const deps = { env: { WOS_FIRECRAWL_API_KEY: KEY, WOS_FIRECRAWL_MONTHLY_CREDITS: "15", WOS_FIRECRAWL_MAPS_DAILY_SEARCHES: "1" }, fetch: fake(() => ok([row(1)]), calls), authority: clear(orgA), research: sites([]), now: () => new Date(T0) };
+    const deps = { ...approved, env: { WOS_FIRECRAWL_API_KEY: KEY, WOS_FIRECRAWL_MONTHLY_CREDITS: "15", WOS_FIRECRAWL_MAPS_DAILY_SEARCHES: "1" }, fetch: fake(() => ok([row(1)]), calls), authority: clear(orgA), research: sites([]), now: () => new Date(T0) };
     expect((await runMapsAutopilotPass({ orgId: orgA, actorUserId: null, deps })).status).toBe("ran");
     expect((await runMapsAutopilotPass({ orgId: orgA, actorUserId: null, deps })).status).toBe("budget_used");
     expect(calls).toHaveLength(1);
@@ -116,7 +118,7 @@ describe("an autopilot pass", () => {
 
   it("a manager can run it now; a member cannot", async () => {
     await turnOn();
-    const deps = { env: { WOS_FIRECRAWL_API_KEY: KEY }, fetch: fake(() => ok([row(1)])), authority: clear(orgA), research: sites([]), now: () => new Date(T0) };
+    const deps = { ...approved, env: { WOS_FIRECRAWL_API_KEY: KEY }, fetch: fake(() => ok([row(1)])), authority: clear(orgA), research: sites([]), now: () => new Date(T0) };
     await expectCode(runMapsAutopilotPass({ orgId: orgA, actorUserId: "member", deps }), "FORBIDDEN");
     expect((await runMapsAutopilotPass({ orgId: orgA, actorUserId: "owner", deps })).saved).toBe(1);
   });
@@ -126,7 +128,7 @@ describe("an autopilot pass", () => {
     const calls: unknown[] = [];
     process.env.WOS_FIRECRAWL_API_KEY = KEY;
     try {
-      const r = await runMapsAutopilotAllTenants({ deps: { env: { WOS_FIRECRAWL_API_KEY: KEY }, fetch: fake(() => ok([row(1)]), calls), authority: clear(orgA), research: sites([]), now: () => new Date(T0) } });
+      const r = await runMapsAutopilotAllTenants({ deps: { ...approved, env: { WOS_FIRECRAWL_API_KEY: KEY }, fetch: fake(() => ok([row(1)]), calls), authority: clear(orgA), research: sites([]), now: () => new Date(T0) } });
       expect(r).toMatchObject({ tenantsScanned: 1, tenantsRun: 1, saved: 1, errors: 0 });
       expect(await listContacts({ actorUserId: "other", orgId: orgB })).toHaveLength(0);
     } finally { delete process.env.WOS_FIRECRAWL_API_KEY; }

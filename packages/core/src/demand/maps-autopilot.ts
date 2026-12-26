@@ -11,8 +11,8 @@ import { logger } from "../logger";
 import { inOrg, MANAGERS, requireRole, STAFF } from "../org/access";
 import { agentsPaused } from "../org/pause";
 import {
-  AUDIT_RESEARCH, AUDIT_SEARCH, callMapsSearch, creditsThisMonth, linkFor, MapsSearchError, mapsConfig, MAPS_PROVIDER, MAPS_SEARCH_CREDITS, noteOnContact, normalizeMapsResults,
-  saveListingTx, type FetchLike, type MapsBusiness,
+  AUDIT_RESEARCH, AUDIT_SEARCH, budgetReason, costMeta, creditsThisMonth, linkFor, ListingError, listingGate, mapsConfig, noteOnContact, PROVIDER_LABEL, providerTag,
+  saveListingTx, searchListings, spendThisMonth, type ListingDeps, type ListingProviderId, type MapsBusiness,
 } from "./maps-search";
 import { authorityFor } from "./service";
 import type { SuppressionAuthority } from "./suppression";
@@ -68,7 +68,7 @@ export async function saveMapsAutopilot(i: User & { enabled: boolean; research: 
     if (queries.length > MAX_AUTOPILOT_SEARCHES) throw new AppError("VALIDATION", `Save up to ${MAX_AUTOPILOT_SEARCHES} searches.`);
     for (const q of queries) if (!QUERY.test(q)) throw new AppError("VALIDATION", `"${q.slice(0, 40)}" is not a business type and a place, like "auto body shop Smyrna GA".`);
     if (i.enabled && queries.length === 0) throw new AppError("VALIDATION", "Add at least one search before switching the autopilot on.");
-    if (i.enabled && !(await isFlagOn(tx, "lead_src_maps"))) throw new AppError("VALIDATION", "Turn on \"Lead source: business map search (Firecrawl)\" in Settings first.");
+    if (i.enabled && !(await isFlagOn(tx, "lead_src_maps"))) throw new AppError("VALIDATION", "Turn on \"Lead source: business map search\" in Settings first.");
     const prev = await read(tx);
     const searches = queries.map((q) => prev.searches.find((s) => s.query.toLowerCase() === q.toLowerCase()) ?? { id: sid(q), query: q, lastRunAt: null, lastResult: null });
     const next: MapsAutopilotConfig = { ...prev, enabled: i.enabled, research: i.research, searches, updatedAt: new Date().toISOString(), updatedBy: i.actorUserId };
@@ -79,18 +79,20 @@ export async function saveMapsAutopilot(i: User & { enabled: boolean; research: 
 }
 
 export type PassStatus = "off" | "no_plan" | "flag_off" | "paused" | "not_configured" | "budget_used" | "nothing_due" | "ran";
-export interface MapsAutopilotPass { status: PassStatus; searched: string | null; found: number; saved: number; skippedExisting: number; blocked: number; researched: number; creditsUsed: number; error: string | null }
-export interface PassDeps { fetch?: FetchLike; env?: Record<string, string | undefined>; now?: () => Date; authority?: SuppressionAuthority; research?: ResearchDeps }
+/** `not_configured` also covers mock mode and a source the registry has not approved; `reason` says which. */
+export interface MapsAutopilotPass { status: PassStatus; reason?: string | null; searched: string | null; found: number; saved: number; skippedExisting: number; blocked: number; researched: number; creditsUsed: number; error: string | null }
+export interface PassDeps extends ListingDeps { now?: () => Date; authority?: SuppressionAuthority; research?: ResearchDeps }
 const empty = (status: PassStatus, error: string | null = null): MapsAutopilotPass => ({ status, searched: null, found: 0, saved: 0, skippedExisting: 0, blocked: 0, researched: 0, creditsUsed: 0, error });
 
-async function gateTx(tx: Tx, orgId: string, env: Record<string, string | undefined> | undefined, now: Date): Promise<{ status: PassStatus } | { status: "ok"; cfg: MapsAutopilotConfig; budgetLeft: number }> {
+async function gateTx(tx: Tx, orgId: string, deps: PassDeps | undefined, now: Date): Promise<{ status: PassStatus; reason?: string } | { status: "ok"; cfg: MapsAutopilotConfig; budgetLeft: number; provider: ListingProviderId; budgetBlock: string | null }> {
   const c = await read(tx);
   if (!c.enabled) return { status: "off" };
   try { await requireFeature(tx, orgId, "scout", { type: "system", id: SYSTEM_ACTOR }, "demand.maps.autopilot.run"); } catch { return { status: "no_plan" }; }
   if (!(await isFlagOn(tx, "lead_src_maps"))) return { status: "flag_off" };
   if (await agentsPaused(tx, orgId)) return { status: "paused" };
-  const cfg = mapsConfig(env); if (!cfg.apiKey) return { status: "not_configured" };
-  return { status: "ok", cfg: c, budgetLeft: cfg.monthlyCredits - (await creditsThisMonth(tx, now)) };
+  const gate = listingGate(deps); if (gate.reason) return { status: "not_configured", reason: gate.reason };
+  const spend = await spendThisMonth(tx, now); const cfg = mapsConfig(deps?.env);
+  return { status: "ok", cfg: c, budgetLeft: cfg.monthlyCredits - spend.credits, provider: gate.provider, budgetBlock: budgetReason(gate.provider, spend, deps?.env) };
 }
 
 /** One bounded pass for one workspace. The worker calls it; it can also be run by a manager ("Run now"). */
@@ -102,32 +104,33 @@ export async function runMapsAutopilotPass(i: { orgId: string; actorUserId: stri
       await requireFeature(tx, i.orgId, "scout", { type: "user", id: i.actorUserId }, "demand.maps.autopilot.run");
     }
     await tx.execute(sqlLock(i.orgId));
-    return gateTx(tx, i.orgId, env, now);
+    return gateTx(tx, i.orgId, i.deps, now);
   });
-  if (g.status !== "ok") return empty(g.status);
-  const { cfg } = g as { cfg: MapsAutopilotConfig; budgetLeft: number }; let budgetLeft = (g as { budgetLeft: number }).budgetLeft;
+  if (g.status !== "ok") return { ...empty(g.status), reason: (g as { reason?: string }).reason ?? null };
+  const ok = g as { cfg: MapsAutopilotConfig; budgetLeft: number; provider: ListingProviderId; budgetBlock: string | null };
+  const { cfg, provider } = ok; let budgetLeft = ok.budgetLeft;
   const out = empty("nothing_due");
 
   // 1. At most one due search per pass.
   const due = cfg.searches.filter((s) => !s.lastRunAt || now.getTime() - new Date(s.lastRunAt).getTime() >= SEARCH_INTERVAL_DAYS * 86_400_000)
     .sort((a, b) => (a.lastRunAt ? new Date(a.lastRunAt).getTime() : 0) - (b.lastRunAt ? new Date(b.lastRunAt).getTime() : 0))[0];
-  if (due && budgetLeft < MAPS_SEARCH_CREDITS) out.status = "budget_used";
+  if (due && ok.budgetBlock) { out.status = "budget_used"; out.reason = ok.budgetBlock; }
   else if (due) {
     out.status = "ran"; out.searched = due.query;
-    let businesses: MapsBusiness[] = []; let credits: number | null = null; let error: string | null = null;
-    try { const r = await callMapsSearch({ query: due.query }, { apiKey: mapsConfig(env).apiKey!, fetch: i.deps?.fetch }); credits = r.creditsUsed; businesses = normalizeMapsResults(r.rows).businesses; }
-    catch (e) { error = e instanceof MapsSearchError ? e.code : "provider_error"; }
-    out.error = error; out.found = businesses.length; out.creditsUsed += error ? 0 : credits ?? MAPS_SEARCH_CREDITS; budgetLeft -= out.creditsUsed;
+    let businesses: MapsBusiness[] = []; let cost = { creditsUsed: 0 as number | null, costUsd: null as number | null }; let error: string | null = null;
+    try { const r = await searchListings(provider, { query: due.query }, i.deps); cost = { creditsUsed: r.creditsUsed, costUsd: r.costUsd }; businesses = r.businesses; }
+    catch (e) { error = e instanceof ListingError ? e.code : "provider_error"; }
+    out.error = error; out.found = businesses.length; out.creditsUsed += error ? 0 : cost.creditsUsed ?? 0; budgetLeft -= out.creditsUsed;
     await inOrg(i.orgId, async (tx) => {
       await tx.execute(sqlLock(i.orgId));
       await recordAudit(tx, { tenantId: i.orgId, actorType: actor.type, actorId: actor.id, action: AUDIT_SEARCH, target: `maps-autopilot:${due.id}`, tier: 1, outcome: error && error !== "not_found" ? "error" : "success",
-        metadata: { provider: MAPS_PROVIDER, results: businesses.length, creditsUsed: error ? 0 : credits ?? MAPS_SEARCH_CREDITS, queryLength: due.query.length, autopilot: true, ...(error ? { code: error } : {}) } });
+        metadata: { provider: providerTag(provider), results: businesses.length, ...(error ? { creditsUsed: 0 } : costMeta(cost)), queryLength: due.query.length, autopilot: true, ...(error ? { code: error } : {}) } });
       const authority = i.deps?.authority ?? authorityFor(tx, i.orgId);
       const c = await read(tx); const newKeys: string[] = [];
       for (const b of businesses) {
         if (out.saved >= MAX_SAVES_PER_SEARCH) break;
         if (b.status === "temporarily_closed" || (await linkFor(tx, b.key))) continue;
-        const s = await saveListingTx(tx, i.orgId, actor, b, { query: due.query, retrievedAt: now.toISOString(), via: "lead autopilot map search" }, authority, { existing: "skip" });
+        const s = await saveListingTx(tx, i.orgId, actor, b, { query: due.query, retrievedAt: now.toISOString(), via: `lead autopilot map search (${PROVIDER_LABEL[provider]})` }, authority, { existing: "skip" });
         if (s.kind === "saved") { out.saved++; if (b.website) newKeys.push(b.key); } else if (s.kind === "blocked") out.blocked++; else out.skippedExisting++;
       }
       const searches = c.searches.map((s) => (s.id === due.id ? { ...s, lastRunAt: now.toISOString(), lastResult: { found: out.found, saved: out.saved, at: now.toISOString(), error } } : s));
