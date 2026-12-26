@@ -4,6 +4,7 @@ import { PageTitle } from "../../../../ui";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { PathCard } from "../path-card";
 import { FindClient } from "./client";
+import { MapsSearch } from "./maps-search";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export default async function FindCustomersPage({ params }: { params: Promise<{ 
       <p className="mb-4 text-base text-muted">Your own customers asking directly? <a className="inline-flex min-h-11 items-center font-medium text-accent underline" href={`/orgs/${orgId}/scout/requests`}>Practice quote requests</a></p>
       <PathCard path={path} orgId={orgId} />
       <FindClient orgId={orgId} isManager={isManager} initial={view} />
+      <MapsSearch orgId={orgId} />
     </div>
   );
 }

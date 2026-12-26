@@ -92,3 +92,10 @@ No new dependencies. Firecrawl is called over its REST API with Node's built-in 
 | Firecrawl API (api.firecrawl.dev) | Commercial service, Firecrawl terms of service | Optional, off by default (`WOS_RESEARCH_FETCHER`). Terms and data retention to be reviewed by the owner before it is turned on. See docs/design/research-firecrawl-adr.md. |
 | firecrawl-mcp-server | MIT | Not used by the product. It is a tool for AI assistants, not a backend dependency. |
 | Firecrawl (self-hosted engine) | AGPL-3.0 | Not used. Self-hosting needs a license review first. |
+## Business map search (2026-12-26)
+
+No new dependencies.
+
+| Item | License / terms | Decision |
+|---|---|---|
+| Firecrawl Alexandria `firecrawl-maps` listings | Not stated by Firecrawl; listings carry Google Maps place ids | **Owner override.** Used and stored as CRM leads although the license is unknown. Darian accepted the risk on 2026-12-26. Off by default (`lead_src_maps`). See docs/design/firecrawl-maps-adr.md and ip-flags #14. |

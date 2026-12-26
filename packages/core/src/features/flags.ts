@@ -24,6 +24,7 @@ export const FEATURE_FLAGS = [
   "lead_src_reactivation",
   "lead_src_custom",
   "lead_src_sam",
+  "lead_src_maps",
   "territory_map",
   "lead_feedback",
   "sequences",
@@ -49,6 +50,7 @@ export const FEATURE_FLAG_LABEL: Record<FeatureFlag, string> = {
   lead_src_reactivation: "Lead source: past-customer reactivation",
   lead_src_custom: "Lead source: your own data feeds",
   lead_src_sam: "Lead source: federal contract opportunities (SAM.gov)",
+  lead_src_maps: "Lead source: business map search (Firecrawl)",
   territory_map: "Territory map",
   lead_feedback: "Lead feedback (learn from won and lost deals)",
   sequences: "Follow-up sequences",
@@ -76,6 +78,7 @@ interface FlagRecord {
   lead_src_reactivation?: boolean;
   lead_src_custom?: boolean;
   lead_src_sam?: boolean;
+  lead_src_maps?: boolean;
   territory_map?: boolean;
   lead_feedback?: boolean;
   sequences?: boolean;
@@ -101,6 +104,7 @@ function blank(): Record<FeatureFlag, boolean> {
     lead_src_reactivation: false,
     lead_src_custom: false,
     lead_src_sam: false,
+    lead_src_maps: false,
     territory_map: false,
     lead_feedback: false,
     sequences: false,
