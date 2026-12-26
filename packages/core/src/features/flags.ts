@@ -50,7 +50,7 @@ export const FEATURE_FLAG_LABEL: Record<FeatureFlag, string> = {
   lead_src_reactivation: "Lead source: past-customer reactivation",
   lead_src_custom: "Lead source: your own data feeds",
   lead_src_sam: "Lead source: federal contract opportunities (SAM.gov)",
-  lead_src_maps: "Lead source: business map search (Firecrawl)",
+  lead_src_maps: "Lead source: business map search",
   territory_map: "Territory map",
   lead_feedback: "Lead feedback (learn from won and lost deals)",
   sequences: "Follow-up sequences",

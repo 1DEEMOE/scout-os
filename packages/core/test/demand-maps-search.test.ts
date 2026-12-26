@@ -7,6 +7,8 @@ import { adminQuery, resetDb, seedUser } from "../../db/test/helpers";
 
 // [S] Synthetic listings and a fake Firecrawl endpoint. No network, no real key.
 const KEY = "fc-test-key-not-real";
+// The source registry gates map listings (needs_policy_review). Tests of the flow inject an approval; the registry gate itself is tested separately.
+const approved = { sourceCheck: () => ({ ok: true, reason: null }) };
 const row = (n: number, extra: Record<string, unknown> = {}) => ({
   name: `Test Body Shop ${n}`, feature_id: `0x${n}:0x${n}`, place_id: `place-${n}`, categories: ["Auto body shop"], address: `${n} Main St, Smyrna, GA 30080`,
   latitude: 33.88, longitude: -84.51, phone: "(770) 555-0100", phone_e164: "+17705550100", website: `https://shop${n}.example/`, rating: 4.7, review_count: 120,
@@ -65,65 +67,65 @@ beforeEach(async () => {
 
 describe("business map search", () => {
   it("is off until the workspace flag is on and the operator key is set", async () => {
-    const deps = { env: env(), fetch: fake(() => ok([row(1)])) };
+    const deps = { ...approved, env: env(), fetch: fake(() => ok([row(1)])) };
     await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps }), "VALIDATION", /off for this workspace/);
     expect((await mapsSearchStatus({ actorUserId: "owner", orgId: orgA, deps })).reason).toMatch(/Turn on/);
     await setFeatureFlag({ actorUserId: "owner", orgId: orgA, flag: "lead_src_maps", enabled: true });
-    await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...deps, env: {} } }), "VALIDATION", /API key/);
+    await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...deps, env: {} } }), "VALIDATION", /WOS_FIRECRAWL_API_KEY/);
     expect((await mapsSearchStatus({ actorUserId: "owner", orgId: orgA, deps })).reason).toBeNull();
   });
 
   it("is staff only", async () => {
     await setFeatureFlag({ actorUserId: "owner", orgId: orgA, flag: "lead_src_maps", enabled: true });
-    await expectCode(mapsSearch({ actorUserId: "viewer", orgId: orgA, query: "auto body shop Smyrna GA", deps: { env: env(), fetch: fake(() => ok([row(1)])) } }), "FORBIDDEN");
-    await expectCode(mapsSearch({ actorUserId: "other", orgId: orgA, query: "auto body shop Smyrna GA", deps: { env: env(), fetch: fake(() => ok([row(1)])) } }), "NOT_FOUND"); // not a member: the workspace is invisible
+    await expectCode(mapsSearch({ actorUserId: "viewer", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...approved, env: env(), fetch: fake(() => ok([row(1)])) } }), "FORBIDDEN");
+    await expectCode(mapsSearch({ actorUserId: "other", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...approved, env: env(), fetch: fake(() => ok([row(1)])) } }), "NOT_FOUND"); // not a member: the workspace is invisible
   });
 
   it("searches, audits without the key, and saves a listing as one customer and one lead deal, once", async () => {
     await setFeatureFlag({ actorUserId: "owner", orgId: orgA, flag: "lead_src_maps", enabled: true });
-    const r = await mapsSearch({ actorUserId: "member", orgId: orgA, query: "auto body shop Smyrna GA", deps: { env: env(), fetch: fake(() => ok([row(1), row(2)])) } });
+    const r = await mapsSearch({ actorUserId: "member", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...approved, env: env(), fetch: fake(() => ok([row(1), row(2)])) } });
     expect(r.businesses).toHaveLength(2); expect(r.searchesToday).toBe(1); expect(r.creditsUsed).toBe(10);
     const audit = await adminQuery("SELECT action, metadata::text AS m FROM audit_events WHERE tenant_id = $1 AND action LIKE 'demand.maps.%'", [orgA]);
     expect(audit).toHaveLength(1); expect(String(audit[0]!.m)).not.toContain(KEY);
 
     const b = r.businesses[0]!;
-    const s1 = await saveMapsBusiness({ actorUserId: "member", orgId: orgA, searchId: r.searchId, key: b.key, deps: { authority: clear(orgA) } });
+    const s1 = await saveMapsBusiness({ actorUserId: "member", orgId: orgA, searchId: r.searchId, key: b.key, deps: { ...approved, authority: clear(orgA) } });
     expect(s1).toMatchObject({ saved: true, created: true, existingCustomer: false });
-    const s2 = await saveMapsBusiness({ actorUserId: "member", orgId: orgA, searchId: r.searchId, key: b.key, deps: { authority: clear(orgA) } });
+    const s2 = await saveMapsBusiness({ actorUserId: "member", orgId: orgA, searchId: r.searchId, key: b.key, deps: { ...approved, authority: clear(orgA) } });
     expect(s2).toMatchObject({ created: false, contactId: s1.contactId, dealId: s1.dealId });
     const contacts = await listContacts({ actorUserId: "owner", orgId: orgA });
     expect(contacts).toHaveLength(1); expect(contacts[0]).toMatchObject({ name: "Test Body Shop 1", email: null, phone: null });
     expect(await listPipeline({ actorUserId: "owner", orgId: orgA })).toHaveLength(1);
     const note = await adminQuery("SELECT content FROM memory_records WHERE tenant_id = $1 AND scope_ref LIKE 'note:%'", [orgA]);
-    expect(String(note[0]!.content)).toMatch(/Firecrawl.*license unknown.*not permission to contact/i);
+    expect(String(note[0]!.content)).toMatch(/business map search \(Firecrawl map search\).*not permission to contact/i);
   });
 
   it("never trusts the browser: an unknown listing, an unknown search or another workspace's search is refused", async () => {
     await setFeatureFlag({ actorUserId: "owner", orgId: orgA, flag: "lead_src_maps", enabled: true });
-    const r = await mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { env: env(), fetch: fake(() => ok([row(1)])) } });
-    await expectCode(saveMapsBusiness({ actorUserId: "owner", orgId: orgA, searchId: r.searchId, key: "m_" + "0".repeat(24), deps: { authority: clear(orgA) } }), "NOT_FOUND");
-    await expectCode(saveMapsBusiness({ actorUserId: "owner", orgId: orgA, searchId: "00000000-0000-4000-8000-000000000000", key: r.businesses[0]!.key, deps: { authority: clear(orgA) } }), "NOT_FOUND");
-    await expectCode(saveMapsBusiness({ actorUserId: "other", orgId: orgB, searchId: r.searchId, key: r.businesses[0]!.key, deps: { authority: clear(orgB) } }), "NOT_FOUND");
+    const r = await mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...approved, env: env(), fetch: fake(() => ok([row(1)])) } });
+    await expectCode(saveMapsBusiness({ actorUserId: "owner", orgId: orgA, searchId: r.searchId, key: "m_" + "0".repeat(24), deps: { ...approved, authority: clear(orgA) } }), "NOT_FOUND");
+    await expectCode(saveMapsBusiness({ actorUserId: "owner", orgId: orgA, searchId: "00000000-0000-4000-8000-000000000000", key: r.businesses[0]!.key, deps: { ...approved, authority: clear(orgA) } }), "NOT_FOUND");
+    await expectCode(saveMapsBusiness({ actorUserId: "other", orgId: orgB, searchId: r.searchId, key: r.businesses[0]!.key, deps: { ...approved, authority: clear(orgB) } }), "NOT_FOUND");
     await expectCode(saveMapsBusiness({ actorUserId: "owner", orgId: orgA, searchId: "not-a-uuid", key: "x" }), "VALIDATION");
   });
 
   it("a suppressed business is not saved", async () => {
     await setFeatureFlag({ actorUserId: "owner", orgId: orgA, flag: "lead_src_maps", enabled: true });
-    const r = await mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { env: env(), fetch: fake(() => ok([row(1)])) } });
-    await expectCode(saveMapsBusiness({ actorUserId: "owner", orgId: orgA, searchId: r.searchId, key: r.businesses[0]!.key, deps: { authority: clear(orgA, [orgKeyOf("Test Body Shop 1")]) } }), "FORBIDDEN");
+    const r = await mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...approved, env: env(), fetch: fake(() => ok([row(1)])) } });
+    await expectCode(saveMapsBusiness({ actorUserId: "owner", orgId: orgA, searchId: r.searchId, key: r.businesses[0]!.key, deps: { ...approved, authority: clear(orgA, [orgKeyOf("Test Body Shop 1")]) } }), "FORBIDDEN");
     expect(await listContacts({ actorUserId: "owner", orgId: orgA })).toHaveLength(0);
   });
 
   it("stops at the daily search limit, and a failed search does not count", async () => {
     await setFeatureFlag({ actorUserId: "owner", orgId: orgA, flag: "lead_src_maps", enabled: true });
     const lim = env({ WOS_FIRECRAWL_MAPS_DAILY_SEARCHES: "1" });
-    await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { env: lim, fetch: fake(() => ({ status: 402, json: {} })) } }), "VALIDATION", /out of credits/);
-    await mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { env: lim, fetch: fake(() => ok([row(1)])) } });
-    await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "car dealership Smyrna GA", deps: { env: lim, fetch: fake(() => ok([row(2)])) } }), "RATE_LIMITED");
+    await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...approved, env: lim, fetch: fake(() => ({ status: 402, json: {} })) } }), "VALIDATION", /out of credits/);
+    await mapsSearch({ actorUserId: "owner", orgId: orgA, query: "auto body shop Smyrna GA", deps: { ...approved, env: lim, fetch: fake(() => ok([row(1)])) } });
+    await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "car dealership Smyrna GA", deps: { ...approved, env: lim, fetch: fake(() => ok([row(2)])) } }), "RATE_LIMITED");
   });
 
   it("refuses search text that is not a business type and place", async () => {
     await setFeatureFlag({ actorUserId: "owner", orgId: orgA, flag: "lead_src_maps", enabled: true });
-    await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "<script>", deps: { env: env(), fetch: fake(() => ok([])) } }), "VALIDATION");
+    await expectCode(mapsSearch({ actorUserId: "owner", orgId: orgA, query: "<script>", deps: { ...approved, env: env(), fetch: fake(() => ok([])) } }), "VALIDATION");
   });
 });

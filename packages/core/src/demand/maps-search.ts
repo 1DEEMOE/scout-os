@@ -12,6 +12,8 @@ import { inOrg, requireRole, STAFF } from "../org/access";
 import { requireSuppressionClear, SuppressionBlocked } from "./authorized-search";
 import { authorityFor } from "./service";
 import { orgKeyOf, type SuppressionAuthority } from "./suppression";
+import { checkSourceUse } from "./sources";
+import { ApifyError, DEFAULT_MAX_RUN_USD, normalizeApifyPlaces, runApifyPlaces, type FetchLike as ApifyFetch } from "./apify-places";
 
 /**
  * Business search through Firecrawl (Alexandria provider `firecrawl-maps`, capability `businesses/search`). Design: docs/design/firecrawl-maps-adr.md.
@@ -126,40 +128,87 @@ export async function callMapsSearch(q: MapsQuery, d: MapsClientDeps): Promise<{
   return { rows: d2.results, hasMore: d2.has_more === true, dropped: typeof d2.dropped_outside_area === "number" ? d2.dropped_outside_area : 0, creditsUsed: credits, warnings };
 }
 
-/** Operator configuration. Workspaces never see the key. */
-export function mapsConfig(env: Record<string, string | undefined> = process.env): { apiKey: string | null; dailyLimit: number; monthlyCredits: number } {
+/** Operator configuration. Workspaces never see a key. */
+export function mapsConfig(env: Record<string, string | undefined> = process.env): { apiKey: string | null; dailyLimit: number; monthlyCredits: number; provider: ListingProviderId; apifyToken: string | null; apifyMonthlyUsd: number; apifyMaxRunUsd: number; mock: boolean } {
   const apiKey = env.WOS_FIRECRAWL_API_KEY?.trim() || null;
   const n = Number(env.WOS_FIRECRAWL_MAPS_DAILY_SEARCHES); const dailyLimit = Number.isInteger(n) && n >= 0 && n <= 1000 ? n : DEFAULT_DAILY_MAPS_SEARCHES;
   const m = Number(env.WOS_FIRECRAWL_MONTHLY_CREDITS); const monthlyCredits = Number.isInteger(m) && m >= 0 && m <= 10_000_000 ? m : DEFAULT_MONTHLY_CREDITS;
-  return { apiKey, dailyLimit, monthlyCredits };
+  const provider: ListingProviderId = env.WOS_LISTING_PROVIDER?.trim() === "apify_google_places" ? "apify_google_places" : "firecrawl_maps";
+  const u = Number(env.WOS_APIFY_MONTHLY_USD); const apifyMonthlyUsd = Number.isFinite(u) && u >= 0 && u <= 1000 ? u : DEFAULT_APIFY_MONTHLY_USD;
+  const r = Number(env.WOS_APIFY_MAX_RUN_USD); const apifyMaxRunUsd = Number.isFinite(r) && r > 0 && r <= 5 ? r : DEFAULT_MAX_RUN_USD;
+  return { apiKey, dailyLimit, monthlyCredits, provider, apifyToken: env.WOS_APIFY_TOKEN?.trim() || null, apifyMonthlyUsd, apifyMaxRunUsd, mock: env.WOS_MOCK_MODE === "1" };
 }
-/** Credits this workspace spent this UTC month on map searches and lead research, from its own audit log. Unknown costs count as the listed price. */
-export async function creditsThisMonth(tx: Tx, now: Date): Promise<number> {
+export const DEFAULT_APIFY_MONTHLY_USD = 2;
+
+/** Spending this UTC month on listing searches and lead research, from the workspace's own audit log. Unknown Firecrawl costs count as the listed price. */
+export async function spendThisMonth(tx: Tx, now: Date): Promise<{ credits: number; usd: number }> {
   const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [r] = await tx.select({ n: sql<number>`coalesce(sum(coalesce((${auditEvents.metadata}->>'creditsUsed')::numeric, CASE WHEN ${auditEvents.action} = ${AUDIT_SEARCH} THEN ${MAPS_SEARCH_CREDITS} ELSE 0 END)), 0)::int` })
-    .from(auditEvents).where(and(sql`${auditEvents.action} IN (${AUDIT_SEARCH}, ${AUDIT_RESEARCH})`, eq(auditEvents.outcome, "success"), gte(auditEvents.at, from)));
-  return Number(r?.n ?? 0);
+  const [r] = await tx.select({
+    n: sql<number>`coalesce(sum(coalesce((${auditEvents.metadata}->>'creditsUsed')::numeric, CASE WHEN ${auditEvents.action} = ${AUDIT_SEARCH} AND coalesce(${auditEvents.metadata}->>'provider', ${MAPS_PROVIDER}) = ${MAPS_PROVIDER} THEN ${MAPS_SEARCH_CREDITS} ELSE 0 END)), 0)::int`,
+    usd: sql<number>`coalesce(sum(coalesce((${auditEvents.metadata}->>'costUsd')::numeric, 0)), 0)::float`,
+  }).from(auditEvents).where(and(sql`${auditEvents.action} IN (${AUDIT_SEARCH}, ${AUDIT_RESEARCH})`, eq(auditEvents.outcome, "success"), gte(auditEvents.at, from)));
+  return { credits: Number(r?.n ?? 0), usd: Number(r?.usd ?? 0) };
+}
+export async function creditsThisMonth(tx: Tx, now: Date): Promise<number> { return (await spendThisMonth(tx, now)).credits; }
+
+// ---------- Listing providers. ONE interface; which provider runs is the operator's choice (WOS_LISTING_PROVIDER), and the source registry decides whether it may run at all.
+export type ListingProviderId = "firecrawl_maps" | "apify_google_places";
+export interface ListingSearch { query: string; locality?: string; near?: { lat: number; lon: number; radiusKm: number } }
+export interface ListingOutcome { businesses: MapsBusiness[]; droppedRows: number; hasMore: boolean; dropped: number; creditsUsed: number | null; costUsd: number | null }
+export interface ListingDeps { env?: Record<string, string | undefined>; fetch?: FetchLike; apifyFetch?: ApifyFetch; apifySleep?: (ms: number) => Promise<void>; sourceCheck?: (id: string) => { ok: boolean; reason: string | null } }
+export const PROVIDER_LABEL: Record<ListingProviderId, string> = { firecrawl_maps: "Firecrawl map search", apify_google_places: "Apify Google Maps search" };
+
+/** Whether a listing search may run now, and why not. Order: mock mode, the source registry (the authority), the operator key. */
+export function listingGate(deps: ListingDeps | undefined): { provider: ListingProviderId; reason: string | null } {
+  const cfg = mapsConfig(deps?.env); const provider = cfg.provider;
+  if (cfg.mock) return { provider, reason: "Mock mode is on (WOS_MOCK_MODE=1), so no live listing search runs." };
+  const use = (deps?.sourceCheck ?? ((id: string) => checkSourceUse(id, "live")))(provider);
+  if (!use.ok) return { provider, reason: `Not approved yet: ${use.reason ?? "the source registry refuses it"}.` };
+  if (provider === "firecrawl_maps" && !cfg.apiKey) return { provider, reason: "The operator has not set WOS_FIRECRAWL_API_KEY yet." };
+  if (provider === "apify_google_places" && !cfg.apifyToken) return { provider, reason: "The operator has not set WOS_APIFY_TOKEN yet." };
+  return { provider, reason: null };
+}
+/** Whether this month's budget allows one more search by the chosen provider. */
+export function budgetReason(provider: ListingProviderId, spend: { credits: number; usd: number }, env: Record<string, string | undefined> | undefined): string | null {
+  const cfg = mapsConfig(env);
+  if (provider === "firecrawl_maps") return spend.credits + MAPS_SEARCH_CREDITS > cfg.monthlyCredits ? `This month's ${cfg.monthlyCredits} Firecrawl credits are used. More next month.` : null;
+  return spend.usd + cfg.apifyMaxRunUsd > cfg.apifyMonthlyUsd ? `This month's $${cfg.apifyMonthlyUsd.toFixed(2)} Apify budget would be passed by another search. More next month.` : null;
+}
+export class ListingError extends Error { constructor(readonly code: string, message: string, readonly actionUrl: string | null = null) { super(message); this.name = "ListingError"; } }
+/** Run one search through the chosen provider. Throws ListingError with a plain message; never returns invented results. */
+export async function searchListings(provider: ListingProviderId, q: ListingSearch, deps: ListingDeps | undefined): Promise<ListingOutcome> {
+  const cfg = mapsConfig(deps?.env);
+  if (provider === "firecrawl_maps") {
+    try {
+      const r = await callMapsSearch({ query: q.query, locality: q.locality, ...(q.near ? { latitude: q.near.lat, longitude: q.near.lon, radiusKm: q.near.radiusKm } : {}) }, { apiKey: cfg.apiKey!, fetch: deps?.fetch });
+      const n = normalizeMapsResults(r.rows); return { ...n, hasMore: r.hasMore, dropped: r.dropped, creditsUsed: r.creditsUsed ?? MAPS_SEARCH_CREDITS, costUsd: null };
+    } catch (e) { if (e instanceof MapsSearchError) throw new ListingError(e.code, e.message, e.actionUrl); throw e; }
+  }
+  try {
+    const r = await runApifyPlaces({ query: q.query, locality: q.locality }, { token: cfg.apifyToken!, fetch: deps?.apifyFetch, sleep: deps?.apifySleep, maxRunUsd: cfg.apifyMaxRunUsd });
+    const n = normalizeApifyPlaces(r.items); return { ...n, hasMore: false, dropped: 0, creditsUsed: null, costUsd: r.costUsd ?? cfg.apifyMaxRunUsd };
+  } catch (e) { if (e instanceof ApifyError) throw new ListingError(e.code, e.message); throw e; }
 }
 
 type User = { actorUserId: string; orgId: string };
-export interface MapsSearchDeps { fetch?: FetchLike; env?: Record<string, string | undefined>; now?: () => Date; authority?: SuppressionAuthority }
+export interface MapsSearchDeps extends ListingDeps { now?: () => Date; authority?: SuppressionAuthority }
 const startOfUtcDay = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 async function searchesToday(tx: Tx, now: Date): Promise<number> {
   const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(auditEvents).where(and(eq(auditEvents.action, AUDIT_SEARCH), eq(auditEvents.outcome, "success"), eq(auditEvents.actorType, "user"), gte(auditEvents.at, startOfUtcDay(now))));
   return Number(r?.n ?? 0);
 }
 
-export interface MapsStatus { enabled: boolean; configured: boolean; searchesToday: number; dailyLimit: number; creditsThisMonth: number; monthlyCredits: number; reason: string | null }
+export interface MapsStatus { enabled: boolean; configured: boolean; provider: ListingProviderId; providerLabel: string; searchesToday: number; dailyLimit: number; creditsThisMonth: number; monthlyCredits: number; usdThisMonth: number; monthlyUsd: number; reason: string | null }
 /** For the page: whether search can run, and why not. */
 export async function mapsSearchStatus(i: User & { deps?: MapsSearchDeps }): Promise<MapsStatus> {
   return inOrg(i.orgId, async (tx) => {
     await requireRole(tx, i.orgId, i.actorUserId, STAFF, "demand.maps.status");
     await requireFeature(tx, i.orgId, "scout", { type: "user", id: i.actorUserId }, "demand.maps.status");
     const now = (i.deps?.now ?? (() => new Date()))();
-    const cfg = mapsConfig(i.deps?.env); const enabled = await isFlagOn(tx, "lead_src_maps"); const used = await searchesToday(tx, now); const credits = await creditsThisMonth(tx, now);
-    const reason = !enabled ? "Turn on \"Lead source: business map search (Firecrawl)\" in Settings." : !cfg.apiKey ? "The operator has not set WOS_FIRECRAWL_API_KEY yet."
-      : credits + MAPS_SEARCH_CREDITS > cfg.monthlyCredits ? `This month's ${cfg.monthlyCredits} Firecrawl credits are used. More next month.` : used >= cfg.dailyLimit ? `Today's ${cfg.dailyLimit} searches are used. More tomorrow.` : null;
-    return { enabled, configured: !!cfg.apiKey, searchesToday: used, dailyLimit: cfg.dailyLimit, creditsThisMonth: credits, monthlyCredits: cfg.monthlyCredits, reason };
+    const cfg = mapsConfig(i.deps?.env); const enabled = await isFlagOn(tx, "lead_src_maps"); const used = await searchesToday(tx, now); const spend = await spendThisMonth(tx, now);
+    const gate = listingGate(i.deps);
+    const reason = !enabled ? "Turn on \"Lead source: business map search\" in Settings." : gate.reason ?? budgetReason(gate.provider, spend, i.deps?.env) ?? (used >= cfg.dailyLimit ? `Today's ${cfg.dailyLimit} searches are used. More tomorrow.` : null);
+    return { enabled, configured: gate.reason === null, provider: gate.provider, providerLabel: PROVIDER_LABEL[gate.provider], searchesToday: used, dailyLimit: cfg.dailyLimit, creditsThisMonth: spend.credits, monthlyCredits: cfg.monthlyCredits, usdThisMonth: Math.round(spend.usd * 100) / 100, monthlyUsd: cfg.apifyMonthlyUsd, reason };
   });
 }
 
@@ -169,42 +218,45 @@ export async function mapsSearch(i: User & { query: string; near?: { lat: number
   const locality = i.locality ? text(i.locality, 80) ?? undefined : undefined;
   const now = (i.deps?.now ?? (() => new Date()))(); const cfg = mapsConfig(i.deps?.env);
   // 1. Authorize and check limits.
-  const used = await inOrg(i.orgId, async (tx) => {
+  const { used, provider } = await inOrg(i.orgId, async (tx) => {
     await requireRole(tx, i.orgId, i.actorUserId, STAFF, AUDIT_SEARCH);
     await requireFeature(tx, i.orgId, "scout", { type: "user", id: i.actorUserId }, AUDIT_SEARCH);
     if (!QUERY.test(query)) throw new AppError("VALIDATION", "Enter a business type and a place, like \"auto body shop Smyrna GA\".");
     if (i.near && (num(i.near.lat, -90, 90) === null || num(i.near.lon, -180, 180) === null || num(i.near.radiusKm, 0.1, 200) === null)) throw new AppError("VALIDATION", "The search area is not valid.");
     if (!(await isFlagOn(tx, "lead_src_maps"))) throw new AppError("VALIDATION", "Business map search is off for this workspace. Turn it on in Settings.");
-    if (!cfg.apiKey) throw new AppError("VALIDATION", "Business map search is not set up yet. The operator needs to add the Firecrawl API key.");
+    const gate = listingGate(i.deps); if (gate.reason) throw new AppError("VALIDATION", `Business map search is not available. ${gate.reason}`);
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"maps-search:" + i.orgId}))`);
     const n = await searchesToday(tx, now);
     if (n >= cfg.dailyLimit) throw new AppError("RATE_LIMITED", `This workspace has used today's ${cfg.dailyLimit} business searches. More are available tomorrow (UTC).`);
-    if ((await creditsThisMonth(tx, now)) + MAPS_SEARCH_CREDITS > cfg.monthlyCredits) throw new AppError("QUOTA_EXCEEDED", `This workspace has used this month's ${cfg.monthlyCredits} Firecrawl credits. More are available next month (UTC).`);
-    return n;
+    const b = budgetReason(gate.provider, await spendThisMonth(tx, now), i.deps?.env); if (b) throw new AppError("QUOTA_EXCEEDED", b);
+    return { used: n, provider: gate.provider };
   });
-  // 2. Call Firecrawl outside any transaction.
-  let res: Awaited<ReturnType<typeof callMapsSearch>>;
-  try { res = await callMapsSearch({ query, locality, ...(i.near ? { latitude: i.near.lat, longitude: i.near.lon, radiusKm: i.near.radiusKm } : {}) }, { apiKey: cfg.apiKey!, fetch: i.deps?.fetch }); }
+  // 2. Call the provider outside any transaction.
+  let res: ListingOutcome;
+  try { res = await searchListings(provider, { query, locality, near: i.near }, i.deps); }
   catch (e) {
-    const code = e instanceof MapsSearchError ? e.code : "provider_error";
-    logger.warn({ orgId: i.orgId, code }, "maps search failed");
-    await inOrg(i.orgId, (tx) => recordAudit(tx, { tenantId: i.orgId, actorType: "user", actorId: i.actorUserId, action: AUDIT_SEARCH, tier: 1, outcome: "error", metadata: { code, queryLength: query.length } }));
-    if (e instanceof MapsSearchError && e.code === "not_found") return { searchId: "", query, businesses: [], hasMore: false, dropped: 0, creditsUsed: null, searchesToday: used, dailyLimit: cfg.dailyLimit, retrievedAt: now.toISOString(), notes: [e.message] };
-    if (e instanceof MapsSearchError) throw new AppError(e.code === "rate_limited" ? "RATE_LIMITED" : "VALIDATION", e.actionUrl ? `${e.message} Accept them here: ${e.actionUrl}` : e.message);
+    const code = e instanceof ListingError ? e.code : "provider_error";
+    logger.warn({ orgId: i.orgId, code, provider }, "listing search failed");
+    await inOrg(i.orgId, (tx) => recordAudit(tx, { tenantId: i.orgId, actorType: "user", actorId: i.actorUserId, action: AUDIT_SEARCH, tier: 1, outcome: "error", metadata: { code, provider: providerTag(provider), queryLength: query.length } }));
+    if (e instanceof ListingError && e.code === "not_found") return { searchId: "", query, businesses: [], hasMore: false, dropped: 0, creditsUsed: null, searchesToday: used, dailyLimit: cfg.dailyLimit, retrievedAt: now.toISOString(), notes: [e.message] };
+    if (e instanceof ListingError) throw new AppError(e.code === "rate_limited" ? "RATE_LIMITED" : "VALIDATION", e.actionUrl ? `${e.message} Accept them here: ${e.actionUrl}` : e.message);
     throw e;
   }
-  const { businesses, droppedRows } = normalizeMapsResults(res.rows);
+  const { businesses, droppedRows } = res;
   const searchId = randomUUID(); const retrievedAt = now.toISOString();
   // 3. Keep the listings server-side (24 h) so a save never trusts the browser; audit the search.
   await inOrg(i.orgId, async (tx) => {
-    await tx.insert(memoryRecords).values({ tenantId: i.orgId, layer: "org", scopeRef: `${SEARCH_REF}${searchId}`, content: JSON.stringify({ v: 1, query, retrievedAt, by: i.actorUserId, businesses }), trust: "verified", createdByUser: i.actorUserId });
+    await tx.insert(memoryRecords).values({ tenantId: i.orgId, layer: "org", scopeRef: `${SEARCH_REF}${searchId}`, content: JSON.stringify({ v: 1, query, retrievedAt, by: i.actorUserId, provider, businesses }), trust: "verified", createdByUser: i.actorUserId });
     await tx.execute(sql`DELETE FROM memory_records WHERE layer = 'org' AND scope_ref LIKE ${SEARCH_REF + "%"} AND created_at < ${new Date(now.getTime() - SEARCH_TTL_MS).toISOString()}::timestamptz`);
-    await recordAudit(tx, { tenantId: i.orgId, actorType: "user", actorId: i.actorUserId, action: AUDIT_SEARCH, target: `maps-search:${searchId}`, tier: 1, outcome: "success", metadata: { provider: MAPS_PROVIDER, results: businesses.length, creditsUsed: res.creditsUsed, queryLength: query.length } });
+    await recordAudit(tx, { tenantId: i.orgId, actorType: "user", actorId: i.actorUserId, action: AUDIT_SEARCH, target: `maps-search:${searchId}`, tier: 1, outcome: "success", metadata: { provider: providerTag(provider), results: businesses.length, ...costMeta(res), queryLength: query.length } });
   });
-  const notes = ["Listings come from a map search through Firecrawl. Their data license is not known; details can be out of date. Check before you rely on them."];
+  const notes = [`Listings come from ${PROVIDER_LABEL[provider]}. Details can be out of date; check before you rely on them.`];
   if (droppedRows) notes.push(`${droppedRows} listing(s) were left out: closed for good, or missing a name.`);
   return { searchId, query, businesses, hasMore: res.hasMore, dropped: res.dropped, creditsUsed: res.creditsUsed, searchesToday: used + 1, dailyLimit: cfg.dailyLimit, retrievedAt, notes };
 }
+/** Audit tag per provider. Firecrawl keeps its original tag so earlier audit rows stay comparable. */
+export const providerTag = (p: ListingProviderId) => (p === "firecrawl_maps" ? MAPS_PROVIDER : "apify-google-places");
+export const costMeta = (r: { creditsUsed: number | null; costUsd: number | null }) => ({ ...(r.creditsUsed !== null ? { creditsUsed: r.creditsUsed } : { creditsUsed: 0 }), ...(r.costUsd !== null ? { costUsd: r.costUsd } : {}) });
 
 export interface MapsSaveResult { saved: true; created: boolean; existingCustomer: boolean; contactId: string; dealId: string | null; links: { contact: string; deal: string | null } }
 /** Save one listing from a search as a customer and a lead deal. The listing is read from the server-side copy of the search. */
@@ -219,9 +271,11 @@ export async function saveMapsBusiness(i: User & { searchId: string; key: string
     if (prior) return linkResult(i.orgId, prior, false);
     const [rec] = await tx.select({ content: memoryRecords.content, createdAt: memoryRecords.createdAt }).from(memoryRecords).where(sql`${memoryRecords.layer} = 'org' AND ${memoryRecords.scopeRef} = ${SEARCH_REF + i.searchId}`).limit(1);
     if (!rec || now.getTime() - new Date(rec.createdAt).getTime() > SEARCH_TTL_MS) throw new AppError("NOT_FOUND", "That search has expired. Run it again to save businesses from it.");
-    const search = JSON.parse(rec.content) as { v: 1; query: string; retrievedAt: string; businesses: MapsBusiness[] };
+    const search = JSON.parse(rec.content) as { v: 1; query: string; retrievedAt: string; provider?: ListingProviderId; businesses: MapsBusiness[] };
     const b = search.businesses.find((x) => x.key === i.key); if (!b) throw new AppError("NOT_FOUND", "That business is not in this search.");
-    const out = await saveListingTx(tx, i.orgId, { type: "user", id: i.actorUserId }, b, { query: search.query, retrievedAt: search.retrievedAt, via: "business map search" }, i.deps?.authority ?? authorityFor(tx, i.orgId), { existing: "add_deal" });
+    const use = (i.deps?.sourceCheck ?? ((id: string) => checkSourceUse(id, "live")))(search.provider ?? "firecrawl_maps");
+    if (!use.ok) throw new AppError("FORBIDDEN", `Saving these listings is not approved yet: ${use.reason ?? "the source registry refuses it"}.`);
+    const out = await saveListingTx(tx, i.orgId, { type: "user", id: i.actorUserId }, b, { query: search.query, retrievedAt: search.retrievedAt, via: `business map search (${PROVIDER_LABEL[search.provider ?? "firecrawl_maps"]})` }, i.deps?.authority ?? authorityFor(tx, i.orgId), { existing: "add_deal" });
     if (out.kind === "blocked") throw new AppError("FORBIDDEN", out.message);
     if (out.kind !== "saved") throw new AppError("CONFLICT", "This business could not be saved.");
     return linkResult(i.orgId, out.link, true);
@@ -266,7 +320,7 @@ export async function saveListingTx(tx: Tx, orgId: string, actor: { type: "user"
   await tx.insert(memoryRecords).values({ tenantId: orgId, layer: "org", scopeRef: LINK + b.key, content: JSON.stringify(link), trust: "user", createdByUser: by });
   const facts = [b.address && `Address: ${b.address}`, b.phone && `Listed phone: ${b.phone} (public listing, not permission to contact)`, b.website && `Website: ${b.website}`,
     b.rating !== null && `Rating: ${b.rating} from ${b.reviewCount ?? "?"} reviews`, b.categories.length && `Categories: ${b.categories.join(", ")}`, b.mapsUrl && `Listing: ${b.mapsUrl}`].filter(Boolean).join(". ");
-  await noteOnContact(tx, orgId, contactId, `Saved from ${src.via} ("${src.query}"), retrieved ${src.retrievedAt} through Firecrawl. Data license unknown; owner accepted the risk. ${facts}`, by, now);
+  await noteOnContact(tx, orgId, contactId, `Saved from ${src.via} ("${src.query}"), retrieved ${src.retrievedAt}. Map listing data; check details before relying on them. ${facts}`, by, now);
   await recordAudit(tx, { tenantId: orgId, actorType: actor.type, actorId: actor.id, action: AUDIT_SAVE, target: `deal:${deal.id}`, tier: 1, outcome: "success", metadata: { provider: MAPS_PROVIDER, existingCustomer, via: src.via } });
   return { kind: "saved", link };
 }
