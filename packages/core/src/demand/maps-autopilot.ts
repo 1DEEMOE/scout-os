@@ -97,7 +97,10 @@ async function gateTx(tx: Tx, orgId: string, env: Record<string, string | undefi
 export async function runMapsAutopilotPass(i: { orgId: string; actorUserId: string | null; deps?: PassDeps }): Promise<MapsAutopilotPass> {
   const now = (i.deps?.now ?? (() => new Date()))(); const env = i.deps?.env; const actor = i.actorUserId ? { type: "user" as const, id: i.actorUserId } : { type: "system" as const, id: SYSTEM_ACTOR };
   const g = await inOrg(i.orgId, async (tx) => {
-    if (i.actorUserId) await requireRole(tx, i.orgId, i.actorUserId, MANAGERS, "demand.maps.autopilot.run");
+    if (i.actorUserId) {
+      await requireRole(tx, i.orgId, i.actorUserId, MANAGERS, "demand.maps.autopilot.run");
+      await requireFeature(tx, i.orgId, "scout", { type: "user", id: i.actorUserId }, "demand.maps.autopilot.run");
+    }
     await tx.execute(sqlLock(i.orgId));
     return gateTx(tx, i.orgId, env, now);
   });
