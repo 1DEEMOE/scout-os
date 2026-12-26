@@ -83,6 +83,7 @@ describe("feature flags", () => {
       lead_src_reactivation: false,
       lead_src_custom: false,
       lead_src_sam: false,
+      lead_src_maps: false,
       territory_map: false,
       // Outcome feedback: scoring weights learn from won/lost results.
       lead_feedback: false,

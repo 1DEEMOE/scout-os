@@ -343,5 +343,6 @@ export { draftAcquisitionPlan, approveAcquisitionPlan, pauseAcquisitionPlan, res
 export { getAcquisitionPath, type AcquisitionPath, type PathStage } from "./demand/acquisition-path";
 export { recordPracticeQuoteRequest, verifyQuoteRequest, startQuoteFromRequest, listQuoteRequestsTx, listQuoteRequestsForOrg, QUOTE_CAPTURE, type QuoteRequest } from "./demand/quote-capture";
 export { saveProspect, recordNextAction, declineOpportunity, listSavedProspects, type SaveResult, type SavedProspect } from "./demand/conversion";
+export { mapsSearch, mapsSearchStatus, saveMapsBusiness, normalizeMapsResults, callMapsSearch, mapsConfig, MapsSearchError, type MapsBusiness, type MapsSearchResult, type MapsSaveResult, type MapsStatus } from "./demand/maps-search";
 export { toOpportunityView, type OpportunityView } from "./demand/opportunity-view";
 export { buildSearchProfile, proposeProfile, normalizeConfirmation, CUSTOMER_TYPES, type ServiceConfirmation, type ProposedProfile } from "./demand/profile-bridge";

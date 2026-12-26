@@ -16,6 +16,7 @@ export { enqueueResearch, RESEARCH_BUDGET_USD, type EnqueueResult } from "./rese
 export { researchVersionFor, RESEARCH_STALE_DAYS, type ResearchView, type ResearchState } from "./radar";
 export { researchBusiness, runResearchTask, claimResearchTask, cancelResearchTask, isPermanentFailure, MAX_ATTEMPTS, type Claim, type RunOutcome, guardedFetch, checkUrlShape, isPublicIp, parseRobots, extractPage, extractFacts, quoteInPages, DEFAULT_LIMITS, RESEARCH_UA, type ResearchResult, type Deps as ResearchDeps, type Limits as ResearchLimits } from "./research";
 export { createProductionDeps, FETCH_TIMEOUT_MS, MIN_HOST_INTERVAL_MS, type FetcherOptions } from "./research-fetch";
+export { withFirecrawlFallback, researchDepsFromEnv, FIRECRAWL_BASE_URL, THIN_PAGE_CHARS, DEFAULT_DAILY_PAGE_CAP, type FirecrawlOptions, type FirecrawlStats, type ResearchFetcherMode, type ResearchDepsEnv } from "./research-firecrawl";
 export { validateImport, MAX_IMPORT_BYTES, MAX_IMPORT_CANDIDATES, type ImportValidation, type ImportReport } from "./import";
 export { importScan, importDiscoveryScan, type ImportOutcome } from "./import-service";
 export { assessGap, gapFromNotice, isDemandSentence, packFor, GAP_PACKS, type GapAssessment, type GapSignal, type GapPack, type Topic } from "./gap";
