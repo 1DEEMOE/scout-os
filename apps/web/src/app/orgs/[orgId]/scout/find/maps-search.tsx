@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { MapsSaveResult, MapsSearchResult, MapsStatus } from "@wos/core";
+import type { MapsAutopilotPass, MapsAutopilotView, MapsSaveResult, MapsSearchResult, MapsStatus } from "@wos/core";
 import { errorMessage, trpc } from "@/lib/trpc";
 import { buttonCls, Card, ErrorText, inputCls, quietButtonCls } from "../../../../ui";
 
@@ -43,7 +43,7 @@ export function MapsSearch({ orgId }: { orgId: string }) {
             <button type="submit" className={buttonCls} disabled={busy !== null || query.trim().length < 3 || left === 0} data-testid="maps-search-go">{busy === "search" ? "Searching…" : "Search"}</button>
           </form>
         )}
-        <p className="mt-2 text-sm text-muted">{left} of {status.dailyLimit} searches left today.</p>
+        <p className="mt-2 text-sm text-muted">{left} of {status.dailyLimit} searches left today. {status.creditsThisMonth} of {status.monthlyCredits} Firecrawl credits used this month.</p>
         <ErrorText message={error} />
       </Card>
       {result ? (
@@ -74,6 +74,65 @@ export function MapsSearch({ orgId }: { orgId: string }) {
           )}
         </div>
       ) : null}
+      {status.enabled ? <MapsAutopilot orgId={orgId} /> : null}
+    </div>
+  );
+}
+
+const SLOTS = 5;
+/** Saved searches the worker runs about once a week. New businesses become leads; their websites are read. Nothing contacts anyone. */
+function MapsAutopilot({ orgId }: { orgId: string }) {
+  const [view, setView] = useState<MapsAutopilotView | null>(null);
+  const [queries, setQueries] = useState<string[]>(Array(SLOTS).fill(""));
+  const [enabled, setEnabled] = useState(false);
+  const [research, setResearch] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ran, setRan] = useState<MapsAutopilotPass | null>(null);
+  const load = (v: MapsAutopilotView) => { setView(v); setEnabled(v.enabled); setResearch(v.research); setQueries([...v.searches.map((s) => s.query), ...Array(SLOTS).fill("")].slice(0, SLOTS)); };
+  useEffect(() => { trpc.scout.mapsAutopilot.query({ orgId }).then(load).catch(() => setView(null)); }, [orgId]);
+  if (!view) return null;
+
+  async function save() {
+    setBusy("save"); setError(null);
+    try { await trpc.scout.mapsAutopilotSave.mutate({ orgId, enabled, research, queries: queries.filter((q) => q.trim()) }); load(await trpc.scout.mapsAutopilot.query({ orgId })); }
+    catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
+  }
+  async function runNow() {
+    setBusy("run"); setError(null);
+    try { setRan(await trpc.scout.mapsAutopilotRunNow.mutate({ orgId })); load(await trpc.scout.mapsAutopilot.query({ orgId })); }
+    catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
+  }
+
+  return (
+    <div className="mt-4" data-testid="maps-autopilot">
+      <Card title="Lead autopilot">
+        <p className="text-base text-muted">Save up to five searches. Nodwright runs each one about once a week, adds new businesses as leads, and reads their websites. It never contacts anyone; you approve any outreach.</p>
+        <div className="mt-3 flex flex-col gap-2">
+          {queries.map((q, n) => (
+            <label key={n} className="flex flex-col gap-1 text-base">Search {n + 1}
+              <input className={inputCls} value={q} maxLength={120} disabled={!view.canEdit} placeholder={n === 0 ? "auto body shop Smyrna GA" : ""}
+                onChange={(e) => setQueries((xs) => xs.map((x, k) => (k === n ? e.target.value : x)))} data-testid={`autopilot-query-${n}`} />
+            </label>
+          ))}
+        </div>
+        <label className="mt-3 flex min-h-11 items-center gap-2 text-base"><input type="checkbox" checked={research} disabled={!view.canEdit} onChange={(e) => setResearch(e.target.checked)} /> Read new leads' websites</label>
+        <label className="flex min-h-11 items-center gap-2 text-base"><input type="checkbox" checked={enabled} disabled={!view.canEdit} onChange={(e) => setEnabled(e.target.checked)} data-testid="autopilot-enabled" /> Autopilot on</label>
+        {view.canEdit ? (
+          <div className="mt-2 flex flex-wrap gap-3">
+            <button type="button" className={buttonCls} onClick={() => void save()} disabled={busy !== null} data-testid="autopilot-save">{busy === "save" ? "Saving…" : "Save"}</button>
+            {view.enabled ? <button type="button" className={quietButtonCls} onClick={() => void runNow()} disabled={busy !== null} data-testid="autopilot-run">{busy === "run" ? "Running…" : "Run now"}</button> : null}
+          </div>
+        ) : <p className="mt-2 text-sm text-muted">Only an owner or admin can change the autopilot.</p>}
+        <ErrorText message={error} />
+        {view.searches.length ? (
+          <ul className="mt-3 flex flex-col gap-1 text-sm text-muted">
+            {view.searches.map((s) => <li key={s.id}>{s.query}: {s.lastResult ? `last run ${s.lastResult.at.slice(0, 10)}, ${s.lastResult.found} found, ${s.lastResult.saved} new leads${s.lastResult.error ? ` (${s.lastResult.error.replace(/_/g, " ")})` : ""}` : "not run yet"}</li>)}
+          </ul>
+        ) : null}
+        <p className="mt-2 text-sm text-muted">{view.creditsThisMonth} of {view.monthlyCredits} Firecrawl credits used this month.{view.nextRunDue ? ` Next search due ${view.nextRunDue.slice(0, 10)}.` : ""}</p>
+        {ran ? <p className="mt-2 text-sm" data-testid="autopilot-ran">{ran.status === "ran" ? `Done: ${ran.saved} new leads, ${ran.researched} websites read.` : ran.status === "nothing_due" ? "Nothing is due yet. Each search runs once a week." : `Not run: ${ran.status.replace(/_/g, " ")}.`}</p> : null}
+      </Card>
     </div>
   );
 }
