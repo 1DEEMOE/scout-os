@@ -10,6 +10,7 @@ import { capabilityStatus, eventLabel, plainReason, type CapabilityKey } from ".
 import { StatusMark } from "./status-mark";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Autopilot" };
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const cents = (usd: number) => Math.round(usd * 100);
 const RUN: Record<string, string> = { succeeded: "Finished", partial: "Finished with a problem", failed: "Failed", skipped: "Skipped", running: "Running" };

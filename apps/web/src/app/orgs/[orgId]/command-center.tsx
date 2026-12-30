@@ -121,7 +121,7 @@ export function ExecutiveOverview({ metrics }: { metrics: Metric[] }) {
 
 export const money = (cents: number) => <Money cents={cents} />;
 
-/* ---------------------------------------------------- live opportunity engine */
+/* ------------------------------------------------------------- lead finder */
 
 export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: string; e: EngineSummaryData; headingId?: string }) {
   const base = `/orgs/${orgId}/scout`;
@@ -131,12 +131,12 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
     <section aria-labelledby={headingId} className={`mb-8 ${card}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h2 id={headingId} className="text-xl font-semibold">Live Opportunity Engine</h2>
+          <h2 id={headingId} className="text-xl font-semibold">Lead Finder</h2>
           <p className="mt-1 text-base text-muted">
             {e.lookingFor ? <>Looking for {e.vocab.key === "general" ? e.lookingFor : e.vocab.matchKind}.</> : e.planReviewed ? "Your plan is reviewed." : "No plan has been reviewed yet, so there is nothing to look for."}
           </p>
         </div>
-        <a href={base} className={link}>Open the engine</a>
+        <a href={base} className={link}>Open Lead Finder</a>
       </div>
 
       <p className="mt-3 text-base">

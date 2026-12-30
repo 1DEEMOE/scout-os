@@ -23,7 +23,7 @@ const d = (over: Partial<ShellData> = {}): ShellData => ({
 describe("navigation model", () => {
   it("has exactly five phone tabs, each with an icon", () => {
     const p = primaryItems(d());
-    expect(p.map((i) => i.label)).toEqual(["Home", "Approvals", "Tasks", "Customers", "Growth"]);
+    expect(p.map((i) => i.label)).toEqual(["Home", "Approvals", "Tasks", "Customers", "Leads"]);
     expect(p.every((i) => i.icon)).toBe(true);
     expect(p[1]!.badge).toBe(3);
   });
@@ -34,7 +34,7 @@ describe("navigation model", () => {
   it("the sidebar is four sections of existing destinations, with no destination listed twice", () => {
     const s = navSections(d());
     expect(s.map((x) => x.title)).toEqual(["Overview", "Growth", "Operations", "Business"]);
-    expect(s[1]!.items.map((i) => i.label)).toEqual(["Live Opportunity Engine", "Opportunities", "Acquisition Autopilot", "Results"]);
+    expect(s[1]!.items.map((i) => i.label)).toEqual(["Lead Finder", "Opportunities", "Autopilot", "Results"]);
     const placed = s.flatMap((x) => x.items.map((i) => i.href));
     const more = moreGroups(d()).flatMap((g) => g.items.map((i) => i.href));
     expect(new Set(placed).size).toBe(placed.length);
@@ -85,7 +85,7 @@ describe("navigation model", () => {
   it("never offers a page the role can't open", () => {
     const viewer = d({ isViewer: true, role: "viewer", isManager: false });
     const everything = [...navSections(viewer).flatMap((x) => x.items), ...primaryItems(viewer), ...moreGroups(viewer).flatMap((g) => g.items)].map((i) => i.label);
-    for (const l of ["Lead Finder", "Live Opportunity Engine", "Acquisition Autopilot", "Results", "Reports", "Analytics", "Audit log", "Storm reports", "Lead Finder setup"]) expect(everything).not.toContain(l);
+    for (const l of ["Lead Finder", "Live Opportunity Engine", "Acquisition Autopilot", "Autopilot", "Leads", "Results", "Reports", "Analytics", "Audit log", "Storm reports", "Lead Finder setup"]) expect(everything).not.toContain(l);
     const labels = commands(viewer).map((c) => c.label);
     expect(labels).not.toContain("Audit log");
     expect(labels).not.toContain("New chat with Nodwright");
@@ -119,11 +119,11 @@ describe("navigation model", () => {
   });
 });
 
-describe("Live Opportunity Engine structure", () => {
+describe("Lead Finder structure", () => {
   it("lists the leads workspace and detail under Opportunities, not under the overview", () => {
     const items = navSections(d()).flatMap((x) => x.items);
     const opp = items.find((i) => i.label === "Opportunities")!;
-    const engine = items.find((i) => i.label === "Live Opportunity Engine")!;
+    const engine = items.find((i) => i.label === "Lead Finder")!;
     for (const path of ["/orgs/o1/scout/leads", "/orgs/o1/scout/opportunities/abc", "/orgs/o1/scout/radar"]) expect(isActive(path, "/orgs/o1", opp), path).toBe(true);
     expect(isActive("/orgs/o1/scout", "/orgs/o1", engine)).toBe(true);
     expect(isActive("/orgs/o1/scout/leads", "/orgs/o1", engine)).toBe(false);

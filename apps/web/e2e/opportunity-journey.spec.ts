@@ -113,7 +113,7 @@ test("sidebar: every destination stays reachable at five laptop heights", async 
       await page.goto(`/orgs/${seed.intelOrgId}/scout`);
       const side = page.locator("#sidebar");
       const m = await side.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight, scrolls: el.scrollHeight > el.clientHeight + 1 }));
-      const names = ["Command Center", "Approvals", "Tasks", "Live Opportunity Engine", "Opportunities", "Acquisition Autopilot", "Results", "Customers", "Inbox", "Invoices and payments", "Reviews"];
+      const names = ["Command Center", "Approvals", "Tasks", "Lead Finder", "Opportunities", "Autopilot", "Results", "Customers", "Inbox", "Invoices and payments", "Reviews"];
       const unreachable: string[] = [];
       for (const n of names) {
         const link = side.getByRole("link", { name: n, exact: true });

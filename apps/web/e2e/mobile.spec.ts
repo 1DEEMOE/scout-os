@@ -9,7 +9,7 @@ const seed = JSON.parse(
 const KEY_FLOWS = [
   { suffix: "", name: "Command Center" },
   { suffix: "/approvals", name: "Approvals" },
-  { suffix: "/scout", name: "Live Opportunity Engine", scout: true },
+  { suffix: "/scout", name: "Lead Finder", scout: true },
   { suffix: "/tasks", name: "Jobs" },
   { suffix: "/routines/briefing", name: "Briefing" },
 ];

@@ -33,7 +33,7 @@ test("Scout pages: DEMO labels, explanations, no damage claims, labelled analyti
 
   // Overview, then the leads workspace
   await page.goto(`${base}/scout`);
-  await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Engine" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
   await page.goto(`${base}/scout/leads`);
   await expect(page.getByRole("heading", { level: 1, name: "Leads and scores" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Maria Alvarez/ })).toBeVisible();

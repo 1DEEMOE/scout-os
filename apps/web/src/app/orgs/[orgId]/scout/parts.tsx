@@ -130,7 +130,7 @@ type ScoutLink = { key: ScoutKey; label: string; href: string; staffOnly?: boole
 type ScoutGroup = { id: string; label: string; purpose: string; items: ScoutLink[] };
 
 /**
- * The Live Opportunity Engine's twelve destinations, organised by what the customer is trying to do.
+ * Lead Finder's destinations, organised by what the customer is trying to do.
  * Every page that used to be a pill is still here with the same URL and the same staff-only rule.
  */
 export const SCOUT_GROUPS: ScoutGroup[] = [

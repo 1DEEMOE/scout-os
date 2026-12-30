@@ -12,6 +12,7 @@ import { ImportPanel } from "./import-panel";
 import { OutcomePanel } from "./outcome-panel";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Opportunities" };
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "never");
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.slice(0, 80);
@@ -30,7 +31,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
   const sp = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, one(v)])) as Record<string, string | undefined>;
   const { userId, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="Public businesses near you that match your plan: why each matches, what research found, and what to do next. We never contact anyone from this page.">Live Opportunity Radar</PageTitle>;
+  const title = <PageTitle sub="Public businesses near you that match your plan: why each matches, what research found, and what to do next. We never contact anyone from this page.">Opportunities</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
   const [radar, profile]: [RadarState, Awaited<ReturnType<typeof getBusinessProfile>>] = await Promise.all([getRadar({ actorUserId: userId, orgId, q: sp.q, offset: Number(sp.offset) > 0 ? Math.floor(Number(sp.offset)) : 0, include: sp.selected }), getBusinessProfile({ actorUserId: userId, orgId })]);
   const canAct = org.role !== "viewer";

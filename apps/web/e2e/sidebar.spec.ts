@@ -288,10 +288,10 @@ test.describe("sidebar v2", () => {
     const nav = page.getByRole("navigation", { name: "Organization" });
     await nav.getByRole("button", { name: "More" }).click();
     for (const g of ["Library", "Workspace"]) await nav.getByRole("button", { name: g }).click();
-    await expect(nav.getByRole("link", { name: /^(Lead Finder|Live Opportunity Engine|Acquisition Autopilot|Reports|Analytics|Audit log)$/ })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /^(Lead Finder|Live Opportunity Engine|Acquisition Autopilot|Autopilot|Reports|Analytics|Audit log)$/ })).toHaveCount(0);
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Command palette" });
-    for (const name of ["Lead Finder", "Live Opportunity Engine", "Acquisition Autopilot", "Reports", "Analytics", "Audit log", "New chat with Nodwright"]) await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(0);
+    for (const name of ["Lead Finder", "Live Opportunity Engine", "Acquisition Autopilot", "Autopilot", "Reports", "Analytics", "Audit log", "New chat with Nodwright"]) await expect(dialog.getByRole("option", { name, exact: true })).toHaveCount(0);
     await ctx.close();
   });
 

@@ -9,6 +9,7 @@ import { PeriodSection } from "./period-section";
 import { PolicyForm } from "./policy-form";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Results" };
 const pct = (r: RevenueReport["groups"]["byCategory"][number]["responded"]) => (r.rate === null ? "Not enough data" : `${Math.round(r.rate * 100)}% (${r.n} of ${r.of})`);
 const Row = ({ label, children, strong }: { label: string; children: React.ReactNode; strong?: boolean }) => (
   <div className={`flex min-w-0 items-baseline justify-between gap-4 ${strong ? "border-t border-line pt-1 font-semibold" : ""}`}><dt className="min-w-0 [overflow-wrap:anywhere]">{label}</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{children}</dd></div>
@@ -34,14 +35,14 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
     <div>
       {title}
       <ScoutTabs orgId={orgId} active="results" role={org.role} />
-      {empty && <Empty><strong className="block text-ink">Nothing to report yet</strong>Results are built from businesses on your Radar and what you record about them. Once a scan has results, use “Record what happened” on a business to start. Until then there are no numbers, and none are estimated.</Empty>}
+      {empty && <Empty><strong className="block text-ink">Nothing to report yet</strong>Results are built from businesses in Opportunities and what you record about them. Once a scan has results, use “Record what happened” on a business to start. Until then there are no numbers, and none are estimated.</Empty>}
 
       <section aria-labelledby="summary" className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
         <h2 id="summary" className="text-xl font-semibold">At a glance, all time</h2>
         <dl className="mt-3 grid gap-x-8 gap-y-4 sm:grid-cols-3">
           <div className="sm:col-span-1"><dt className="text-sm text-muted">Net collected, as recorded</dt><dd className="text-3xl font-semibold"><MoneyUsd usd={r.revenue.netCollectedUsd} /></dd><dd className="text-sm text-muted">Money you recorded as received, minus refunds. Entered by you, not read from a bank.</dd></div>
           <div><dt className="text-sm text-muted">Customers recorded</dt><dd className="text-3xl font-semibold tnum">{f.customers}</dd><dd className="text-sm text-muted">Businesses you marked as customers.</dd></div>
-          <div><dt className="text-sm text-muted">Businesses found</dt><dd className="text-3xl font-semibold tnum">{f.discovered}</dd><dd className="text-sm text-muted">On your Radar. Finding one is not a sign it will buy.</dd></div>
+          <div><dt className="text-sm text-muted">Businesses found</dt><dd className="text-3xl font-semibold tnum">{f.discovered}</dd><dd className="text-sm text-muted">In Opportunities. Finding one is not a sign it will buy.</dd></div>
         </dl>
         <p className="mt-4 text-sm text-muted">This is every outcome recorded so far, with no date range applied. Totals are not forecasts and are not profit.</p>
       </section>
