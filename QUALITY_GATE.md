@@ -257,3 +257,26 @@ Run on this tree against PostgreSQL 15 (local socket), Node 22.21.1. Changes: `d
 ## Integration re-verify (GitHub sync, 2026-12-12)
 
 The batch 4–8 line was rebased onto `origin/main` (`a3e7189e`, incl. PR #27 auth/onboarding UX — 2 conflicts: `.gitignore`, `setup/wizard.tsx`, both resolved keeping both intents). Re-run on the merged tree: **1703/1703** unit+integration (4 pre-existing env skips), **93/93** tenant isolation, **529** endpoint-isolation checks, typecheck 0, production build PASS.
+
+# Quality gate — main @ 30361b8 full re-verify + public landing page, 2026-12-29
+
+Run on a fresh clone of `origin/main` (`30361b8`, PR #37) against PostgreSQL 19 (embedded, 127.0.0.1:5432), Node 22.14.0, with the CI environment replicated from `.github/workflows/ci.yml` (`WOS_MOCK_MODE=1`, `scripts/setup-local-db.sql` roles incl. `wos_backup`, admin URL with password, `TEST_PG_STOP_CMD`/`TEST_PG_START_CMD`). Server is PG 19 here vs CI's 17 — no behavioral differences surfaced.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `pnpm lint` | PASS, 0 errors |
+| Typecheck (3 packages) | `pnpm -r typecheck` | PASS, 0 errors |
+| Unit/integration | `pnpm test` | PASS, **3474/3474** (31 env-conditional skips, 275 files, 9.5 min) |
+| Tenant isolation | `pnpm test:isolation` | PASS, **85/85** (11 files) |
+| sql-for-review sync | `pnpm check:sql-review` | PASS, 20 files byte-identical |
+| Production build | `pnpm build` | PASS (route table incl. `/robots.txt`, `/sitemap.xml`) |
+| Browser e2e | `pnpm test:e2e` (Chromium 151, prod build) | PASS, **125/125** (13 skipped). Full-suite pass ran 123/125: `operations-audit` hit its 560 s timeout and `pages.spec` browser crashed on a screenshot — both resource exhaustion on a 4 GB box, both PASS on standalone rerun (7.3 min) |
+
+Then, on the same tree plus the landing/indexability change below: lint PASS, web typecheck PASS, `type-scale` + `contrast` law tests 56/56, production build PASS, `npx vitest run apps/web` PASS, and `next start` screenshot verification of `/` and `/pricing` (1440 light, 1440 dark, 375 mobile): all 200, 0 console errors, 0 px horizontal overflow, `meta robots` = "index, follow", `/robots.txt` and `/sitemap.xml` serve 200.
+
+Change in this pass: `/` is now a public landing page (signed-in visitors still redirect to `/orgs`); new `robots.ts` + `sitemap.ts` (public marketing routes only); `/pricing` and `/trust` opt back into indexing (the root layout stays `noindex` for everything else); legal drafts keep their draft noindex pending counsel. Copy discipline unchanged: shipped behavior only, no customer counts, no certifications, no results claims.
+
+## Not run (unchanged)
+- Anything against live Gmail, Stripe, Twilio, Postmark, Anthropic, NOAA, Firecrawl, Apify or SAM.gov.
+- Applying migrations to staging or production. Proposed migrations continue to await Darian's review.
+- External security audit; staging deploy per `docs/plans/staging-runbook.md`.
