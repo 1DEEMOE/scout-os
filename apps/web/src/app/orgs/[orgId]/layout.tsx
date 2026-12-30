@@ -6,6 +6,9 @@ import { isPlatformAdmin } from "@/server/platform-admin";
 import { orgContext } from "@/server/org-context";
 import { modelStatus } from "@/server/engine";
 import { AI_OFF_MESSAGE, AI_OFF_SHORT } from "@/lib/ai-status";
+import { opsCenterEnabled } from "@/ops/flag";
+import { OpsShell } from "@/ops/shell";
+import type { OpsShellData } from "@/ops/nav";
 import { Shell } from "./nav";
 
 export const dynamic = "force-dynamic";
@@ -54,33 +57,50 @@ export default async function OrgLayout({ children, params }: { children: React.
       )}
     </div>
   );
+  const shellData = {
+    orgId,
+    orgName: org.name,
+    role: org.role,
+    isManager,
+    isViewer: org.role === "viewer",
+    hasScout: plan.plan.features.includes("scout"),
+    hasEliteJobs: hasElitePack(packId ?? ""),
+    waiting: approvals.open.length,
+    teammates: agents.map((a) => ({ id: a.id, name: a.displayName, active: a.status === "active" })),
+    routines: routines.slice(0, 6).map((r) => ({ id: r.id, name: r.name, kind: r.kind })),
+    threads: threads.slice(0, 5).map((t) => ({ id: t.id, title: t.title })),
+    orgs: orgs.map((o) => ({ orgId: o.orgId, name: o.name, role: o.role })),
+    user: { name: user?.name ?? "", email: user?.email ?? "" },
+    isPlatformAdmin: isPlatformAdmin(user),
+    flags: {
+      ...batch2Flags(),
+      sequences: wsFlags.sequences,
+      commerce: wsFlags.commerce,
+      chatWidget: wsFlags.chat_widget,
+      benchmarks: wsFlags.benchmarks,
+    },
+  };
+  if (opsCenterEnabled()) {
+    const opsData: OpsShellData = {
+      orgId,
+      orgName: org.name,
+      role: org.role,
+      isManager,
+      isViewer: org.role === "viewer",
+      waiting: approvals.open.length,
+      orgs: shellData.orgs,
+      user: shellData.user,
+      isPlatformAdmin: shellData.isPlatformAdmin,
+      live: true,
+    };
+    return (
+      <OpsShell banners={banners} data={opsData}>
+        {children}
+      </OpsShell>
+    );
+  }
   return (
-    <Shell
-      banners={banners}
-      data={{
-        orgId,
-        orgName: org.name,
-        role: org.role,
-        isManager,
-        isViewer: org.role === "viewer",
-        hasScout: plan.plan.features.includes("scout"),
-        hasEliteJobs: hasElitePack(packId ?? ""),
-        waiting: approvals.open.length,
-        teammates: agents.map((a) => ({ id: a.id, name: a.displayName, active: a.status === "active" })),
-        routines: routines.slice(0, 6).map((r) => ({ id: r.id, name: r.name, kind: r.kind })),
-        threads: threads.slice(0, 5).map((t) => ({ id: t.id, title: t.title })),
-        orgs: orgs.map((o) => ({ orgId: o.orgId, name: o.name, role: o.role })),
-        user: { name: user?.name ?? "", email: user?.email ?? "" },
-        isPlatformAdmin: isPlatformAdmin(user),
-        flags: {
-          ...batch2Flags(),
-          sequences: wsFlags.sequences,
-          commerce: wsFlags.commerce,
-          chatWidget: wsFlags.chat_widget,
-          benchmarks: wsFlags.benchmarks,
-        },
-      }}
-    >
+    <Shell banners={banners} data={shellData}>
       {children}
     </Shell>
   );

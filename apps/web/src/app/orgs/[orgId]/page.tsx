@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { modelStatus } from "@/server/engine";
 import { GettingStarted } from "./getting-started";
 import { gettingStartedDone } from "./getting-started-progress";
@@ -22,6 +23,9 @@ import {
   type Briefing,
 } from "@wos/core";
 import { orgContext } from "@/server/org-context";
+import { opsCenterEnabled } from "@/ops/flag";
+import { OpsSkeleton } from "@/ops/board";
+import { OpsHome } from "@/ops/home";
 import { ActionButton } from "../../actions";
 import { Badge, Money, StateBadge, When } from "../../ui";
 import { BriefingReport, EngineSummary, ExecutiveOverview, loadEngine, money as moneyEl, RecentActivity, type Metric } from "./command-center";
@@ -73,6 +77,13 @@ async function sampleOpportunities(who: { actorUserId: string; orgId: string }, 
 
 export default async function TodayPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ welcome?: string }> }) {
   const { orgId } = await params;
+  if (opsCenterEnabled()) {
+    return (
+      <Suspense fallback={<OpsSkeleton />}>
+        <OpsHome orgId={orgId} />
+      </Suspense>
+    );
+  }
   const justSetUp = (await searchParams).welcome === "1";
   const { userId, org } = await orgContext(orgId);
   const staff = org.role !== "viewer";

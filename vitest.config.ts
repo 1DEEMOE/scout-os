@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   // The web app's "@/..." import alias, so route handlers can be tested directly.
   resolve: { alias: [{ find: /^@\//, replacement: fileURLToPath(new URL("./apps/web/src/", import.meta.url)) }] },
+  // Next keeps JSX for its own compiler. Vitest 5 transforms with oxc, so the JSX runtime is set there.
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     globalSetup: ["./tools/vitest-db-lock.ts"],
     include: ["packages/*/test/**/*.test.ts", "apps/web/test/**/*.test.ts"],
