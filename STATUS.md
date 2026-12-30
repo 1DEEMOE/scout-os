@@ -1,5 +1,20 @@
 # Nodwright — status (2026-11-17)
 
+> **2026-12-29 update (public landing + indexability):** `/` is now a real
+> public landing page instead of a redirect to sign-in (signed-in visitors
+> still go straight to `/orgs`). New `robots.ts` + `sitemap.ts` cover the
+> public marketing surface only; `/pricing` and `/trust` opt back into
+> indexing — the root layout stays `noindex`, so every app route remains
+> uncrawlable, and the legal drafts keep their draft noindex until counsel
+> signs off. Copy keeps the trust-page discipline: shipped behavior only, no
+> customer counts, no certifications, no results claims. Evidence:
+> `QUALITY_GATE.md` 2026-12-29 entry (full main re-verify: 3474/3474
+> unit+integration, 85/85 isolation, 125/125 e2e, build PASS, landing
+> screenshots 0 console errors / 0 overflow). Remaining gates are unchanged
+> and owner-held: staging deploy, live-provider verification, legal, pricing,
+> external audit.
+
+
 > **2026-12-12 update (feature batch 8 — "Outperform the market"):** the Lead
 > Engine's moat deepened by reverse-engineering the major lead platforms'
 > PUBLIC capability models (Thumbtack, Google LSA, Bark, ConstructConnect,
@@ -112,7 +127,7 @@ All seven gap-review items built and verified locally, one commit each (e94300b�
 | One-command setup | Done — `pnpm bootstrap` (env secrets, roles/DBs, migrations, verification), idempotent. `pnpm setup` is pnpm's builtin. |
 
 ## Vertical jobs workspace (2026-11-18 session)
-The elite-pack engine is now a product surface: **Jobs** (pack-driven intake form → deterministic estimate → approval-gated send → booked → dispatched → in progress → done) and a **Dispatch** day board with crew lanes. Elite packs now cover **moving, house cleaning, HVAC, and plumbing**; the setup wizard badges industries that include the workspace. Estimates stay blocked until the owner confirms real prices and the pack's required business fields (e.g. USDOT) are on file; the send itself waits on a human approval at the pack's compliance floor. Interim persistence in `memory_records`; proposed migration **0026** (jobs + jobs_config, forced RLS, no DELETE) is ready for review with a rollback-transaction isolation test.
+The elite-pack engine is now a product surface: **Jobs** (pack-driven intake form → deterministic estimate → approval-gated send → booked → dispatched → in progress → done) and a **Dispatch** day board with crew lanes. Elite packs now cover **moving, house cleaning, HVAC, and plumbing**; the setup wizard badges industries that include the workspace. Estimates stay blocked until the owner confirms real prices and the pack's required business fields (e.g. USDOT) are on file; the send itself waits on a human approval at the pack's compliance floor. Interim persistence in `memory_records`; proposed migration **0026** (jobs + jobs_config, forced RLS, no DELETE) is ready for review with a rollback-transaction isolation test. **Not applied** — Darian reviews; interim persistence in `memory_records` per convention.
 
 Verification: lint 0, typecheck 0, full suite **1017** unit/integration tests (incl. self-verifying backup runs against real pg_dump/pg_restore and the jobs pipeline end-to-end against real Postgres), **23** isolation (RLS + proposed-migration rollback suites, every tRPC procedure probed cross-org and signed-out), webpack build clean, bootstrap run live against real Postgres 16 (idempotent + failure-path checked), **e2e 51/51** (Chrome, production build + real worker). Evidence: `QUALITY_GATE.md`; details: `docs/plans/session-log.md` sessions 8–9.
 
