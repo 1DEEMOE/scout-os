@@ -54,28 +54,41 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
   const filtered = Boolean(sp.q || sp.category || sp.show || sp.research);
   const v = vocabFor((radar.strategy as { business?: string } | null)?.business, profile?.services, profile?.idealCustomer);
   const failedLatest = radar.lastScan?.status === "failed";
+  // A scan problem is never moved out of sight: it shows next to whatever the page leads with.
+  const scanProblem = radar.lastScan?.detail ? <p role="status" className="mt-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-base">{radar.lastScan.detail}</p> : null;
+  const hasList = all.length > 0 || filtered;
+  // Scan details. With businesses to show they sit under the list; with none, they are the main content and stay on top.
+  const scanStatus = (
+    <section aria-labelledby="scan-status" className={`${hasList ? "mt-8" : "mb-6"} rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6`}>
+      <h2 id="scan-status" className={hasList ? "text-lg font-semibold" : "text-xl font-semibold"}>{hasList ? "Scan status" : radar.headline}</h2>
+      <dl className="mt-3 grid gap-x-8 gap-y-2 text-base sm:grid-cols-2">
+        <div><dt className="text-muted">Last scan</dt><dd>{radar.lastScan ? `${radar.lastScan.status === "failed" ? "Did not complete" : radar.lastScan.status === "running" ? "Running now" : "Finished"} · ${fmt(radar.lastScan.finishedAt ?? radar.lastScan.startedAt)}` : "None"}</dd></div>
+        <div><dt className="text-muted">Last successful scan</dt><dd>{radar.lastSuccess ? `${fmt(radar.lastSuccess.finishedAt ?? radar.lastSuccess.startedAt)}${radar.lastSuccess.release ? ` · data release ${radar.lastSuccess.release}` : ""}` : "None yet"}</dd></div>
+        <div><dt className="text-muted">What changed</dt><dd>{radar.changes || "Nothing to compare yet."}</dd></div>
+        <div><dt className="text-muted">Watching</dt><dd>{radar.monitoring.text}</dd></div>
+      </dl>
+      {!hasList && scanProblem}
+      <div className="mt-4">
+        <button type="button" disabled aria-describedby="scan-help" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base text-muted opacity-70">Start a scan</button>
+        <p id="scan-help" className="mt-2 max-w-[65ch] text-sm text-muted">Starting a scan from this page needs the hosted data connection, which is not set up yet. Until then your administrator can load a finished scan.</p>
+      </div>
+    </section>
+  );
   return (
     <div>
       {title}
       <ScoutTabs orgId={orgId} active="radar" role={org.role} />
-      <section aria-labelledby="radar-status" className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
-        <h2 id="radar-status" className="text-xl font-semibold">{radar.headline}</h2>
-        <dl className="mt-3 grid gap-x-8 gap-y-2 text-base sm:grid-cols-2">
-          <div><dt className="text-muted">Last scan</dt><dd>{radar.lastScan ? `${radar.lastScan.status === "failed" ? "Did not complete" : radar.lastScan.status === "running" ? "Running now" : "Finished"} · ${fmt(radar.lastScan.finishedAt ?? radar.lastScan.startedAt)}` : "None"}</dd></div>
-          <div><dt className="text-muted">Last successful scan</dt><dd>{radar.lastSuccess ? `${fmt(radar.lastSuccess.finishedAt ?? radar.lastSuccess.startedAt)}${radar.lastSuccess.release ? ` · data release ${radar.lastSuccess.release}` : ""}` : "None yet"}</dd></div>
-          <div><dt className="text-muted">What changed</dt><dd>{radar.changes || "Nothing to compare yet."}</dd></div>
-          <div><dt className="text-muted">Watching</dt><dd>{radar.monitoring.text}</dd></div>
-        </dl>
-        {radar.lastScan?.detail && <p role="status" className="mt-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-base">{radar.lastScan.detail}</p>}
-        <div className="mt-4">
-          <button type="button" disabled aria-describedby="scan-help" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base text-muted opacity-70">Start a scan</button>
-          <p id="scan-help" className="mt-2 max-w-[65ch] text-sm text-muted">Starting a scan from this page needs the hosted data connection, which is not set up yet. Until then your administrator can load a finished scan.</p>
-        </div>
-      </section>
+      {hasList ? (
+        <section aria-labelledby="radar-headline" className="mb-4">
+          <h2 id="radar-headline" className="text-xl font-semibold">{radar.headline}</h2>
+          <p className="mt-1 text-base text-muted">Last scan: {radar.lastScan ? `${radar.lastScan.status === "failed" ? "did not complete" : radar.lastScan.status === "running" ? "running now" : "finished"} · ${fmt(radar.lastScan.finishedAt ?? radar.lastScan.startedAt)}` : "none"}. <a className="inline-flex min-h-6 items-center text-accent underline underline-offset-4" href="#scan-status">Scan status</a></p>
+          {scanProblem}
+        </section>
+      ) : scanStatus}
 
       {radar.emptyState && (() => { const e = EMPTY[radar.emptyState]!; return <StateNotice tone={e.warn ? "warn" : "neutral"} title={e.title} what={e.what} why={e.why} next={e.next} />; })()}
 
-      {(all.length > 0 || filtered) && (
+      {hasList && (
         <>
           <section aria-label="Summary" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-base text-muted">
             <span><strong className="font-semibold tabular-nums text-ink">{radar.counts.total}</strong> {paged ? "in total" : "showing"}</span>
@@ -92,15 +105,25 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
             </nav>
           )}
           <div className={selected ? "hidden xl:block" : ""}>
-            <form method="get" role="search" aria-label="Search businesses found" className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
-              <label className="flex flex-col gap-1 text-base">Search<input className={inputCls} name="q" defaultValue={sp.q ?? ""} placeholder="Name, place or type" /></label>
-              <label className="flex flex-col gap-1 text-base">Business type
-                <select className={inputCls} name="category" defaultValue={sp.category ?? ""}><option value="">All</option>{radar.counts.byCategory.map((c) => <option key={c.label} value={c.label}>{c.label} ({c.count})</option>)}</select></label>
-              <label className="flex flex-col gap-1 text-base">Show
-                <select className={inputCls} name="show" defaultValue={sp.show ?? ""}><option value="">All</option><option value="new">New</option><option value="saved">Saved</option><option value="monitoring">Watching</option></select></label>
-              <label className="flex flex-col gap-1 text-base">Research
-                <select className={inputCls} name="research" defaultValue={sp.research ?? ""}><option value="">Any</option><option value="done">Researched</option><option value="open">Not researched or unfinished</option></select></label>
-              <div className="flex items-end gap-3"><button className={buttonCls} type="submit">Apply</button>{filtered && <a className="inline-flex min-h-11 items-center underline" href="?">Clear</a>}</div>
+            <form method="get" role="search" aria-label="Search businesses found" className="mb-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1 text-base">Search<input className={inputCls} name="q" defaultValue={sp.q ?? ""} placeholder="Name, place or type" /></label>
+                <div className="flex items-end gap-3"><button className={buttonCls} type="submit">Apply</button>{filtered && <a className="inline-flex min-h-11 items-center underline" href="?">Clear</a>}</div>
+              </div>
+              {/* The narrowing filters are folded away until used; open whenever one is set, so an active filter is never hidden. */}
+              <details open={Boolean(sp.category || sp.show || sp.research)} className="group">
+                <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-base font-medium text-accent">
+                  Filter by type, status or research{sp.category || sp.show || sp.research ? <span className="font-normal text-muted"> (on)</span> : null}
+                </summary>
+                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="flex flex-col gap-1 text-base">Business type
+                    <select className={inputCls} name="category" defaultValue={sp.category ?? ""}><option value="">All</option>{radar.counts.byCategory.map((c) => <option key={c.label} value={c.label}>{c.label} ({c.count})</option>)}</select></label>
+                  <label className="flex flex-col gap-1 text-base">Show
+                    <select className={inputCls} name="show" defaultValue={sp.show ?? ""}><option value="">All</option><option value="new">New</option><option value="saved">Saved</option><option value="monitoring">Watching</option></select></label>
+                  <label className="flex flex-col gap-1 text-base">Research
+                    <select className={inputCls} name="research" defaultValue={sp.research ?? ""}><option value="">Any</option><option value="done">Researched</option><option value="open">Not researched or unfinished</option></select></label>
+                </div>
+              </details>
             </form>
           </div>
           <div className="xl:grid xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:items-start xl:gap-6">
@@ -115,29 +138,33 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
             {selected ? <Panel i={selected} orgId={orgId} canAct={canAct} entries={entries.filter((e) => e.entityId === selected.id)} back={keep({ selected: undefined })} noun={v.relevanceNote} />
               : <aside aria-label="Business details" className="hidden rounded-[var(--radius-card)] border border-dashed border-line p-6 text-base text-muted xl:block">Choose a business to see why it matches, what research found, the evidence and the suggested next step. Your search and filters stay as they are.</aside>}
           </div>
+          <div className={selected ? "hidden xl:block" : ""}>{scanStatus}</div>
         </>
       )}
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
-        <Card title="Where this comes from">
-          <ul className="grid gap-3">
-            {radar.coverage.map((c) => (
-              <li key={c.name} className="text-base">
-                <div className="flex flex-wrap items-center gap-2"><strong>{c.name}</strong><Badge tone={c.status === "ready" ? "accent" : "muted"}>{c.status === "ready" ? "Connected" : c.status === "needs_setup" ? "Needs setup" : "Off"}</Badge></div>
-                <p className="text-muted">{c.text}{c.lastSuccessAt ? ` Last successful scan: ${fmt(c.lastSuccessAt)}.` : ""}{c.release ? ` Data release ${c.release}.` : ""}</p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        {radar.strategy && (
-          <Card title="Your plan">
-            <p className="text-base">{String(radar.strategy.business ?? "")}</p>
-            {Array.isArray(radar.strategy.looksFor) && <p className="mt-2 text-base"><span className="text-muted">Looking for: </span>{(radar.strategy.looksFor as string[]).join(", ")}</p>}
-            {Array.isArray(radar.strategy.notCovered) && (radar.strategy.notCovered as { label: string; why: string }[]).length > 0 && <p className="mt-2 text-base text-muted">Not covered: {(radar.strategy.notCovered as { label: string; why: string }[]).map((n) => `${n.label} (${n.why})`).join("; ")}.</p>}
-            <p className="mt-2 text-sm text-muted">{failedLatest ? "The latest scan failed, so the businesses above come from the last successful scan." : `Businesses found are public listings that match your plan. Leads and scores covers prospects you imported, ranked by evidence.`}</p>
+      <details className="mt-8 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+        <summary className="flex min-h-11 cursor-pointer items-center text-base font-medium">Where these businesses come from, and your plan</summary>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <Card title="Where this comes from">
+            <ul className="grid gap-3">
+              {radar.coverage.map((c) => (
+                <li key={c.name} className="text-base">
+                  <div className="flex flex-wrap items-center gap-2"><strong>{c.name}</strong><Badge tone={c.status === "ready" ? "accent" : "muted"}>{c.status === "ready" ? "Connected" : c.status === "needs_setup" ? "Needs setup" : "Off"}</Badge></div>
+                  <p className="text-muted">{c.text}{c.lastSuccessAt ? ` Last successful scan: ${fmt(c.lastSuccessAt)}.` : ""}{c.release ? ` Data release ${c.release}.` : ""}</p>
+                </li>
+              ))}
+            </ul>
           </Card>
-        )}
-      </div>
+          {radar.strategy && (
+            <Card title="Your plan">
+              <p className="text-base">{String(radar.strategy.business ?? "")}</p>
+              {Array.isArray(radar.strategy.looksFor) && <p className="mt-2 text-base"><span className="text-muted">Looking for: </span>{(radar.strategy.looksFor as string[]).join(", ")}</p>}
+              {Array.isArray(radar.strategy.notCovered) && (radar.strategy.notCovered as { label: string; why: string }[]).length > 0 && <p className="mt-2 text-base text-muted">Not covered: {(radar.strategy.notCovered as { label: string; why: string }[]).map((n) => `${n.label} (${n.why})`).join("; ")}.</p>}
+              <p className="mt-2 text-sm text-muted">{failedLatest ? "The latest scan failed, so the businesses above come from the last successful scan." : `Businesses found are public listings that match your plan. Leads and scores covers prospects you imported, ranked by evidence.`}</p>
+            </Card>
+          )}
+        </div>
+      </details>
       {canAct && radar.storage !== "not_enabled" && (
         <details className="mt-8 rounded-[var(--radius-card)] border border-line bg-surface p-5">
           <summary className="cursor-pointer text-base font-medium">Load results from a file (for testing discovery)</summary>
