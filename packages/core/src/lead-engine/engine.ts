@@ -146,7 +146,7 @@ const SOURCE_NAMES: Record<string, string> = {
   pest_pressure_model: "seasonal pest-pressure model",
   solar_fit_model: "solar-fit model",
   broadband_gap_model: "broadband-gap model",
-  crm_contacts: "your CRM records",
+  crm_contacts: "your own customer records",
 };
 
 /**

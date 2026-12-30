@@ -11,7 +11,10 @@
 
 /*
  * Nodwright design tokens. Signature palette: The Signal.
- * Paper #F7F6F2, emerald black #0B1F17, white, and signal lime #B6F03C.
+ * In-app paper is #f7f9f8 (--color-paper below; that is what people see in the app).
+ * Brand-kit paper #F7F6F2 (BRAND.colors.paper) is used only outside the app shell:
+ * the install splash (manifest background) and printable HTML pages and emails.
+ * Emerald black #0B1F17, white, and signal lime #B6F03C.
  * Lime is the dot and a dark-surface accent only. It is never text on paper,
  * white, or the soft tint (that pair is about 1.4:1). Light-mode accent text
  * is a deep green. Body ink on paper is >= 7:1.

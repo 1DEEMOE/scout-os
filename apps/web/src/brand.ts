@@ -20,6 +20,7 @@ export const BRAND = {
     emerald: "#0B1F17",
     white: "#FFFFFF",
     lime: "#B6F03C",
+    /** Brand-kit paper: used for the install splash (manifest) and printable pages. The app itself shows #f7f9f8 (--color-paper in globals.css). */
     paper: "#F7F6F2",
   },
 } as const;

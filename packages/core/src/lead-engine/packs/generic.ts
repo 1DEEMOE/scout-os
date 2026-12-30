@@ -4,7 +4,7 @@ import type { LeadPack } from "./types";
 export const generic: LeadPack = makePack({
   id: "generic",
   label: "Any local service",
-  summary: "Every shipped signal kind at a mid-band score — the starting point when your trade has no dedicated pack yet.",
+  summary: "Every kind of signal we track, each given a middle score — the starting point when your trade has no dedicated pack yet.",
   signalKinds: ["hail", "wind", "tornado", "permit", "pest_pressure", "solar_fit", "broadband_gap", "reactivation", "bid_notice"],
   relevance: (s) =>
     s.kind === "hail" ? hailTier(s.magnitude) : s.kind === "wind" ? windTier(s.magnitude) : s.kind === "tornado" ? tornadoTier() : observedTier(s.kind),

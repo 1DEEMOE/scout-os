@@ -76,7 +76,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ or
               why={CLASS_WHY[cls]}
               evidence={sig ? `${sig.kind.replace(/_/g, " ")} from ${sig.source}` : "No counted signal yet, so the suggestion rests on the match to your profile only."}
               availability={AVAILABLE[o.stage] ?? "See the actions below."}
-              approval={o.stage === "qualified" ? "Handing to Pipeline creates tasks, and each CRM write waits for your approval." : "Recording what you know does not need approval. Nothing is sent to the business."}
+              approval={o.stage === "qualified" ? "Handing to Pipeline creates tasks, and each change to your customer records waits for your approval." : "Recording what you know does not need approval. Nothing is sent to the business."}
               restrictions={restrictions}
             />
           </Card>
@@ -98,7 +98,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ or
                 <p className="text-base">Handoff in progress: <a className="underline" href={`/orgs/${orgId}/tasks/${d.handoff!.id}`}>task</a> <StateBadge state={d.handoff!.state} /></p>
               ) : (
                 <>
-                  <p className="mb-3 text-base text-muted">Pipeline saves the contact, opens a deal and adds a note. Each CRM write waits for approval.</p>
+                  <p className="mb-3 text-base text-muted">Pipeline saves the contact, opens a deal and adds a note. Each change to your customer records waits for approval.</p>
                   <ActionButton path="scout.handoff" input={{ orgId, opportunityId: o.id }} label="Hand to Pipeline" variant="primary" redirectToTask={{ orgId }} />
                 </>
               )}
