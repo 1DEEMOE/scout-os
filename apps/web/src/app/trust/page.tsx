@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BRAND } from "@/brand";
 import { BrandMark } from "../brand-mark";
 
-export const metadata: Metadata = { title: "How Nodwright handles trust" };
+export const metadata: Metadata = { title: "How Nodwright handles trust", robots: { index: true, follow: true } };
 
 const card = "flex flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-7 sm:p-8";
 

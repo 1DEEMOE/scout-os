@@ -4,7 +4,7 @@ import { BRAND } from "@/brand";
 import { BrandMark } from "../brand-mark";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Pricing" };
+export const metadata: Metadata = { title: "Pricing", robots: { index: true, follow: true } };
 
 const card = "flex flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-7";
 
@@ -128,9 +128,7 @@ function PublishedOffer() {
               <span className="text-muted">/month</span>
             </p>
             <ul className="flex flex-col gap-2 text-sm leading-relaxed">
-              {plan.includes.map((f) => (
-                <li key={f} className="flex gap-2"><span aria-hidden className="text-accent">✓</span>{f}</li>
-              ))}
+              {plan.includes.map((f) => <li key={f} className="flex gap-2"><span aria-hidden className="text-accent">✓</span>{f}</li>)}
               <li>{plan.caps.voiceMinutes.toLocaleString("en-US")} voice minutes, {plan.caps.smsSegments.toLocaleString("en-US")} text segments, and {plan.caps.aiActions.toLocaleString("en-US")} AI actions a month. Stops at 100 percent.</li>
             </ul>
             <div className="mt-auto pt-2">
