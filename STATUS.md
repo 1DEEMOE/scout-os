@@ -1,5 +1,16 @@
 # Nodwright — status (2026-11-17)
 
+> **2026-12-30 update (Phase 0 product-experience baseline):** docs-only
+> record of the current UI on `main` `fd0d2b8`. No product behavior changed.
+> Local lab run: `VISUAL_LABEL=before-phase0` visual capture and
+> `operations-audit` (244 states, 0 axe hits, 0 overflow). Write-up:
+> `docs/plans/next-gen-phase0-audit.md`. Rubric scorecard and later phases
+> stay pending until the owner's full design directive is in hand. Staging
+> existence was not re-checked against Render in this run; repo status text
+> still listed staging deploy as an open gate. Owner note for this task:
+> staging has existed since 2026-12-27 and the web service has run
+> `fd0d2b8` since 2026-12-30. Evidence: `QUALITY_GATE.md` 2026-12-30 entry.
+
 > **2026-12-29 update (public landing + indexability):** `/` is now a real
 > public landing page instead of a redirect to sign-in (signed-in visitors
 > still go straight to `/orgs`). New `robots.ts` + `sitemap.ts` cover the

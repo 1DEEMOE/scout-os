@@ -269,3 +269,7 @@ Directive: "Compared to other platforms like sales force, hub spot and other CRM
 
 ### Deferred (documented, not requested)
 - Contact dedupe/merge UI (P2); stage-vocabulary customization UI.
+
+## Session — Phase 0 product-experience baseline (2026-12-30)
+
+Docs-only. Measured `main` @ `fd0d2b8` with `visual-capture` (`VISUAL_LABEL=before-phase0`) and `operations-audit` on local Postgres 17, Node 22, mock mode. Audit: `docs/plans/next-gen-phase0-audit.md`. Rubric and phase plan left pending. Next: owner reviews the baseline PR; no UI work until the design directive arrives.

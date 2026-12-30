@@ -280,3 +280,25 @@ Change in this pass: `/` is now a public landing page (signed-in visitors still 
 - Anything against live Gmail, Stripe, Twilio, Postmark, Anthropic, NOAA, Firecrawl, Apify or SAM.gov.
 - Applying migrations to staging or production. Proposed migrations continue to await Darian's review.
 - External security audit; staging deploy per `docs/plans/staging-runbook.md`.
+
+# Quality gate — Phase 0 product-experience baseline, 2026-12-30
+
+Run on `main` @ `fd0d2b8` plus docs-only branch `cursor/phase0-baseline-audit-b5a3`. Local throwaway Postgres 17.12 on 127.0.0.1:5432, Node 22.24.0, `WOS_MOCK_MODE=1`, Chrome 159. Production build via `pnpm build`. No product UI or behavior changed.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `pnpm lint` | PASS, 0 errors |
+| Typecheck (3 packages) | `pnpm typecheck` | PASS, 0 errors |
+| sql-for-review sync | `pnpm check:sql-review` | PASS, 20 files byte-identical |
+| Production build | `WOS_MOCK_MODE=1 pnpm build` | PASS |
+| Visual baseline | `VISUAL_LABEL=before-phase0 npx playwright test e2e/visual-capture.spec.ts` (from `apps/web`) | PASS, 1/1 (46.3 s). First run metrics recovered after Playwright wiped `test-results`; screenshots from a second pass with `WOS_EVIDENCE_DIR` outside that folder, also PASS (43.4 s) |
+| Operations audit | `OPS_LABEL=phase0 npx playwright test e2e/operations-audit.spec.ts` | PASS, 1/1 (5.4 min). 244 states, 0 axe violations, 0 overflow, 244×200, max load 233 ms, CLS 0 |
+
+Laboratory only. Not field performance. Axe is not a WCAG claim. Details: `docs/plans/next-gen-phase0-audit.md`.
+
+## Not run
+- Full `pnpm test`, `pnpm test:isolation`, and full `pnpm test:e2e`.
+- Keyboard, zoom-reflow, and screen-reader specs.
+- INP and any field Core Web Vitals.
+- Anything against live providers, Render, staging, or a real database.
+- Independent human review. Rubric scoring waits on the owner's design directive.
