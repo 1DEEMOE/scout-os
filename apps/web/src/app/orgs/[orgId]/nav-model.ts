@@ -243,7 +243,8 @@ export function moreGroups(d: ShellData): NavGroup[] {
 export function breadcrumb(d: ShellData, path: string): { label: string; href?: string }[] {
   const base = `/orgs/${d.orgId}`;
   for (const sec of navSections(d)) {
-    const hit = sec.items.find((i) => isActive(path, base, i));
+    // A page's own entry wins over an in-page anchor to it (Settings, not Team, on /settings).
+    const hit = sec.items.find((i) => !i.href.includes("#") && isActive(path, base, i)) ?? sec.items.find((i) => isActive(path, base, i));
     if (hit) return [{ label: sec.title }, { label: hit.label, href: base + hit.href.split("#")[0] }];
   }
   for (const g of moreGroups(d)) {

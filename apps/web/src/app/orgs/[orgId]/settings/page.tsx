@@ -9,6 +9,31 @@ import { InviteForm } from "./invite-form";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
 
+type FeatureFlag = keyof Awaited<ReturnType<typeof listFeatureFlags>>;
+/** Workspace feature switches, grouped by what an owner is trying to do. Flag ids and defaults are unchanged. */
+const FEATURE_GROUPS: { id: string; title: string; items: (readonly [FeatureFlag, string, string])[] }[] = [
+  { id: "customers", title: "Customers and sales", items: [
+    ["review_requests", "Review requests and replies", "Ask each customer for a review once a job is finished and paid. Reply drafts wait for you. Nothing is posted to Google."],
+    ["lead_assignment", "Lead assignment rules", "Give new contacts an owner by where they came from or their email domain, then take turns for the rest. Deals from your web form get the same owner. Only contacts with no owner yet are touched."],
+    ["contact_dedupe", "Contact duplicate review", "List contacts that share an email or phone so you can merge them. Merging can be undone: deals move, nothing is deleted, and undo puts everything back."],
+    ["deal_health", "Stale deal flags", "Mark open deals that sit untouched as stale on the sales board. You choose how many days counts as stale (1–90)."],
+  ] },
+  { id: "jobs", title: "Bookings and jobs", items: [
+    ["agent_booking", "Bookable by AI agents", "Other people's AI assistants can see your services and open times on your front-desk link and ask to book. Each request waits for a person unless you turn on auto-confirm."],
+    ["proof_of_work", "Proof-of-work claim packets", "A download of job photos with the time, the location and any auto glass or roofing details, plus a fingerprint for each photo that shows it has not been changed."],
+  ] },
+  { id: "leads", title: "Finding new customers", items: [
+    ["lead_engine", "Lead Engine (any industry)", "Find leads from public signals for your trade: storms, permits, seasonal pressure and more. Each score explains itself, and nothing contacts anyone without your OK. Monthly limits apply on every plan."],
+    ["territory_map", "Territory map", "A county map of where demand is high right now, from signals, the season and your open leads, with one-click campaigns, route lists and mailing-list files."],
+    ["lead_feedback", "Lead feedback (learn from results)", "Adjusts how much each kind of signal counts, using your own won and lost results. Only counts are used, never message content. Each change shows how many results it rests on, and nothing changes until a kind has at least 8."],
+    ["lead_src_permits", "Lead source: building permits", "Watch a public building-permit feed for permits near your service area. Needs a feed address set by your operator, and stays off until then."],
+    ["lead_src_pest", "Lead source: seasonal pest pressure", "Flags when pest pressure usually rises in your states, worked out from the season. Nothing is fetched from outside."],
+    ["lead_src_solar", "Lead source: solar fit", "County-level solar-fit scores from a public dataset your operator connects. Off until that data is set up."],
+    ["lead_src_broadband", "Lead source: broadband gaps", "Counties with poor broadband service, from a public dataset your operator connects. Off until that data is set up."],
+    ["lead_src_reactivation", "Lead source: past-customer reactivation", "Reopen ruled-out opportunities when a past customer shows a new sign they may need you. Uses only your own customer records."],
+  ] },
+];
+
 export default async function SettingsPage({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ connected?: string; error?: string }> }) {
   const { orgId } = await params;
   const q = await searchParams;
@@ -36,27 +61,8 @@ export default async function SettingsPage({ params, searchParams }: { params: P
         ))}
       </nav>
 
-      <section aria-label="What is connected" className="flex flex-col gap-4">
-        <SectionHeader title="What is connected" hint="One line per capability. Nothing is shown as working unless it is." />
-        <ListShell label="Capabilities">
-          {([
-            ["Google mailbox", has("google") ? "Connected" : "Not connected", mailboxes[0] ? (mailboxes[0].mode === "draft_only" ? "Drafts only. Nothing sends by itself." : "Sending allowed after your OK.") : "Connect to sort email and draft replies."],
-            ["HubSpot", has("hubspot") ? "Connected" : "Not connected", "Optional CRM sync."],
-            ["Stripe", has("stripe") ? "Connected" : "Not connected", "Reads invoices. Nodwright does not move money."],
-            ["Agents", pause.paused ? "Paused" : "Running", pause.paused ? "No agent takes any action." : "Agents act only within your approval rules."],
-          ] as const).map(([name, state, detail]) => (
-            <li key={name} className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-              <span className="min-w-0">
-                <span className="block font-medium">{name}</span>
-                <span className="block text-sm text-muted">{detail}</span>
-              </span>
-              <Badge tone={state === "Connected" || state === "Running" ? "accent" : state === "Paused" ? "danger" : "muted"}>{state}</Badge>
-            </li>
-          ))}
-        </ListShell>
-      </section>
-
-      <section id="agents">
+      <section id="agents" aria-labelledby="safety-heading" className="scroll-mt-8 flex flex-col gap-4">
+        <SectionHeader title={<span id="safety-heading">Safety</span>} hint="One switch stops every agent. Approvals can still be decided while it is off." />
         <Card title="Agent switch">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">
@@ -71,11 +77,11 @@ export default async function SettingsPage({ params, searchParams }: { params: P
               )}
             </p>
             {isOwner ? (
-              pause.paused ? (
+              <div className="shrink-0 whitespace-nowrap">{pause.paused ? (
                 <ActionButton path="agent.setPaused" input={{ orgId, paused: false }} label="Resume agents" variant="primary" />
               ) : (
                 <ActionButton path="agent.setPaused" input={{ orgId, paused: true }} label="Pause all agents" variant="danger" confirm="Pause every agent in this organization?" />
-              )
+              )}</div>
             ) : (
               <span className="text-xs text-muted">Only an owner can pause or resume agents.</span>
             )}
@@ -83,8 +89,29 @@ export default async function SettingsPage({ params, searchParams }: { params: P
         </Card>
       </section>
 
-      <div id="connections" className="scroll-mt-8">
-      <Card title="Connected apps">
+      <section id="connections" aria-labelledby="connections-heading" className="scroll-mt-8 flex flex-col gap-4">
+      <SectionHeader title={<span id="connections-heading">Connected apps</span>} hint="What Nodwright can reach, and where to connect or disconnect it." />
+      <section aria-label="What is connected" className="flex flex-col gap-3">
+        <p className="text-base text-muted">One line per capability. Nothing is shown as working unless it is.</p>
+        <ListShell label="Capabilities">
+          {([
+            ["Google mailbox", has("google") ? "Connected" : "Not connected", mailboxes[0] ? (mailboxes[0].mode === "draft_only" ? "Drafts only. Nothing sends by itself." : "Sending allowed after your OK.") : "Connect to sort email and draft replies."],
+            ["HubSpot", has("hubspot") ? "Connected" : "Not connected", "Optional: keep contacts in step with HubSpot, an outside CRM."],
+            ["Stripe", has("stripe") ? "Connected" : "Not connected", "Reads invoices. Nodwright does not move money."],
+            ["Agents", pause.paused ? "Paused" : "Running", pause.paused ? "No agent takes any action." : "Agents act only within your approval rules."],
+          ] as const).map(([name, state, detail]) => (
+            <li key={name} className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
+              <span className="min-w-0">
+                <span className="block font-medium">{name}</span>
+                <span className="block text-sm text-muted">{detail}</span>
+              </span>
+              <Badge tone={state === "Connected" || state === "Running" ? "accent" : state === "Paused" ? "danger" : "muted"}>{state}</Badge>
+            </li>
+          ))}
+        </ListShell>
+      </section>
+
+      <Card title="Connect or disconnect">
         {integrations.length === 0 ? <div className="mb-4"><Empty>Nothing connected yet.</Empty></div> : (
           <ul className="mb-4 divide-y divide-line text-sm">
             {integrations.map((i) => (
@@ -140,7 +167,6 @@ export default async function SettingsPage({ params, searchParams }: { params: P
           </div>
         )}
       </Card>
-      </div>
 
       <Card title="Calendar, CRM, and accounting">
         <ul className="flex flex-col gap-3">
@@ -153,8 +179,9 @@ export default async function SettingsPage({ params, searchParams }: { params: P
           ))}
         </ul>
       </Card>
+      </section>
       <div id="reach" className="scroll-mt-8 flex flex-col gap-4">
-            <Card title="How Nodwright reaches you">
+      <Card title="How Nodwright reaches you">
         <div className="flex flex-col gap-2 text-base">
           <a className="text-accent underline" href={`/orgs/${orgId}/settings/notifications`}>Notification settings</a>
           <a className="text-accent underline" href={`/orgs/${orgId}/settings/money`}>Money digest and weekly cap</a>
@@ -163,7 +190,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
         </div>
       </Card>
       </div>
-      <div id="team" className="scroll-mt-8">
+      <div id="team" className="scroll-mt-8 flex flex-col gap-4">
       <Card title="Members">
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <table className="w-full text-left text-sm">
@@ -203,7 +230,6 @@ export default async function SettingsPage({ params, searchParams }: { params: P
         </table>
         </div>
       </Card>
-      </div>
       {isManager && <InviteForm orgId={orgId} canGrantOwner={isOwner} emailConfigured={platformEmailConfigured()} />}
       {isManager && invitations.length > 0 && (
         <Card title="Invitations">
@@ -223,38 +249,33 @@ export default async function SettingsPage({ params, searchParams }: { params: P
           </ul>
         </Card>
       )}
+      </div>
 
       <div id="features" className="scroll-mt-8 flex flex-col gap-4">
-            <Card title="Workspace features">
-        <p className="mb-4 text-base text-muted">These start off. Turning one on does not contact a customer by itself.</p>
-        <ul className="flex flex-col gap-4">
-          {([
-            ["proof_of_work", "Proof-of-work claim packets", "A zip of job photos with SHA-256 hashes, time, GPS, and auto glass or roofing fields."],
-            ["agent_booking", "Bookable by AI agents", "A public service list, live availability, and booking requests on your front-desk link. Requests wait for a person unless you turn on auto-confirm."],
-            ["review_requests", "Review requests and replies", "Ask every customer after a job is finished and paid. Reply drafts wait for you. Nothing is posted to Google."],
-            ["lead_assignment", "Lead assignment rules", "Route new contacts by source or email domain, then round-robin the rest. Web-form deals inherit the assigned owner. Runs only on contacts with no owner yet."],
-            ["contact_dedupe", "Contact duplicate review", "Show contacts that share an email or phone. Merging is reversible: deals move, nothing is deleted, and undo puts everything back."],
-            ["deal_health", "Stale deal flags", "Open deals that sit untouched get a stale flag on the sales board. You set how many days counts as stale (1–90)."],
-            ["lead_engine", "Lead Engine (any industry)", "Find leads from public signals for your industry pack — storms, permits, seasonal pressure and more. Scores explain themselves; nothing contacts anyone without approval. Monthly caps apply on every plan."],
-            ["lead_src_permits", "Lead source: building permits", "Watch a public building-permit feed for permits near your service area. Needs a feed URL set by your operator; stays off until then."],
-            ["lead_src_pest", "Lead source: seasonal pest pressure", "A seasonal model that flags when pest pressure climbs in your states. Computed here; no external data and nothing is fetched."],
-            ["lead_src_solar", "Lead source: solar fit", "County-level solar-fit scores from a public dataset your operator connects. Off until the data URL is set."],
-            ["lead_src_broadband", "Lead source: broadband gaps", "Counties with underserved broadband, from a public dataset your operator connects. Off until the data URL is set."],
-            ["lead_src_reactivation", "Lead source: past-customer reactivation", "Re-open ruled-out opportunities when a re-contact signal matches a past customer. Uses only your own CRM records."],
-            ["territory_map", "Territory map", "A county heat map of demand right now — signal pressure × season × your open leads — with one-click campaigns, route lists and mailer CSVs."],
-            ["lead_feedback", "Lead feedback (learn from results)", "Adjusts each signal kind's weight from your own won and lost outcomes. Counts only — no content leaves the ledger. Every adjustment shows its sample size, and the engine is unchanged until at least 8 outcomes exist for a kind."],
-          ] as const).map(([flag, label, detail]) => (
-            <li key={flag} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="font-medium">{label} <Badge tone={flags[flag] ? "accent" : "muted"}>{flags[flag] ? "On" : "Off"}</Badge></p>
-                <p className="text-sm text-muted">{detail}</p>
-              </div>
-              {isManager ? (
-                <ActionButton path="features.set" input={{ orgId, flag, enabled: !flags[flag] }} label={flags[flag] ? "Turn off" : "Turn on"} variant={flags[flag] ? "quiet" : "primary"} />
-              ) : null}
-            </li>
+      <Card title="Workspace features">
+        <p className="mb-2 text-base text-muted">These start off. Turning one on does not contact a customer by itself. Grouped by what each one is for.</p>
+        <div className="flex flex-col gap-6">
+          {FEATURE_GROUPS.map((g) => (
+            <section key={g.id} aria-labelledby={`features-${g.id}`}>
+              <h3 id={`features-${g.id}`} className="border-b border-line pb-2 text-base font-semibold">{g.title}</h3>
+              <ul className="flex flex-col">
+                {g.items.map(([flag, label, detail]) => (
+                  <li key={flag} className="flex flex-col gap-2 border-b border-line py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">{label} <Badge tone={flags[flag] ? "accent" : "muted"}>{flags[flag] ? "On" : "Off"}</Badge></p>
+                      <p className="max-w-[65ch] text-sm text-muted">{detail}</p>
+                    </div>
+                    {isManager ? (
+                      <div className="shrink-0 whitespace-nowrap">
+                        <ActionButton path="features.set" input={{ orgId, flag, enabled: !flags[flag] }} label={flags[flag] ? "Turn off" : "Turn on"} variant={flags[flag] ? "quiet" : "primary"} />
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       </Card>
       </div>
       <div id="appearance" className="scroll-mt-8 flex flex-col gap-4">

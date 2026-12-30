@@ -138,6 +138,7 @@ describe("header breadcrumb", () => {
     expect(breadcrumb(d(), "/orgs/o1/finance").map((c) => c.label)).toEqual(["Operations", "Invoices and payments"]);
     expect(breadcrumb(d(), "/orgs/o1/audit").length).toBe(2); // a More page still gets a trail
     expect(breadcrumb(d(), "/orgs/o1/nowhere")).toEqual([]);
+    expect(breadcrumb(d(), "/orgs/o1/settings").map((c) => c.label)).toEqual(["Business", "Settings"]); // the page, not its #team anchor
   });
   it("never shows a section the role cannot open", () => {
     expect(breadcrumb(d({ isViewer: true, role: "viewer" }), "/orgs/o1/scout/results")).toEqual([]);
