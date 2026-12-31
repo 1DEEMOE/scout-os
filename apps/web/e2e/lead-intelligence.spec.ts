@@ -25,7 +25,7 @@ test("Lead Finder shows engine intelligence: classes, scores, filters, paginatio
   const shot = (n: string) => page.screenshot({ path: path.join(shots, `${n}.png`), fullPage: true });
 
   await page.goto(base);
-  await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Engine" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead Finder" })).toBeVisible();
   await page.goto(`${base}/leads`);
   await expect(page.getByRole("heading", { level: 1, name: "Leads and scores" })).toBeVisible();
   // Five canonical classes are the only classification tiles.

@@ -49,24 +49,6 @@ export function Composer({ orgId, threadId, suggestions = [], disabledReason }: 
 
   return (
     <div id="composer" className="flex scroll-mt-24 flex-col">
-      {suggestions.length > 0 && !text && !disabledReason && (
-        <ul aria-label="Suggestions" className="order-last mt-3 flex flex-wrap gap-2">
-          {suggestions.map((s) => (
-            <li key={s}>
-              <button
-                type="button"
-                onClick={() => {
-                  setText(s);
-                  ref.current?.focus();
-                }}
-                className="min-h-11 rounded-full border border-line bg-surface px-4 text-small text-muted transition-colors duration-150 hover:border-accent/40 hover:text-ink"
-              >
-                {s}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       <form
         className="flex items-end gap-2 rounded-[1.75rem] border border-line bg-surface p-2 pl-5 shadow-[var(--shadow-raised)] transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15"
         onSubmit={(e) => {
@@ -109,6 +91,25 @@ export function Composer({ orgId, threadId, suggestions = [], disabledReason }: 
       <p className="mt-2 px-2 text-sm text-muted">Nodwright hands work to your teammates. Say “remember …” or “forget …” to change what Nodwright knows. “Every Friday …” schedules a read-only routine. Anything that sends, charges or changes something waits for your OK.</p>
       )}
       <div className="mt-2"><ErrorText message={error} /></div>
+      {/* Suggestions come last in the source, where they are shown, so Tab order matches the screen. */}
+      {suggestions.length > 0 && !text && !disabledReason && (
+        <ul aria-label="Suggestions" className="mt-3 flex flex-wrap gap-2">
+          {suggestions.map((s) => (
+            <li key={s}>
+              <button
+                type="button"
+                onClick={() => {
+                  setText(s);
+                  ref.current?.focus();
+                }}
+                className="min-h-11 rounded-full border border-line bg-surface px-4 text-small text-muted transition-colors duration-150 hover:border-accent/40 hover:text-ink"
+              >
+                {s}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

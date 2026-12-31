@@ -32,7 +32,7 @@ test.describe("Live Opportunity Radar (synthetic seed data; proves the page repo
     const url = `/orgs/${seed.intelOrgId}/scout/radar`;
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto(url);
-    await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Radar" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Opportunities" })).toBeVisible();
     await expect(page.getByText("Found 5 businesses that match your plan")).toBeVisible();   // 6 listed, 1 dismissed is hidden, bakery never matches: 5 accepted in the last scan
     await expect(page.getByText("1 new since the previous scan.")).toBeVisible();
     await expect(page.getByText("Buckhead Limo Services (synthetic)")).toBeVisible();
@@ -90,7 +90,7 @@ test.describe("Live Opportunity Radar (synthetic seed data; proves the page repo
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(url);
-    await expect(page.getByRole("heading", { level: 1, name: "Live Opportunity Radar" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Opportunities" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "no horizontal scrolling on a phone").toBe(true);
     await expectAccessible(page, "radar mobile");
     await page.screenshot({ path: path.join(shots, "radar-results-mobile.png"), fullPage: true });

@@ -24,7 +24,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
   }
   const { userId, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="Your next customer shouldn’t be a guessing game. Every business here is ranked by evidence, and Lead Finder never contacts anyone.">Live Opportunity Engine</PageTitle>;
+  const title = <PageTitle sub="Your next customer shouldn’t be a guessing game. Every business here is ranked by evidence, and Lead Finder never contacts anyone.">Lead Finder</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
 
   const [profile, all, radar, day, report] = await Promise.all([

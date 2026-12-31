@@ -95,9 +95,9 @@ export function navSections(d: ShellData): NavSection[] {
       id: "growth",
       title: "Growth",
       items: [
-        { href: "/scout", label: "Live Opportunity Engine", icon: "scout", exact: true, keywords: "lead finder leads prospects discovery scan engine" },
-        { href: "/scout/radar", label: "Opportunities", icon: "radar", also: ["/scout/leads", "/scout/opportunities", "/scout/intelligence"], keywords: "radar leads prospects businesses found research" },
-        { href: "/scout/autopilot", label: "Acquisition Autopilot", icon: "autopilot", keywords: "automation drafts follow ups schedule controls" },
+        { href: "/scout", label: "Lead Finder", icon: "scout", exact: true, keywords: "live opportunity engine leads prospects discovery scan" },
+        { href: "/scout/radar", label: "Opportunities", icon: "radar", also: ["/scout/leads", "/scout/opportunities", "/scout/intelligence"], keywords: "live opportunity radar leads prospects businesses found research" },
+        { href: "/scout/autopilot", label: "Autopilot", icon: "autopilot", keywords: "acquisition automation drafts follow ups schedule controls" },
         { href: "/scout/results", label: "Results", icon: "results", keywords: "revenue outcomes customers conversion roi cost" },
       ],
     });
@@ -140,7 +140,7 @@ export function primaryItems(d: ShellData): NavItem[] {
     { href: "/tasks", label: "Tasks", icon: "work", keywords: "work jobs tasks" },
     { href: "/sales", label: "Customers", icon: "customers", keywords: "deals contacts crm" },
     scout
-      ? { href: "/scout", label: "Growth", icon: "scout", keywords: "live opportunity engine lead finder leads opportunities prospects" }
+      ? { href: "/scout", label: "Leads", icon: "scout", keywords: "growth lead finder live opportunity engine opportunities prospects" }
       : { href: "/inbox", label: "Inbox", icon: "leads", keywords: "leads email messages" },
   ];
 }
@@ -243,7 +243,8 @@ export function moreGroups(d: ShellData): NavGroup[] {
 export function breadcrumb(d: ShellData, path: string): { label: string; href?: string }[] {
   const base = `/orgs/${d.orgId}`;
   for (const sec of navSections(d)) {
-    const hit = sec.items.find((i) => isActive(path, base, i));
+    // A page's own entry wins over an in-page anchor to it (Settings, not Team, on /settings).
+    const hit = sec.items.find((i) => !i.href.includes("#") && isActive(path, base, i)) ?? sec.items.find((i) => isActive(path, base, i));
     if (hit) return [{ label: sec.title }, { label: hit.label, href: base + hit.href.split("#")[0] }];
   }
   for (const g of moreGroups(d)) {

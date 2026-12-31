@@ -130,7 +130,7 @@ type ScoutLink = { key: ScoutKey; label: string; href: string; staffOnly?: boole
 type ScoutGroup = { id: string; label: string; purpose: string; items: ScoutLink[] };
 
 /**
- * The Live Opportunity Engine's twelve destinations, organised by what the customer is trying to do.
+ * Lead Finder's destinations, organised by what the customer is trying to do.
  * Every page that used to be a pill is still here with the same URL and the same staff-only rule.
  */
 export const SCOUT_GROUPS: ScoutGroup[] = [
@@ -174,10 +174,12 @@ export function ScoutTabs({ orgId, active, role }: { orgId: string; active: Scou
         })}
       </nav>
       {current.items.length > 1 && (
-        <nav aria-label={`${current.label} pages`} className="mt-2 flex flex-wrap gap-x-1 gap-y-1">
+        // Second level: the pages inside the current section, set apart so it never reads as more top-level tabs.
+        <nav aria-label={`${current.label} pages`} className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1 rounded-[var(--radius-control)] bg-soft p-1">
+          <span aria-hidden className="px-2 text-sm text-muted">In {current.label}:</span>
           {current.items.map((i) => (
             <a key={i.key} href={`${base}${i.href}`} aria-current={i.key === key ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full px-3 text-base ${i.key === key ? "bg-accent-soft font-medium text-accent" : "text-muted hover:text-ink"}`}>
+              className={`inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 text-base ${i.key === key ? "bg-surface font-medium text-accent shadow-[var(--shadow-1)]" : "text-muted hover:text-ink"}`}>
               {i.label}
             </a>
           ))}

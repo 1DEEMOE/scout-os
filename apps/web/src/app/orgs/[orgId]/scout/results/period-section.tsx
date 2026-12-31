@@ -65,9 +65,9 @@ export function PeriodSection({ orgId, report: r }: { orgId: string; report: Per
           )}
         </>
       )}
-      <p className="mt-3 text-sm text-muted">{r.policyNote}</p>
       <details className="mt-3 text-base">
         <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-accent">How each figure is defined</summary>
+        <p className="mt-2 text-sm text-muted">{r.policyNote}</p>
         <dl className="mt-2 grid gap-3">{FINANCIAL_METRICS.filter((m) => m.labels.results_period).map((m) => (
           <div key={m.key}><dt className="font-medium">{m.labels.results_period}</dt><dd>{m.definition}</dd><dd className="text-sm text-muted">Where it comes from: {m.source} Limits: {m.limitations}</dd></div>
         ))}</dl>

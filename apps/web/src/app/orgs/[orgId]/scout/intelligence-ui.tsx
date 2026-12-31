@@ -41,7 +41,7 @@ export function ScoreChips({ i, nowrap }: { i: StoredIntelligence | null; nowrap
   );
   return (
     <div className={`flex gap-1.5 ${nowrap ? "flex-nowrap" : "flex-wrap"}`}>
-      {chip("Fit", i.icpFit, "ICP fit: how closely the lead matches what you sell, from the facts we know. Unknown details lower trust, never raise the score.")}
+      {chip("Fit", i.icpFit, "Fit with your ideal customer: how closely the lead matches what you sell, from the facts we know. Unknown details lower trust, never raise the score.")}
       {chip("Intent", i.intent, "Intent: recent evidence of a possible need. Public records are capped; only your own verified records can make it high.")}
       {chip("Contact", i.contactability, "Contactability: how reliably you could reach them. It is not permission to contact.")}
       {chip("Overall", i.opportunity, "Overall opportunity: fit 40%, intent 45%, contactability 15% by default.")}

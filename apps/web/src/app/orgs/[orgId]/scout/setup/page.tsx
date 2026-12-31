@@ -8,7 +8,7 @@ import { FeedManager, ProfileForm, ProspectImportForm, StormUploadForm } from ".
 export const metadata = { title: "Lead Finder profile" };
 export const dynamic = "force-dynamic";
 
-const KIND: Record<string, string> = { noaa_spc_storm_reports: "Storm reports", customer_import: "Your list", crm_contacts: "CRM", custom_feed: "Your feed" };
+const KIND: Record<string, string> = { noaa_spc_storm_reports: "Storm reports", customer_import: "Your list", crm_contacts: "Your customer records", custom_feed: "Your feed" };
 
 export default async function SetupPage({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;

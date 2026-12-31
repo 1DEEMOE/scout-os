@@ -90,22 +90,28 @@ export async function loadEngine(who: { actorUserId: string; orgId: string }, st
 
 /* ------------------------------------------------------- executive overview */
 
-export interface Metric { key: string; label: string; value: React.ReactNode; note: string; href: string; tone?: "attention" }
+export interface Metric { key: string; label: string; /** Shorter label for the phone strip. */ short?: string; value: React.ReactNode; note: string; href: string; tone?: "attention" }
 
-/** The few numbers that matter today. A metric with no data behind it is left out, not shown as zero. */
+/**
+ * The few numbers that matter today. A metric with no data behind it is left out, not shown as zero.
+ * Wider screens show cards. A phone shows the same items as a compact strip so they come before the
+ * conversation without pushing the ask box off the first screen; the note stays readable by screen readers.
+ */
 export function ExecutiveOverview({ metrics }: { metrics: Metric[] }) {
   return (
-    <section aria-labelledby="overview" className="mb-8">
-      <h2 id="overview" className="sr-only">Executive overview</h2>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section aria-labelledby="overview" className="mb-4 sm:mb-8">
+      <h2 id="overview" className="sr-only">What needs attention</h2>
+      <dl className="flex flex-wrap gap-2 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
         {metrics.map((m) => (
-          <div key={m.key} className="relative min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-1)]">
-            <dt className="text-small text-muted">{m.label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums leading-tight [overflow-wrap:anywhere]">
-              <a href={m.href} className="inline-flex min-h-11 min-w-11 max-w-full items-center after:absolute after:inset-0 after:rounded-[var(--radius-card)] hover:text-accent focus-visible:outline-offset-2">{m.value}</a>
+          <div key={m.key} className="relative flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface pr-1 pl-3 shadow-[var(--shadow-1)] sm:block sm:rounded-[var(--radius-card)] sm:p-4">
+            <dt className="flex items-center gap-2 text-sm text-muted sm:block sm:text-small">
+              {m.tone === "attention" && <span aria-hidden className="size-2 shrink-0 rounded-full bg-accent sm:absolute sm:top-4 sm:right-4" />}
+              {m.short ? <><span className="sm:hidden">{m.short}</span><span className="max-sm:hidden">{m.label}</span></> : m.label}
+            </dt>
+            <dd className="text-base font-semibold tabular-nums leading-tight [overflow-wrap:anywhere] sm:mt-1 sm:text-2xl">
+              <a href={m.href} className="inline-flex min-h-9 min-w-9 max-w-full items-center after:absolute after:inset-0 after:rounded-full hover:text-accent focus-visible:outline-offset-2 sm:min-h-11 sm:min-w-11 sm:after:rounded-[var(--radius-card)]">{m.value}</a>
             </dd>
-            <dd className="mt-1 text-sm text-muted">{m.note}</dd>
-            {m.tone === "attention" && <span aria-hidden className="absolute top-4 right-4 size-2 rounded-full bg-accent" />}
+            <dd className="text-sm text-muted max-sm:sr-only sm:mt-1">{m.note}</dd>
           </div>
         ))}
       </dl>
@@ -115,22 +121,22 @@ export function ExecutiveOverview({ metrics }: { metrics: Metric[] }) {
 
 export const money = (cents: number) => <Money cents={cents} />;
 
-/* ---------------------------------------------------- live opportunity engine */
+/* ------------------------------------------------------------- lead finder */
 
-export function EngineSummary({ orgId, e }: { orgId: string; e: EngineSummaryData }) {
+export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: string; e: EngineSummaryData; headingId?: string }) {
   const base = `/orgs/${orgId}/scout`;
   const nothing = e.found === 0 && e.evaluated === 0;
   const recordedAny = e.recorded.contacted + e.recorded.responded > 0 || e.recorded.withRevenue > 0;
   return (
-    <section aria-labelledby="engine" className={`mb-8 ${card}`}>
+    <section aria-labelledby={headingId} className={`mb-8 ${card}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h2 id="engine" className="text-xl font-semibold">Live Opportunity Engine</h2>
+          <h2 id={headingId} className="text-xl font-semibold">Lead Finder</h2>
           <p className="mt-1 text-base text-muted">
             {e.lookingFor ? <>Looking for {e.vocab.key === "general" ? e.lookingFor : e.vocab.matchKind}.</> : e.planReviewed ? "Your plan is reviewed." : "No plan has been reviewed yet, so there is nothing to look for."}
           </p>
         </div>
-        <a href={base} className={link}>Open the engine</a>
+        <a href={base} className={link}>Open Lead Finder</a>
       </div>
 
       <p className="mt-3 text-base">

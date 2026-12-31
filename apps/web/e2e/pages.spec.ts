@@ -12,7 +12,7 @@ const PAGES: [string, string][] = [
   ["/finance", "Invoices and payments"], ["/agents", "AI workforce"], ["/audit", "Audit log"], ["/billing", "Billing"], ["/settings", "Settings"], ["/chat", "Chat"],
   ["/first-run", "Your first 10 minutes"], ["/activity", "Activity"], ["/memory", "What Nodwright knows"], ["/opportunities", "Opportunities"],
   ["/goals", "This week"], ["/library", "Library"], ["/settings/notifications", "Notifications"], ["/settings/money", "Money digest"],
-  ["/scout", "Live Opportunity Engine"], ["/analytics", "Reports"],
+  ["/scout", "Lead Finder"], ["/analytics", "Reports"],
 ];
 
 test("every org page renders", async ({ page }) => {
