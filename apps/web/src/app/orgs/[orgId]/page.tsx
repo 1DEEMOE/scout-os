@@ -128,7 +128,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const alsoToday = (frontDesk.length > 0 ? 1 : 0) + (flaggedDocs.length > 0 ? 1 : 0) + (overdue.length > 0 ? 1 : 0) + (attention.length > 0 ? 1 : 0) + (aiCheck ? 1 : 0);
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col">
+    <div className="mx-auto flex w-full max-w-4xl flex-col xl:max-w-none">
       <header className="mb-4 sm:mb-10">
         <p className="hidden text-muted sm:block">{today}</p>
         <h1 className="mt-1 text-display font-semibold">Command Center</h1>
@@ -142,7 +142,12 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
 
       {staff && gettingStartedState && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} aiOff={aiOff} done={gettingStartedState} />}
       {/* Lead Finder summary: before the conversation on wider screens, after it on a phone (see below). Only one copy is ever displayed. */}
+      {/* Wide screens: Lead Finder on the left, the ask box and conversation on the right. Narrower: one column, in this order. */}
+      <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:items-start xl:gap-8">
+      <div className="flex min-w-0 flex-col">
       {engine && <div className="hidden sm:block"><EngineSummary orgId={orgId} e={engine} headingId="engine" /></div>}
+      </div>
+      <div className="flex min-w-0 flex-col">
 
       {org.role === "member" && (
         <p className="mb-4 text-muted">You&apos;re on the {org.name} team. Add customers under Customers, and see anything waiting for you under Approvals.</p>
@@ -325,6 +330,8 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
         )}
       </Transcript>
 
+      </div>
+      </div>
       {engine && <div className="sm:hidden"><EngineSummary orgId={orgId} e={engine} headingId="engine-phone" /></div>}
       {engine && <RecentActivity items={engine.changes} />}
     </div>

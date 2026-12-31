@@ -58,6 +58,16 @@ function pagePath(base: string, href: string): string {
   return base + href.split("#")[0]!;
 }
 
+/**
+ * Pages laid out for wide screens (up to 80rem). Decided from the address, not the page's content, so the
+ * column has its final width from the first paint and never jumps while the page streams in.
+ */
+export const WIDE_PAGES = ["", "/scout", "/scout/radar", "/scout/results", "/settings", "/sales"] as const;
+export function isWidePage(path: string, base: string): boolean {
+  const rest = path.startsWith(base) ? path.slice(base.length).replace(/\/$/, "") : null;
+  return rest !== null && (WIDE_PAGES as readonly string[]).includes(rest);
+}
+
 export function isActive(path: string, base: string, l: NavItem): boolean {
   // Anchors are current only on their own page. `/settings#team` must not light up on `/settings/front-desk`.
   if (l.href.includes("#")) return path === pagePath(base, l.href);

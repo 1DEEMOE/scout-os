@@ -2,6 +2,7 @@ import { getBudget, getDiscoveryStorage, getPeriodReport, getRevenueReport, isPe
 import { orgContext } from "@/server/org-context";
 import { BarCompare, FunnelChart, ProgressMeter } from "../../../../charts";
 import { Badge, Card, EmptyState, HeroMetric, HowCounted, MoneyUsd, PageTitle } from "../../../../ui";
+import { Icon } from "../../icons";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { StorageOff } from "../storage-off";
 import { humanCategory } from "../autopilot/status";
@@ -63,6 +64,9 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
           <span className="font-medium">Tied to Nodwright:</span> <MoneyUsd usd={tiedUsd} /> from <span className="tnum">{tiedCustomers}</span> customer{tiedCustomers === 1 ? "" : "s"}
           <span className="text-muted"> · </span><span className="font-medium">Cost measured so far:</span> <MoneyUsd usd={costUsd} /> <span className="text-muted">({measured} of {r.cost.parts.length} cost types)</span>
         </p>
+        {outcomes === 0 && !empty && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 text-base"><Icon name="sprout" className="h-5 w-5 text-accent" /><span>No outcomes recorded yet. Open a business and choose “Record what happened”.</span> <a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href={`/orgs/${orgId}/scout/radar`}>Open Opportunities</a></p>
+        )}
         <HowCounted>
           <p>Every outcome recorded so far, with no date range. Totals are not forecasts and are not profit.</p>
           <p><span className="font-medium text-ink">Net collected: </span>money you recorded as received, minus refunds. Entered by you, not read from a bank.</p>
@@ -71,21 +75,10 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
         </HowCounted>
       </section>
 
-      {outcomes === 0 && !empty && (
-        <div className="mb-6"><EmptyState title="No outcomes recorded yet" icon="sprout" action={<a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href={`/orgs/${orgId}/scout/radar`}>Open Opportunities</a>}>When you open a business and choose “Record what happened”, replies, customers and payments appear here.</EmptyState></div>
-      )}
-
+      {/* Wide screens: two independent column stacks, so a tall card never leaves a gap beside a short one. */}
       <div className="grid items-start gap-6 xl:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-6">
         <PeriodSection orgId={orgId} report={pr} />
-
-        <section aria-labelledby="funnel" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-raised)] sm:p-6">
-          <h2 id="funnel" className="mb-3 text-xl font-semibold">From finding a business to getting paid</h2>
-          <FunnelChart title="Steps from finding a business to getting paid" steps={steps.map(([label, value]) => ({ label, value }))} summary={funnelSummary} />
-          <HowCounted>
-            <p>Counts, not conversion rates. A business can have an outcome recorded without every earlier step being recorded, so these are not a strict funnel. {r.basis}</p>
-          </HowCounted>
-        </section>
-
         <Card title="Money recorded, all time" icon="money">
           {noMoney && <p className="mb-3 text-base">Nothing recorded yet, so each figure is $0.00: a recorded zero, not an estimate.</p>}
           <dl className="grid gap-1 text-base">
@@ -102,7 +95,6 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
             {noMoney && <p><MoneyUsd usd={rev.manuallyReportedCollectedUsd} /> was entered by hand and <MoneyUsd usd={rev.confirmedCollectedUsd} /> was confirmed against a payment record.</p>}
           </HowCounted>
         </Card>
-
         <Card title="How much of it Nodwright can be tied to" icon="shield">
           <dl className="grid gap-1 text-base">
             <Row label="Assisted: interaction before the sale"><span className="tnum">{att.assistedCustomers}</span> · <MoneyUsd usd={att.assistedNetUsd} /></Row>
@@ -118,6 +110,15 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
           {canPolicy && <details className="mt-1"><summary className="inline-flex min-h-11 cursor-pointer items-center text-base font-medium text-accent">Change the window</summary><div className="mt-2"><PolicyForm orgId={orgId} windowDays={r.policy.windowDays} /></div></details>}
         </Card>
 
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+        <section aria-labelledby="funnel" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-raised)] sm:p-6">
+          <h2 id="funnel" className="mb-3 text-xl font-semibold">From finding a business to getting paid</h2>
+          <FunnelChart title="Steps from finding a business to getting paid" steps={steps.map(([label, value]) => ({ label, value }))} summary={funnelSummary} />
+          <HowCounted>
+            <p>Counts, not conversion rates. A business can have an outcome recorded without every earlier step being recorded, so these are not a strict funnel. {r.basis}</p>
+          </HowCounted>
+        </section>
         <Card title="What it cost" icon="clock">
           <div className="grid gap-3">
             <ProgressMeter label="Research this month" value={b.month.actualUsd + b.month.reservedUsd} max={b.effectiveMonthlyUsd} valueText={<><MoneyUsd usd={b.month.actualUsd} /> spent of <MoneyUsd usd={b.effectiveMonthlyUsd} /></>} />
@@ -125,11 +126,12 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
           </div>
           <p className="mt-2 text-sm text-muted"><MoneyUsd usd={b.month.reservedUsd} /> held for queued work. Your allowance for research, not an invoice.</p>
           <p className="mt-4 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><Badge tone={r.cost.complete ? "accent" : "warn"}>{r.cost.complete ? "All costs measured" : "Partial cost coverage"}</Badge> <span className="tnum text-muted">{measured} of {r.cost.parts.length}</span><span className="text-muted"> cost types measured.</span></p>
-          <ul className="grid gap-1 text-base">{r.cost.parts.map((p) => <li key={p.key} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><span className="min-w-0 [overflow-wrap:anywhere]">{p.label}</span><span className="min-w-0 text-right">{p.usd === null ? <Badge>Not measured</Badge> : <><MoneyUsd usd={p.usd} />{p.basis === "partial" && <> <Badge tone="warn">Partly measured</Badge></>}</>}</span></li>)}</ul>
-          <dl className="mt-3 grid gap-1 text-base">
-            <Row label="Cost per customer">{r.costPerAcquiredCustomer.usd === null ? "Not shown" : <><MoneyUsd usd={r.costPerAcquiredCustomer.usd} /> (limited estimate)</>}</Row>
-            <Row label="Return on investment">{r.roi.limitedEstimate === null ? "Not shown" : `${Math.round(r.roi.limitedEstimate * 100)}% (limited estimate)`}</Row>
-            <Row label="Profit">Not shown</Row>
+          <ul className="grid gap-1 text-base">{r.cost.parts.filter((p) => p.usd !== null).map((p) => <li key={p.key} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><span className="min-w-0 [overflow-wrap:anywhere]">{p.label}</span><span className="min-w-0 text-right"><MoneyUsd usd={p.usd} />{p.basis === "partial" && <> <Badge tone="warn">Partly measured</Badge></>}</span></li>)}</ul>
+          {r.cost.parts.some((p) => p.usd === null) && <p className="mt-1 text-base"><Badge>Not measured</Badge> <span className="text-muted">{r.cost.parts.filter((p) => p.usd === null).map((p) => p.label).join(", ")}</span></p>}
+          <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-line pt-3 text-base">
+            <div className="min-w-0"><dt className="text-sm text-muted">Cost per customer</dt><dd>{r.costPerAcquiredCustomer.usd === null ? "Not shown" : <><MoneyUsd usd={r.costPerAcquiredCustomer.usd} /> (limited estimate)</>}</dd></div>
+            <div className="min-w-0"><dt className="text-sm text-muted">Return on investment</dt><dd>{r.roi.limitedEstimate === null ? "Not shown" : `${Math.round(r.roi.limitedEstimate * 100)}% (limited estimate)`}</dd></div>
+            <div className="min-w-0"><dt className="text-sm text-muted">Profit</dt><dd>Not shown</dd></div>
           </dl>
           <HowCounted>
             <p>{r.cost.note}</p>
@@ -140,7 +142,6 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
             <p>{b.note} Test sends in Autopilot cost nothing and are not counted. Left this month: <MoneyUsd usd={b.month.remainingUsd} />.</p>
           </HowCounted>
         </Card>
-
         <section aria-labelledby="groups" className="min-w-0 py-2">
           <h2 id="groups" className="text-xl font-semibold">What is working so far</h2>
           <p className="mt-1 text-base text-muted">{r.learning.note}</p>
@@ -150,18 +151,23 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
               <ul className="mt-1 grid gap-3">{r.observations.map((o) => <li key={o.id} className="rounded-md border border-line p-3 text-base"><p>{o.statement}</p><p className="mt-1 text-sm text-muted">{o.reviewHint}</p><details className="mt-1 text-sm"><summary className="min-h-11 cursor-pointer">Why this is not proof</summary><ul className="mt-1 grid gap-1 text-muted">{o.caveats.map((c) => <li key={c}>{c}</li>)}</ul></details></li>)}</ul>
             )}
           </div>
+          <div className="grid gap-x-8 sm:grid-cols-2">
           {([["By business type", r.groups.byCategory], ["By where we found them", r.groups.bySource]] as const).map(([label, rows]) => rows.length > 0 && (
-            <div key={label} className="mt-4">
+            <div key={label} className="mt-4 min-w-0">
               <h3 className="mb-2 font-medium">{label}: reply rate</h3>
               <BarCompare title={`${label}, reply rate`} minimum={0} rows={rows.every((g) => g.responded.rate !== null) ? rows.map((g) => ({ label: label === "By business type" ? humanCategory(g.label) : g.label, value: Math.round((g.responded.rate ?? 0) * 100), note: "%" })) : []} notEnough="Not enough data to compare these groups yet." />
               <details className="mt-1 text-sm"><summary className="inline-flex min-h-11 cursor-pointer items-center text-accent underline decoration-accent/40 underline-offset-4">See the {label.toLowerCase().replace(/^by /, "")} table</summary>{groupTable(label, rows)}</details>
             </div>
           ))}
+          </div>
           <HowCounted>
             <p>A group is mentioned only when at least 30 businesses and 5 outcomes back it and its rate is at least twice, or at most half, the overall rate.</p>
             <p>These are patterns in what you recorded. They do not change any Autopilot setting; you decide.</p>
           </HowCounted>
         </section>
+
+
+        </div>
       </div>
     </>
   );

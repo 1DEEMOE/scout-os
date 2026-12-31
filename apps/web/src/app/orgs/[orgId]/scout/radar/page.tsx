@@ -206,7 +206,7 @@ function Panel({ i, orgId, canAct, entries, back, noun }: { i: RadarItem; orgId:
   ];
   const attrs = findings.length;
   return (
-    <article aria-labelledby="biz-title" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-1)] sm:p-6 xl:sticky xl:top-20">
+    <article aria-labelledby="biz-title" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-raised)] sm:p-6 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto">
       <Link href={back} scroll={false} className="mb-3 inline-flex min-h-11 items-center text-base text-accent underline xl:hidden">← Back to businesses</Link>
       <header>
         <RememberSelected id={i.id} />

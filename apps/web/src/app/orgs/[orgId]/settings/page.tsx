@@ -4,6 +4,7 @@ import { TextSizeToggle, ThemeToggle } from "../../../theme";
 import { ActionButton, ActionForm } from "../../../actions";
 import { Badge, Card, Empty, inputCls, PageTitle, quietButtonCls, When } from "../../../ui";
 import { ListShell, SectionHeader } from "../../../ops-ui";
+import { Icon } from "../icons";
 import { InviteForm } from "./invite-form";
 
 export const dynamic = "force-dynamic";
@@ -55,11 +56,14 @@ export default async function SettingsPage({ params, searchParams }: { params: P
       {q.connected && <p role="status" className="text-sm text-accent">Connected {q.connected}.</p>}
       {q.error && <p role="alert" className="text-sm text-danger">{q.error}</p>}
 
-      <nav aria-label="Settings sections" className="flex flex-wrap gap-2">
-        {([["#agents", "Safety"], ["#connections", "Connected apps"], ["#reach", "Reaching you"], ["#team", "Team"], ["#features", "Features"], ["#appearance", "Appearance"], ["#data", "Your data"]] as const).map(([href, label]) => (
-          <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-base transition-colors hover:border-accent/50 hover:text-accent">{label}</a>
+      {/* Wide screens: the section menu stays on the left while the settings scroll on the right. */}
+      <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:items-start xl:gap-10">
+      <nav aria-label="Settings sections" className="flex flex-wrap gap-2 xl:sticky xl:top-8 xl:flex-col xl:flex-nowrap xl:gap-1">
+        {([["#agents", "Safety", "shield"], ["#connections", "Connected apps", "plug"], ["#reach", "Reaching you", "mail"], ["#team", "Team", "teammates"], ["#features", "Features", "spark"], ["#appearance", "Appearance", "sun"], ["#data", "Your data", "library"]] as const).map(([href, label, icon]) => (
+          <a key={href} href={href} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-base transition-colors hover:border-accent/50 hover:text-accent xl:rounded-[var(--radius-control)] xl:border-transparent xl:bg-transparent xl:hover:bg-soft"><Icon name={icon} className="h-[1.125rem] w-[1.125rem] text-muted" />{label}</a>
         ))}
       </nav>
+      <div className="flex min-w-0 max-w-4xl flex-col gap-8">
 
       <section id="agents" aria-labelledby="safety-heading" className="scroll-mt-8 flex flex-col gap-4">
         <SectionHeader title={<span id="safety-heading">Safety</span>} hint="One switch stops every agent. Approvals can still be decided while it is off." />
@@ -303,7 +307,9 @@ export default async function SettingsPage({ params, searchParams }: { params: P
             </p>
           </div>
         </Card>
-      )}
+            )}
+      </div>
+      </div>
       </div>
     </div>
   );

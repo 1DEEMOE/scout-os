@@ -91,7 +91,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
         )}
       </section>
 
-      <div className="mb-6 grid items-start gap-6 lg:grid-cols-2">
+      <div className="mb-6 grid items-start gap-6 lg:grid-cols-2 2xl:grid-cols-3">
         <Card title="Priority actions">
           {top.length === 0 && foundCount === 0 ? <p className="text-base text-muted">No suggested actions yet.</p> : (
             <ul className="divide-y divide-hairline">

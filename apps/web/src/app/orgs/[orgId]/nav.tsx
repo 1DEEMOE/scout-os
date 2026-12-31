@@ -6,7 +6,7 @@ import { SignOutButton } from "../../sign-out-button";
 import { RAIL_KEY, ThemeToggle } from "../../theme";
 import { CommandPalette, openPalette, ShortcutHint, TOGGLE_RAIL } from "./command-palette";
 import { Icon } from "./icons";
-import { breadcrumb, isActive, moreGroups, navSections, primaryItems, type NavGroup, type NavItem, type ShellData } from "./nav-model";
+import { breadcrumb, isActive, isWidePage, moreGroups, navSections, primaryItems, type NavGroup, type NavItem, type ShellData } from "./nav-model";
 
 export type { ShellData } from "./nav-model";
 
@@ -498,6 +498,7 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
   const path = usePathname();
   const base = `/orgs/${data.orgId}`;
   const conversation = path === base || path === `${base}/chat` || path.startsWith(`${base}/chat/`);
+  const wide = isWidePage(path, base);
   const [sheet, setSheet] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => {
@@ -528,7 +529,7 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
 
       <div className="min-w-0">
         <DesktopHeader d={data} path={path} />
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 pt-5 pb-32 outline-none sm:px-10 sm:pt-8 lg:pt-8 lg:pb-16">
+      <main id="main" tabIndex={-1} className={`mx-auto w-full ${wide ? "max-w-7xl" : "max-w-5xl"} px-6 pt-5 pb-32 outline-none sm:px-10 sm:pt-8 lg:pt-8 lg:pb-16`}>
         {/* Banners line up with the page: the narrow conversation column, or full width elsewhere. */}
         <div className={conversation ? (path === base ? "mx-auto max-w-4xl" : "mx-auto max-w-3xl") : ""}>{banners}</div>
         {children}

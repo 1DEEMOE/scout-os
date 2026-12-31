@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breadcrumb, commands, filterCommands, isActive, moreGroups, navSections, primaryItems, type ShellData } from "../src/app/orgs/[orgId]/nav-model";
+import { breadcrumb, commands, filterCommands, isActive, isWidePage, moreGroups, navSections, primaryItems, type ShellData } from "../src/app/orgs/[orgId]/nav-model";
 import { isPlatformAdmin } from "../src/server/platform-admin";
 
 const d = (over: Partial<ShellData> = {}): ShellData => ({
@@ -161,5 +161,14 @@ describe("platform admin", () => {
     process.env.WOS_PLATFORM_ADMIN_USER_IDS = "other, u-123";
     expect(isPlatformAdmin({ ...user, emailVerified: false })).toBe(true);
     delete process.env.WOS_PLATFORM_ADMIN_USER_IDS;
+  });
+});
+
+describe("wide pages", () => {
+  it("are chosen by address, so the column width is right from the first paint", () => {
+    const base = "/orgs/o1";
+    for (const p of ["", "/", "/scout", "/scout/radar", "/scout/results", "/settings", "/sales"]) expect(isWidePage(`${base}${p}`, base), p).toBe(true);
+    for (const p of ["/approvals", "/inbox", "/scout/autopilot", "/scout/leads", "/settings/notifications", "/sales/new", "/chat"]) expect(isWidePage(`${base}${p}`, base), p).toBe(false);
+    expect(isWidePage("/orgs/o2/scout", base)).toBe(false);
   });
 });

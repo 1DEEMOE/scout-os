@@ -54,7 +54,7 @@ export function FunnelChart({ title, steps, summary }: { title: string; steps: {
         {steps.map((s, i) => {
           const pct = barPercent(s.value, max);
           return (
-            <li key={s.label} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto]">
+            <li key={s.label} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto]">
               <span className="min-w-0 text-base [overflow-wrap:anywhere]">{s.label}</span>
               <span aria-hidden className="relative h-6 overflow-hidden rounded-md bg-soft max-sm:col-span-2 max-sm:row-start-2">
                 {pct === null ? <span className="absolute inset-0 rounded-md border border-dashed border-control" /> : <span className={`absolute inset-y-0 left-0 rounded-md ${i === steps.length - 1 ? "bg-[var(--chart-1)]" : "bg-[var(--chart-1)]/70"}`} style={{ width: `${pct}%` }} />}
