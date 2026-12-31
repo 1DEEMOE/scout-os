@@ -64,7 +64,7 @@ export const ERASURE_PRE_STEPS: readonly string[] = ["UPDATE agents SET current_
 
 /** Findings from reading migrations 0001-0019. Each needs an owner decision before erasure can run. */
 export const ERASURE_BLOCKERS: readonly string[] = [
-  "audit_events (retained) references approval_requests with no ON DELETE action, so approval_requests cannot be deleted while audit events are kept. Decide: retain approval_requests too, or change that FK to SET NULL (needs reviewed SQL).",
-  "Every tenant table cascades from organizations. Deleting the organizations row would also wipe the retained tables (opt-outs, billing, audit). Keep the organizations row (anonymize it) and delete child tables individually.",
-  "The app database role is least-privilege and lacks DELETE on at least organizations and audit_events (see migration 0001). Erasure needs a separate, owner-approved privileged path or a reviewed grant. Verify per table.",
+  "Proposed migration 0030 (audit_events -> approval_requests FK to ON DELETE SET NULL) must be reviewed and applied by the owner. executeErasure refuses to run without it.",
+  "Execution is owner-run only: apps/web/erase-tenant.ts with DATABASE_URL_ADMIN (RLS-bypassing, DELETE-capable role), dry run by default. The app role never erases.",
+  "Tier 4: a second owner's approval must be recorded before --apply. Better Auth users, backups and third-party data (Gmail, Stripe, Twilio) are not covered by this executor.",
 ];
