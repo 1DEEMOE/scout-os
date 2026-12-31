@@ -1,5 +1,21 @@
 # Nodwright — status (2026-11-17)
 
+> **2026-12-30 update (fix and polish after the Phase 0 audit):** one PR,
+> one commit per item, against `main` `fd0d2b8`. Command Center puts what
+> needs attention first on a phone, in source order (no CSS reordering).
+> The Lead Finder area uses one set of names: Lead Finder, Opportunities,
+> Autopilot, Results, and a "Leads" phone tab (URLs and code names
+> unchanged). Opportunities shows the business list sooner, with scan
+> details, data sources and filters moved under the list or behind labelled
+> expanders; permission lines stay on every business. Results reads at a
+> glance and an empty workspace gets one empty state. Settings groups
+> related settings and its 14 feature switches by purpose. Copy and the
+> paper colour notes are corrected; no displayed colour changes. No
+> migrations, dependencies, env vars, defaults or paid services. Evidence:
+> `QUALITY_GATE.md` 2026-12-30 entry and `docs/plans/evidence/polish-after/`.
+> Note: staging has run since 2026-12-27 (owner correction); older lines
+> below that say "not deployed" predate that.
+
 > **2026-12-29 update (public landing + indexability):** `/` is now a real
 > public landing page instead of a redirect to sign-in (signed-in visitors
 > still go straight to `/orgs`). New `robots.ts` + `sitemap.ts` cover the

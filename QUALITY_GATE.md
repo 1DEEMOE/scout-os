@@ -280,3 +280,37 @@ Change in this pass: `/` is now a public landing page (signed-in visitors still 
 - Anything against live Gmail, Stripe, Twilio, Postmark, Anthropic, NOAA, Firecrawl, Apify or SAM.gov.
 - Applying migrations to staging or production. Proposed migrations continue to await Darian's review.
 - External security audit; staging deploy per `docs/plans/staging-runbook.md`.
+
+
+# Quality gate — fix and polish after the Phase 0 audit, 2026-12-30
+
+Branch `fix/polish-clarity` from `main` `fd0d2b8`. Local run on Ubuntu, Node 22.24.0, pnpm 10.28.0, PostgreSQL **16** (local throwaway, `scripts/setup-local-db.sql`; CI uses 17), Google Chrome 159, `WOS_MOCK_MODE=1`, CI environment copied from `.github/workflows/ci.yml`. Heavy steps were run one at a time. This is the author's own run, not independent QA.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `pnpm lint` | PASS (also re-run on the final tree) |
+| Typecheck | `pnpm typecheck` | PASS (also re-run on the final tree) |
+| Unit/integration | `pnpm test` | PASS, **3478 passed**, 27 env-conditional skips, 276 files (8.6 min). Run before the last three UI fixes below; `npx vitest run apps/web` re-run on the final tree: 1047 passed, 11 skipped |
+| Tenant isolation | `pnpm test:isolation` | PASS, **85/85** (11 files) |
+| sql-for-review sync | `pnpm check:sql-review` | PASS, 20 files byte-identical |
+| Production build | `WOS_MOCK_MODE=1 pnpm build` | PASS |
+| Browser e2e, full | `pnpm --filter @wos/web test:e2e` | 120 passed, **2 failed**, 13 skipped (evidence-capture specs), 3 did not run (serial journeys after the failure), 37.7 min. Included `a11y-matrix`, `a11y-support` and `zoom-reflow`, all passed |
+| Failure 1 | `convergence-b-journey` (auto-glass, 390 px) | Real regression: the phone Getting started card hid the non-next steps, so "Find customers looking for your services" was not clickable. Fixed (all steps stay visible on a phone, smaller). Re-run alone: **4/4 passed** |
+| Failure 2 | `results.spec` | Real regression: the Money card's note (contains "Not shown") had moved into a closed expander ahead of the "Not shown" value. Fixed (note visible again). Re-run alone with `phone-composer`, `ai-off`, `onboarding`, `pack-hardening`: **13/13 passed** |
+| Targeted re-runs on the final build | a11y-matrix, a11y-support, zoom-reflow, mobile, mobile-workflows, responsive-matrix, keyboard-journeys, radar, periods, feature-batch-1, tabbar, sidebar, overflow | **31/31 passed** |
+| After the composer source-order fix | chat-first, phone-composer, ai-off, keyboard-journeys, a11y-matrix, round2-surfaces, routines, approvals | **30/30 passed** |
+| Operations audit | `OPS_LABEL=after-polish npx playwright test e2e/operations-audit.spec.ts` | 244 states, all 200, **0 axe violations, 0 horizontal overflow**, CLS 0; load min 82 / median 132 / max 306 ms |
+| Visual capture | `VISUAL_LABEL=after-polish npx playwright test e2e/visual-capture.spec.ts` | 30 signed-in pages, all 200, CLS 0, no horizontal scroll; LCP desktop 128–508 ms, phone 84–484 ms (lab, one run) |
+
+Phone first-screen check (390×664, the two specs that guard it): ask box bottom 560 px (`phone-composer`) and 589 px (`ai-off`) against a tab bar at 595 px. On `main` they were 550 and 594.
+
+A full e2e re-run after the last three fixes (Getting started on a phone, the Money note, composer suggestion order) was **not** done locally; the affected specs were re-run alone as listed. CI runs the full suite on the PR.
+
+Own review pass (temporary local spec, not committed): Command Center, Lead Finder, Opportunities, Results and Settings, light and dark, 390 and 1440 px, populated and empty workspaces. Tabbing through `main` gave a visible focus indicator on every stop, no stop on a hidden element, no horizontal overflow, and focus order following the screen (the composer suggestions were the one mismatch and are fixed). Screenshots read by eye.
+
+Evidence: `docs/plans/evidence/polish-after/` (after screenshots and JSON). Before screenshots are in PR #39 (`docs/plans/evidence/phase0-baseline/`).
+
+## Not run
+- A full e2e re-run on the final tree (see above).
+- Real screen readers, real phones, real browsers other than Chrome; INP; field performance.
+- Anything against Render, staging, a real database or a live provider.
