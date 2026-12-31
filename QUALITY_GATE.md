@@ -314,3 +314,47 @@ Evidence: `docs/plans/evidence/polish-after/` (after screenshots and JSON). Befo
 - A full e2e re-run on the final tree (see above).
 - Real screen readers, real phones, real browsers other than Chrome; INP; field performance.
 - Anything against Render, staging, a real database or a live provider.
+
+
+# Quality gate — visual overhaul, 2026-12-31
+
+Branch `design/visual-overhaul` from `main` `5377aa1`. Local run on Ubuntu, Node 22.24.0, pnpm 10.28.0, PostgreSQL **16** (local throwaway; CI uses 17), Chrome 159, `WOS_MOCK_MODE=1`, CI environment copied from `.github/workflows/ci.yml`, heavy steps one at a time. This is the author's own run, not independent QA.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `pnpm lint` | PASS (final tree) |
+| Typecheck | `pnpm typecheck` | PASS (final tree) |
+| Unit/integration | `pnpm test` | PASS, **3496 passed**, 27 env-conditional skips (277 files + 2 skipped). Web tests re-run on the final tree: 1066 passed, 11 skipped |
+| Tenant isolation | `pnpm test:isolation` | PASS, **85/85** |
+| sql-for-review sync | `pnpm check:sql-review` | PASS |
+| Build | `WOS_MOCK_MODE=1 pnpm build` | PASS |
+| Browser e2e, full run 1 | `pnpm --filter @wos/web test:e2e` | 119 passed, **6 failed**, 13 skipped. All six were mine: Results hero figures nested a div inside the definition list (axe: a11y-matrix, results.spec); the setup card was 186 px tall in the new left column (chat-first, limit 140); a visually hidden chart table read as clipped money (edge-cases A, B); the expander height animation left content briefly hidden from role queries, so a correction was not applied (integrated-journey, then results.spec saw its leftover money). Fixed; re-run alone: 2/2 and 12/12 |
+| Browser e2e, full run 2 | same | **125 passed, 0 failed**, 13 skipped (evidence-capture specs), 33.1 min; included `a11y-matrix`, `a11y-support`, `zoom-reflow` |
+| After run 2 | width chosen from the address; Settings side menu from 1280 px | 16 specs re-run (a11y-matrix, a11y-support, zoom-reflow, edge-cases, overflow, chat-first, phone-composer, ai-off, results, periods, radar, responsive-matrix, layout-stability, sidebar, integrated-journey, keyboard-journeys): **48/48**. Then feature-batch-1, verify, keyboard-journeys, overflow: 11 passed, 1 failed (`verify` "second owner rejects": clicks a routine's Pause button that `routines.spec` creates; failed again alone; **7/7 with `routines.spec` first**, as in the full suite. A pre-existing order dependency) |
+| Operations audit | `OPS_LABEL=after-visual` | 244 states, all 200, **0 axe violations, 0 horizontal overflow**, CLS 0; load min 85 / median 115 / max 260 ms (PR #40: median 132, max 306) |
+| Visual capture | `VISUAL_LABEL=after-visual` | 30 signed-in pages, all 200, CLS 0, no horizontal scroll; LCP desktop 108–436 ms, phone 84–176 ms; script 161–178 KB per page (PR #40: 160–177 KB) |
+| Design metrics (own spec, not committed) | 8 screens × 390/1024/1440/1920 × light/dark × populated/empty, plus reduced motion | 0 overflow, CLS ≤ 0.001 everywhere (also with reduced motion) |
+
+Visible words above the fold (dark, populated; words inside `main` whose first line starts above the fold), before → after:
+
+| Screen | 390 px | 1440 px |
+|---|---|---|
+| Command Center | 99 → 107 | 128 → 162 |
+| Lead Finder | 64 → 59 | 157 → 149 |
+| Opportunities | 79 → 70 | 162 → 152 |
+| Results | 70 → 51 | 200 → 242 |
+| Settings | 77 → 67 | 124 → 126 |
+| Approvals | 35 → 50 | 46 → 61 |
+| Customers | 75 → 75 | 120 → 141 |
+| Inbox | 25 → 38 | 36 → 49 |
+
+On wide screens the wider layout brings more content above the fold (two columns on Command Center and Results), so the 1440 counts rise there even though the copy is shorter; the empty states add a title and one sentence. Page height at 1440: Command Center 1950 → 1484, Lead Finder 1937 → 1827, Opportunities 2044 → 2020, Results **3085 → 2288 (−26%; the −40% target is not met)**, Settings 5535 → 5739.
+
+Own review pass (temporary spec, not committed): Command Center, Lead Finder, Opportunities, Results, Settings, Approvals, Customers and Inbox, light and dark, 390/1024/1440/1920 px, populated and empty, reduced motion on: 128 combinations, every keyboard stop had a visible focus indicator, none landed on a hidden element, no overflow. Screenshots read by eye.
+
+Evidence: `docs/plans/evidence/visual-after/` (before/after screenshots and JSON).
+
+## Not run
+- A full e2e run after the last two layout changes (the affected specs were re-run as listed; CI runs the full suite).
+- Real screen readers, real devices, browsers other than Chrome, INP and field performance.
+- Anything against Render, staging, a real database or a live provider.
