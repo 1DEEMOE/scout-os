@@ -21,11 +21,8 @@ export function maxMeasured(values: Measured[]): number {
 
 const SWATCH = ["bg-[var(--chart-1)]", "bg-[var(--chart-2)]", "bg-[var(--chart-3)]", "bg-[var(--chart-4)]", "bg-[var(--chart-5)]"];
 
-function NumbersTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: { label: string; cells: ReactNode[] }[] }) {
-  return (
-    <details className="mt-3 text-sm">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-accent underline decoration-accent/40 underline-offset-4">Show the numbers</summary>
-      <div className="overflow-x-auto pb-1">
+export function NumbersTable({ caption, columns, rows, hidden }: { caption: string; columns: string[]; rows: { label: string; cells: ReactNode[] }[]; hidden?: boolean }) {
+  const table = (
         <table className="w-full text-left text-base">
           <caption className="sr-only">{caption}</caption>
           <thead><tr className="text-sm text-muted">{columns.map((c, i) => <th key={c} scope="col" className={`py-1 pr-3 font-normal ${i > 0 ? "text-right" : ""}`}>{c}</th>)}</tr></thead>
@@ -33,7 +30,13 @@ function NumbersTable({ caption, columns, rows }: { caption: string; columns: st
             <tr key={r.label} className="border-t border-line"><th scope="row" className="py-1 pr-3 font-normal">{r.label}</th>{r.cells.map((c, i) => <td key={i} className="py-1 pr-3 text-right tnum">{c}</td>)}</tr>
           ))}</tbody>
         </table>
-      </div>
+  );
+  // Bare: just the table, for a caller that places it inside its own expander.
+  if (hidden) return table;
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-accent underline decoration-accent/40 underline-offset-4">Show the numbers</summary>
+      <div className="overflow-x-auto pb-1">{table}</div>
     </details>
   );
 }
@@ -69,12 +72,14 @@ export function FunnelChart({ title, steps, summary }: { title: string; steps: {
  * Columns per period bucket, one bar per series. Only buckets with something recorded are passed in, and the
  * summary says so: an absent bucket had nothing recorded, which is not the same as zero.
  */
-export function ColumnChart({ title, series, buckets, format, summary }: {
+export function ColumnChart({ title, series, buckets, format, summary, table = "details" }: {
   title: string;
   series: { key: string; label: string }[];
   buckets: { label: string; values: Record<string, Measured> }[];
   format: (v: number) => ReactNode;
   summary: string;
+  /** details: a "Show the numbers" expander under the chart. external: the caller shows the same table elsewhere (see NumbersTable). */
+  table?: "details" | "external";
 }) {
   const max = maxMeasured(buckets.flatMap((b) => series.map((s) => b.values[s.key] ?? null)));
   return (
@@ -101,7 +106,7 @@ export function ColumnChart({ title, series, buckets, format, summary }: {
       <div aria-hidden className="mt-1 flex gap-3 overflow-hidden">
         {buckets.map((b) => <span key={b.label} className="min-w-12 flex-1 truncate text-center text-sm text-muted">{b.label}</span>)}
       </div>
-      <NumbersTable caption={title} columns={["", ...series.map((s) => s.label)]} rows={buckets.map((b) => ({ label: b.label, cells: series.map((s) => { const v = b.values[s.key] ?? null; return v === null ? "Not measured" : format(v); }) }))} />
+      {table === "details" && <NumbersTable caption={title} columns={["", ...series.map((s) => s.label)]} rows={buckets.map((b) => ({ label: b.label, cells: series.map((s) => { const v = b.values[s.key] ?? null; return v === null ? "Not measured" : format(v); }) }))} />}
     </figure>
   );
 }

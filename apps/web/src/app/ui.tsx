@@ -173,10 +173,10 @@ export function chipFor(label: string): ChipStatus {
  * A hero figure: the label, the number in the hero size with tabular figures, and at most one line of context.
  * The tone colours a small marker, never the number alone, and the context line says the same thing in words.
  */
-export function HeroMetric({ label, value, context, tone, href }: { label: string; value: React.ReactNode; context?: React.ReactNode; tone?: "good" | "waiting" | "problem"; href?: string }) {
+export function HeroMetric({ label, value, context, tone, href, className = "" }: { label: string; value: React.ReactNode; context?: React.ReactNode; tone?: "good" | "waiting" | "problem"; href?: string; className?: string }) {
   const dot = tone === "good" ? "bg-accent" : tone === "waiting" ? "bg-warn" : tone === "problem" ? "bg-danger" : "";
   return (
-    <div data-hero-metric className={`relative min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 ${href ? "lift" : ""}`}>
+    <div data-hero-metric className={`relative min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 ${href ? "lift" : ""} ${className}`}>
       <dt className="flex items-center gap-2 text-sm text-muted">{dot && <span aria-hidden className={`size-2 shrink-0 rounded-full ${dot}`} />}{label}</dt>
       <dd className="mt-1 text-hero-compact font-semibold tnum leading-none sm:text-hero [overflow-wrap:anywhere]">
         {href ? <a href={href} className="hover:text-accent after:absolute after:inset-0 after:rounded-[var(--radius-card)]"><span className="sr-only">{label}: </span>{value}</a> : value}
