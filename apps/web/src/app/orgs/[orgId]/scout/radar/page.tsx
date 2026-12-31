@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getBusinessProfile, getRadar, listOutcomeEntries, planSummary, type RadarItem, type RadarState } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
-import { Badge, Card, inputCls, PageTitle, buttonCls } from "../../../../ui";
+import { Badge, Card, chipFor, inputCls, PageTitle, buttonCls, StatusChip } from "../../../../ui";
 import { FocusHeading } from "../focus";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { BasisTag, ContactAuthorization, FindingList, NextAction, ResearchStatus, Section, StateNotice, type Finding } from "../record-parts";
@@ -184,8 +184,8 @@ function Row({ i, on, href }: { i: RadarItem; on: boolean; href: string }) {
       <Link href={href} scroll={false} aria-current={on ? "true" : undefined} className="flex min-h-11 flex-col gap-1 px-4 py-3 hover:bg-soft">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-base font-medium">{i.name}</span>
-          {i.isNew && <Badge tone="accent">New</Badge>}
-          {STATE_TAG[i.ownerState] && <Badge>{STATE_TAG[i.ownerState]}</Badge>}
+          {i.isNew && <StatusChip status="new" />}
+          {STATE_TAG[i.ownerState] && <StatusChip status={chipFor(STATE_TAG[i.ownerState]!)}>{STATE_TAG[i.ownerState]}</StatusChip>}
         </span>
         <span className="text-sm text-muted">{i.categoryLabel} · {i.place}{i.distanceMiles !== null ? ` · ${i.distanceMiles} miles` : ""}</span>
         <span className="text-sm">{i.research.text}</span>
@@ -212,7 +212,7 @@ function Panel({ i, orgId, canAct, entries, back, noun }: { i: RadarItem; orgId:
         <RememberSelected id={i.id} />
         <FocusHeading id="biz-title" className="break-words text-xl font-semibold">{i.name}</FocusHeading>
         <p className="mt-1 text-base text-muted">{i.categoryLabel} · {i.place}{i.distanceMiles !== null ? ` · ${i.distanceMiles} miles away` : ""}</p>
-        <div className="mt-2 flex flex-wrap gap-2">{i.isNew && <Badge tone="accent">New</Badge>}{STATE_TAG[i.ownerState] && <Badge>{STATE_TAG[i.ownerState]}</Badge>}</div>
+        <div className="mt-2 flex flex-wrap gap-2">{i.isNew && <StatusChip status="new" />}{STATE_TAG[i.ownerState] && <StatusChip status={chipFor(STATE_TAG[i.ownerState]!)}>{STATE_TAG[i.ownerState]}</StatusChip>}</div>
       </header>
 
       <Section id="b-why" title="Why it may be relevant">

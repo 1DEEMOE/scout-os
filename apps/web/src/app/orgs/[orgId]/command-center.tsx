@@ -90,7 +90,9 @@ export async function loadEngine(who: { actorUserId: string; orgId: string }, st
 
 /* ------------------------------------------------------- executive overview */
 
-export interface Metric { key: string; label: string; /** Shorter label for the phone strip. */ short?: string; value: React.ReactNode; note: string; href: string; tone?: "attention" }
+/** tone: waiting = needs you (amber), problem = overdue (red), good = healthy (green). The note always says it in words too. */
+export interface Metric { key: string; label: string; /** Shorter label for the phone strip. */ short?: string; value: React.ReactNode; note: string; href: string; tone?: "waiting" | "problem" | "good" }
+const TONE_DOT = { waiting: "bg-warn", problem: "bg-danger", good: "bg-accent" } as const;
 
 /**
  * The few numbers that matter today. A metric with no data behind it is left out, not shown as zero.
@@ -103,12 +105,12 @@ export function ExecutiveOverview({ metrics }: { metrics: Metric[] }) {
       <h2 id="overview" className="sr-only">What needs attention</h2>
       <dl className="flex flex-wrap gap-2 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
         {metrics.map((m) => (
-          <div key={m.key} className="relative flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface pr-1 pl-3 shadow-[var(--shadow-1)] sm:block sm:rounded-[var(--radius-card)] sm:p-4">
-            <dt className="flex items-center gap-2 text-sm text-muted sm:block sm:text-small">
-              {m.tone === "attention" && <span aria-hidden className="size-2 shrink-0 rounded-full bg-accent sm:absolute sm:top-4 sm:right-4" />}
+          <div key={m.key} data-tone={m.tone ?? "none"} className={`relative flex min-w-0 items-center gap-2 rounded-full border bg-surface pr-1 pl-3 shadow-[var(--shadow-1)] sm:block sm:rounded-[var(--radius-card)] sm:p-5 lift ${m.tone === "waiting" ? "border-warn/50" : m.tone === "problem" ? "border-danger/50" : "border-line"}`}>
+            <dt className="flex items-center gap-2 text-sm text-muted sm:text-small">
+              {m.tone && <span aria-hidden className={`size-2 shrink-0 rounded-full ${TONE_DOT[m.tone]}`} />}
               {m.short ? <><span className="sm:hidden">{m.short}</span><span className="max-sm:hidden">{m.label}</span></> : m.label}
             </dt>
-            <dd className="text-base font-semibold tabular-nums leading-tight [overflow-wrap:anywhere] sm:mt-1 sm:text-2xl">
+            <dd className="text-base font-semibold tnum leading-tight [overflow-wrap:anywhere] sm:mt-2 sm:text-hero-compact sm:leading-none">
               <a href={m.href} className="inline-flex min-h-9 min-w-9 max-w-full items-center after:absolute after:inset-0 after:rounded-full hover:text-accent focus-visible:outline-offset-2 sm:min-h-11 sm:min-w-11 sm:after:rounded-[var(--radius-card)]">{m.value}</a>
             </dd>
             <dd className="text-sm text-muted max-sm:sr-only sm:mt-1">{m.note}</dd>
@@ -262,7 +264,7 @@ export function BriefingReport({ orgId, b, now }: { orgId: string; b: Briefing; 
 export function RecentActivity({ items }: { items: { at: string; detail: string }[] }) {
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="activity" className={`mt-8 ${card}`}>
+    <section aria-labelledby="activity" className="mt-8 py-2">
       <h2 id="activity" className="text-xl font-semibold">Recent activity</h2>
       <ul className="mt-3 grid gap-2">
         {items.map((x) => <li key={x.at + x.detail} className="border-l-2 border-line pl-3 text-base">{x.detail}<span className="block text-sm text-muted">{when(x.at)}</span></li>)}

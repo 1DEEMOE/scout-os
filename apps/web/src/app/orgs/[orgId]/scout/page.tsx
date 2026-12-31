@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getBusinessProfile, getDailySummary, getRadar, getRevenueReport, listOpportunities, planSummary, queryLeads, type Classification, type FinderRow, type StoredIntelligence } from "@wos/core";
 import { orgContext } from "@/server/org-context";
-import { Card, Empty, PageTitle } from "../../../ui";
+import { Card, Empty, heroButtonCls, PageTitle } from "../../../ui";
 import { ClassBadge, CLASS_LABEL } from "./intelligence-ui";
 import { DemoBadge, ScoutTabs, UpgradeNotice } from "./parts";
 
@@ -57,13 +57,13 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
       {title}
       <ScoutTabs orgId={orgId} active="overview" role={org.role} />
 
-      <section aria-labelledby="intel" className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-1)] sm:p-6">
+      <section aria-labelledby="intel" className="surface-primary mb-6 rounded-[var(--radius-card)] border p-5 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="intel" className="text-xl font-semibold">Opportunity intelligence</h2>
             <p className="mt-1 text-base text-muted">{total === 0 && foundCount === 0 ? "Nothing has been found yet." : `${total} evaluated lead${total === 1 ? "" : "s"} and ${foundCount} business${foundCount === 1 ? "" : "es"} found near you.`}</p>
           </div>
-          <a href={`${base}/leads`} className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-base font-medium text-on-accent">Review leads</a>
+          <a href={`${base}/leads`} className={heroButtonCls}>Review leads</a>
         </div>
         {total > 0 ? (
           <div className="mt-4">
@@ -75,7 +75,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
                 <li key={c}>
                   <a href={`${base}/leads?class=${c}`} className="flex min-h-11 items-center gap-2 rounded-md px-2 hover:bg-soft">
                     <span aria-hidden className="size-3 shrink-0 rounded-sm" style={{ background: BAR[c] }} />
-                    <span className="text-lg font-semibold tabular-nums">{counts[c]}</span>
+                    <span className="text-hero-compact font-semibold tnum leading-none">{counts[c]}</span>
                     <span className="text-base text-muted">{CLASS_LABEL[c]}</span>
                   </a>
                 </li>
@@ -138,7 +138,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
           <p className="mt-3 text-base"><a className="inline-flex min-h-11 items-center text-accent underline" href={`${base}/autopilot`}>Open Autopilot</a></p>
         </Card>
 
-        <Card title="Recent activity">
+        <Card title="Recent activity" variant="quiet">
           {day.changes.length === 0 ? <p className="text-base text-muted">Nothing changed in the last 24 hours.</p> : (
             <ul className="grid gap-2">{day.changes.slice(0, 4).map((x) => <li key={x.at + x.detail} className="border-l-2 border-line pl-3 text-base">{x.detail}<span className="block text-sm text-muted">{when(x.at)}</span></li>)}</ul>
           )}

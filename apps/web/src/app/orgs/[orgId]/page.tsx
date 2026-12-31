@@ -116,13 +116,13 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: briefing?.timezone });
   const base = `/orgs/${orgId}`;
   const metrics: Metric[] = [
-    { key: "ok", label: "Waiting for your OK", short: "Need your OK", value: open.length, note: open.length > 0 ? "Decide before anything happens" : "Nothing is waiting", href: `${base}/approvals`, tone: open.length > 0 ? "attention" : undefined },
-    { key: "overdue", label: "Overdue invoices", short: "Overdue", value: overdue.length > 0 ? moneyEl(overdueTotal) : "None", note: overdue.length > 0 ? `${overdue.length} unpaid past the due date` : "None past due on record", href: `${base}/finance`, tone: overdue.length > 0 ? "attention" : undefined },
+    { key: "ok", label: "Waiting for your OK", short: "Need your OK", value: open.length, note: open.length > 0 ? "Decide before anything happens" : "Nothing is waiting", href: `${base}/approvals`, tone: open.length > 0 ? "waiting" : undefined },
+    { key: "overdue", label: "Overdue invoices", short: "Overdue", value: overdue.length > 0 ? moneyEl(overdueTotal) : "None", note: overdue.length > 0 ? `${overdue.length} unpaid past the due date` : "None past due on record", href: `${base}/finance`, tone: overdue.length > 0 ? "problem" : undefined },
   ];
   if (engine) {
     metrics.push(
       { key: "found", label: "Businesses found", short: "Found", value: engine.found === 0 ? "None yet" : engine.found, note: engine.found === 0 ? "No scan results stored" : `${engine.newBusinesses} new in 24 hours`, href: `${base}/scout/radar` },
-      { key: "collected", label: "Collected, net of refunds", short: "Collected", value: engine.recorded.withRevenue > 0 ? moneyEl(engine.recorded.netCollectedCents) : "None recorded", note: "From outcomes you recorded. Not a forecast.", href: `${base}/scout/results` },
+      { key: "collected", label: "Collected, net of refunds", short: "Collected", value: engine.recorded.withRevenue > 0 ? moneyEl(engine.recorded.netCollectedCents) : "None recorded", note: "From outcomes you recorded. Not a forecast.", href: `${base}/scout/results`, tone: engine.recorded.withRevenue > 0 ? "good" : undefined },
     );
   }
   const alsoToday = (frontDesk.length > 0 ? 1 : 0) + (flaggedDocs.length > 0 ? 1 : 0) + (overdue.length > 0 ? 1 : 0) + (attention.length > 0 ? 1 : 0) + (aiCheck ? 1 : 0);
