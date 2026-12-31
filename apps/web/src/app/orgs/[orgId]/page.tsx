@@ -216,7 +216,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
             </div>
           </ScoutMessage>
         ) : (
-          <ScoutMessage title="Nothing needs your OK right now. When a teammate wants to send, charge or change something important, I'll ask you here first." />
+          <ScoutMessage title="Nothing needs your OK right now. I’ll ask here before anything is sent, charged or changed." />
         )}
         {briefApprovals.length > 0 && (
           <ScoutMessage title={delivery.quiet ? "Held for the morning brief. Quiet hours are on, so these wait." : "Held for the morning brief. Today's alert cap is full."}>
@@ -252,7 +252,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
             <BriefingReport orgId={orgId} b={briefing} now={Date.now()} />
           </ScoutMessage>
         ) : (
-          <ScoutMessage id="briefing" title="Each morning I can put a short briefing here: storm leads, unanswered leads, overdue invoices and approvals. Nothing is emailed.">
+          <ScoutMessage id="briefing" title="Each morning I can put a short briefing here. Nothing is emailed.">
             {staff && (
               <a href={`/orgs/${orgId}/routines`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 font-medium transition-colors duration-150 hover:bg-soft">Set up the morning briefing</a>
             )}

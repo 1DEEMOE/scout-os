@@ -21,7 +21,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
   const sp = await searchParams; const period = isPeriodKey(sp.period) ? sp.period : "all";
   const { userId, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="What you have recorded, what it cost, and what it does and does not show. Nothing here is predicted.">Results</PageTitle>;
+  const title = <PageTitle sub="Is Nodwright paying off? Only what you recorded. Nothing here is predicted.">Results</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
   if (!(await getDiscoveryStorage({ actorUserId: userId, orgId })).ready) return <div>{title}<ScoutTabs orgId={orgId} active="results" role={org.role} /><StorageOff what="Results" /></div>;
   const r = await getRevenueReport({ actorUserId: userId, orgId });

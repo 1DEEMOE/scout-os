@@ -12,7 +12,7 @@ import {
   type FinderRow,
   type StoredIntelligence,
 } from "@wos/core";
-import { Money } from "../../ui";
+import { HowCounted, Money } from "../../ui";
 import { ClassBadge, CLASS_LABEL } from "./scout/intelligence-ui";
 import { vocabFor } from "./scout/vocab";
 
@@ -140,13 +140,12 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
       </div>
 
       <p className="mt-3 text-base">
-        {e.lastScan ? <>Last scan: {e.lastScan.label}{e.lastScan.at ? ` · ${when(e.lastScan.at)}` : ""}. </> : "No scan has been run yet. "}
-        <span className="text-muted">{e.automationText}</span>
+        {e.lastScan ? <>Last scan: {e.lastScan.label}{e.lastScan.at ? ` · ${when(e.lastScan.at)}` : ""}.</> : "No scan has been run yet."}
       </p>
 
       {nothing ? (
         <p className="mt-4 text-base text-muted">
-          Nothing has been found yet. A business appears only when stored evidence matches your plan.{" "}
+          Nothing has been found yet.{" "}
           {e.planReviewed ? <>Run a scan from <a className="text-accent underline" href={`${base}/radar`}>Businesses found</a>.</> : <>Start with <a className="text-accent underline" href={`${base}/setup`}>Setup</a>.</>}
         </p>
       ) : (
@@ -173,7 +172,7 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
               <li key={n.id}>
                 <a href={n.href} className="flex min-h-11 flex-col gap-1 py-3 hover:text-accent">
                   <span className="flex flex-wrap items-center gap-2"><span className="text-base font-medium">{n.name}</span>{n.cls && <ClassBadge c={n.cls} />}</span>
-                  <span className="text-sm text-muted">{n.text}</span>
+                  <span className="line-clamp-1 text-sm text-muted">{n.text}</span>
                 </a>
               </li>
             ))}
@@ -181,10 +180,15 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
         </div>
       )}
 
-      <p className="mt-4 text-base text-muted">{e.waitingText}</p>
-      <p className="mt-2 text-base text-muted">
-        {recordedAny ? <>Outcomes recorded so far: {e.recorded.contacted} contacted with permission, {e.recorded.responded} replied. <a className="text-accent underline" href={`${base}/results`}>See Results</a>.</> : <>No customer outcomes have been recorded yet. <a className="text-accent underline" href={`${base}/results`}>How results are counted</a>.</>}
+      <p className="mt-4 text-base text-muted">
+        {recordedAny ? <>Recorded so far: {e.recorded.contacted} contacted, {e.recorded.responded} replied. <a className="text-accent underline" href={`${base}/results`}>See Results</a></> : <>No outcomes recorded yet. <a className="text-accent underline" href={`${base}/results`}>See Results</a></>}
       </p>
+      <HowCounted summary="About scans and approvals">
+        <p>{e.automationText}</p>
+        {!e.found && !e.evaluated ? <p>A business appears only when stored evidence matches your plan.</p> : null}
+        <p>{e.waitingText}</p>
+        <p>Outcomes count only what you record about a business: contacted means with permission. Nothing is predicted.</p>
+      </HowCounted>
     </section>
   );
 }

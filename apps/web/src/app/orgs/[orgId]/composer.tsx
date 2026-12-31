@@ -88,7 +88,13 @@ export function Composer({ orgId, threadId, suggestions = [], disabledReason }: 
         </button>
       </form>
       {!disabledReason && (
-      <p className="mt-2 px-2 text-sm text-muted">Nodwright hands work to your teammates. Say “remember …” or “forget …” to change what Nodwright knows. “Every Friday …” schedules a read-only routine. Anything that sends, charges or changes something waits for your OK.</p>
+      <>
+      <p className="mt-2 px-2 text-sm text-muted">Anything that sends, charges or changes something waits for your OK.</p>
+      <details className="px-2 text-sm text-muted">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-accent underline decoration-accent/40 underline-offset-4">Tips for asking</summary>
+        <p className="pb-1">Nodwright hands work to your teammates. Say “remember …” or “forget …” to change what Nodwright knows. “Every Friday …” schedules a read-only routine.</p>
+      </details>
+      </>
       )}
       <div className="mt-2"><ErrorText message={error} /></div>
       {/* Suggestions come last in the source, where they are shown, so Tab order matches the screen. */}

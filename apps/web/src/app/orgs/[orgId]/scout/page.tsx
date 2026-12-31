@@ -24,7 +24,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
   }
   const { userId, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="Your next customer shouldn’t be a guessing game. Every business here is ranked by evidence, and Lead Finder never contacts anyone.">Lead Finder</PageTitle>;
+  const title = <PageTitle sub="Businesses ranked by evidence. Lead Finder never contacts anyone.">Lead Finder</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
 
   const [profile, all, radar, day, report] = await Promise.all([
@@ -81,10 +81,10 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
                 </li>
               ))}
             </ul>
-            {counts.unqualified > 0 && <p className="mt-1 text-sm text-muted">{counts.unqualified} more were ruled out and are not counted above.</p>}
+            {counts.unqualified > 0 && <p className="mt-1 text-sm text-muted">{counts.unqualified} ruled out, not counted.</p>}
           </div>
         ) : (
-          <div className="mt-4"><Empty>No leads yet. A lead appears only when real evidence matches a business, so nothing here is made up. {ready ? "Run a scan from Leads and scores." : <>Start with <a className="underline" href={`${base}/setup`}>Setup</a>.</>}</Empty></div>
+          <div className="mt-4"><Empty>No leads yet. {ready ? "Run a scan from Leads and scores." : <>Start with <a className="underline" href={`${base}/setup`}>Setup</a>.</>}</Empty></div>
         )}
         {foundCount > 0 && (
           <p className="mt-4 text-base text-muted">Research has finished for <strong className="font-semibold tabular-nums text-ink">{researched}</strong> of {foundCount} businesses found. <a className="text-accent underline" href={`${base}/radar`}>See businesses found</a></p>
@@ -93,7 +93,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
 
       <div className="mb-6 grid items-start gap-6 lg:grid-cols-2">
         <Card title="Priority actions">
-          {top.length === 0 && foundCount === 0 ? <p className="text-base text-muted">No suggested actions yet. They appear once leads or businesses have been evaluated.</p> : (
+          {top.length === 0 && foundCount === 0 ? <p className="text-base text-muted">No suggested actions yet.</p> : (
             <ul className="divide-y divide-hairline">
               {top.map((r) => {
                 const o = byId.get(r.id)!;
@@ -101,7 +101,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
                   <li key={r.id}>
                     <a href={`${base}/leads?selected=${r.id}`} className="flex min-h-11 flex-col gap-1 py-3 hover:text-accent">
                       <span className="flex flex-wrap items-center gap-2"><span className="text-base font-medium">{o.prospect.name}</span>{o.demo && <DemoBadge />}<ClassBadge c={r.intelligence?.classification ?? "new"} /></span>
-                      <span className="text-sm text-muted">{r.intelligence ? r.intelligence.nextAction : "Run a scan to evaluate this lead."}</span>
+                      <span className="line-clamp-1 text-sm text-muted">{r.intelligence ? r.intelligence.nextAction : "Run a scan to evaluate this lead."}</span>
                     </a>
                   </li>
                 );
@@ -110,7 +110,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
                 <li key={i.id}>
                   <a href={`${base}/radar`} className="flex min-h-11 flex-col gap-1 py-3 hover:text-accent">
                     <span className="text-base font-medium">{i.name}</span>
-                    <span className="text-sm text-muted">{i.recommendation.label}. {i.recommendation.why}</span>
+                    <span className="line-clamp-1 text-sm text-muted">{i.recommendation.label}. {i.recommendation.why}</span>
                   </a>
                 </li>
               ))}
@@ -126,7 +126,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
               {Array.isArray(strategy.looksFor) && strategy.looksFor.length > 0 && <p><span className="text-muted">Looking for: </span>{(strategy.looksFor as string[]).join(", ")}</p>}
               {Array.isArray(strategy.notCovered) && strategy.notCovered.length > 0 && <p className="text-muted">Not covered yet: {(strategy.notCovered as { label: string }[]).map((n) => n.label).join(", ")}.</p>}
             </div>
-          ) : <p className="text-base text-muted">No plan has been reviewed yet. <a className="underline" href={`${base}/setup`}>Set up your business profile</a> so Nodwright knows what to look for.</p>}
+          ) : <p className="text-base text-muted">No plan yet. <a className="underline" href={`${base}/setup`}>Set up your business profile</a>.</p>}
         </Card>
 
         <Card title="Engine status">
@@ -139,14 +139,14 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
         </Card>
 
         <Card title="Recent activity">
-          {day.changes.length === 0 ? <p className="text-base text-muted">Nothing changed in the last 24 hours that we could detect.</p> : (
+          {day.changes.length === 0 ? <p className="text-base text-muted">Nothing changed in the last 24 hours.</p> : (
             <ul className="grid gap-2">{day.changes.slice(0, 4).map((x) => <li key={x.at + x.detail} className="border-l-2 border-line pl-3 text-base">{x.detail}<span className="block text-sm text-muted">{when(x.at)}</span></li>)}</ul>
           )}
         </Card>
       </div>
 
       <Card title="Recorded results" actions={<a className="inline-flex min-h-11 items-center text-base text-accent underline" href={`${base}/results`}>All results</a>}>
-        {f.discovered === 0 || recorded === 0 ? <p className="text-base text-muted">No outcomes have been recorded yet. When you record what happened with a business, it is counted on Results.</p> : (
+        {f.discovered === 0 || recorded === 0 ? <p className="text-base text-muted">No outcomes recorded yet. Record what happened on a business to see it here.</p> : (
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {([["Businesses found", f.discovered], ["Researched", f.researched], ["Contacted with permission", f.contacted], ["Replied", f.responded]] as const).map(([l, n]) => <div key={l}><dt className="text-base text-muted">{l}</dt><dd className="text-2xl font-semibold tabular-nums" data-numeric>{n}</dd></div>)}
           </dl>

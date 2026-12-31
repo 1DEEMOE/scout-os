@@ -11,26 +11,26 @@ export const metadata = { title: "Settings" };
 
 type FeatureFlag = keyof Awaited<ReturnType<typeof listFeatureFlags>>;
 /** Workspace feature switches, grouped by what an owner is trying to do. Flag ids and defaults are unchanged. */
-const FEATURE_GROUPS: { id: string; title: string; items: (readonly [FeatureFlag, string, string])[] }[] = [
+const FEATURE_GROUPS: { id: string; title: string; items: (readonly [FeatureFlag, string, string, string])[] }[] = [
   { id: "customers", title: "Customers and sales", items: [
-    ["review_requests", "Review requests and replies", "Ask each customer for a review once a job is finished and paid. Reply drafts wait for you. Nothing is posted to Google."],
-    ["lead_assignment", "Lead assignment rules", "Give new contacts an owner by where they came from or their email domain, then take turns for the rest. Deals from your web form get the same owner. Only contacts with no owner yet are touched."],
-    ["contact_dedupe", "Contact duplicate review", "List contacts that share an email or phone so you can merge them. Merging can be undone: deals move, nothing is deleted, and undo puts everything back."],
-    ["deal_health", "Stale deal flags", "Mark open deals that sit untouched as stale on the sales board. You choose how many days counts as stale (1–90)."],
+    ["review_requests", "Review requests and replies", "Ask for a review once a job is finished and paid.", "Reply drafts wait for you. Nothing is posted to Google."],
+    ["lead_assignment", "Lead assignment rules", "Give new contacts an owner automatically.", "By where they came from or their email domain, then take turns for the rest. Deals from your web form get the same owner. Only contacts with no owner yet are touched."],
+    ["contact_dedupe", "Contact duplicate review", "List contacts that share an email or phone so you can merge them.", "Merging can be undone: deals move, nothing is deleted, and undo puts everything back."],
+    ["deal_health", "Stale deal flags", "Mark open deals that sit untouched as stale.", "Shown on the sales board. You choose how many days counts as stale (1–90)."],
   ] },
   { id: "jobs", title: "Bookings and jobs", items: [
-    ["agent_booking", "Bookable by AI agents", "Other people's AI assistants can see your services and open times on your front-desk link and ask to book. Each request waits for a person unless you turn on auto-confirm."],
-    ["proof_of_work", "Proof-of-work claim packets", "A download of job photos with the time, the location and any auto glass or roofing details, plus a fingerprint for each photo that shows it has not been changed."],
+    ["agent_booking", "Bookable by AI agents", "Let other AI assistants ask to book you from your front-desk link.", "They can see your services and open times. Each request waits for a person unless you turn on auto-confirm."],
+    ["proof_of_work", "Proof-of-work claim packets", "Download job photos with time, place and job details.", "Includes any auto glass or roofing details, plus a fingerprint for each photo that shows it has not been changed."],
   ] },
   { id: "leads", title: "Finding new customers", items: [
-    ["lead_engine", "Lead Engine (any industry)", "Find leads from public signals for your trade: storms, permits, seasonal pressure and more. Each score explains itself, and nothing contacts anyone without your OK. Monthly limits apply on every plan."],
-    ["territory_map", "Territory map", "A county map of where demand is high right now, from signals, the season and your open leads, with one-click campaigns, route lists and mailing-list files."],
-    ["lead_feedback", "Lead feedback (learn from results)", "Adjusts how much each kind of signal counts, using your own won and lost results. Only counts are used, never message content. Each change shows how many results it rests on, and nothing changes until a kind has at least 8."],
-    ["lead_src_permits", "Lead source: building permits", "Watch a public building-permit feed for permits near your service area. Needs a feed address set by your operator, and stays off until then."],
-    ["lead_src_pest", "Lead source: seasonal pest pressure", "Flags when pest pressure usually rises in your states, worked out from the season. Nothing is fetched from outside."],
-    ["lead_src_solar", "Lead source: solar fit", "County-level solar-fit scores from a public dataset your operator connects. Off until that data is set up."],
-    ["lead_src_broadband", "Lead source: broadband gaps", "Counties with poor broadband service, from a public dataset your operator connects. Off until that data is set up."],
-    ["lead_src_reactivation", "Lead source: past-customer reactivation", "Reopen ruled-out opportunities when a past customer shows a new sign they may need you. Uses only your own customer records."],
+    ["lead_engine", "Lead Engine (any industry)", "Find leads from public signals for your trade.", "Storms, permits, seasonal pressure and more. Each score explains itself, and nothing contacts anyone without your OK. Monthly limits apply on every plan."],
+    ["territory_map", "Territory map", "A county map of where demand is high right now.", "Built from signals, the season and your open leads, with one-click campaigns, route lists and mailing-list files."],
+    ["lead_feedback", "Lead feedback (learn from results)", "Weigh each kind of signal by your own won and lost results.", "Only counts are used, never message content. Each change shows how many results it rests on, and nothing changes until a kind has at least 8."],
+    ["lead_src_permits", "Lead source: building permits", "Watch a public permit feed near your service area.", "Needs a feed address set by your operator, and stays off until then."],
+    ["lead_src_pest", "Lead source: seasonal pest pressure", "Flag when pest pressure usually rises in your states.", "Worked out from the season. Nothing is fetched from outside."],
+    ["lead_src_solar", "Lead source: solar fit", "County-level solar-fit scores.", "From a public dataset your operator connects. Off until that data is set up."],
+    ["lead_src_broadband", "Lead source: broadband gaps", "Counties with poor broadband service.", "From a public dataset your operator connects. Off until that data is set up."],
+    ["lead_src_reactivation", "Lead source: past-customer reactivation", "Reopen ruled-out leads when a past customer shows a new sign.", "Uses only your own customer records."],
   ] },
 ];
 
@@ -51,7 +51,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
 
   return (
     <div className="flex flex-col gap-8">
-      <PageTitle sub="Organized by what you want to do. Each section says what is connected, what is off, and who can change it.">Settings</PageTitle>
+      <PageTitle sub="What is connected, what is on, and who can change it.">Settings</PageTitle>
       {q.connected && <p role="status" className="text-sm text-accent">Connected {q.connected}.</p>}
       {q.error && <p role="alert" className="text-sm text-danger">{q.error}</p>}
 
@@ -92,7 +92,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
       <section id="connections" aria-labelledby="connections-heading" className="scroll-mt-8 flex flex-col gap-4">
       <SectionHeader title={<span id="connections-heading">Connected apps</span>} hint="What Nodwright can reach, and where to connect or disconnect it." />
       <section aria-label="What is connected" className="flex flex-col gap-3">
-        <p className="text-base text-muted">One line per capability. Nothing is shown as working unless it is.</p>
+        <p className="text-base text-muted">Nothing is shown as working unless it is.</p>
         <ListShell label="Capabilities">
           {([
             ["Google mailbox", has("google") ? "Connected" : "Not connected", mailboxes[0] ? (mailboxes[0].mode === "draft_only" ? "Drafts only. Nothing sends by itself." : "Sending allowed after your OK.") : "Connect to sort email and draft replies."],
@@ -253,17 +253,18 @@ export default async function SettingsPage({ params, searchParams }: { params: P
 
       <div id="features" className="scroll-mt-8 flex flex-col gap-4">
       <Card title="Workspace features">
-        <p className="mb-2 text-base text-muted">These start off. Turning one on does not contact a customer by itself. Grouped by what each one is for.</p>
+        <p className="mb-2 text-base text-muted">All start off. Turning one on never contacts a customer by itself.</p>
         <div className="flex flex-col gap-6">
           {FEATURE_GROUPS.map((g) => (
             <section key={g.id} aria-labelledby={`features-${g.id}`}>
               <h3 id={`features-${g.id}`} className="border-b border-line pb-2 text-base font-semibold">{g.title}</h3>
               <ul className="flex flex-col">
-                {g.items.map(([flag, label, detail]) => (
+                {g.items.map(([flag, label, detail, more]) => (
                   <li key={flag} className="flex flex-col gap-2 border-b border-line py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{label} <Badge tone={flags[flag] ? "accent" : "muted"}>{flags[flag] ? "On" : "Off"}</Badge></p>
                       <p className="max-w-[65ch] text-sm text-muted">{detail}</p>
+                      <details className="text-sm text-muted"><summary className="inline-flex min-h-11 cursor-pointer items-center text-accent underline decoration-accent/40 underline-offset-4">More about {label.toLowerCase()}</summary><p className="max-w-[65ch] pb-1">{more}</p></details>
                     </div>
                     {isManager ? (
                       <div className="shrink-0 whitespace-nowrap">
