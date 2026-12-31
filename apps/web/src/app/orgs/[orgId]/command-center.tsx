@@ -15,6 +15,7 @@ import {
 import { HowCounted, Money } from "../../ui";
 import { ClassBadge, CLASS_LABEL } from "./scout/intelligence-ui";
 import { vocabFor } from "./scout/vocab";
+import { Icon } from "./icons";
 
 /**
  * Command Center building blocks. Everything here is read from stored state and says "none" or "not available"
@@ -133,7 +134,7 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
     <section aria-labelledby={headingId} className={`mb-8 ${card}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h2 id={headingId} className="text-xl font-semibold">Lead Finder</h2>
+          <h2 id={headingId} className="flex items-center gap-2 text-xl font-semibold"><span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent"><Icon name="scout" className="h-[1.125rem] w-[1.125rem]" /></span>Lead Finder</h2>
           <p className="mt-1 text-base text-muted">
             {e.lookingFor ? <>Looking for {e.vocab.key === "general" ? e.lookingFor : e.vocab.matchKind}.</> : e.planReviewed ? "Your plan is reviewed." : "No plan has been reviewed yet, so there is nothing to look for."}
           </p>

@@ -134,13 +134,16 @@ export function ResearchStatus({ r, children }: { r: ResearchView; children?: Re
 }
 
 /** Empty, unavailable and failed states all answer the same three questions: what is this, why is it empty, what now. */
-export function StateNotice({ tone = "neutral", title, what, why, next }: { tone?: "neutral" | "warn"; title: string; what?: string; why: string; next?: ReactNode }) {
+export function StateNotice({ tone = "neutral", title, what, why, next, art }: { tone?: "neutral" | "warn"; title: string; what?: string; why: string; next?: ReactNode; art?: ReactNode }) {
   return (
-    <div role="status" className={`rounded-[var(--radius-card)] border p-5 text-base ${tone === "warn" ? "border-warn/40 bg-warn/10" : "border-dashed border-line"}`}>
-      <p className="font-semibold">{title}</p>
-      {what && <p className="mt-1 text-muted">{what}</p>}
-      <p className="mt-1">{why}</p>
-      {next && <p className="mt-2">{next}</p>}
+    <div role="status" className={`flex flex-col gap-4 rounded-[var(--radius-card)] border p-5 text-base sm:flex-row sm:items-center ${tone === "warn" ? "border-warn/40 bg-warn/10" : "border-dashed border-line"}`}>
+      {art}
+      <div className="min-w-0">
+        <p className="font-semibold">{title}</p>
+        {what && <p className="mt-1 text-muted">{what}</p>}
+        <p className="mt-1">{why}</p>
+        {next && <p className="mt-2">{next}</p>}
+      </div>
     </div>
   );
 }

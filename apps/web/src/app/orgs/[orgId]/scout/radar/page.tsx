@@ -10,6 +10,8 @@ import { BasisTag, ContactAuthorization, FindingList, NextAction, ResearchStatus
 import { vocabFor } from "../vocab";
 import { ImportPanel } from "./import-panel";
 import { OutcomePanel } from "./outcome-panel";
+import { Illustration } from "../../../../illustrations";
+import { Icon } from "../../icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Opportunities" };
@@ -86,7 +88,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
         </section>
       ) : scanStatus}
 
-      {radar.emptyState && (() => { const e = EMPTY[radar.emptyState]!; return <StateNotice tone={e.warn ? "warn" : "neutral"} title={e.title} what={e.what} why={e.why} next={e.next} />; })()}
+      {radar.emptyState && (() => { const e = EMPTY[radar.emptyState]!; return <StateNotice tone={e.warn ? "warn" : "neutral"} title={e.title} what={e.what} why={e.why} next={e.next} art={e.warn ? undefined : <Illustration name="leads-empty" />} />; })()}
 
       {hasList && (
         <>
@@ -136,7 +138,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
               )}
             </section>
             {selected ? <Panel i={selected} orgId={orgId} canAct={canAct} entries={entries.filter((e) => e.entityId === selected.id)} back={keep({ selected: undefined })} noun={v.relevanceNote} />
-              : <aside aria-label="Business details" className="hidden rounded-[var(--radius-card)] border border-dashed border-line p-6 text-base text-muted xl:block">Choose a business to see why it matches, what research found, the evidence and the suggested next step. Your search and filters stay as they are.</aside>}
+              : <aside aria-label="Business details" className="hidden rounded-[var(--radius-card)] border border-dashed border-line p-6 text-base text-muted xl:sticky xl:top-6 xl:flex xl:items-center xl:gap-4"><span aria-hidden className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><Icon name="arrow" className="h-6 w-6 rotate-180" /></span><span>Choose a business to see why it matches, what research found, the evidence and the suggested next step. Your search and filters stay as they are.</span></aside>}
           </div>
           <div className={selected ? "hidden xl:block" : ""}>{scanStatus}</div>
         </>

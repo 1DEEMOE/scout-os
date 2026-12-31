@@ -7,6 +7,7 @@ import { RAIL_KEY, ThemeToggle } from "../../theme";
 import { CommandPalette, openPalette, ShortcutHint, TOGGLE_RAIL } from "./command-palette";
 import { Icon } from "./icons";
 import { breadcrumb, isActive, isWidePage, moreGroups, navSections, primaryItems, type NavGroup, type NavItem, type ShellData } from "./nav-model";
+import { DoneToast } from "./done-toast";
 
 export type { ShellData } from "./nav-model";
 
@@ -537,6 +538,7 @@ export function Shell({ data, banners, children }: { data: ShellData; banners: R
       </div>
       <BottomTabs d={data} path={path} />
       <CommandPalette data={data} />
+      <DoneToast />
     </div>
   );
 }

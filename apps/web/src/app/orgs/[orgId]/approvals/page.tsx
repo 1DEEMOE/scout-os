@@ -2,7 +2,7 @@ import { approvalsForReview, approvalCard, getEngine, type ApprovalForReview } f
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
 import { fieldList } from "../../../field-labels";
-import { Badge, Card, Empty, MockBadge, NeedOkBadge, PageTitle, TierBadge, When } from "../../../ui";
+import { Badge, Card, MockBadge, NeedOkBadge, PageTitle, TierBadge, When, EmptyState } from "../../../ui";
 
 export const metadata = { title: "Approvals" };
 export const dynamic = "force-dynamic";
@@ -81,7 +81,7 @@ function OpenCard({ item, orgId, mockTool }: { item: ApprovalForReview; orgId: s
               <ActionButton
                 path="approval.decide"
                 input={{ orgId, approvalId: a.id, decision: "approve" }}
-                label={a.tier === 4 ? "Approve once (needs a second owner)" : "Approve once"}
+                label={a.tier === 4 ? "Approve once (needs a second owner)" : "Approve once"} success={a.tier === 4 ? "Approved once. A second owner still needs to approve." : "Approved."}
                 variant="primary"
               />
               {card.alwaysAllowBlocked ? (
@@ -89,7 +89,7 @@ function OpenCard({ item, orgId, mockTool }: { item: ApprovalForReview; orgId: s
               ) : (
                 <ActionButton path="kimi.saveRule" input={{ orgId, text: card.suggestedRule ?? card.line, tier: a.tier, toolName: a.toolName }} label="Always allow" />
               )}
-              <ActionButton path="approval.decide" input={{ orgId, approvalId: a.id, decision: "reject" }} label="Not now" />
+              <ActionButton path="approval.decide" input={{ orgId, approvalId: a.id, decision: "reject" }} label="Not now" success="Declined. It will not run." />
             </div>
           </div>
         )}
@@ -140,9 +140,9 @@ export default async function ApprovalsPage({ params }: { params: Promise<{ orgI
         Needs your OK {open.length > 0 && <Badge tone="warn">{open.length} waiting</Badge>}
       </PageTitle>
       {open.length === 0 && (
-        <Empty action={<a className="inline-flex min-h-11 items-center font-medium text-accent underline" href={`/orgs/${orgId}`}>Back to Command Center</a>}>
-          Nothing is waiting. You&apos;re clear.
-        </Empty>
+        <EmptyState title="You’re all clear" illustration="approvals-clear" headingLevel={2} action={<a className="inline-flex min-h-11 items-center font-medium text-accent underline" href={`/orgs/${orgId}`}>Back to Command Center</a>}>
+          Nothing is waiting. Anything that would send, charge or change something will wait here for your OK.
+        </EmptyState>
       )}
       {open.map((item) => (
         <OpenCard key={item.approval.id} item={item} orgId={orgId} mockTool={!!tools.get(item.approval.toolName)?.mock} />

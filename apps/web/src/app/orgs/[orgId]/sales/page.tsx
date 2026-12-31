@@ -2,7 +2,7 @@ import Link from "next/link";
 import { findDuplicateContacts, listContactsEnriched, listDeals, listFeatureFlags, listPipeline, OPEN_STAGES, pipelineForecast, type DealView, type DuplicateGroup } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
-import { Badge, Card, Empty, PageTitle, stageLabel, Money } from "../../../ui";
+import { Badge, Card, Empty, PageTitle, stageLabel, Money, EmptyState } from "../../../ui";
 import { SectionHeader, Stat, StatStrip } from "../../../ops-ui";
 import { ContactDirectory } from "./contact-directory";
 
@@ -180,7 +180,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
       <section className="flex flex-col gap-4" aria-labelledby="customers-heading">
         <SectionHeader title={<span id="customers-heading">Customers</span>} hint="Everyone who has reached you through a deal, the lead form or the inbox. Open a customer to see their history." />
         {contacts.length === 0 ? (
-          <Empty action={staff ? <Link className="font-medium text-accent underline" href={`/orgs/${orgId}/sales/contacts/new`}>Add your first customer</Link> : undefined}>{staff ? "No customers yet. Add one yourself, or they appear from deals, the lead form, and the inbox." : "No customers yet. They appear from deals, the lead form, and the inbox."}</Empty>
+          <EmptyState title="No customers yet" illustration="customers-empty" headingLevel={3} action={staff ? <Link className="inline-flex min-h-11 items-center font-medium text-accent underline" href={`/orgs/${orgId}/sales/contacts/new`}>Add your first customer</Link> : undefined}>{staff ? "Add one yourself, or they appear here from deals, the lead form and the inbox." : "They appear here from deals, the lead form and the inbox."}</EmptyState>
         ) : (
           <ContactDirectory
             contacts={contacts.map((c) => ({

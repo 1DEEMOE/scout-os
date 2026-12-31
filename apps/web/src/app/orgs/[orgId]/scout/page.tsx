@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getBusinessProfile, getDailySummary, getRadar, getRevenueReport, listOpportunities, planSummary, queryLeads, type Classification, type FinderRow, type StoredIntelligence } from "@wos/core";
 import { orgContext } from "@/server/org-context";
-import { Card, Empty, heroButtonCls, PageTitle } from "../../../ui";
+import { Card, EmptyState, heroButtonCls, PageTitle } from "../../../ui";
 import { ClassBadge, CLASS_LABEL } from "./intelligence-ui";
 import { DemoBadge, ScoutTabs, UpgradeNotice } from "./parts";
 
@@ -84,7 +84,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
             {counts.unqualified > 0 && <p className="mt-1 text-sm text-muted">{counts.unqualified} ruled out, not counted.</p>}
           </div>
         ) : (
-          <div className="mt-4"><Empty>No leads yet. {ready ? "Run a scan from Leads and scores." : <>Start with <a className="underline" href={`${base}/setup`}>Setup</a>.</>}</Empty></div>
+          <div className="mt-4"><EmptyState title="No leads yet" illustration="leads-empty" action={ready ? <a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href={`${base}/leads`}>Run a scan from Leads and scores</a> : <a className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4" href={`${base}/setup`}>Start with Setup</a>}>Leads appear here when real evidence matches a business. Nothing is made up.</EmptyState></div>
         )}
         {foundCount > 0 && (
           <p className="mt-4 text-base text-muted">Research has finished for <strong className="font-semibold tabular-nums text-ink">{researched}</strong> of {foundCount} businesses found. <a className="text-accent underline" href={`${base}/radar`}>See businesses found</a></p>
@@ -92,7 +92,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
       </section>
 
       <div className="mb-6 grid items-start gap-6 lg:grid-cols-2 2xl:grid-cols-3">
-        <Card title="Priority actions">
+        <Card title="Priority actions" icon="spark">
           {top.length === 0 && foundCount === 0 ? <p className="text-base text-muted">No suggested actions yet.</p> : (
             <ul className="divide-y divide-hairline">
               {top.map((r) => {
@@ -119,7 +119,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
           {day.waitingForApproval.text && <p className="mt-3 text-sm text-muted">{day.waitingForApproval.text}</p>}
         </Card>
 
-        <Card title="What you’re looking for" actions={<a className="inline-flex min-h-11 items-center text-base text-accent underline" href={`${base}/onboarding`}>Review plan</a>}>
+        <Card title="What you’re looking for" icon="scout" actions={<a className="inline-flex min-h-11 items-center text-base text-accent underline" href={`${base}/onboarding`}>Review plan</a>}>
           {strategy ? (
             <div className="grid gap-2 text-base">
               <p>{String(strategy.business ?? "")}</p>
@@ -129,7 +129,7 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
           ) : <p className="text-base text-muted">No plan yet. <a className="underline" href={`${base}/setup`}>Set up your business profile</a>.</p>}
         </Card>
 
-        <Card title="Engine status">
+        <Card title="Engine status" icon="autopilot">
           <dl className="grid gap-2 text-base">
             <div><dt className="text-muted">Last scan</dt><dd>{radar.lastScan ? `${radar.lastScan.status === "failed" ? "Did not complete" : radar.lastScan.status === "running" ? "Running now" : "Finished"} · ${when(radar.lastScan.finishedAt ?? radar.lastScan.startedAt)}` : "None yet"}</dd></div>
             <div><dt className="text-muted">Automation</dt><dd>{day.automation.text}</dd></div>
@@ -138,14 +138,14 @@ export default async function ScoutOverview({ params, searchParams }: { params: 
           <p className="mt-3 text-base"><a className="inline-flex min-h-11 items-center text-accent underline" href={`${base}/autopilot`}>Open Autopilot</a></p>
         </Card>
 
-        <Card title="Recent activity" variant="quiet">
+        <Card title="Recent activity" variant="quiet" icon="clock">
           {day.changes.length === 0 ? <p className="text-base text-muted">Nothing changed in the last 24 hours.</p> : (
             <ul className="grid gap-2">{day.changes.slice(0, 4).map((x) => <li key={x.at + x.detail} className="border-l-2 border-line pl-3 text-base">{x.detail}<span className="block text-sm text-muted">{when(x.at)}</span></li>)}</ul>
           )}
         </Card>
       </div>
 
-      <Card title="Recorded results" actions={<a className="inline-flex min-h-11 items-center text-base text-accent underline" href={`${base}/results`}>All results</a>}>
+      <Card title="Recorded results" icon="results" actions={<a className="inline-flex min-h-11 items-center text-base text-accent underline" href={`${base}/results`}>All results</a>}>
         {f.discovered === 0 || recorded === 0 ? <p className="text-base text-muted">No outcomes recorded yet. Record what happened on a business to see it here.</p> : (
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {([["Businesses found", f.discovered], ["Researched", f.researched], ["Contacted with permission", f.contacted], ["Replied", f.responded]] as const).map(([l, n]) => <div key={l}><dt className="text-base text-muted">{l}</dt><dd className="text-2xl font-semibold tabular-nums" data-numeric>{n}</dd></div>)}

@@ -1,7 +1,7 @@
 import { listConversations, listMailboxes } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../actions";
-import { Badge, Empty, PageTitle, When } from "../../../ui";
+import { Badge, PageTitle, When, EmptyState, heroButtonCls } from "../../../ui";
 import { Avatar, ListShell, Notice, Stat, StatStrip } from "../../../ops-ui";
 
 export const metadata = { title: "Inbox" };
@@ -25,9 +25,9 @@ export default async function InboxPage({ params }: { params: Promise<{ orgId: s
         Inbox
       </PageTitle>
       {!box ? (
-        <Empty action={<a className="accent-fill rounded-lg bg-accent px-5 py-2.5 text-base font-medium text-on-accent" href={`/orgs/${orgId}/settings`}>Connect mailbox</a>}>
-          Connect Gmail in Settings to sort email and draft replies.
-        </Empty>
+        <EmptyState title="Your inbox is not connected" illustration="inbox-disconnected" headingLevel={2} action={<a className={heroButtonCls} href={`/orgs/${orgId}/settings#connections`}>Connect mailbox</a>}>
+          Connect Gmail in Settings and new email will be sorted here, with reply drafts that wait for you.
+        </EmptyState>
       ) : (
         org.role !== "viewer" && <ActionButton path="inbox.sync" input={{ orgId }} label="Refresh mail" busyLabel="Refreshing…" />
       )}
@@ -45,7 +45,7 @@ export default async function InboxPage({ params }: { params: Promise<{ orgId: s
         </Notice>
       )}
       {!box ? null : convs.length === 0 ? (
-        <Empty>No conversations yet. Refresh mail after connecting a mailbox.</Empty>
+        <EmptyState title="No conversations yet" icon="mail">New email appears here after a refresh. Choose “Refresh mail” to check now.</EmptyState>
       ) : (
         <ListShell label="Conversations">
           {convs.map((c) => (

@@ -29,6 +29,9 @@ import { ApprovalCard, Panel, ScoutMessage, Transcript } from "./chat-ui";
 import { Composer } from "./composer";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { PaymentCallbackForm } from "./payment-callback-form";
+import { headers } from "next/headers";
+import { getSessionUser } from "@/server/auth";
+import { Greeting } from "./greeting";
 
 export const metadata = { title: "Today" };
 export const dynamic = "force-dynamic";
@@ -92,6 +95,9 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
     readPilotMetrics(who).catch(() => null),
     loadEngine(who, staff).catch(() => null),
   ]);
+  // Real session data only: the first word of the account name, or no name at all.
+  const sessionUser = await getSessionUser(await headers()).catch(() => null);
+  const firstName = sessionUser?.name?.trim().split(/\s+/)[0] || null;
   const gettingStartedState = staff ? await gettingStartedDone(who, org.role === "owner" || org.role === "admin", emailStepAvailable()) : null;
   const open = review.open;
   const delivery = await deliverNotifications({
@@ -130,7 +136,8 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col xl:max-w-none">
       <header className="mb-4 sm:mb-10">
-        <p className="hidden text-muted sm:block">{today}</p>
+        {/* Hidden on phones so the ask box still clears the tab bar on a 390x664 screen. */}
+        <div className="hidden flex-wrap items-baseline gap-x-3 sm:flex"><p className="text-muted">{today}</p><Greeting firstName={firstName} /></div>
         <h1 className="mt-1 text-display font-semibold">Command Center</h1>
         <p className="mt-0.5 text-base text-muted sm:mt-2 sm:text-lg">{org.name}</p>
       </header>
