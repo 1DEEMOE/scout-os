@@ -26,7 +26,22 @@ export type IconName =
   | "results"
   | "invoices"
   | "reviews"
-  | "settings";
+  | "settings"
+  | "info"
+  | "check"
+  | "clock"
+  | "alert"
+  | "bookmark"
+  | "sprout"
+  | "spark"
+  | "eye"
+  | "arrow"
+  | "mail"
+  | "money"
+  | "plug"
+  | "shield"
+  | "sun"
+  | "moon";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   today: <path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6.5L6 19.5V16a1.5 1.5 0 0 1-1.5-1.5Z" />,
@@ -126,6 +141,68 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <circle cx="16" cy="17.5" r="1.75" />
     </>
   ),
+  // Status and card icons (visual overhaul, 2026-12-30). Same grid and stroke as the navigation set.
+  info: (
+    <>
+      <circle cx="12" cy="12" r="8.25" />
+      <path d="M12 11v5M12 8h.01" />
+    </>
+  ),
+  check: <path d="m5.5 12.5 4 4 9-9.5" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.25" />
+      <path d="M12 7.75V12l3 2" />
+    </>
+  ),
+  alert: (
+    <>
+      <path d="M10.3 4.9 3.6 16.6A2 2 0 0 0 5.3 19.5h13.4a2 2 0 0 0 1.7-2.9L13.7 4.9a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9.5v4M12 16.5h.01" />
+    </>
+  ),
+  bookmark: <path d="M7 4.5h10a.5.5 0 0 1 .5.5v14.5L12 16l-5.5 3.5V5a.5.5 0 0 1 .5-.5Z" />,
+  sprout: (
+    <>
+      <path d="M12 20v-8" />
+      <path d="M12 12c0-3.5-2.5-6-6.5-6 0 3.5 2.5 6 6.5 6ZM12 13.5c0-3 2.2-5.5 6.5-5.5 0 3-2.2 5.5-6.5 5.5Z" />
+    </>
+  ),
+  spark: <path d="M12 4.5v3M12 16.5v3M4.5 12h3M16.5 12h3M7 7l1.8 1.8M15.2 15.2 17 17M17 7l-1.8 1.8M8.8 15.2 7 17" />,
+  eye: (
+    <>
+      <path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6Z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </>
+  ),
+  arrow: <path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5" />,
+  mail: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="m4 7 8 6 8-6" />
+    </>
+  ),
+  money: (
+    <>
+      <rect x="3.5" y="6.5" width="17" height="11" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M7 9.5v.01M17 14.5v.01" />
+    </>
+  ),
+  plug: <path d="M9 4v4M15 4v4M7 8h10v3a5 5 0 0 1-10 0V8ZM12 16v4" />,
+  shield: (
+    <>
+      <path d="M12 3.5 5 6.5v5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9v-5l-7-3Z" />
+      <path d="m9 12 2.2 2.2L15.5 10" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="3.75" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
+    </>
+  ),
+  moon: <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" />,
 };
 
 export function Icon({ name, className = "h-5 w-5" }: { name: IconName; className?: string }) {
