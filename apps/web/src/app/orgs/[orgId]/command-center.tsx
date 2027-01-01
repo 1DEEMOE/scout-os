@@ -12,9 +12,10 @@ import {
   type FinderRow,
   type StoredIntelligence,
 } from "@wos/core";
-import { Money } from "../../ui";
+import { HowCounted, Money } from "../../ui";
 import { ClassBadge, CLASS_LABEL } from "./scout/intelligence-ui";
 import { vocabFor } from "./scout/vocab";
+import { Icon } from "./icons";
 
 /**
  * Command Center building blocks. Everything here is read from stored state and says "none" or "not available"
@@ -90,7 +91,9 @@ export async function loadEngine(who: { actorUserId: string; orgId: string }, st
 
 /* ------------------------------------------------------- executive overview */
 
-export interface Metric { key: string; label: string; /** Shorter label for the phone strip. */ short?: string; value: React.ReactNode; note: string; href: string; tone?: "attention" }
+/** tone: waiting = needs you (amber), problem = overdue (red), good = healthy (green). The note always says it in words too. */
+export interface Metric { key: string; label: string; /** Shorter label for the phone strip. */ short?: string; value: React.ReactNode; note: string; href: string; tone?: "waiting" | "problem" | "good" }
+const TONE_DOT = { waiting: "bg-warn", problem: "bg-danger", good: "bg-accent" } as const;
 
 /**
  * The few numbers that matter today. A metric with no data behind it is left out, not shown as zero.
@@ -103,12 +106,12 @@ export function ExecutiveOverview({ metrics }: { metrics: Metric[] }) {
       <h2 id="overview" className="sr-only">What needs attention</h2>
       <dl className="flex flex-wrap gap-2 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
         {metrics.map((m) => (
-          <div key={m.key} className="relative flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface pr-1 pl-3 shadow-[var(--shadow-1)] sm:block sm:rounded-[var(--radius-card)] sm:p-4">
-            <dt className="flex items-center gap-2 text-sm text-muted sm:block sm:text-small">
-              {m.tone === "attention" && <span aria-hidden className="size-2 shrink-0 rounded-full bg-accent sm:absolute sm:top-4 sm:right-4" />}
+          <div key={m.key} data-tone={m.tone ?? "none"} className={`relative flex min-w-0 items-center gap-2 rounded-full border bg-surface pr-1 pl-3 shadow-[var(--shadow-1)] sm:block sm:rounded-[var(--radius-card)] sm:p-5 lift ${m.tone === "waiting" ? "border-warn/50" : m.tone === "problem" ? "border-danger/50" : "border-line"}`}>
+            <dt className="flex items-center gap-2 text-sm text-muted sm:text-small">
+              {m.tone && <span aria-hidden className={`size-2 shrink-0 rounded-full ${TONE_DOT[m.tone]}`} />}
               {m.short ? <><span className="sm:hidden">{m.short}</span><span className="max-sm:hidden">{m.label}</span></> : m.label}
             </dt>
-            <dd className="text-base font-semibold tabular-nums leading-tight [overflow-wrap:anywhere] sm:mt-1 sm:text-2xl">
+            <dd className="text-base font-semibold tnum leading-tight [overflow-wrap:anywhere] sm:mt-2 sm:text-hero-compact sm:leading-none">
               <a href={m.href} className="inline-flex min-h-9 min-w-9 max-w-full items-center after:absolute after:inset-0 after:rounded-full hover:text-accent focus-visible:outline-offset-2 sm:min-h-11 sm:min-w-11 sm:after:rounded-[var(--radius-card)]">{m.value}</a>
             </dd>
             <dd className="text-sm text-muted max-sm:sr-only sm:mt-1">{m.note}</dd>
@@ -131,7 +134,7 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
     <section aria-labelledby={headingId} className={`mb-8 ${card}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h2 id={headingId} className="text-xl font-semibold">Lead Finder</h2>
+          <h2 id={headingId} className="flex items-center gap-2 text-xl font-semibold"><span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent"><Icon name="scout" className="h-[1.125rem] w-[1.125rem]" /></span>Lead Finder</h2>
           <p className="mt-1 text-base text-muted">
             {e.lookingFor ? <>Looking for {e.vocab.key === "general" ? e.lookingFor : e.vocab.matchKind}.</> : e.planReviewed ? "Your plan is reviewed." : "No plan has been reviewed yet, so there is nothing to look for."}
           </p>
@@ -140,13 +143,12 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
       </div>
 
       <p className="mt-3 text-base">
-        {e.lastScan ? <>Last scan: {e.lastScan.label}{e.lastScan.at ? ` · ${when(e.lastScan.at)}` : ""}. </> : "No scan has been run yet. "}
-        <span className="text-muted">{e.automationText}</span>
+        {e.lastScan ? <>Last scan: {e.lastScan.label}{e.lastScan.at ? ` · ${when(e.lastScan.at)}` : ""}.</> : "No scan has been run yet."}
       </p>
 
       {nothing ? (
         <p className="mt-4 text-base text-muted">
-          Nothing has been found yet. A business appears only when stored evidence matches your plan.{" "}
+          Nothing has been found yet.{" "}
           {e.planReviewed ? <>Run a scan from <a className="text-accent underline" href={`${base}/radar`}>Businesses found</a>.</> : <>Start with <a className="text-accent underline" href={`${base}/setup`}>Setup</a>.</>}
         </p>
       ) : (
@@ -173,7 +175,7 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
               <li key={n.id}>
                 <a href={n.href} className="flex min-h-11 flex-col gap-1 py-3 hover:text-accent">
                   <span className="flex flex-wrap items-center gap-2"><span className="text-base font-medium">{n.name}</span>{n.cls && <ClassBadge c={n.cls} />}</span>
-                  <span className="text-sm text-muted">{n.text}</span>
+                  <span className="line-clamp-1 text-sm text-muted">{n.text}</span>
                 </a>
               </li>
             ))}
@@ -181,10 +183,15 @@ export function EngineSummary({ orgId, e, headingId = "engine" }: { orgId: strin
         </div>
       )}
 
-      <p className="mt-4 text-base text-muted">{e.waitingText}</p>
-      <p className="mt-2 text-base text-muted">
-        {recordedAny ? <>Outcomes recorded so far: {e.recorded.contacted} contacted with permission, {e.recorded.responded} replied. <a className="text-accent underline" href={`${base}/results`}>See Results</a>.</> : <>No customer outcomes have been recorded yet. <a className="text-accent underline" href={`${base}/results`}>How results are counted</a>.</>}
+      <p className="mt-4 text-base text-muted">
+        {recordedAny ? <>Recorded so far: {e.recorded.contacted} contacted, {e.recorded.responded} replied. <a className="text-accent underline" href={`${base}/results`}>See Results</a></> : <>No outcomes recorded yet. <a className="text-accent underline" href={`${base}/results`}>See Results</a></>}
       </p>
+      <HowCounted summary="About scans and approvals">
+        <p>{e.automationText}</p>
+        {!e.found && !e.evaluated ? <p>A business appears only when stored evidence matches your plan.</p> : null}
+        <p>{e.waitingText}</p>
+        <p>Outcomes count only what you record about a business: contacted means with permission. Nothing is predicted.</p>
+      </HowCounted>
     </section>
   );
 }
@@ -258,7 +265,7 @@ export function BriefingReport({ orgId, b, now }: { orgId: string; b: Briefing; 
 export function RecentActivity({ items }: { items: { at: string; detail: string }[] }) {
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="activity" className={`mt-8 ${card}`}>
+    <section aria-labelledby="activity" className="mt-8 py-2">
       <h2 id="activity" className="text-xl font-semibold">Recent activity</h2>
       <ul className="mt-3 grid gap-2">
         {items.map((x) => <li key={x.at + x.detail} className="border-l-2 border-line pl-3 text-base">{x.detail}<span className="block text-sm text-muted">{when(x.at)}</span></li>)}

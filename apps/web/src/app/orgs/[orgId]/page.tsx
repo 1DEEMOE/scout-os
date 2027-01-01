@@ -29,6 +29,9 @@ import { ApprovalCard, Panel, ScoutMessage, Transcript } from "./chat-ui";
 import { Composer } from "./composer";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { PaymentCallbackForm } from "./payment-callback-form";
+import { headers } from "next/headers";
+import { getSessionUser } from "@/server/auth";
+import { Greeting } from "./greeting";
 
 export const metadata = { title: "Today" };
 export const dynamic = "force-dynamic";
@@ -92,6 +95,9 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
     readPilotMetrics(who).catch(() => null),
     loadEngine(who, staff).catch(() => null),
   ]);
+  // Real session data only: the first word of the account name, or no name at all.
+  const sessionUser = await getSessionUser(await headers()).catch(() => null);
+  const firstName = sessionUser?.name?.trim().split(/\s+/)[0] || null;
   const gettingStartedState = staff ? await gettingStartedDone(who, org.role === "owner" || org.role === "admin", emailStepAvailable()) : null;
   const open = review.open;
   const delivery = await deliverNotifications({
@@ -116,21 +122,22 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: briefing?.timezone });
   const base = `/orgs/${orgId}`;
   const metrics: Metric[] = [
-    { key: "ok", label: "Waiting for your OK", short: "Need your OK", value: open.length, note: open.length > 0 ? "Decide before anything happens" : "Nothing is waiting", href: `${base}/approvals`, tone: open.length > 0 ? "attention" : undefined },
-    { key: "overdue", label: "Overdue invoices", short: "Overdue", value: overdue.length > 0 ? moneyEl(overdueTotal) : "None", note: overdue.length > 0 ? `${overdue.length} unpaid past the due date` : "None past due on record", href: `${base}/finance`, tone: overdue.length > 0 ? "attention" : undefined },
+    { key: "ok", label: "Waiting for your OK", short: "Need your OK", value: open.length, note: open.length > 0 ? "Decide before anything happens" : "Nothing is waiting", href: `${base}/approvals`, tone: open.length > 0 ? "waiting" : undefined },
+    { key: "overdue", label: "Overdue invoices", short: "Overdue", value: overdue.length > 0 ? moneyEl(overdueTotal) : "None", note: overdue.length > 0 ? `${overdue.length} unpaid past the due date` : "None past due on record", href: `${base}/finance`, tone: overdue.length > 0 ? "problem" : undefined },
   ];
   if (engine) {
     metrics.push(
       { key: "found", label: "Businesses found", short: "Found", value: engine.found === 0 ? "None yet" : engine.found, note: engine.found === 0 ? "No scan results stored" : `${engine.newBusinesses} new in 24 hours`, href: `${base}/scout/radar` },
-      { key: "collected", label: "Collected, net of refunds", short: "Collected", value: engine.recorded.withRevenue > 0 ? moneyEl(engine.recorded.netCollectedCents) : "None recorded", note: "From outcomes you recorded. Not a forecast.", href: `${base}/scout/results` },
+      { key: "collected", label: "Collected, net of refunds", short: "Collected", value: engine.recorded.withRevenue > 0 ? moneyEl(engine.recorded.netCollectedCents) : "None recorded", note: "From outcomes you recorded. Not a forecast.", href: `${base}/scout/results`, tone: engine.recorded.withRevenue > 0 ? "good" : undefined },
     );
   }
   const alsoToday = (frontDesk.length > 0 ? 1 : 0) + (flaggedDocs.length > 0 ? 1 : 0) + (overdue.length > 0 ? 1 : 0) + (attention.length > 0 ? 1 : 0) + (aiCheck ? 1 : 0);
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col">
+    <div className="mx-auto flex w-full max-w-4xl flex-col xl:max-w-none">
       <header className="mb-4 sm:mb-10">
-        <p className="hidden text-muted sm:block">{today}</p>
+        {/* Hidden on phones so the ask box still clears the tab bar on a 390x664 screen. */}
+        <div className="hidden flex-wrap items-baseline gap-x-3 sm:flex"><p className="text-muted">{today}</p><Greeting firstName={firstName} /></div>
         <h1 className="mt-1 text-display font-semibold">Command Center</h1>
         <p className="mt-0.5 text-base text-muted sm:mt-2 sm:text-lg">{org.name}</p>
       </header>
@@ -142,7 +149,12 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
 
       {staff && gettingStartedState && <GettingStarted orgId={orgId} justSetUp={justSetUp} emailAvailable={emailStepAvailable()} aiOff={aiOff} done={gettingStartedState} />}
       {/* Lead Finder summary: before the conversation on wider screens, after it on a phone (see below). Only one copy is ever displayed. */}
+      {/* Wide screens: Lead Finder on the left, the ask box and conversation on the right. Narrower: one column, in this order. */}
+      <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:items-start xl:gap-8">
+      <div className="flex min-w-0 flex-col">
       {engine && <div className="hidden sm:block"><EngineSummary orgId={orgId} e={engine} headingId="engine" /></div>}
+      </div>
+      <div className="flex min-w-0 flex-col">
 
       {org.role === "member" && (
         <p className="mb-4 text-muted">You&apos;re on the {org.name} team. Add customers under Customers, and see anything waiting for you under Approvals.</p>
@@ -216,7 +228,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
             </div>
           </ScoutMessage>
         ) : (
-          <ScoutMessage title="Nothing needs your OK right now. When a teammate wants to send, charge or change something important, I'll ask you here first." />
+          <ScoutMessage title="Nothing needs your OK right now. I’ll ask here before anything is sent, charged or changed." />
         )}
         {briefApprovals.length > 0 && (
           <ScoutMessage title={delivery.quiet ? "Held for the morning brief. Quiet hours are on, so these wait." : "Held for the morning brief. Today's alert cap is full."}>
@@ -252,7 +264,7 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
             <BriefingReport orgId={orgId} b={briefing} now={Date.now()} />
           </ScoutMessage>
         ) : (
-          <ScoutMessage id="briefing" title="Each morning I can put a short briefing here: storm leads, unanswered leads, overdue invoices and approvals. Nothing is emailed.">
+          <ScoutMessage id="briefing" title="Each morning I can put a short briefing here. Nothing is emailed.">
             {staff && (
               <a href={`/orgs/${orgId}/routines`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 font-medium transition-colors duration-150 hover:bg-soft">Set up the morning briefing</a>
             )}
@@ -325,6 +337,8 @@ export default async function TodayPage({ params, searchParams }: { params: Prom
         )}
       </Transcript>
 
+      </div>
+      </div>
       {engine && <div className="sm:hidden"><EngineSummary orgId={orgId} e={engine} headingId="engine-phone" /></div>}
       {engine && <RecentActivity items={engine.changes} />}
     </div>

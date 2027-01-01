@@ -3,13 +3,15 @@ import Link from "next/link";
 import { getBusinessProfile, getRadar, listOutcomeEntries, planSummary, type RadarItem, type RadarState } from "@wos/core";
 import { orgContext } from "@/server/org-context";
 import { ActionButton } from "../../../../actions";
-import { Badge, Card, inputCls, PageTitle, buttonCls } from "../../../../ui";
+import { Badge, Card, chipFor, inputCls, PageTitle, buttonCls, StatusChip } from "../../../../ui";
 import { FocusHeading } from "../focus";
 import { ScoutTabs, UpgradeNotice } from "../parts";
 import { BasisTag, ContactAuthorization, FindingList, NextAction, ResearchStatus, Section, StateNotice, type Finding } from "../record-parts";
 import { vocabFor } from "../vocab";
 import { ImportPanel } from "./import-panel";
 import { OutcomePanel } from "./outcome-panel";
+import { Illustration } from "../../../../illustrations";
+import { Icon } from "../../icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Opportunities" };
@@ -31,7 +33,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
   const sp = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, one(v)])) as Record<string, string | undefined>;
   const { userId, org } = await orgContext(orgId);
   const plan = await planSummary({ actorUserId: userId, orgId });
-  const title = <PageTitle sub="Public businesses near you that match your plan: why each matches, what research found, and what to do next. We never contact anyone from this page.">Opportunities</PageTitle>;
+  const title = <PageTitle sub="Businesses near you that match your plan, and why. We never contact anyone from this page.">Opportunities</PageTitle>;
   if (!plan.plan.features.includes("scout")) return <div>{title}<UpgradeNotice orgId={orgId} planLabel={plan.plan.label} /></div>;
   const [radar, profile]: [RadarState, Awaited<ReturnType<typeof getBusinessProfile>>] = await Promise.all([getRadar({ actorUserId: userId, orgId, q: sp.q, offset: Number(sp.offset) > 0 ? Math.floor(Number(sp.offset)) : 0, include: sp.selected }), getBusinessProfile({ actorUserId: userId, orgId })]);
   const canAct = org.role !== "viewer";
@@ -86,7 +88,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
         </section>
       ) : scanStatus}
 
-      {radar.emptyState && (() => { const e = EMPTY[radar.emptyState]!; return <StateNotice tone={e.warn ? "warn" : "neutral"} title={e.title} what={e.what} why={e.why} next={e.next} />; })()}
+      {radar.emptyState && (() => { const e = EMPTY[radar.emptyState]!; return <StateNotice tone={e.warn ? "warn" : "neutral"} title={e.title} what={e.what} why={e.why} next={e.next} art={e.warn ? undefined : <Illustration name="leads-empty" />} />; })()}
 
       {hasList && (
         <>
@@ -136,7 +138,7 @@ export default async function RadarPage({ params, searchParams }: { params: Prom
               )}
             </section>
             {selected ? <Panel i={selected} orgId={orgId} canAct={canAct} entries={entries.filter((e) => e.entityId === selected.id)} back={keep({ selected: undefined })} noun={v.relevanceNote} />
-              : <aside aria-label="Business details" className="hidden rounded-[var(--radius-card)] border border-dashed border-line p-6 text-base text-muted xl:block">Choose a business to see why it matches, what research found, the evidence and the suggested next step. Your search and filters stay as they are.</aside>}
+              : <aside aria-label="Business details" className="hidden rounded-[var(--radius-card)] border border-dashed border-line p-6 text-base text-muted xl:sticky xl:top-6 xl:flex xl:items-center xl:gap-4"><span aria-hidden className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><Icon name="arrow" className="h-6 w-6 rotate-180" /></span><span>Choose a business to see why it matches, what research found, the evidence and the suggested next step. Your search and filters stay as they are.</span></aside>}
           </div>
           <div className={selected ? "hidden xl:block" : ""}>{scanStatus}</div>
         </>
@@ -184,8 +186,8 @@ function Row({ i, on, href }: { i: RadarItem; on: boolean; href: string }) {
       <Link href={href} scroll={false} aria-current={on ? "true" : undefined} className="flex min-h-11 flex-col gap-1 px-4 py-3 hover:bg-soft">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-base font-medium">{i.name}</span>
-          {i.isNew && <Badge tone="accent">New</Badge>}
-          {STATE_TAG[i.ownerState] && <Badge>{STATE_TAG[i.ownerState]}</Badge>}
+          {i.isNew && <StatusChip status="new" />}
+          {STATE_TAG[i.ownerState] && <StatusChip status={chipFor(STATE_TAG[i.ownerState]!)}>{STATE_TAG[i.ownerState]}</StatusChip>}
         </span>
         <span className="text-sm text-muted">{i.categoryLabel} · {i.place}{i.distanceMiles !== null ? ` · ${i.distanceMiles} miles` : ""}</span>
         <span className="text-sm">{i.research.text}</span>
@@ -206,13 +208,13 @@ function Panel({ i, orgId, canAct, entries, back, noun }: { i: RadarItem; orgId:
   ];
   const attrs = findings.length;
   return (
-    <article aria-labelledby="biz-title" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-1)] sm:p-6 xl:sticky xl:top-20">
+    <article aria-labelledby="biz-title" className="min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-raised)] sm:p-6 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto">
       <Link href={back} scroll={false} className="mb-3 inline-flex min-h-11 items-center text-base text-accent underline xl:hidden">← Back to businesses</Link>
       <header>
         <RememberSelected id={i.id} />
         <FocusHeading id="biz-title" className="break-words text-xl font-semibold">{i.name}</FocusHeading>
         <p className="mt-1 text-base text-muted">{i.categoryLabel} · {i.place}{i.distanceMiles !== null ? ` · ${i.distanceMiles} miles away` : ""}</p>
-        <div className="mt-2 flex flex-wrap gap-2">{i.isNew && <Badge tone="accent">New</Badge>}{STATE_TAG[i.ownerState] && <Badge>{STATE_TAG[i.ownerState]}</Badge>}</div>
+        <div className="mt-2 flex flex-wrap gap-2">{i.isNew && <StatusChip status="new" />}{STATE_TAG[i.ownerState] && <StatusChip status={chipFor(STATE_TAG[i.ownerState]!)}>{STATE_TAG[i.ownerState]}</StatusChip>}</div>
       </header>
 
       <Section id="b-why" title="Why it may be relevant">

@@ -1,14 +1,18 @@
 import type { Classification, Contribution, Excluded, StoredIntelligence } from "@wos/core";
+import { Icon, type IconName } from "../icons";
 import { Utc } from "./parts";
 
 export const CLASS_LABEL: Record<Classification, string> = { hot: "Hot", warm: "Warm", nurture: "Nurture", new: "New", unqualified: "Unqualified" };
+// Lead classes are not health or urgency, so they avoid the red and amber status colours: the strongest leads get the
+// accent, the rest stay neutral, and every chip carries an icon and its word.
 const CLASS_STYLE: Record<Classification, string> = {
-  hot: "bg-danger/15 text-danger border-danger/40",
-  warm: "bg-warn/15 text-warn border-warn/40",
-  nurture: "bg-accent/10 text-accent border-accent/30",
-  new: "bg-line/40 text-muted border-line",
-  unqualified: "bg-line/20 text-muted border-line",
+  hot: "border-accent bg-accent text-on-accent",
+  warm: "border-accent/40 bg-accent-soft text-accent",
+  nurture: "border-line bg-soft text-ink",
+  new: "border-line bg-soft text-ink",
+  unqualified: "border-line bg-surface text-muted",
 };
+const CLASS_ICON: Record<Classification, IconName> = { hot: "spark", warm: "arrow", nurture: "sprout", new: "info", unqualified: "close" };
 export const CLASS_HELP: Record<Classification, string> = {
   hot: "Strong fit and recent, verified intent.",
   warm: "Good fit and some relevant activity, short of hot evidence.",
@@ -27,7 +31,7 @@ export const CLASS_WHY: Record<Classification, string> = {
 };
 
 export function ClassBadge({ c }: { c: Classification }) {
-  return <span title={CLASS_HELP[c]} className={`inline-flex items-center rounded border px-2 py-0.5 text-sm font-medium ${CLASS_STYLE[c]}`}>{CLASS_LABEL[c]}</span>;
+  return <span title={CLASS_HELP[c]} data-class={c} className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-sm font-medium ${CLASS_STYLE[c]}`}><Icon name={CLASS_ICON[c]} className="h-4 w-4" />{CLASS_LABEL[c]}</span>;
 }
 
 /** The four scores, each labelled. Click-through to the lead for the breakdown. */

@@ -2,6 +2,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // Component tests render .tsx with React's automatic runtime (the app's tsconfig keeps JSX for Next to compile).
+  oxc: { jsx: { runtime: "automatic" } },
   // The web app's "@/..." import alias, so route handlers can be tested directly.
   resolve: { alias: [{ find: /^@\//, replacement: fileURLToPath(new URL("./apps/web/src/", import.meta.url)) }] },
   test: {

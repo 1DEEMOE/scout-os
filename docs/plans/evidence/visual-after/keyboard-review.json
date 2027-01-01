@@ -1,0 +1,2920 @@
+[
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "populated",
+    "page": "command-center",
+    "mainStops": 33,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Ask Nodwright to do something…",
+      "Tips for asking",
+      "Chase overdue invoices",
+      "Follow up with new leads",
+      "What needs my attention today?",
+      "Set up the morning briefing"
+    ],
+    "backJumps": [
+      "0"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "populated",
+    "page": "lead-finder",
+    "mainStops": 33,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "0 Hot",
+      "0 Warm",
+      "30 Nurture",
+      "0 New",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si"
+    ],
+    "backJumps": [
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "populated",
+    "page": "opportunities",
+    "mainStops": 24,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "populated",
+    "page": "results",
+    "mainStops": 24,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea",
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy"
+    ],
+    "backJumps": [
+      "Overview",
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "populated",
+    "page": "settings",
+    "mainStops": 42,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "populated",
+    "page": "approvals",
+    "mainStops": 5,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "populated",
+    "page": "customers",
+    "mainStops": 15,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer"
+    ],
+    "backJumps": [
+      "+ Add customer",
+      "+ Add customer",
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "populated",
+    "page": "inbox",
+    "mainStops": 5,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "empty",
+    "page": "command-center",
+    "mainStops": 32,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Ask Nodwright to do something…",
+      "Tips for asking",
+      "Chase overdue invoices",
+      "Follow up with new leads",
+      "What needs my attention today?",
+      "Set up the morning briefing"
+    ],
+    "backJumps": [
+      "0"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "empty",
+    "page": "lead-finder",
+    "mainStops": 25,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "Start with Setup",
+      "Review plan",
+      "Set up your business profile",
+      "Open Autopilot",
+      "All results"
+    ],
+    "backJumps": [
+      "Overview",
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "empty",
+    "page": "opportunities",
+    "mainStops": 24,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "empty",
+    "page": "results",
+    "mainStops": 24,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea",
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy"
+    ],
+    "backJumps": [
+      "Overview",
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "empty",
+    "page": "settings",
+    "mainStops": 42,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "empty",
+    "page": "approvals",
+    "mainStops": 5,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "empty",
+    "page": "customers",
+    "mainStops": 16,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer"
+    ],
+    "backJumps": [
+      "+ Add customer",
+      "+ Add customer",
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "390",
+    "state": "empty",
+    "page": "inbox",
+    "mainStops": 5,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "command-center",
+    "mainStops": 19,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "30 Nurture",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 02 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 04 Nurture Keep listed and watch for a new si",
+      "See Results"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "lead-finder",
+    "mainStops": 18,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "0 Hot",
+      "0 Warm",
+      "30 Nurture",
+      "0 New",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si"
+    ],
+    "backJumps": [
+      "Review plan"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents",
+      "Turn on"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "command-center",
+    "mainStops": 16,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "Setup",
+      "See Results",
+      "About scans and approvals",
+      "Ask Nodwright to do something…",
+      "Tips for asking"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "lead-finder",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "Start with Setup",
+      "Review plan",
+      "Set up your business profile",
+      "Open Autopilot",
+      "All results"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents",
+      "Turn on"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "command-center",
+    "mainStops": 19,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "30 Nurture",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 02 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 04 Nurture Keep listed and watch for a new si",
+      "See Results"
+    ],
+    "backJumps": [
+      "Ask Nodwright to do something…"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "lead-finder",
+    "mainStops": 18,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "0 Hot",
+      "0 Warm",
+      "30 Nurture",
+      "0 New",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si"
+    ],
+    "backJumps": [
+      "Review plan"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "command-center",
+    "mainStops": 16,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "Setup",
+      "See Results",
+      "About scans and approvals",
+      "Ask Nodwright to do something…",
+      "Tips for asking"
+    ],
+    "backJumps": [
+      "Ask Nodwright to do something…"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "lead-finder",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "Start with Setup",
+      "Review plan",
+      "Set up your business profile",
+      "Open Autopilot",
+      "All results"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "command-center",
+    "mainStops": 19,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "30 Nurture",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 02 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 04 Nurture Keep listed and watch for a new si",
+      "See Results"
+    ],
+    "backJumps": [
+      "Ask Nodwright to do something…"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "lead-finder",
+    "mainStops": 18,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "0 Hot",
+      "0 Warm",
+      "30 Nurture",
+      "0 New",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si"
+    ],
+    "backJumps": [
+      "Review plan"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "command-center",
+    "mainStops": 16,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "Setup",
+      "See Results",
+      "About scans and approvals",
+      "Ask Nodwright to do something…",
+      "Tips for asking"
+    ],
+    "backJumps": [
+      "Ask Nodwright to do something…"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "lead-finder",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "Start with Setup",
+      "Review plan",
+      "Set up your business profile",
+      "Open Autopilot",
+      "All results"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "light",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "populated",
+    "page": "command-center",
+    "mainStops": 33,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Ask Nodwright to do something…",
+      "Tips for asking",
+      "Chase overdue invoices",
+      "Follow up with new leads",
+      "What needs my attention today?",
+      "Set up the morning briefing"
+    ],
+    "backJumps": [
+      "0"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "populated",
+    "page": "lead-finder",
+    "mainStops": 33,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "0 Hot",
+      "0 Warm",
+      "30 Nurture",
+      "0 New",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si"
+    ],
+    "backJumps": [
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "populated",
+    "page": "opportunities",
+    "mainStops": 24,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "populated",
+    "page": "results",
+    "mainStops": 24,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea",
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy"
+    ],
+    "backJumps": [
+      "Overview",
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "populated",
+    "page": "settings",
+    "mainStops": 42,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "populated",
+    "page": "approvals",
+    "mainStops": 5,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "populated",
+    "page": "customers",
+    "mainStops": 15,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer"
+    ],
+    "backJumps": [
+      "+ Add customer",
+      "+ Add customer",
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "populated",
+    "page": "inbox",
+    "mainStops": 5,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "empty",
+    "page": "command-center",
+    "mainStops": 32,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Ask Nodwright to do something…",
+      "Tips for asking",
+      "Chase overdue invoices",
+      "Follow up with new leads",
+      "What needs my attention today?",
+      "Set up the morning briefing"
+    ],
+    "backJumps": [
+      "0"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "empty",
+    "page": "lead-finder",
+    "mainStops": 25,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "Start with Setup",
+      "Review plan",
+      "Set up your business profile",
+      "Open Autopilot",
+      "All results"
+    ],
+    "backJumps": [
+      "Overview",
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "empty",
+    "page": "opportunities",
+    "mainStops": 24,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "empty",
+    "page": "results",
+    "mainStops": 24,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea",
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy"
+    ],
+    "backJumps": [
+      "Overview",
+      "Overview"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "empty",
+    "page": "settings",
+    "mainStops": 42,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "empty",
+    "page": "approvals",
+    "mainStops": 5,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "empty",
+    "page": "customers",
+    "mainStops": 16,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer"
+    ],
+    "backJumps": [
+      "+ Add customer",
+      "+ Add customer",
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "390",
+    "state": "empty",
+    "page": "inbox",
+    "mainStops": 5,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "command-center",
+    "mainStops": 19,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "30 Nurture",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 02 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 04 Nurture Keep listed and watch for a new si",
+      "See Results"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "lead-finder",
+    "mainStops": 18,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "0 Hot",
+      "0 Warm",
+      "30 Nurture",
+      "0 New",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si"
+    ],
+    "backJumps": [
+      "Review plan"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents",
+      "Turn on"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "populated",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "command-center",
+    "mainStops": 16,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "Setup",
+      "See Results",
+      "About scans and approvals",
+      "Ask Nodwright to do something…",
+      "Tips for asking"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "lead-finder",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "Start with Setup",
+      "Review plan",
+      "Set up your business profile",
+      "Open Autopilot",
+      "All results"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents",
+      "Turn on"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024",
+    "state": "empty",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "command-center",
+    "mainStops": 19,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "30 Nurture",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 02 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 04 Nurture Keep listed and watch for a new si",
+      "See Results"
+    ],
+    "backJumps": [
+      "Ask Nodwright to do something…"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "lead-finder",
+    "mainStops": 18,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "0 Hot",
+      "0 Warm",
+      "30 Nurture",
+      "0 New",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si"
+    ],
+    "backJumps": [
+      "Review plan"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "populated",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "command-center",
+    "mainStops": 16,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "Setup",
+      "See Results",
+      "About scans and approvals",
+      "Ask Nodwright to do something…",
+      "Tips for asking"
+    ],
+    "backJumps": [
+      "Ask Nodwright to do something…"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "lead-finder",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "Start with Setup",
+      "Review plan",
+      "Set up your business profile",
+      "Open Autopilot",
+      "All results"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440",
+    "state": "empty",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "command-center",
+    "mainStops": 19,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "30 Nurture",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 02 Nurture Keep listed and watch for a new si",
+      "Synthetic Lead 04 Nurture Keep listed and watch for a new si",
+      "See Results"
+    ],
+    "backJumps": [
+      "Ask Nodwright to do something…"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "lead-finder",
+    "mainStops": 18,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "0 Hot",
+      "0 Warm",
+      "30 Nurture",
+      "0 New",
+      "Synthetic Lead 01 Nurture Keep listed and watch for a new si"
+    ],
+    "backJumps": [
+      "Review plan"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "populated",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "command-center",
+    "mainStops": 16,
+    "firstStops": [
+      "0",
+      "None",
+      "None yet",
+      "None recorded",
+      "Continue setup",
+      "Hide",
+      "Open Lead Finder",
+      "Setup",
+      "See Results",
+      "About scans and approvals",
+      "Ask Nodwright to do something…",
+      "Tips for asking"
+    ],
+    "backJumps": [
+      "Ask Nodwright to do something…"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "lead-finder",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Review leads",
+      "Start with Setup",
+      "Review plan",
+      "Set up your business profile",
+      "Open Autopilot",
+      "All results"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "opportunities",
+    "mainStops": 12,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Businesses found",
+      "Leads and scores",
+      "Lead intelligence",
+      "Identity review",
+      "Where these businesses come from, and your plan",
+      "Load results from a file (for testing discovery)"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "results",
+    "mainStops": 8,
+    "firstStops": [
+      "Overview",
+      "Find customers",
+      "Opportunities",
+      "Strategy",
+      "Autopilot",
+      "Results",
+      "Open Opportunities",
+      "Show the full report anyway (every figure is zero or not mea"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "settings",
+    "mainStops": 21,
+    "firstStops": [
+      "Safety",
+      "Connected apps",
+      "Reaching you",
+      "Team",
+      "Features",
+      "Appearance",
+      "Your data",
+      "Pause all agents",
+      "Private app access token",
+      "Connect HubSpot",
+      "Secret key",
+      "Connect Stripe"
+    ],
+    "backJumps": [
+      "Pause all agents"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "approvals",
+    "mainStops": 2,
+    "firstStops": [
+      "Back to Command Center",
+      "Back to Command Center"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "customers",
+    "mainStops": 6,
+    "firstStops": [
+      "+ Add customer",
+      "+ New deal",
+      "Open your first deal",
+      "Add your first customer",
+      "+ Add customer",
+      "+ New deal"
+    ],
+    "backJumps": [
+      "+ Add customer"
+    ],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  },
+  {
+    "theme": "dark",
+    "viewport": "1920",
+    "state": "empty",
+    "page": "inbox",
+    "mainStops": 2,
+    "firstStops": [
+      "Connect mailbox",
+      "Connect mailbox"
+    ],
+    "backJumps": [],
+    "invisibleStops": [],
+    "noRing": 0,
+    "overflow": 0
+  }
+]

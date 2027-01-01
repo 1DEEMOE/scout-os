@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorMessage, trpc } from "@/lib/trpc";
 import { buttonCls, ErrorText, quietButtonCls } from "./ui";
+import { announceDone } from "./orgs/[orgId]/done-toast";
 
 /** Mutations a button may trigger. Anything else is refused on the client and the server. */
 const ACTIONS = [
@@ -59,6 +60,8 @@ export function ActionButton(props: {
   variant?: "primary" | "quiet" | "danger";
   confirm?: string;
   redirectToTask?: { orgId: string };
+  /** Said in a short confirmation once the action succeeds (the button itself may disappear on refresh). */
+  success?: string;
 }) {
   const router = useRouter();
   const { busy, error, run } = useAction(props.path);
@@ -74,6 +77,7 @@ export function ActionButton(props: {
           void run(props.input, (r) => {
             const taskId = (r as { taskId?: string | null } | undefined)?.taskId;
             if (props.redirectToTask && taskId) router.push(`/orgs/${props.redirectToTask.orgId}/tasks/${taskId}`);
+            if (props.success) announceDone(props.success);
             const url = (r as { url?: string } | undefined)?.url;
             if (url?.startsWith("https://checkout.stripe.com/") || url?.startsWith("https://billing.stripe.com/")) window.location.assign(url);
           });

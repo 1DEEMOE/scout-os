@@ -1,5 +1,19 @@
 # Nodwright — status (2026-11-17)
 
+> **2026-12-31 update (visual overhaul: hierarchy, density, charts, layout, personality):**
+> one PR against `main` `5377aa1`, one commit per problem plus a tokens and
+> shared-components commit. New tokens (hero figures, primary surface,
+> quick motion), shared StatusChip, HeroMetric, EmptyState, HowCounted and
+> plain HTML/CSS charts (no new dependency), five original empty-state
+> illustrations, 16 new icons. Results leads with a hero row and a payoff
+> line, charts the funnel, money by period and research spend, and is 26%
+> shorter at 1440 px (target was 40%: not met, see `QUALITY_GATE.md`).
+> Command Center, Lead Finder, Opportunities, Results, Settings and
+> Customers use a wider 80rem layout. Approval rules, money, security,
+> honesty labels, brand and internal names are unchanged; no migrations,
+> dependencies, env vars or default changes. Evidence:
+> `docs/plans/evidence/visual-after/`.
+
 > **2026-12-30 update (fix and polish after the Phase 0 audit):** one PR,
 > one commit per item, against `main` `fd0d2b8`. Command Center puts what
 > needs attention first on a phone, in source order (no CSS reordering).
